@@ -274,6 +274,18 @@ Décisions prises seul :
 - Le consentement « Avant d'utiliser Claude » est redemandé pour l'abonnement, car les données partent sous d'autres conditions.
 - Les coûts d'une demande faite avec l'abonnement sont enregistrés à zéro et affichés « compris dans ton abonnement ».
 
+## Version 0.3.1 : publication pour Mac
+
+Fait : `publier.yml` a un job `mac` (après `windows`) qui construit un paquet universel signé avec la clé de mise à jour et l'ajoute à la Release ; `latest.json` reçoit les entrées Mac. Version 0.3.1 partout.
+
+À valider :
+- Le job `mac` réussit et la Release `v0.3.1` contient le `.dmg`, le `.app.tar.gz`, son `.sig`, et `latest.json` avec `windows-x86_64`, `darwin-aarch64` et `darwin-x86_64`.
+- Sur le Mac : installer le `.dmg`, puis vérifier à la version suivante que la mise à jour s'installe et que Vigie redémarre.
+
+Décisions prises seul :
+- Le job `mac` attend `windows`, pour que la Release existe déjà et que les deux jobs n'écrivent pas `latest.json` en même temps.
+- Le job `mac` ne revérifie pas le numéro de version et ne réécrit pas les notes : le job Windows l'a fait.
+
 ## Mac (préparation du 2026-12-01)
 
 Voir `mac.md`. Rien n'a été compilé ni lancé sur Mac ; le workflow GitHub n'a jamais tourné.

@@ -14,6 +14,13 @@ Mac.** Tout ce qui suit est à vérifier sur un vrai Mac.
 | Commande de connexion | Les réglages montrent la commande avec le **chemin complet** du programme, car son dossier n'est pas toujours dans le PATH (le cas sur ton PC). |
 | Paquet | `tauri.conf.json` : macOS 13 minimum (le CSS utilise `:has` et `color-mix`), catégorie « Finance ». |
 | Construction | `.github/workflows/mac.yml` : construit un `.dmg` universel (Apple Silicon et Intel) sur un Mac de GitHub, à lancer à la main. |
+| Publication | Depuis la 0.3.1, `publier.yml` construit aussi le Mac après Windows et le dépose dans la même « Release » : `.dmg` à installer, `.app.tar.gz` et `.sig` pour les mises à jour, entrées `darwin-*` dans `latest.json`. |
+
+## Donner Vigie à quelqu'un sur Mac
+
+1. Télécharger le `.dmg` de la dernière « Release » du dépôt et le lui envoyer (ou lui donner le lien).
+2. Il glisse Vigie dans Applications, puis l'ouvre une première fois comme indiqué dans « Lancer une application non signée » plus bas.
+3. Ensuite, Vigie se met à jour seule, comme sous Windows. Seul le premier lancement demande cette manipulation.
 
 ## Ce qui reste inconnu
 

@@ -1,4 +1,4 @@
-# Publie une version de Vigie pour Windows quand un tag « vX.Y.Z » est poussé.
+# Publie une version de Vigie pour Windows puis pour Mac quand un tag « vX.Y.Z » est poussé.
 # L'installeur est signé avec la clé gardée dans les secrets du dépôt ; les Vigie installées
 # lisent ensuite latest.json dans la dernière « Release » et proposent la mise à jour.
 name: Publier une version
@@ -74,3 +74,53 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: --config src-tauri/tauri.publication.conf.json
+
+  # Après Windows, pour que la Release existe déjà : tauri-action y ajoute le .dmg, l'archive de
+  # mise à jour (.app.tar.gz) et sa signature, et complète latest.json avec les entrées Mac.
+  # Un seul paquet « universel » pour les Mac Apple Silicon et Intel.
+  mac:
+    needs: windows
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Contrôles du code
+        run: |
+          cd src-tauri
+          cargo test
+          cd ..
+          npx tsc --noEmit
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: Vigie ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --target universal-apple-darwin --config src-tauri/tauri.publication.conf.json
