@@ -337,3 +337,9 @@ Vérifié dans un navigateur avec de fausses réponses : bandeau après 15 s san
 - Après un échec d'installation, le bandeau disparaît jusqu'à la prochaine vérification (la mise à jour gardée a été consommée).
 
 La clé publique est encore `A_REMPLACER_AU_LOT_28` : une installation réelle échouera (« pas signée correctement ») jusqu'au lot 28.
+
+## Lot 28
+
+Fait : clé publique de signature posée dans `tauri.conf.json` (clé minisign `EB8675E764068195`), `tauri.publication.conf.json`, action `.github/workflows/publier.yml`, `app/NOUVEAUTES.md` et le mode d'emploi `app/docs/publier.md`. La clé privée et son mot de passe n'ont été ni lus ni copiés.
+
+À faire par l'utilisateur avant la première publication : créer les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (`publier.md`, partie 1). L'action n'a jamais tourné : à corriger au premier lancement si une étape échoue.

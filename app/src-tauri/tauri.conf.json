@@ -48,7 +48,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "A_REMPLACER_AU_LOT_28",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVCODY3NUU3NjQwNjgxOTUKUldTVmdRWms1M1dHNnhoaHhIN0JqRFVNRFU2S2Q2bE1YUkwwY3ZJMkJqNjBqU2dYdTZHK2hoYngK",
       "endpoints": [
         "https://github.com/NicolasEhrhard/Vigie-Trading/releases/latest/download/latest.json"
       ],

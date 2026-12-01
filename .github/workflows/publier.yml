@@ -1,0 +1,76 @@
+# Publie une version de Vigie pour Windows quand un tag « vX.Y.Z » est poussé.
+# L'installeur est signé avec la clé gardée dans les secrets du dépôt ; les Vigie installées
+# lisent ensuite latest.json dans la dernière « Release » et proposent la mise à jour.
+name: Publier une version
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérifier le numéro de version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $cargo = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $conf -or $tag -ne $pkg -or $tag -ne $cargo) { throw "Tag $tag, tauri.conf.json $conf, package.json $pkg, Cargo.toml $cargo" }
+
+      - name: Contrôles du code
+        run: |
+          cd src-tauri
+          cargo test
+          cd ..
+          npx tsc --noEmit
+
+      - name: Notes de version
+        id: notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $text = Get-Content NOUVEAUTES.md -Raw
+          $m = [regex]::Match($text, "(?ms)^## $([regex]::Escape($tag))\s*\r?\n(.*?)(?=^## |\z)")
+          if (-not $m.Success) { throw "Pas de section ## $tag dans NOUVEAUTES.md" }
+          "body<<FIN_DES_NOTES`n$($m.Groups[1].Value.Trim())`nFIN_DES_NOTES" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: Vigie ${{ github.ref_name }}
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --config src-tauri/tauri.publication.conf.json
