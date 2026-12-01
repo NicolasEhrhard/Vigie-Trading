@@ -21,12 +21,13 @@ import {
   css,
   dateFr,
   eur,
-  eurSigne,
+  montant,
+  montantSigne,
   nomCompte,
   nombre,
   parisDay,
   pct,
-  quantite,
+  qte,
   sens,
   signe,
 } from "../format";
@@ -482,20 +483,20 @@ export function createFicheView(deps: {
     const value = current === undefined ? position.value : position.qty * current;
     const latent = value - position.qty * position.pru;
     const latentPct = position.pru > 0 ? (value / (position.qty * position.pru) - 1) * 100 : undefined;
-    const gain = node("div", `num ${sens(latent)}`, `${eurSigne(latent)} (${pct(latentPct)}) de gain latent`);
+    const gain = node("div", `num ${sens(latent)}`, `${montantSigne(latent)} (${pct(latentPct)}) de gain latent`);
     gain.style.margin = "2px 0 8px";
     const lines: Figure[] = [
-      { label: "Quantité", value: quantite(position.qty) },
+      { label: "Quantité", value: qte(position.qty) },
       { label: "Prix de revient", value: nombre(position.pru) },
       { label: "Poids du portefeuille", value: `${nombre(position.weightPct)} %` },
-      { label: "Dividendes reçus", value: position.account === "CRYPTO" ? "—" : eur(position.dividends) },
+      { label: "Dividendes reçus", value: position.account === "CRYPTO" ? "—" : montant(position.dividends) },
     ];
     if (position.firstBuy) lines.push({ label: "Premier achat", value: dateFr(position.firstBuy) });
     const table = node("div", "chiffres num");
     figures(table, lines);
     host.append(
       node("div", "sous", `Dans mon ${nomCompte(position.account)}`),
-      node("div", "gros num", eur(value)),
+      node("div", "gros num", montant(value)),
       gain,
       table,
     );
@@ -926,10 +927,10 @@ export function createFicheView(deps: {
           number(dateFr(parisDay(line.ts))),
           kind,
           node("td", "g", nomCompte(line.account)),
-          number(line.qty === undefined ? "" : quantite(line.qty)),
+          number(line.qty === undefined ? "" : qte(line.qty)),
           number(line.price === undefined ? "" : nombre(line.price)),
-          number(eur(line.amount)),
-          number(line.kind === "DIVIDEND" ? "" : eur(line.fee)),
+          number(montant(line.amount)),
+          number(line.kind === "DIVIDEND" ? "" : montant(line.fee)),
           number(line.pruAfter === undefined ? "" : nombre(line.pruAfter)),
         );
         return row;

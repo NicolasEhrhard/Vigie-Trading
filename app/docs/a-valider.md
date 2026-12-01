@@ -300,3 +300,15 @@ Fait : copie sans historique de l'ancien dépôt, relevés personnels remplacés
 - Les fiches de marché gardées (`instrument-*.json`, `stockDetails-*.json`) sont des données publiques, mais certaines ont été relevées sur des titres alors détenus. Rien n'indique dans le dépôt qu'ils l'étaient.
 
 - Décision de l'utilisateur : le dossier `maquettes/` n'est pas publié (plus utile). Les plans y font encore référence ; les maquettes restent dans l'ancien dépôt privé.
+
+## Lot 24
+
+Fait : mode discret (§ 5.1 de `PLAN-3.md`). La touche `D` ou l'œil de la barre du haut masque les montants et les quantités de l'utilisateur (`•••• €`) dans toutes les vues, y compris les infobulles et les axes en euros de la courbe du Bilan et du graphique « Mes gains ». Les textes de Claude (brief, réponses de l'assistant) sont floutés. Le choix est enregistré (`ui.discret`) et lu avant le premier affichage.
+
+Vérifié dans un navigateur avec de fausses données : Marchés (poste de travail et plein écran), Bilan, Fiche, Fiscalité ; seuls restent visibles les cours, les prix de revient unitaires, le prix d'une alerte, les objectifs des analystes, le dividende annoncé et le plafond légal du PEA ; `D` dans un champ écrit la lettre ; le mode est retrouvé au rechargement ; un second `D` réaffiche tout.
+
+Décisions prises seul :
+- Le champ « versements avant Trade Republic » de la Fiscalité est un montant de l'utilisateur : il est flouté en mode discret (le plan ne le citait pas).
+- Les barres « Gain de chaque mois » et le calendrier gardent leurs hauteurs et leurs couleurs : ils ne montrent aucun chiffre.
+
+À voir dans la vraie fenêtre : l'aspect du bouton à côté du total, et qu'aucun montant n'apparaît un instant au lancement.

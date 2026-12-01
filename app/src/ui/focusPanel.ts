@@ -7,7 +7,7 @@ import {
   type Direction,
   type PositionDetail,
 } from "../api";
-import { dateFr, eur, eurSigne, nomCompte, parisDay, pct, quantite, sens } from "../format";
+import { dateFr, eur, montant, montantSigne, nomCompte, parisDay, pct, qte, sens } from "../format";
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -70,17 +70,17 @@ export function createFocusPanel() {
       const gain = node(
         "div",
         `num depuis-achat ${sens(detail.gain)}`,
-        `${eurSigne(detail.gain)} (${pct(detail.gainPct)}) depuis l'achat`,
+        `${montantSigne(detail.gain)} (${pct(detail.gainPct)}) depuis l'achat`,
       );
       const figures = node("div", "chiffres num");
       const figure = (label: string, value: string, tone = "") => {
         figures.append(node("span", "discret", label), node("span", tone, value));
       };
-      figure("Quantité", quantite(detail.qty));
+      figure("Quantité", qte(detail.qty));
       figure("Prix de revient", eur(detail.pru));
-      figure("Gain aujourd'hui", eurSigne(detail.gainToday), sens(detail.gainToday));
-      figure("Dividendes reçus", eur(detail.dividends));
-      content.append(node("div", "gros num", eur(detail.value)), gain, figures);
+      figure("Gain aujourd'hui", montantSigne(detail.gainToday), sens(detail.gainToday));
+      figure("Dividendes reçus", montant(detail.dividends));
+      content.append(node("div", "gros num", montant(detail.value)), gain, figures);
       positionBlock.replaceChildren(
         node("h2", "", `Ma position dans mon ${nomCompte(detail.account)}`),
         content,
@@ -95,13 +95,13 @@ export function createFocusPanel() {
     journal.replaceChildren(
       ...trades.map((trade) => {
         const bought = trade.side === "BUY";
-        const text = node("span", "", `${bought ? "Achat" : "Vente"} de ${quantite(trade.qty)}`);
+        const text = node("span", "", `${bought ? "Achat" : "Vente"} de ${qte(trade.qty)}`);
         text.appendChild(node("div", "tres-discret date", dateFr(parisDay(trade.ts))));
         const line = node("li");
         line.append(
           node("i", `tri ${bought ? "achat" : "vente"}`),
           text,
-          node("span", "num", eur(trade.amount)),
+          node("span", "num", montant(trade.amount)),
         );
         return line;
       }),

@@ -32,6 +32,26 @@ export const pct = (value: number | undefined) =>
   value === undefined ? "—" : `${signe(value)}${nombre(Math.abs(value))} %`;
 export const sens = (value: number) => (value >= 0 ? "hausse" : "baisse");
 
+// Discreet mode (§ 5.1 of PLAN-3): the amounts and quantities of the user are hidden.
+let discret = false;
+const subscribers: (() => void)[] = [];
+export const estDiscret = () => discret;
+export function setDiscret(on: boolean): void {
+  discret = on;
+  subscribers.forEach((subscriber) => subscriber());
+}
+/** Called after each change of the discreet mode. */
+export function onDiscret(subscriber: () => void): void {
+  subscribers.push(subscriber);
+}
+/** What a hidden amount shows: neither its sign nor its size. */
+export const MASQUE = "••••";
+export const montant = (value: number, decimals: 0 | 2 = 2) =>
+  discret ? `${MASQUE} €` : eur(value, decimals);
+export const montantSigne = (value: number, decimals: 0 | 2 = 2) =>
+  discret ? `${MASQUE} €` : eurSigne(value, decimals);
+export const qte = (value: number) => (discret ? MASQUE : quantite(value));
+
 export const nomCompte = (kind: AccountKind) => (kind === "CRYPTO" ? "Crypto" : kind);
 
 /** Wall clock time in Paris of a unix time in seconds. */

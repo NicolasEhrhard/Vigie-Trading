@@ -7,6 +7,7 @@ import "@fontsource/barlow-semi-condensed/600.css";
 import "./styles/theme.css";
 import "./styles/app.css";
 import "./styles/etape2.css";
+import "./styles/etape3.css";
 import {
   authStatus,
   onAlertTriggered,
@@ -28,6 +29,7 @@ import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createChartView } from "./ui/chartView";
 import { createClaudeDialogs } from "./ui/claudeDialogs";
+import { createDiscret } from "./ui/discret";
 import { createFicheView } from "./ui/ficheView";
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
@@ -80,6 +82,9 @@ async function start(): Promise<void> {
     [400, 600].map((weight) => document.fonts.load(`${weight} 12px "Barlow Semi Condensed"`)),
   );
   await loadState();
+  // Before anything is drawn, so that no amount shows for an instant.
+  const discret = createDiscret(() => refreshAll());
+  await discret.load();
   const chart = createChartView();
   const watchlist = createWatchlist(open);
   const gains = createGainsPanel(open, () => void showGains().catch(report));
@@ -134,6 +139,17 @@ async function start(): Promise<void> {
     fiche.retheme();
     listAfterSync();
   });
+
+  /** Draws again everything that shows amounts, after a change of the discreet mode. */
+  function refreshAll(): void {
+    showGains().catch(report);
+    showList().catch(report);
+    chart.refresh().catch(report);
+    focus.refresh().catch(report);
+    if (state.view === "bilan") bilan.refresh(false).catch(report);
+    if (state.view === "fiscalite") fiscalite.refresh().catch(report);
+    if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
+  }
 
   function open(isin: string): void {
     remember("isin", isin);
@@ -211,6 +227,12 @@ async function start(): Promise<void> {
       if (key === "escape" && !menu) {
         if (state.view === "fiche") views.back();
         else if (state.view === "marches" && state.mode === "focus") toggleMode();
+      }
+      // In every view, but not while typing; the search box is handled above.
+      if (key === "d" && plain) {
+        event.preventDefault();
+        discret.toggle();
+        return;
       }
       if (key === "f" && plain && state.view === "marches") {
         event.preventDefault();

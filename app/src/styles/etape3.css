@@ -1,0 +1,12 @@
+/* Étape 3 (PLAN-3.md). */
+
+/* Discreet mode: the eye of the top bar, like the theme button. */
+.barre .discret { display: flex; align-items: center; justify-content: center; height: 30px; width: 34px; margin-left: auto; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
+.barre .discret:hover { color: var(--texte); background: var(--panneau-2); }
+.barre .discret[aria-pressed="true"] { color: var(--texte); background: var(--panneau-2); }
+.barre .discret + .total { margin-left: 4px; }
+
+/* Texts of Claude may quote amounts. */
+body.discret .md { filter: blur(6px); user-select: none; }
+/* Deposits made before Trade Republic, typed by the user (Fiscalité). */
+body.discret #fiscAvant { filter: blur(5px); }

@@ -5,7 +5,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import type { PortfolioSummary, Scope } from "../api";
-import { css, dateFr, eur, eurSigne, nombre, pct, sens } from "../format";
+import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pct, sens } from "../format";
 import { remember, state } from "../state";
 import { chartColours, onThemeChange } from "../theme";
 
@@ -29,6 +29,8 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
   const host = find("#courbe");
   const positions = find("#positions");
 
+  /** The euro axis: hidden in discreet mode. */
+  const axis = (value: number) => (estDiscret() ? MASQUE : nombre(value, 0));
   const chart = createChart(host, {
     autoSize: true,
     layout: {
@@ -46,13 +48,14 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
     },
     handleScroll: false,
     handleScale: false,
-    localization: { locale: "fr-FR", priceFormatter: (value: number) => nombre(value, 0) },
+    localization: { locale: "fr-FR", priceFormatter: axis },
   });
   const area = chart.addSeries(AreaSeries, {
     lineWidth: 2,
     priceLineVisible: false,
     lastValueVisible: false,
   });
+  onDiscret(() => chart.applyOptions({ localization: { locale: "fr-FR", priceFormatter: axis } }));
   function paint(): void {
     chart.applyOptions(chartColours("transparent", "--texte-3"));
     const colour = css("--mm1");
@@ -79,8 +82,8 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
     };
     tip.replaceChildren(
       cell("div", "titre", dateFr(point.day)),
-      line("Valeur", eur(point.value, 0)),
-      line("Depuis le début", eurSigne(difference, 0), sens(difference)),
+      line("Valeur", montant(point.value, 0)),
+      line("Depuis le début", montantSigne(difference, 0), sens(difference)),
     );
     tip.style.display = "block";
     const left = event.point.x + 16 + tip.offsetWidth > host.clientWidth
@@ -112,7 +115,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
           const row = document.createElement("li");
           row.append(
             cell("span", "", period.label),
-            cell("span", `num ${sens(period.gain)}`, eurSigne(period.gain, 0)),
+            cell("span", `num ${sens(period.gain)}`, montantSigne(period.gain, 0)),
             cell("span", `num ${sens(period.gain)}`, pct(period.pct)),
           );
           return row;
@@ -127,7 +130,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
           const gain = position.gainPct;
           row.append(
             cell("td", "", position.name),
-            cell("td", "num", eur(position.value, 0)),
+            cell("td", "num", montant(position.value, 0)),
             cell("td", gain === undefined ? "num" : `num ${sens(gain)}`, pct(gain)),
           );
           row.tabIndex = 0;

@@ -6,7 +6,7 @@ import {
   taxYear,
   type TaxYear,
 } from "../api";
-import { dateFr, eur, eurSigne, nombre, parisDay, quantite, sens } from "../format";
+import { dateFr, montant, montantSigne, nombre, parisDay, qte, sens } from "../format";
 
 const PEA_CEILING = 150_000;
 const SAVE_DELAY_MS = 500;
@@ -124,15 +124,15 @@ export function createFiscaliteView() {
     const sales = figures.ctoSales;
     const total = rates.ir + rates.ps;
     const crypto = figures.cryptoExempt
-      ? ["Exonérées", `cessions ${eur(figures.cryptoProceeds)} ≤ 305 €`]
-      : [eurSigne(figures.cryptoNet), `cessions ${eur(figures.cryptoProceeds)}`];
+      ? ["Exonérées", `cessions ${montant(figures.cryptoProceeds)} ≤ 305 €`]
+      : [montantSigne(figures.cryptoNet), `cessions ${montant(figures.cryptoProceeds)}`];
     const cases: [string, string, string, string][] = [
-      ["Plus-values nettes du CTO", eurSigne(figures.ctoNet), `${sales} vente${sales > 1 ? "s" : ""}`, sens(figures.ctoNet)],
+      ["Plus-values nettes du CTO", montantSigne(figures.ctoNet), `${sales} vente${sales > 1 ? "s" : ""}`, sens(figures.ctoNet)],
       ["Plus-values crypto", crypto[0], crypto[1], figures.cryptoExempt ? "" : sens(figures.cryptoNet)],
-      ["Dividendes bruts imposables", eur(figures.dividendsGross), "hors PEA", ""],
-      ["Intérêts", eur(figures.interestGross), "compte espèces", ""],
-      ["Impôts déjà retenus", eur(figures.withheld), "par Trade Republic", ""],
-      ["Impôt restant estimé", eur(figures.taxLeft), `au taux de ${RATE.format(total)} %`, ""],
+      ["Dividendes bruts imposables", montant(figures.dividendsGross), "hors PEA", ""],
+      ["Intérêts", montant(figures.interestGross), "compte espèces", ""],
+      ["Impôts déjà retenus", montant(figures.withheld), "par Trade Republic", ""],
+      ["Impôt restant estimé", montant(figures.taxLeft), `au taux de ${RATE.format(total)} %`, ""],
     ];
     summary.replaceChildren(
       ...cases.map(([label, value, note, tone]) => {
@@ -151,11 +151,11 @@ export function createFiscaliteView() {
             rowOf(
               cell(dateFr(sale.day)),
               cell(sale.name, "g"),
-              cell(quantite(sale.qty)),
-              cell(eur(sale.proceeds)),
+              cell(qte(sale.qty)),
+              cell(montant(sale.proceeds)),
               cell(nombre(sale.pmp)),
-              cell(eur(sale.cost)),
-              cell(eurSigne(sale.gain), `num ${sens(sale.gain)}`),
+              cell(montant(sale.cost)),
+              cell(montantSigne(sale.gain), `num ${sens(sale.gain)}`),
             ),
           )
         : [emptyRow(7, `Aucune vente sur le CTO en ${shown}.`)]),
@@ -163,7 +163,7 @@ export function createFiscaliteView() {
     const net = result.summary.ctoNet;
     ctoTotal.replaceChildren(
       ...(sales.length
-        ? [totalRow(7, `Total ${shown}`, cell(eurSigne(net), `num ${sens(net)}`))]
+        ? [totalRow(7, `Total ${shown}`, cell(montantSigne(net), `num ${sens(net)}`))]
         : []),
     );
   }
@@ -176,11 +176,11 @@ export function createFiscaliteView() {
             rowOf(
               cell(dateFr(sale.day)),
               cell(sale.name, "g"),
-              cell(eur(sale.proceeds)),
-              cell(eur(sale.portfolioValue)),
-              cell(eur(sale.acquisitionBefore)),
-              cell(eur(sale.part), "num formule"),
-              cell(eurSigne(sale.gain), `num ${sens(sale.gain)}`),
+              cell(montant(sale.proceeds)),
+              cell(montant(sale.portfolioValue)),
+              cell(montant(sale.acquisitionBefore)),
+              cell(montant(sale.part), "num formule"),
+              cell(montantSigne(sale.gain), `num ${sens(sale.gain)}`),
             ),
           )
         : [emptyRow(7, `Aucune cession de crypto-monnaie en ${shown}.`)]),
@@ -189,7 +189,7 @@ export function createFiscaliteView() {
     const exempt = result.summary.cryptoExempt ? " · cessions de l'année ≤ 305 € : exonéré" : "";
     cryptoTotal.replaceChildren(
       ...(sales.length
-        ? [totalRow(7, `Total ${shown}${exempt}`, cell(eurSigne(gain), `num ${sens(gain)}`))]
+        ? [totalRow(7, `Total ${shown}${exempt}`, cell(montantSigne(gain), `num ${sens(gain)}`))]
         : []),
     );
   }
@@ -200,9 +200,9 @@ export function createFiscaliteView() {
         ? result.income.map((line) =>
             rowOf(
               cell(line.label, "g"),
-              cell(eur(line.gross)),
-              cell(eur(line.withheld)),
-              cell(eur(line.net)),
+              cell(montant(line.gross)),
+              cell(montant(line.withheld)),
+              cell(montant(line.net)),
             ),
           )
         : [emptyRow(4, `Aucun dividende ni intérêt en ${shown}.`)]),
@@ -215,9 +215,9 @@ export function createFiscaliteView() {
         ? result.carry.map((loss) => {
             const line = rowOf(
               cell(String(loss.year), "g"),
-              cell(eur(loss.amount)),
-              cell(eur(loss.used)),
-              cell(eur(loss.left)),
+              cell(montant(loss.amount)),
+              cell(montant(loss.used)),
+              cell(montant(loss.left)),
               cell(String(loss.usableUntil)),
             );
             if (loss.usableUntil < shown) {
@@ -238,7 +238,7 @@ export function createFiscaliteView() {
       [given ? "Ouverture du plan" : "Premier versement", pea.opened ? dateFr(pea.opened) : "—"],
       ["Ancienneté", pea.opened ? age(pea.opened, today) : "—"],
       ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—"],
-      ["Valeur actuelle", eur(pea.value, 0)],
+      ["Valeur actuelle", montant(pea.value, 0)],
     ];
     peaStats.replaceChildren(
       ...stats.map(([label, value]) => {
@@ -254,25 +254,25 @@ export function createFiscaliteView() {
         ? pea.beforeFiveYears
           ? [
               " Si tu retirais aujourd'hui, avant cinq ans, le gain de ",
-              eur(pea.gain, 0),
+              montant(pea.gain, 0),
               ` serait imposé à ${RATE.format(rate)} %, soit environ `,
-              { bold: eur(pea.withdrawalTax, 0) },
+              { bold: montant(pea.withdrawalTax, 0) },
               ", et le plan serait clos.",
             ]
           : [
               " Si tu retirais aujourd'hui, après cinq ans, le gain de ",
-              eur(pea.gain, 0),
+              montant(pea.gain, 0),
               ` serait soumis aux seuls prélèvements sociaux (${RATE.format(rate)} %), soit environ `,
-              { bold: eur(pea.withdrawalTax, 0) },
+              { bold: montant(pea.withdrawalTax, 0) },
               ".",
             ]
         : [" Si tu retirais aujourd'hui, il n'y aurait pas de gain à imposer."];
     ceilingText.replaceChildren(
       sentence([
         "Versements : ",
-        { bold: eur(pea.deposits, 0) },
+        { bold: montant(pea.deposits, 0) },
         " sur un plafond de 150 000 €, reste ",
-        eur(pea.ceilingLeft, 0),
+        montant(pea.ceilingLeft, 0),
         ".",
         ...withdrawal,
       ]),
@@ -286,11 +286,11 @@ export function createFiscaliteView() {
         ? lines.map((line) =>
             rowOf(
               cell(line.name, "g"),
-              cell(quantite(line.qty)),
-              cell(eur(line.value)),
+              cell(qte(line.qty)),
+              cell(montant(line.value)),
               cell(nombre(line.pmp)),
-              cell(eurSigne(line.latent), `num ${sens(line.latent)}`),
-              cell(line.latent > 0 ? eur(line.tax) : "—"),
+              cell(montantSigne(line.latent), `num ${sens(line.latent)}`),
+              cell(line.latent > 0 ? montant(line.tax) : "—"),
             ),
           )
         : [emptyRow(6, "Aucune ligne détenue sur le CTO.")]),
@@ -300,8 +300,8 @@ export function createFiscaliteView() {
         ? [
             rowOf(
               Object.assign(cell("Tout vendre, pertes et gains compensés", ""), { colSpan: 4 }),
-              cell(eurSigne(latent), `num ${sens(latent)}`),
-              cell(eur(tax)),
+              cell(montantSigne(latent), `num ${sens(latent)}`),
+              cell(montant(tax)),
             ),
           ]
         : []),

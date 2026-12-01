@@ -19,7 +19,22 @@ import {
   type Group,
   type Scope,
 } from "../api";
-import { css, dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
+import {
+  css,
+  dateFr,
+  estDiscret,
+  MASQUE,
+  MOIS,
+  montant,
+  montantSigne,
+  nomCompte,
+  nombre,
+  onDiscret,
+  parisDay,
+  pct,
+  qte,
+  sens,
+} from "../format";
 import { chartColours } from "../theme";
 import { createBriefCard } from "./claudeCard";
 import {
@@ -145,6 +160,9 @@ export function createBilanView(
   const tip = node("div", "tip");
   host.appendChild(tip);
 
+  /** The euro axis of the curve, in thousands: hidden in discreet mode. */
+  const axis = (price: number) => (estDiscret() ? MASQUE : `${nombre(price / 1000, 0)} k€`);
+
   function build(): Drawn {
     const chart = createChart(host, {
       autoSize: true,
@@ -161,10 +179,11 @@ export function createBilanView(
       },
       localization: {
         locale: "fr-FR",
-        priceFormatter: (price: number) => `${nombre(price / 1000, 0)} k€`,
+        priceFormatter: axis,
       },
     });
     chart.applyOptions(chartColours(css("--fond")));
+    onDiscret(() => chart.applyOptions({ localization: { locale: "fr-FR", priceFormatter: axis } }));
     const colour = css("--mm1");
     const quiet = { priceLineVisible: false, lastValueVisible: false };
     const value = chart.addSeries(AreaSeries, {
@@ -195,15 +214,15 @@ export function createBilanView(
       }
       const lines: HTMLElement[] = [
         node("div", "titre", dateFr(day)),
-        row(valueLabel("Valeur", css("--mm1")), eur(point.value, 0)),
-        row(valueLabel("Argent investi", css("--texte-3")), eur(point.invested, 0)),
+        row(valueLabel("Valeur", css("--mm1")), montant(point.value, 0)),
+        row(valueLabel("Argent investi", css("--texte-3")), montant(point.invested, 0)),
       ];
       const other = benchmarkValues.get(day);
       if (other !== undefined && benchmark) {
-        lines.push(row(valueLabel(benchmark.label, css("--laiton")), eur(other, 0)));
+        lines.push(row(valueLabel(benchmark.label, css("--laiton")), montant(other, 0)));
       }
       const gap = point.value - point.invested;
-      lines.push(row("Écart valeur − investi", eurSigne(gap, 0), sens(gap)));
+      lines.push(row("Écart valeur − investi", montantSigne(gap, 0), sens(gap)));
       tip.replaceChildren(...lines);
       placeTip(tip, host, event.point.x, 40);
     });
@@ -229,7 +248,7 @@ export function createBilanView(
   }
 
   function renderHeader(bilan: Bilan): void {
-    valueLine.textContent = eur(bilan.total, 0);
+    valueLine.textContent = montant(bilan.total, 0);
     if (bilan.totalIsClose) {
       const note = node("span", "discret", " (cours de clôture)");
       note.style.fontSize = "14px";
@@ -238,7 +257,7 @@ export function createBilanView(
     }
     const { gain, pct: change } = bilan.today;
     subLine.replaceChildren(
-      node("span", sens(gain), `${eurSigne(gain)} (${pct(change)})`),
+      node("span", sens(gain), `${montantSigne(gain)} (${pct(change)})`),
       " ",
       node("span", "discret", "aujourd'hui"),
     );
@@ -282,13 +301,13 @@ export function createBilanView(
       return item;
     };
     if (last) {
-      lines.push(entry(css("--mm1"), "Valeur", eur(last.value, 0)));
-      lines.push(entry(css("--texte-3"), "Argent investi", eur(last.invested, 0)));
+      lines.push(entry(css("--mm1"), "Valeur", montant(last.value, 0)));
+      lines.push(entry(css("--texte-3"), "Argent investi", montant(last.invested, 0)));
       const same = benchmark?.points[benchmark.points.length - 1];
       if (benchmark && same) {
-        const item = entry(css("--laiton"), `Même argent placé sur ${benchmark.label}`, eur(same.value, 0));
+        const item = entry(css("--laiton"), `Même argent placé sur ${benchmark.label}`, montant(same.value, 0));
         const gap = last.value - same.value;
-        item.append(" ", node("span", `num ${sens(gap)}`, `(${eurSigne(gap, 0)} pour toi)`));
+        item.append(" ", node("span", `num ${sens(gap)}`, `(${montantSigne(gap, 0)} pour toi)`));
         lines.push(item);
       }
     }
@@ -300,7 +319,7 @@ export function createBilanView(
       const cell = node("div");
       cell.append(
         node("div", "lib", period.label),
-        node("div", `g num ${sens(period.gain)}`, eurSigne(period.gain, 0)),
+        node("div", `g num ${sens(period.gain)}`, montantSigne(period.gain, 0)),
         node("div", `p num ${sens(period.gain)}`, pct(period.pct)),
       );
       return cell;
@@ -364,7 +383,7 @@ export function createBilanView(
       cell.addEventListener("mouseenter", () => {
         dayTip.replaceChildren(
           node("div", "titre", dateFr(day.day)),
-          row("Gain du jour", eurSigne(day.gain), sens(day.gain)),
+          row("Gain du jour", montantSigne(day.gain), sens(day.gain)),
           row("Variation", pct(day.pct), sens(day.gain)),
         );
         const box = cell.getBoundingClientRect();
@@ -396,7 +415,7 @@ export function createBilanView(
         column.addEventListener("mouseenter", () => {
           monthTip.replaceChildren(
             node("div", "titre", `${MOIS[month.month - 1]} ${year}`),
-            row("Gain", eurSigne(month.gain, 0), sens(month.gain)),
+            row("Gain", montantSigne(month.gain, 0), sens(month.gain)),
             row("Variation", pct(month.pct), sens(month.gain)),
           );
           const box = column.getBoundingClientRect();
@@ -443,7 +462,7 @@ export function createBilanView(
         name.append(swatch, group.label);
         line.append(
           name,
-          node("span", "num", eur(group.value, 0)),
+          node("span", "num", montant(group.value, 0)),
           node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
         );
         return line;
@@ -503,7 +522,7 @@ export function createBilanView(
       const latent = cell("", sold ? "num" : `num ${sens(position.latent)}`);
       if (sold) latent.textContent = "—";
       else {
-        latent.append(eurSigne(position.latent, 0));
+        latent.append(montantSigne(position.latent, 0));
         if (position.latentPct !== undefined) {
           latent.append(" ", node("span", "tres-discret", pct(position.latentPct)));
         }
@@ -511,14 +530,14 @@ export function createBilanView(
       tr.append(
         name,
         account,
-        cell(quantite(position.qty)),
+        cell(qte(position.qty)),
         cell(sold ? "—" : nombre(position.pru)),
         cell(sold || position.price === undefined ? "—" : nombre(position.price)),
-        cell(sold ? "—" : eur(position.value, 0)),
+        cell(sold ? "—" : montant(position.value, 0)),
         cell(sold ? "—" : `${nombre(position.weightPct)} %`),
         latent,
-        cell(position.dividends > 0 ? eur(position.dividends) : "—"),
-        cell(eurSigne(position.yearGain, 0), `num ${sens(position.yearGain)}`),
+        cell(position.dividends > 0 ? montant(position.dividends) : "—"),
+        cell(montantSigne(position.yearGain, 0), `num ${sens(position.yearGain)}`),
         bar(position.yearGain),
       );
       tr.tabIndex = 0;

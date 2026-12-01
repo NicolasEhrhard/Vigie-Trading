@@ -20,7 +20,7 @@ Les règles de `PLAN.md` § 0 et de `PLAN-2.md` § 0 s'appliquent, avec ces pré
 
 1. **Dossiers** :
    - l'**ancien dépôt** est `C:\Users\<utilisateur>\Documents\GitHub\TradingPasView` (privé, il reste tel quel et n'est plus modifié après le lot 23) ;
-   - le **nouveau dépôt** est `C:\Users\<utilisateur>\Documents\GitHub\Vigie`, créé au lot 23 ;
+   - le **nouveau dépôt** est `C:\Users\<utilisateur>\Documents\GitHub\Vigie-Trading` (créé au lot 23 sous le nom `Vigie`, puis renommé par l'utilisateur) ;
    - les lots 24 à 29 se font **uniquement** dans le nouveau dépôt, sur la branche `etape-3`.
 2. **Suivre les lots 23 à 29 dans l'ordre**, un par un. Ne pas commencer un lot avant que le précédent soit terminé et commité.
 3. **Ne rien ajouter** qui n'est pas écrit ici, ne rien renommer, ne rien « améliorer » en passant.

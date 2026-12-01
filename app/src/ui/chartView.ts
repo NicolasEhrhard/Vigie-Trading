@@ -28,7 +28,7 @@ import {
   type PriceUpdate,
   type Unit,
 } from "../api";
-import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, quantite, sens } from "../format";
+import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { PERIOD_UNIT, remember, state, type Indicator, type Period } from "../state";
 import { chartColours } from "../theme";
 import { createIndicatorMenu, indicatorLabel } from "./indicatorMenu";
@@ -461,7 +461,7 @@ export function createChartView() {
         const bought = trade.side === "BUY";
         const row = line(
           node("span", bought ? "hausse" : "baisse", bought ? "Mon achat" : "Ma vente"),
-          `${quantite(trade.qty)} à ${nombre(trade.amount / trade.qty)}`,
+          `${qte(trade.qty)} à ${nombre(trade.amount / trade.qty)}`,
         );
         row.style.marginTop = "4px";
         tip.appendChild(row);
