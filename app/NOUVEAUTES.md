@@ -2,6 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.2
+
+- « Depuis le 1er janvier », « Sur 1 an » et « Depuis l'origine » : le pourcentage rapporte maintenant ton gain ou ta perte à l'argent que tu as investi. Il est ainsi proche de celui de Trade Republic. Les montants en euros ne changent pas.
+- Le numéro de version de Vigie est affiché en haut à gauche, à côté de son nom.
+
 ## 0.3.1
 
 - Vigie existe aussi pour Mac, avec les mêmes mises à jour automatiques que sous Windows.
