@@ -312,3 +312,16 @@ Décisions prises seul :
 - Les barres « Gain de chaque mois » et le calendrier gardent leurs hauteurs et leurs couleurs : ils ne montrent aucun chiffre.
 
 À voir dans la vraie fenêtre : l'aspect du bouton à côté du total, et qu'aucun montant n'apparaît un instant au lancement.
+
+## Lot 25
+
+Fait : rapport imprimable du Bilan (§ 5.2 de `PLAN-3.md`). Le bouton « Exporter en PDF », à droite du titre « Gain de chaque jour », construit le rapport du périmètre et de l'année affichés dans `#rapport`, propose le nom `Vigie - Bilan <année> - <périmètre>` et ouvre l'impression (`window.print()` sous Windows, commande `print_page` sur Mac). Après l'impression ou l'annulation, le rapport est vidé et le titre de la fenêtre revient à « Vigie ». En mode discret, le bouton est désactivé.
+
+Vérifié dans un navigateur avec de fausses données, en affichant la mise en page d'impression à l'écran : les cinq sections, la courbe, le tableau des mois avec son total, la répartition, les positions, le pied de page ; le nettoyage après impression ; le bouton en mode discret.
+
+Décisions prises seul :
+- La courbe ne montre que les jours de l'année choisie (toute la courbe si l'année a moins de deux points).
+- Un mois commencé trop tard pour porter son nom sur l'axe n'en a pas.
+- À l'impression, la page n'est plus limitée à la hauteur de la fenêtre (`body` est en `overflow: hidden` à l'écran), sinon le rapport s'arrêtait à la première page.
+
+À voir dans la vraie fenêtre : l'aperçu d'impression de WebView2 (« Enregistrer au format PDF » ou « Microsoft Print to PDF »), le nom de fichier proposé, le découpage en pages A4, et la largeur du tableau des positions sur papier.

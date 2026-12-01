@@ -6,6 +6,7 @@ pub mod domain;
 pub mod error;
 pub mod events;
 pub mod market;
+pub mod print;
 pub mod secrets;
 pub mod state;
 pub mod sync;
@@ -74,6 +75,7 @@ pub fn run() {
             views::fiscalite::tax_year,
             views::fiscalite::tax_export,
             views::fiscalite::open_folder,
+            print::print_page,
             views::claude::ai_status,
             views::claude::ai_set_access,
             views::claude::ai_set_key,

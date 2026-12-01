@@ -541,6 +541,8 @@ export const openLink = (url: string) => invoke<void>("open_link", { url });
 export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
 export const taxExport = (year: number) => invoke<string>("tax_export", { year });
 export const openFolder = (path: string) => invoke<void>("open_folder", { path });
+/** Mac only: under Windows the screen calls `window.print()`. */
+export const printPage = () => invoke<void>("print_page");
 
 export const aiStatus = (refresh = false) => invoke<AiStatus>("ai_status", { refresh });
 export const aiSetAccess = (access: AiAccess) => invoke<void>("ai_set_access", { access });

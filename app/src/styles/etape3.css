@@ -10,3 +10,41 @@
 body.discret .md { filter: blur(6px); user-select: none; }
 /* Deposits made before Trade Republic, typed by the user (Fiscalité). */
 body.discret #fiscAvant { filter: blur(5px); }
+
+/* Printable reports (§ 5.2): hidden on screen, alone on paper, black on white whatever the theme. */
+#rapport { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > :not(#rapport) { display: none !important; }
+  #rapport { display: block; color: #111; background: #fff; font: 10pt/1.4 "Barlow", sans-serif; }
+  #rapport h1 { font-size: 18pt; margin: 0 0 2mm; }
+  #rapport h2 { font-size: 12pt; margin: 6mm 0 2mm; border-bottom: 0.3mm solid #999; break-after: avoid; }
+  #rapport h3 { font-size: 10pt; margin: 0 0 1.5mm; }
+  #rapport .edition { margin: 0; color: #555; }
+  #rapport table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #rapport th, #rapport td { padding: 1mm 1.5mm; border-bottom: 0.2mm solid #ddd; text-align: right; }
+  #rapport th:first-child, #rapport td:first-child { text-align: left; }
+  #rapport th { font-weight: 600; color: #444; }
+  #rapport tr { break-inside: avoid; }
+  #rapport .hausse { color: #1a7f37; }
+  #rapport .baisse { color: #c62828; }
+  #rapport .total { font-weight: 600; }
+  #rapport .vendue { color: #888; }
+  #rapport .chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+  #rapport .chiffres div { border: 0.2mm solid #ccc; padding: 2mm; break-inside: avoid; }
+  #rapport .chiffres span, #rapport .chiffres small { display: block; color: #555; }
+  #rapport .chiffres b { display: block; font-size: 13pt; }
+  #rapport .legende { margin: 0 0 1mm; color: #555; }
+  #rapport .legende span { display: inline-block; width: 8mm; vertical-align: middle; border-top: 0.5mm solid #1f4e79; }
+  #rapport .legende .trait-investi { border-top: 0.4mm dashed #888; }
+  #rapport .courbe { break-inside: avoid; }
+  #rapport .mois { width: 60%; }
+  #rapport .cote-a-cote { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; break-inside: avoid; }
+  #rapport .positions { font-size: 9pt; }
+  #rapport .pied { margin-top: 8mm; font-size: 8pt; color: #555; }
+}
+
+/* The PDF button of the Bilan, before the years. */
+.ligne-titres #bilanPdf { margin-left: auto; }
+.ligne-titres #bilanPdf + .droite { margin-left: 8px; }

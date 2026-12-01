@@ -37,6 +37,7 @@ import {
 } from "../format";
 import { chartColours } from "../theme";
 import { createBriefCard } from "./claudeCard";
+import { imprimerBilan } from "./rapport";
 import {
   BILAN_AXES,
   BILAN_BENCHMARKS,
@@ -156,6 +157,22 @@ export function createBilanView(
   let drawn: Drawn | null = null;
   let values = new Map<string, { value: number; invested: number }>();
   let benchmarkValues = new Map<string, number>();
+
+  // The printable report of the year and scope shown; not in discreet mode (§ 5.2 of PLAN-3).
+  const pdfButton = find<HTMLButtonElement>("#bilanPdf");
+  function showPdfButton(): void {
+    pdfButton.disabled = estDiscret();
+    pdfButton.title = estDiscret() ? "Affiche les montants pour exporter (D)" : "Imprimer ou enregistrer le bilan de l'année en PDF";
+  }
+  showPdfButton();
+  onDiscret(showPdfButton);
+  pdfButton.addEventListener("click", () => {
+    if (estDiscret() || year === null) return;
+    pdfButton.disabled = true;
+    imprimerBilan(state.bilanScope, year)
+      .catch((error: unknown) => console.error(error))
+      .finally(showPdfButton);
+  });
 
   const tip = node("div", "tip");
   host.appendChild(tip);
