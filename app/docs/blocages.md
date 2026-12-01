@@ -53,6 +53,12 @@
 - Constat : avec la formule du § 6.4, quand rien n'était détenu au début de la période (compte ouvert récemment), « Depuis le 1er janvier » et « Sur 1 an » affichent le même gain que « Depuis l'origine » avec un pourcentage bien plus fort (environ -58 % et -63 % contre -17 %), car les achats récents pèsent peu dans la base.
 - Décision de l'utilisateur : une période où rien n'était détenu commence à la première opération.
 
+### 2026-12-01 — Pourcentages des longues périodes comme Trade Republic
+
+- Constat : les gains en euros concordent avec Trade Republic, mais pas les pourcentages. La formule du § 6.4 (Dietz modifiée) pèse chaque achat selon sa date ; avec des achats récents, la base est bien plus petite que l'argent versé, et le pourcentage plus fort.
+- Décision de l'utilisateur : « Depuis le 1er janvier », « Sur 1 an » et « Depuis l'origine » affichent Gain / (`V(t0)` + achats − ventes − dividendes), soit Gain / (`V(t1)` − Gain). Base ≤ 0 : « — ». Cela modifie le § 6.4 pour ces trois périodes ; les trois autres et le Bilan par jour et par mois gardent la formule du plan.
+- Formule déduite des chiffres affichés par Trade Republic le 2026-12-01 (« Depuis l'achat », écart d'au plus 0,16 point), et non d'une documentation.
+
 ### 2026-11-30 — Lot 8 : remettre « Volume » ou « Mes achats et ventes »
 
 - Le § 7.3 donne une croix à chaque pastille, et le menu d'ajout ne cite pas ces deux éléments.

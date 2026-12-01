@@ -94,6 +94,17 @@ pub fn gain(holdings: &[Holding], t0: i64, v0: f64, t1: i64, v1: f64) -> Gain {
     }
 }
 
+/// The same gain compared, as Trade Republic does, with the money put in whatever its
+/// dates: the starting value, plus purchases, minus sales and dividends. That is `v1`
+/// minus the gain.
+fn on_money_put_in(value: Gain, v1: f64) -> Gain {
+    let base = v1 - value.gain;
+    Gain {
+        pct: (base > 1e-9).then(|| value.gain / base * 100.0),
+        ..value
+    }
+}
+
 /// When nothing was held at `start`, the time of the first operation after it.
 pub(crate) fn first_operation_if_empty(holdings: &[Holding], start: i64) -> Option<i64> {
     let empty = holdings
@@ -122,30 +133,40 @@ pub fn periods(
         .checked_sub_days(Days::new(u64::from(today.weekday().num_days_from_monday())))
         .unwrap_or(today);
     let before = |day: NaiveDate| day.pred_opt().unwrap_or(day);
-    // Each period starts at the close of the last trading day not after this one.
+    // Each period starts at the close of the last trading day not after this one. The
+    // long ones compare their gain with the money put in.
     let bounds = [
-        ("Aujourd'hui", yesterday),
-        ("Cette semaine", before(monday)),
-        ("Ce mois-ci", before(today.with_day(1).unwrap_or(today))),
+        ("Aujourd'hui", yesterday, false),
+        ("Cette semaine", before(monday), false),
+        (
+            "Ce mois-ci",
+            before(today.with_day(1).unwrap_or(today)),
+            false,
+        ),
         (
             "Depuis le 1er janvier",
             before(NaiveDate::from_ymd_opt(today.year(), 1, 1).unwrap_or(today)),
+            true,
         ),
         (
             "Sur 1 an",
             today.checked_sub_months(Months::new(12)).unwrap_or(today),
+            true,
         ),
     ];
     let mut result: Vec<PeriodGain> = bounds
         .into_iter()
-        .map(|(label, limit)| {
+        .map(|(label, limit, long)| {
             let day = days.range(..=limit).next_back().copied().unwrap_or(limit);
             let close = end_of_day(day);
-            let value = match first_operation_if_empty(holdings, close) {
+            let mut value = match first_operation_if_empty(holdings, close) {
                 // Else the percentage would compare the gain with almost nothing.
                 Some(first) => gain(holdings, first - 1, 0.0, now, value_now),
                 None => gain(holdings, close, value_at(holdings, day), now, value_now),
             };
+            if long {
+                value = on_money_put_in(value, value_now);
+            }
             PeriodGain {
                 label,
                 gain: value.gain,
@@ -158,7 +179,7 @@ pub fn periods(
         .flat_map(|holding| holding.movements.iter().map(|m| m.ts))
         .min()
         .unwrap_or(now);
-    let origin = gain(holdings, first - 1, 0.0, now, value_now);
+    let origin = on_money_put_in(gain(holdings, first - 1, 0.0, now, value_now), value_now);
     result.push(PeriodGain {
         label: "Depuis l'origine",
         gain: origin.gain,
@@ -260,8 +281,58 @@ mod tests {
         // This month, this year and one year all began before the first buy.
         for period in &all[2..5] {
             assert!(near(period.gain, origin.gain), "{period:?}");
+        }
+        for period in &all[3..5] {
             assert!(near(period.pct.unwrap(), origin.pct.unwrap()), "{period:?}");
         }
+    }
+
+    #[test]
+    fn long_periods_compare_the_gain_with_the_money_put_in() {
+        let holdings = example();
+        let end = end_of_day(day(4));
+        let all = periods(&holdings, day(4), end, value_at(&holdings, day(4)));
+        // 208 for 1001 paid, less 599 sold and a dividend of 10.
+        for period in &all[3..] {
+            assert!(
+                near(period.pct.unwrap(), 208.0 / 392.0 * 100.0),
+                "{period:?}"
+            );
+        }
+        // The shorter ones still weigh each operation by its date: nearly all the
+        // time was spent with 1001 invested.
+        let month = all[2].pct.unwrap();
+        assert!(month > 20.0 && month < 21.0, "{month}");
+    }
+
+    #[test]
+    fn a_long_period_starting_with_shares_counts_their_value() {
+        let mut holdings = example();
+        // Held since the year before, at a close of 90.
+        let last_year = NaiveDate::from_ymd_opt(2025, 12, 31).unwrap();
+        holdings[0].closes.insert(last_year, 90.0);
+        holdings[0].movements.insert(
+            0,
+            movement(end_of_day(last_year) - 3600, Kind::Buy, 10.0, 800.0),
+        );
+        let end = end_of_day(day(4));
+        let all = periods(&holdings, day(4), end, value_at(&holdings, day(4)));
+        // 15 x 120 - 900 - 1001 + 599 + 10, over 900 + 1001 - 599 - 10.
+        assert!(near(all[3].gain, 508.0), "{:?}", all[3]);
+        assert!(
+            near(all[3].pct.unwrap(), 508.0 / 1292.0 * 100.0),
+            "{:?}",
+            all[3]
+        );
+    }
+
+    #[test]
+    fn no_percentage_once_all_the_money_put_in_came_back() {
+        let mut holdings = example();
+        holdings[0].movements[1].amount = 1200.0;
+        let end = end_of_day(day(4));
+        let all = periods(&holdings, day(4), end, value_at(&holdings, day(4)));
+        assert_eq!(all.last().unwrap().pct, None);
     }
 
     #[test]
