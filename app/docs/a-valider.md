@@ -276,14 +276,15 @@ Décisions prises seul :
 
 ## Version 0.3.1 : publication pour Mac
 
-Fait : `publier.yml` a un job `mac` (après `windows`) qui construit un paquet universel signé avec la clé de mise à jour et l'ajoute à la Release ; `latest.json` reçoit les entrées Mac. Version 0.3.1 partout.
+Fait : `publier.yml` a un job `mac` (après `windows`) qui construit un paquet pour Mac Apple Silicon (pas Intel) signé avec la clé de mise à jour et l'ajoute à la Release ; `latest.json` reçoit les entrées Mac. Version 0.3.1 partout.
 
 À valider :
-- Le job `mac` réussit et la Release `v0.3.1` contient le `.dmg`, le `.app.tar.gz`, son `.sig`, et `latest.json` avec `windows-x86_64`, `darwin-aarch64` et `darwin-x86_64`.
+- Le job `mac` réussit et la Release `v0.3.1` contient le `.dmg`, le `.app.tar.gz`, son `.sig`, et `latest.json` avec `windows-x86_64` et `darwin-aarch64`.
 - Sur le Mac : installer le `.dmg`, puis vérifier à la version suivante que la mise à jour s'installe et que Vigie redémarre.
 
 Décisions prises seul :
 - Le job `mac` attend `windows`, pour que la Release existe déjà et que les deux jobs n'écrivent pas `latest.json` en même temps.
+- Mac Apple Silicon seulement, à la demande : compilation deux fois plus courte et paquet plus léger. Un Mac Intel ne trouverait pas de mise à jour.
 - Le job `mac` ne revérifie pas le numéro de version et ne réécrit pas les notes : le job Windows l'a fait.
 
 ## Mac (préparation du 2026-12-01)

@@ -1,4 +1,4 @@
-# Construit Vigie pour Mac (Apple Silicon et Intel) sur un Mac de GitHub, sans en posséder un.
+# Construit Vigie pour Mac (Apple Silicon : M1 et suivants) sur un Mac de GitHub, sans en posséder un.
 # Se lance à la main : onglet « Actions », « Construire pour Mac », « Run workflow ».
 # Le fichier .dmg est ensuite à télécharger dans les « Artifacts » de l'exécution.
 # Jamais essayé : à corriger au premier lancement si une étape échoue.
@@ -27,7 +27,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -44,10 +44,10 @@ jobs:
           npx tsc --noEmit
 
       - name: Construire l'application
-        run: npm run tauri build -- --target universal-apple-darwin
+        run: npm run tauri build -- --target aarch64-apple-darwin
 
       - uses: actions/upload-artifact@v4
         with:
           name: Vigie-mac
-          path: app/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: app/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error

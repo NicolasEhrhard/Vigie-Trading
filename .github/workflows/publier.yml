@@ -77,7 +77,7 @@ jobs:
 
   # Après Windows, pour que la Release existe déjà : tauri-action y ajoute le .dmg, l'archive de
   # mise à jour (.app.tar.gz) et sa signature, et complète latest.json avec les entrées Mac.
-  # Un seul paquet « universel » pour les Mac Apple Silicon et Intel.
+  # Mac Apple Silicon seulement (M1 et suivants) : pas de version Intel.
   mac:
     needs: windows
     runs-on: macos-latest
@@ -95,7 +95,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -123,4 +123,4 @@ jobs:
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
-          args: --target universal-apple-darwin --config src-tauri/tauri.publication.conf.json
+          args: --target aarch64-apple-darwin --config src-tauri/tauri.publication.conf.json

@@ -13,8 +13,8 @@ Mac.** Tout ce qui suit est à vérifier sur un vrai Mac.
 | Textes | « trousseau de macOS » à la place de « coffre sécurisé de Windows », commandes du Terminal, « version du système ». |
 | Commande de connexion | Les réglages montrent la commande avec le **chemin complet** du programme, car son dossier n'est pas toujours dans le PATH (le cas sur ton PC). |
 | Paquet | `tauri.conf.json` : macOS 13 minimum (le CSS utilise `:has` et `color-mix`), catégorie « Finance ». |
-| Construction | `.github/workflows/mac.yml` : construit un `.dmg` universel (Apple Silicon et Intel) sur un Mac de GitHub, à lancer à la main. |
-| Publication | Depuis la 0.3.1, `publier.yml` construit aussi le Mac après Windows et le dépose dans la même « Release » : `.dmg` à installer, `.app.tar.gz` et `.sig` pour les mises à jour, entrées `darwin-*` dans `latest.json`. |
+| Construction | `.github/workflows/mac.yml` : construit un `.dmg` pour Mac Apple Silicon (M1 et suivants ; pas de version Intel) sur un Mac de GitHub, à lancer à la main. |
+| Publication | Depuis la 0.3.1, `publier.yml` construit aussi le Mac après Windows et le dépose dans la même « Release » : `.dmg` à installer, `.app.tar.gz` et `.sig` pour les mises à jour, entrée `darwin-aarch64` dans `latest.json`. |
 
 ## Donner Vigie à quelqu'un sur Mac
 
@@ -40,12 +40,12 @@ qui contient le fichier.
 Avec un Mac, depuis le dossier `app` (Xcode Command Line Tools, Rust et Node 22 installés) :
 
 ```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
+rustup target add aarch64-apple-darwin
 npm ci
-npm run tauri build -- --target universal-apple-darwin
+npm run tauri build -- --target aarch64-apple-darwin
 ```
 
-Le `.dmg` est dans `src-tauri/target/universal-apple-darwin/release/bundle/dmg`.
+Le `.dmg` est dans `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg`.
 
 ## Lancer une application non signée
 
