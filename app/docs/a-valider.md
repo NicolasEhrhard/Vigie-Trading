@@ -343,3 +343,9 @@ La clé publique est encore `A_REMPLACER_AU_LOT_28` : une installation réelle �
 Fait : clé publique de signature posée dans `tauri.conf.json` (clé minisign `EB8675E764068195`), `tauri.publication.conf.json`, action `.github/workflows/publier.yml`, `app/NOUVEAUTES.md` et le mode d'emploi `app/docs/publier.md`. La clé privée et son mot de passe n'ont été ni lus ni copiés.
 
 À faire par l'utilisateur avant la première publication : créer les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (`publier.md`, partie 1). L'action n'a jamais tourné : à corriger au premier lancement si une étape échoue.
+
+## Lot 29
+
+Fait : version `0.3.0` dans `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` et `Cargo.lock` ; section `## 0.3.0` de `NOUVEAUTES.md` (vérifiée avec l'expression de l'action GitHub). L'export PDF de la Fiscalité (lot 26) n'a pas été fait, à la demande de l'utilisateur : les nouveautés ne le citent pas.
+
+Reste à faire par l'utilisateur : fusionner `etape-3` dans `main`, pousser le tag `v0.3.0`, suivre l'action « Publier une version », installer la 0.3.0 à la main une fois, puis essayer la mise à jour automatique avec une 0.3.1.
