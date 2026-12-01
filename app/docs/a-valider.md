@@ -325,3 +325,15 @@ Décisions prises seul :
 - À l'impression, la page n'est plus limitée à la hauteur de la fenêtre (`body` est en `overflow: hidden` à l'écran), sinon le rapport s'arrêtait à la première page.
 
 À voir dans la vraie fenêtre : l'aperçu d'impression de WebView2 (« Enregistrer au format PDF » ou « Microsoft Print to PDF »), le nom de fichier proposé, le découpage en pages A4, et la largeur du tableau des positions sur papier.
+
+## Lot 27
+
+Fait : mises à jour dans l'application (§ 4.2 et § 5.3 de `PLAN-3.md`). Module `tauri-plugin-updater` 2.14.1, appelé seulement depuis Rust (`update.rs` : `update_check`, `update_install`, `app_version`) ; Tauri reste en 2.12.7. Vérification 15 secondes après le lancement puis toutes les 6 heures (réglage `update.auto`) ; bandeau « Version x disponible » dans la barre du haut ; fenêtre « Mise à jour de Vigie » (notes en texte brut, progression, erreur) ; section « Version » dans le panneau d'état, avec « Rechercher maintenant ». Adresse : `https://github.com/NicolasEhrhard/Vigie-Trading/releases/latest/download/latest.json`.
+
+Vérifié dans un navigateur avec de fausses réponses : bandeau après 15 s sans fenêtre automatique ; notes contenant du HTML affichées en texte ; progression 25 / 50 / 75 % puis « Installation… » ; boutons bloqués pendant l'installation ; échec affiché en rouge avec « Fermer » ; « Vigie est à jour. », erreur réseau et version trouvée depuis le panneau. Tests Rust : installer sans vérification préalable est refusé ; la version de `tauri.conf.json` est celle de `Cargo.toml`.
+
+Écarts avec le plan :
+- La mise à jour trouvée est gardée dans un état à part (`update::PendingUpdate`), enregistré par `.manage()`, plutôt que dans `AppState` : `state.rs` n'est pas modifié.
+- Après un échec d'installation, le bandeau disparaît jusqu'à la prochaine vérification (la mise à jour gardée a été consommée).
+
+La clé publique est encore `A_REMPLACER_AU_LOT_28` : une installation réelle échouera (« pas signée correctement ») jusqu'au lot 28.

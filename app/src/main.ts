@@ -35,6 +35,7 @@ import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
 import { createLoginView } from "./ui/loginView";
+import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
 import { createStatusPanel } from "./ui/statusPanel";
@@ -67,7 +68,9 @@ function throttled(task: () => Promise<void>, delay: number): () => void {
 async function start(): Promise<void> {
   adaptShortcuts();
   const login = createLoginView();
-  const indicator = createStatusPanel();
+  const updates = createMiseAJour();
+  const indicator = createStatusPanel(updates.section);
+  updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
   indicator.errorsChanged();
   const apply = (status: AuthStatus) => {
@@ -220,7 +223,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (dialogs.closeTop() || closePanel())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || closePanel())) {
         event.preventDefault();
         return;
       }

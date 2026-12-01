@@ -33,7 +33,7 @@ function time(ts: number): string {
 }
 
 /** State of the connections, shown in the top bar and in the full screen ribbon. */
-export function createStatusPanel() {
+export function createStatusPanel(extra?: HTMLElement) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
 
   const panel = node("div", "panneau-etat");
@@ -45,7 +45,9 @@ export function createStatusPanel() {
   close.type = "button";
   const foot = node("div", "pied");
   foot.append(logout, close);
-  panel.append(list, foot);
+  panel.append(list);
+  if (extra) panel.append(extra);
+  panel.append(foot);
   document.body.appendChild(panel);
 
   let status: AuthStatus = { state: "reconnecting" };

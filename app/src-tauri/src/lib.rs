@@ -11,6 +11,7 @@ pub mod secrets;
 pub mod state;
 pub mod sync;
 pub mod tr;
+pub mod update;
 pub mod views;
 
 use std::error::Error;
@@ -28,6 +29,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::PendingUpdate::default())
         .setup(|app| {
             let data_dir = app.path().data_dir()?.join(state::APP_DIR_NAME);
             std::fs::create_dir_all(&data_dir)?;
@@ -76,6 +79,9 @@ pub fn run() {
             views::fiscalite::tax_export,
             views::fiscalite::open_folder,
             print::print_page,
+            update::update_check,
+            update::update_install,
+            update::app_version,
             views::claude::ai_status,
             views::claude::ai_set_access,
             views::claude::ai_set_key,

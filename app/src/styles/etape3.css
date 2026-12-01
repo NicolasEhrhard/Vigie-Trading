@@ -48,3 +48,16 @@ body.discret #fiscAvant { filter: blur(5px); }
 /* The PDF button of the Bilan, before the years. */
 .ligne-titres #bilanPdf { margin-left: auto; }
 .ligne-titres #bilanPdf + .droite { margin-left: 8px; }
+
+/* Updates (§ 5.3): the banner of the top bar, the dialog, the section of the status panel. */
+.barre .maj { height: 30px; margin-left: auto; padding: 0 10px; border: 1px solid var(--laiton); border-radius: 7px; color: var(--laiton); font-size: 13px; white-space: nowrap; }
+.barre .maj:hover { background: var(--panneau-2); }
+.barre .maj:not([hidden]) + .discret { margin-left: 8px; }
+.maj-dialogue h3 { font-size: 13px; color: var(--texte); }
+.maj-dialogue .notes-version { max-height: 300px; overflow-y: auto; white-space: pre-wrap; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); user-select: text; }
+.maj-dialogue progress { width: 100%; height: 8px; }
+.maj-dialogue .etat-maj:empty { display: none; }
+.panneau-etat .version-app { display: grid; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--trait); font-size: 13px; }
+.panneau-etat .version-app h3 { font-size: 13px; }
+.panneau-etat .version-app label { display: flex; align-items: center; gap: 6px; }
+.panneau-etat .version-app .ligne { display: flex; align-items: center; gap: 10px; }

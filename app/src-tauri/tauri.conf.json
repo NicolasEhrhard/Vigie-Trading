@@ -45,5 +45,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "A_REMPLACER_AU_LOT_28",
+      "endpoints": [
+        "https://github.com/NicolasEhrhard/Vigie-Trading/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

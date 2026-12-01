@@ -595,6 +595,19 @@ export const onAssistantStep = (handler: (step: { label: string }) => void) =>
   on("assistant-step", handler);
 export const onErrorsChanged = (handler: () => void) => on("errors-changed", handler);
 
+/** A newer version found on the release server (§ 5.3 of PLAN-3). */
+export interface UpdateInfo {
+  version: string;
+  notes: string;
+  date?: string;
+}
+export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+/** Downloads, installs and restarts: it does not come back when it works. */
+export const updateInstall = () => invoke<void>("update_install");
+export const appVersion = () => invoke<string>("app_version");
+export const onUpdateProgress = (handler: (progress: { received: number; total?: number }) => void) =>
+  on("update-progress", handler);
+
 /** Errors of the calls to Claude that the screen recognises (§ 7.10). */
 export const AI_NO_KEY = "AI_NO_KEY";
 export const AI_NO_CODE = "AI_NO_CODE";

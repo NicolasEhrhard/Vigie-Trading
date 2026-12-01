@@ -147,7 +147,10 @@ mod tests {
         let unlisted = r#"{"code":-1121,"msg":"Invalid symbol."}"#;
         assert!(is_unknown_symbol(400, unlisted));
         assert!(!is_unknown_symbol(429, unlisted));
-        assert!(!is_unknown_symbol(400, r#"{"code":-1100,"msg":"Illegal characters"}"#));
+        assert!(!is_unknown_symbol(
+            400,
+            r#"{"code":-1100,"msg":"Illegal characters"}"#
+        ));
         assert!(!is_unknown_symbol(400, "<html>"));
     }
 
