@@ -37,6 +37,7 @@ const HOME: [(&str, &str); 9] = [
 
 const CHECK_DAYS: i64 = 5;
 const CRYPTO_LABEL: &str = "Binance";
+const CRYPTO_YAHOO_LABEL: &str = "Yahoo Finance";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
@@ -182,20 +183,40 @@ impl Market {
         Ok(Vec::new())
     }
 
+    /// Binance in euros, else Yahoo in euros for the coins Binance only quotes in dollars.
     async fn crypto_source(&self, tr_symbol: &str) -> Result<Option<SourceRow>, AppError> {
         let symbol = format!("{tr_symbol}EUR");
-        match self.binance_page(&symbol, Interval::D1, 0, 1).await {
-            Ok(rows) if !rows.is_empty() => Ok(Some(SourceRow {
-                source: BINANCE.into(),
+        match self.binance_lists(&symbol).await {
+            Ok(true) => {
+                return Ok(Some(SourceRow {
+                    source: BINANCE.into(),
+                    symbol,
+                    exch_code: None,
+                    label: CRYPTO_LABEL.into(),
+                    currency: Some("EUR".into()),
+                    rank: 0,
+                }))
+            }
+            Ok(false) => {}
+            // The failure is recorded; the instrument has no chart.
+            Err(_) => return Ok(None),
+        }
+        let symbol = format!("{tr_symbol}-EUR");
+        let now = Utc::now().timestamp();
+        let check = self
+            .yahoo_history(&symbol, Interval::D1, now - CHECK_DAYS * 86_400, now)
+            .await;
+        Ok(match check {
+            Ok(history) if history.currency.as_deref() == Some("EUR") => Some(SourceRow {
+                source: YAHOO.into(),
                 symbol,
                 exch_code: None,
-                label: CRYPTO_LABEL.into(),
-                currency: Some("EUR".into()),
+                label: CRYPTO_YAHOO_LABEL.into(),
+                currency: history.currency,
                 rank: 0,
-            })),
-            // The failure is recorded; the instrument has no chart.
-            _ => Ok(None),
-        }
+            }),
+            _ => None,
+        })
     }
 
     async fn save_sources(&self, isin: &str, sources: Vec<SourceRow>) -> Result<(), AppError> {

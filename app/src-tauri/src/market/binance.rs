@@ -36,7 +36,46 @@ fn parse(body: &str) -> Option<Vec<(i64, Candle)>> {
         .collect()
 }
 
+/// Binance's answer for a pair it does not list, e.g. `QNTEUR`.
+fn is_unknown_symbol(status: u16, body: &str) -> bool {
+    status == 400
+        && serde_json::from_str::<Value>(body)
+            .ok()
+            .and_then(|answer| answer["code"].as_i64())
+            == Some(INVALID_SYMBOL)
+}
+
+const INVALID_SYMBOL: i64 = -1121;
+
 impl Market {
+    /// Whether Binance lists `symbol`. A pair it does not list is not a failure.
+    pub async fn binance_lists(&self, symbol: &str) -> Result<bool, AppError> {
+        let url = format!(
+            "{URL}?symbol={}&interval={}&limit=1",
+            urlencoding::encode(symbol),
+            Interval::D1.as_str()
+        );
+        let response = self.fetch(BINANCE, TOPIC, self.http.get(url)).await?;
+        if is_unknown_symbol(response.status, &response.body) {
+            return Ok(false);
+        }
+        if response.status >= 400 {
+            let message = format!("HTTP {}: {}", response.status, response.body);
+            self.errors.record_error(BINANCE, TOPIC, &message).await;
+            return Err(AppError::Market {
+                r#source: BINANCE.into(),
+                message: format!("HTTP {}", response.status),
+            });
+        }
+        match parse(&response.body) {
+            Some(rows) => Ok(!rows.is_empty()),
+            None => {
+                let message = format!("{symbol} : réponse inattendue : {}", response.body);
+                Err(self.unusable(BINANCE, TOPIC, message).await)
+            }
+        }
+    }
+
     /// One page of candles from `start` (milliseconds).
     pub async fn binance_page(
         &self,
@@ -101,6 +140,15 @@ mod tests {
         assert_eq!(rows[0].1.t, 1_796_000_000);
         assert_eq!(rows[0].1.v, 10.5);
         assert!(parse(r#"{"code":-1121}"#).is_none());
+    }
+
+    #[test]
+    fn tells_an_unlisted_pair_from_a_failure() {
+        let unlisted = r#"{"code":-1121,"msg":"Invalid symbol."}"#;
+        assert!(is_unknown_symbol(400, unlisted));
+        assert!(!is_unknown_symbol(429, unlisted));
+        assert!(!is_unknown_symbol(400, r#"{"code":-1100,"msg":"Illegal characters"}"#));
+        assert!(!is_unknown_symbol(400, "<html>"));
     }
 
     #[tokio::test]

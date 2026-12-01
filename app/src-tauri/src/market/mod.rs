@@ -53,6 +53,21 @@ impl Market {
         topic: &str,
         request: RequestBuilder,
     ) -> Result<Response, AppError> {
+        let response = self.fetch(source, topic, request).await?;
+        if response.status >= 400 {
+            let message = format!("HTTP {}: {}", response.status, response.body);
+            self.errors.record_error(source, topic, &message).await;
+        }
+        Ok(response)
+    }
+
+    /// Sends a request; only a call without answer is recorded. The caller judges the status.
+    async fn fetch(
+        &self,
+        source: &str,
+        topic: &str,
+        request: RequestBuilder,
+    ) -> Result<Response, AppError> {
         let failed = |message: String| AppError::Market {
             r#source: source.to_owned(),
             message,
@@ -74,13 +89,7 @@ impl Market {
         }
         .await;
         match result {
-            Ok(response) => {
-                if response.status >= 400 {
-                    let message = format!("HTTP {}: {}", response.status, response.body);
-                    self.errors.record_error(source, topic, &message).await;
-                }
-                Ok(response)
-            }
+            Ok(response) => Ok(response),
             Err(error) => {
                 let message = error.to_string();
                 self.errors.record_error(source, topic, &message).await;
