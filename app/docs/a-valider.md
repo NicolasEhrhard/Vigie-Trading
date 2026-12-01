@@ -1,0 +1,302 @@
+# À valider au retour de l'utilisateur
+
+Un point par ligne. Une section par lot.
+
+## Résumé pour le retour
+
+L'étape 2 (version 0.2.0) ajoute la vue Bilan, la fiche d'un titre, Claude (analyse, brief du jour, questions) et la vue Fiscalité avec export CSV.
+La version 0.2.1 permet d'utiliser Claude avec un abonnement Pro ou Max, par Claude Code, sans clé API (voir `claude-code.md`).
+Installeur construit : `app\src-tauri\target\release\bundle\nsis\Vigie_0.2.1_x64-setup.exe`.
+Les tests passent sans réseau ; les écrans de la 0.2.1 n'ont été vus que dans un navigateur avec de fausses données.
+
+À tester en premier : installer Claude Code, se connecter avec `claude auth login`, puis dans Vigie « Réglages de Claude », « Tester la connexion », une analyse, le brief et les questions du panneau.
+
+Points ouverts, du plus important au moins important :
+1. Aucun appel réel à Claude n'a été fait, ni avec une clé ni avec un abonnement (voir « Claude avec l'abonnement » en fin de document).
+2. Fiscalité : confirmer les taux (12,8 % ; 17,2 % puis 18,6 %), comparer avec l'IFU ; les intérêts sont calculés autrement que dans le plan (lot 20).
+3. Chiffres à vérifier à la main : Bilan face à Trade Republic, historique et prix de revient d'un titre.
+4. Vitesse et mémoire à mesurer dans l'application, surtout l'ouverture d'une fiche (jusqu'à 1,85 Mo envoyés à l'écran).
+5. Actualités : Trade Republic a répondu une liste vide, leur forme reste inconnue (lot 15 à compléter).
+6. Deux applications 0.1.0 sont installées (« Mon suivi » et « Vigie ») : désinstalle « Mon suivi » sans supprimer les données.
+
+## Lot 12
+
+À regarder :
+- Au premier lancement, la base existante passe en version 2 (aucune perte attendue). Vérifier que les titres, les opérations et les gains sont toujours là.
+- Les trois onglets « Marchés », « Bilan », « Fiscalité » basculent bien entre les vues ; `Ctrl 1`, `Ctrl 2`, `Ctrl 3` aussi.
+- Le bouton « Fiche I » (en-tête du graphique) et la touche `I` ouvrent la vue « Fiche » (vide à ce stade) ; `Échap` revient à la vue d'où l'on vient.
+- Le plein écran `F` ne marche qu'en Marchés ; la vue choisie est retrouvée au redémarrage.
+- La mise en page de la barre du haut (onglets, recherche, bouton « Demander à Claude ») : vue seulement dans un navigateur avec de fausses données (voir lot 14), pas dans la vraie fenêtre.
+
+Décisions prises seul :
+- La barre garde le nom « Vigie » (le plan écrit « Mon suivi », mais le logo et le nom ont changé depuis, au commit « New logo Vigie »).
+- Le bouton « Demander à Claude » est affiché mais ne fait rien avant le lot 17.
+- Les onglets sont des `<button>` (pas des liens `<a>` comme dans la maquette) ; la règle CSS `.vues` est adaptée en conséquence.
+- Dans `etape2.css`, les noms de classes déjà pris par `app.css` sont renommés pour éviter les conflits : Bilan `#courbe` devient `#bilanCourbe` et `.tri` devient `.rendement` ; Fiche `.centre`, `.entete`, `.prix`, `.outils`, `.perf`, `.droite`, `.tri` deviennent `.fiche-<nom>`.
+- Les trois vues montrent un simple titre (`h1.titre-vue`) en attendant leur contenu.
+
+## Lot 13
+
+À regarder :
+- Après la première synchronisation, la table `instrument_tags` se remplit (les fiches de tous les titres sont relues une fois, car la migration remet leur date de lecture à 1). Non vérifié : il faut une connexion à Trade Republic.
+- `bilan_get` et `benchmark_curve` sont testés sans réseau (base en mémoire pour le Bilan, valeurs chiffrées du plan pour les calculs). Les appels réels, y compris la récupération des trois indices sur Yahoo, restent à voir avec la vue Bilan (lot 14).
+
+Écarts et décisions prises seul :
+- Contrôle de la devise d'un indice : la devise lue par `repo::source_currency` n'est jamais enregistrée pour un symbole d'indice (la table `chart_sources` n'a pas de ligne pour lui). Le contrôle « pas coté en euros » est donc écrit comme demandé, mais ne peut se déclencher que si une devise est connue. EUNL.DE, SXR8.DE et ^FCHI sont cotés en euros.
+- Indice de comparaison : une opération plus ancienne que l'historique de l'indice utilise sa toute première clôture (le plan ne dit rien de ce cas).
+- Gain de chaque jour : aujourd'hui compte comme une case s'il a une clôture ou si c'est un jour de semaine. Un jour (ou un mois) où quelque chose était détenu, sans aucune clôture connue avant lui, n'a pas de case (ou un gain de 0 pour un mois), car la valeur de départ est inconnue.
+- Les clôtures Trade Republic ne couvrent qu'environ 13 mois : les années plus anciennes de la liste peuvent donc avoir un calendrier vide.
+- `Entry`, ses champs et ses méthodes `price`, `value`, `cost` passent en `pub(crate)` (nécessaire pour les utiliser depuis `views/bilan.rs`), en plus de `read_entries`.
+
+## Lot 14
+
+À regarder, en lançant l'application avec les vraies données (rien n'a pu être vu avec Trade Republic) :
+- La vue Bilan à côté de `maquettes/etape2/bilan.html` : valeur, courbe (valeur, argent investi en escalier, indice en pointillés), bande de 7 cases, calendrier des gains par jour, barres par mois, répartition, table des positions.
+- Le périmètre (Tous, PEA, CTO, Crypto), la durée (1M à Tout), « Comparer avec », l'année et l'axe de répartition : chaque choix est enregistré (`ui.bilanScope`, `ui.bilanRange`, `ui.bilanBenchmark`, `ui.bilanAxis`) et retrouvé au redémarrage.
+- Un clic sur une ligne de la table ouvre la fiche (vide pour l'instant).
+- Les valeurs : comparer la valeur, le gain du jour et le rendement annuel moyen avec ceux du panneau « Mes gains » et de Trade Republic.
+- La carte « Ta journée expliquée » n'existe pas encore : son emplacement, à droite de la courbe, est vide (lot 18).
+
+Vérifié sans Trade Republic : la vue a été affichée dans un navigateur avec de fausses données (disposition, interactions, raccourcis `Ctrl 1/2/3`, ouverture de la fiche et retour par `Échap`). Aucun défaut visible.
+
+Décisions prises seul :
+- Les identifiants HTML de la vue commencent par `bilan` (`bilanCourbe`, `bilanCompte`, `bilanPositions`, ...), car `courbe`, `compte` et `positions` existent déjà dans le poste de travail.
+- Le calendrier laisse une case vide pour un jour sans cote (jour férié) afin de garder les lignes alignées sur les jours de la semaine ; il passe à 7 lignes s'il y a des cases de week-end (crypto).
+- Après un échec de l'indice (réseau), il n'est redemandé qu'au prochain changement, ouverture de la vue ou synchronisation, pas à chaque cours reçu.
+- La ligne d'un titre vendu reste cliquable (la maquette ne la rendait pas cliquable) pour ouvrir sa fiche.
+- Si l'année en cours n'a aucune opération, la vue montre la dernière année qui en a une.
+
+## Lot 15
+
+À regarder :
+- `docs/tr-correspondances-2.md` : relevé fait en ton absence, donc seulement « provisoirement validé ». À relire, surtout la section « Actualités » (voir plus bas) et le choix du rendement du dividende.
+- Les 7 échantillons `docs/tr-samples/` (`stockDetails-fr|us|etf|crypto`, `neonNews-fr|us`, `instrument-etf`) : vérifier qu'ils ne contiennent rien de personnel.
+
+Résultat du relevé (une seule tentative, commande `cargo run --bin tr_discovery -- etape2`) : réussi. La session enregistrée a fonctionné sans confirmation sur le téléphone ; les 7 demandes ont reçu une réponse sans erreur.
+
+Constats :
+- `neonNews` répond `[]` (liste vide) pour TotalEnergies et pour Tesla. La forme d'une actualité n'a pas pu être relevée : seuls `createdAt` et `headline` sont connus, d'après `ref/pytr`. Le lot 16 lit ces deux champs (et rien d'autre : pas de source, pas de lien) ; une actualité sans lien s'affiche sans clic. À refaire quand l'utilisateur sera là, par exemple sur un autre titre ; aucune nouvelle tentative n'a été faite, comme demandé.
+- `stockDetails` est accepté mais vide pour un ETF et pour une crypto : leurs « Chiffres clés » viennent de la fiche `instrument` (`fundInfo`) pour l'ETF, et il n'y en a pas pour la crypto.
+- Le rendement du dividende n'existe pas dans `company` (`dividendYieldSnapshot` vaut `null`) : je prends le rendement de la dernière année complète de `aggregatedDividends`.
+- « Siège » et « Nombre de lignes » (fonds) n'existent pas : ils ne seront pas affichés.
+- Les titres échantillonnés ont été pris dans la base locale (sans demande Trade Republic) : une action française, une action américaine, un ETC adossé à un métal (« ETF ») et une crypto-monnaie. Aucun ETF ordinaire n'a donc été relevé.
+
+Écarts et décisions prises seul :
+- L'application Vigie était ouverte pendant le relevé (le programme de relevé recommande de la fermer, car les deux actualisent la même session). Je ne l'ai pas fermée. Si, au retour, l'application demande de se reconnecter, c'est probablement la cause.
+- `tr_discovery` : liens contenant `apikey=` masqués en plus (la fiche d'un fonds contient des liens de documents avec une clé d'accès de fundinfo) ; le masquage a été appliqué à la main à `instrument-etf.json`, car aucune seconde demande n'était permise.
+- `tr/models.rs` : le test de lecture des échantillons connaît les nouveaux fichiers (29 au lieu de 22) ; les modèles viennent au lot 16.
+
+## Lot 16
+
+À regarder, en lançant l'application avec les vraies données (rien n'a pu être vu avec Trade Republic) :
+- La fiche d'une action du PEA, d'une action américaine, d'un ETF et d'une crypto, à côté de `maquettes/etape2/fiche.html` en état « Jamais lancée ». Le bandeau d'analyse est dans cet état, bouton « Lancer l'analyse » grisé ; contexte, figure, Fibonacci, scénarios et phrases de lecture montrent leur texte d'attente.
+- Le menu de gauche suit la section visible ; les trois graphiques du momentum défilent ensemble ; la saisonnalité s'affiche (ou « Historique trop court… ») ; un clic sur une actualité ouvre le navigateur (non vérifié : voir plus bas).
+- Mon historique et le prix de revient après chaque opération : à vérifier à la main sur un titre avec toi (le calcul utilise `positions.rs`, par compte).
+- La molette de la souris défile la page au-dessus des graphiques de la fiche (elle ne zoome pas) ; les durées 1M à Max changent la zone du grand graphique.
+
+Vérifié sans Trade Republic : la fiche a été affichée dans un navigateur avec de fausses données, calculées par le vrai code Rust (indicateurs, performances, unités de temps, saisonnalité sur 12 ans de cours inventés) et les vrais échantillons de `docs/tr-samples` pour le reste. Disposition, graphiques, infobulles, bascule Montagne / Bougies, durées, cases MM50 et MM200, suivi du menu, mise à jour par `prices` et `sheet-updated`, fiche d'ETF et section Actualités cachée : aucun défaut visible. Les 4 titres réels, la fenêtre Tauri et l'ouverture du navigateur n'ont pas été vus.
+
+Constats sur les données :
+- `neonNews` répond une liste vide : la forme d'une actualité reste inconnue. Correction de la note du lot 15 : `tr/models.rs` lit `createdAt` et `headline` (connus par pytr) et, en plus, deux champs optionnels dont les noms sont des suppositions : `source` (ou `provider`) et `url` (ou `link`). Sans eux, l'actualité s'affiche sans source ni lien. À vérifier dès qu'une vraie actualité est reçue ; sans cela, « un clic ouvre le navigateur » ne peut pas marcher.
+- Un lien n'est ouvert que s'il commence par `https://` (commande `open_link`).
+
+Écarts et décisions prises seul :
+- Rendement du dividende : celui de la dernière année complète de `aggregatedDividends` (le champ prévu est toujours vide). « Siège » et « Nombre de lignes » n'existent pas : non affichés.
+- Description de la société : affichée en paragraphe au-dessus des trois colonnes de « La société », plutôt que comme ligne de « Chiffres clés ».
+- « Encours du fonds » = `marketCap.value` de la fiche du titre : Trade Republic ne dit pas si c'est l'encours du fonds ou la capitalisation de la ligne.
+- Ordre des cartes de performance : celui de la maquette (« Depuis le 1er janvier » en cinquième), le plan ne donne que la liste.
+- Saisonnalité : une année n'est retenue que si les cours couvrent aussi la fin de la fenêtre (écart de 7 jours au plus, comme pour le début) ; s'il y a moins de 10 années, « 10 dernières années » prend toutes celles qui existent et affiche « (n sur N) ».
+- Unités de temps : « MACD » peut être « — » (et ne compte pas dans le score) quand il n'y a pas assez de bougies ; une unité sans aucune bougie donne « Neutre ». Les lignes 4 heures et 1 heure sont complétées en tâche de fond à la première ouverture (les bougies à l'heure peuvent mettre un moment), puis la fiche se recharge toute seule.
+- Courbe en autre devise (action américaine cotée en dollars sur Yahoo) : le prix de revient n'est tracé que si le graphique est en euros (comme au poste de travail) ; sinon la ligne « cours » du graphique des niveaux et des « Niveaux clés » est la dernière clôture du graphique, pas le prix en euros de Trade Republic.
+- Le coût estimé du bandeau pour Claude Sonnet 5.5 (0,05 à 0,15 $) est une moitié de celui d'Opus : le plan ne donne pas de chiffre.
+- `Cargo.toml` : `tauri-plugin-opener` ajouté, `Cargo.lock` mis à jour.
+- `AppState` : un ensemble `sheet_refreshing` évite de redemander deux fois la même fiche en même temps.
+
+Tests ajoutés (tous passent) : stochastique et ATR (valeurs du plan), performances (1 an, 3 ans, 5 ans, 1 semaine, début d'année), lecture des unités de temps (5, 2, 0, −2, −4), regroupement en 4 heures, saisonnalité (8 ans, 3 ans, fenêtre à cheval sur deux années, centiles, moyennes par mois), lecture de chaque nouvel échantillon de `tr-samples`, liste d'actualités, chiffres clés, fonds, avis des analystes, agenda, historique et prix de revient après chaque opération, lecture de la base (documents, étiquettes, historique), adresses `https://`.
+
+## Lot 17
+
+Il n'y a pas de clé API Anthropic en ton absence : aucun appel réel n'a été fait. Les critères « Terminé quand » qui demandent un appel réel sont remplacés par « le code existe et ses tests sans réseau passent » (plan § 0 bis, point 4).
+
+À faire au retour (essais réels, une clé de ton choix, saisie par toi dans « Réglages de Claude ») :
+- Cliquer sur « Tester la connexion » : doit afficher « Connexion réussie. ».
+- Fermer et relancer l'application : la clé doit toujours être là, avec « …<4 derniers caractères> ».
+- Saisir une fausse clé (qui commence par le préfixe attendu) puis tester : doit afficher « Clé API refusée. Vérifie-la dans les réglages de Claude. », et une ligne « Claude » doit apparaître dans le panneau des erreurs de l'indicateur d'état.
+- Vérifier que « Supprimer la clé » (deux clics) l'efface, et que la déconnexion de Trade Republic ne l'efface pas.
+- Les essais réels des lots suivants (à faire aussi) : analyse d'un titre détenu, analyse d'un titre non détenu, brief du jour, et les quatre suggestions du panneau « Demander à Claude » plus deux questions libres.
+
+Vérifié sans clé :
+- Les tests sans réseau passent : corps de la demande (ni `temperature`, ni `top_p`, ni `top_k`, ni `thinking`, ni `stream`), outil de recherche web présent seulement si activé, lecture du texte et des sources, coût, messages des codes 401, 403, 429, 500, 529 et 400, suites `pause_turn` (4 au plus), échec enregistré sans la clé dans `app_errors`, refus du modèle, serveur injoignable, écriture dans `ai_usage`.
+- Ces tests parlent à un petit serveur local écrit dans les tests (adresse 127.0.0.1), jamais à Anthropic. Le client accepte donc une adresse en paramètre, uniquement pour les tests ; l'application utilise toujours l'adresse du plan.
+- `rg -i "sk-ant-" app/src app/src-tauri/src` ne trouve que le préfixe de contrôle de `ai_set_key` (`secrets.rs`).
+- La fenêtre « Réglages de Claude » et le panneau ont été affichés dans un navigateur avec un faux cœur (enregistrement d'une clé factice, test de connexion simulé, Échap). Rien n'a été vu dans la vraie fenêtre.
+
+Décisions prises seul :
+- Le test de connexion et le panneau n'exigent pas le consentement : le test n'envoie que « Réponds seulement : OK », rien de ton portefeuille. Les analyses, le brief et l'assistant l'exigeront (`AI_NO_CONSENT`).
+- Le test de connexion n'envoie pas de bloc `system` (le plan ne lui en donne pas) et compte comme réussi dès que l'API répond sans erreur, même si la réponse est coupée par la limite de 16 jetons.
+- Une demande à Claude = une ligne de `ai_usage` (les appels d'une même demande, y compris les suites `pause_turn`, sont additionnés). « Dépenses estimées » compte donc des demandes, pas des appels HTTP.
+- `ai_set_key` refuse aussi une clé qui contient un espace ou un caractère de contrôle (message « Cette clé n'est pas une clé API Anthropic. »). La clé n'est pas vérifiée auprès d'Anthropic à l'enregistrement.
+- « Supprimer la clé » demande une seconde confirmation par un deuxième clic (4 secondes), sans boîte de dialogue du navigateur.
+- Un échec de lecture de la réponse (corps non JSON avec un code 200) affiche « Claude a envoyé une réponse que l'application ne comprend pas. » : le plan n'avait pas prévu ce cas.
+- Les messages d'erreur masquent toute chaîne qui commence par le préfixe d'une clé, au cas où l'API la répéterait.
+- Escape ferme d'abord la fenêtre de Claude (consentement, puis réglages), puis le panneau, avant le comportement habituel.
+- Le bouton « Demander à Claude » ouvre le panneau avec « Réglages », « Nouvelle conversation » (sans effet pour l'instant) et « ✕ ». Le raccourci `Ctrl J` et le reste du panneau viennent au lot 19.
+
+## Lot 18
+
+Aucun appel réel à Claude n'a été fait (pas de clé). Le code existe, ses tests sans réseau passent, et l'écran a été vu dans un navigateur avec un faux cœur.
+
+À faire au retour (essais réels, avec ta clé) :
+- Lancer l'analyse d'une action détenue, puis d'un titre non détenu (le bloc « Ma position » doit dire « Tu ne détiens pas ce titre. »), puis « Expliquer ma journée » dans le Bilan. Les montrer à côté de `maquettes/etape2/fiche.html` et `bilan.html` en état « Prête ».
+- Vérifier avec toi que les textes ne contiennent aucune recommandation d'achat, de vente, de renfort ou d'allègement. Une remarque sur le contenu ne se corrige pas en changeant les consignes : la noter dans `remarques-lot18.md` (non créé en ton absence).
+- Vérifier que la figure et le mouvement de Fibonacci tombent sur des sommets et des creux du graphique, et que les chiffres cités dans les phrases de lecture sont ceux que la fiche affiche (sur une analyse).
+- Vérifier que les sources sont cliquables (elles ouvrent le navigateur), que le coût affiché est cohérent avec la facture Anthropic, que « Analyses précédentes » retrouve les anciennes analyses, et que changer de vue pendant une analyse puis revenir montre « Claude analyse… » puis le résultat.
+- Vérifier le premier usage : la fenêtre « Avant d'utiliser Claude » apparaît avant le premier envoi (analyse, brief ou question).
+
+Vérifié sans clé :
+- Tests Rust : les trois consignes sont identiques, mot pour mot, au bloc de `PLAN-2.md` (le test lit le plan) ; la définition de `publier_analyse` (`strict`, `additionalProperties: false`, tout dans `required`, seulement des types et des énumérations) ; relance unique quand la réponse n'appelle pas l'outil, puis échec « Claude n'a pas publié d'analyse. Réessaie. » ; vérification de l'analyse (niveau à 3 fois le cours écarté, point d'un samedi ramené au vendredi, point à plus de 1 ATR écarté, source `http://` écartée, Fibonacci avec deux prix égaux écarté, textes tronqués) ; le JSON envoyé pour un titre détenu et celui du brief ne contiennent aucune valeur de `accounts.id` ; une analyse et un brief complets avec un faux serveur local (corps de la demande, effort, outils, enregistrement, coût et jetons relus).
+- Écran (navigateur, faux cœur) : les cinq états du bandeau et de la carte du brief, le basculement vers une autre vue pendant l'analyse puis le retour, la fenêtre de consentement, les niveaux, la figure, Fibonacci, les scénarios, les niveaux clés, l'avertissement. Un texte de Claude contenant du HTML s'affiche comme du texte.
+
+Écarts et décisions prises seul :
+- `ai_analyses` n'a pas de colonne pour les jetons ni le coût. Je les relis dans `ai_usage` : l'analyse et la ligne d'usage de sa demande sont écrites dans la même transaction avec la même heure (décalée d'une seconde si une autre demande du même type a déjà cette heure). Pas de changement du schéma du plan.
+- Les contenus de Claude restent affichés sur toute la fiche dès qu'une analyse existe, même quand le bandeau montre « En cours » (relance) ou l'échec d'une relance. Le plan ne les affichait que dans l'état « Prête ». Après un échec de relance, le bandeau « Prête » garde l'analyse et ajoute « La dernière tentative a échoué : … » ; l'état « Erreur » complet ne s'affiche que sans analyse.
+- Si le mouvement de Fibonacci publié est écarté (bornes inutilisables ou égales), la section affiche « Pas de mouvement de Fibonacci exploitable en ce moment. » (texte inventé, le plan n'en donne pas).
+- Sans ATR (moins de 15 séances), la tolérance des points de la figure est de 2 % du dernier cours.
+- Avant une analyse, le cœur redemande les bougies journalières et à l'heure du titre (comme à l'ouverture de la fiche), puis lit le cache. Un titre sans aucune bougie en cache n'est pas envoyé : « Il n'y a pas de cours de bourse pour ce titre : l'analyse n'est pas possible. ».
+- `cours.actuel` et la variation du jour viennent du cours Trade Republic en direct, sinon de la dernière clôture Trade Republic ; ils sont absents s'il n'y en a aucun.
+- Un brief sans position détenue n'est pas demandé : « Tu ne détiens aucune position à expliquer. ».
+- Une réponse du brief sans aucun texte donne « Claude n'a pas écrit de texte. Réessaie. ».
+- L'outil n'est pas imposé (`tool_choice` n'est pas envoyé, la réflexion adaptative ne l'accepte pas) ; la description de l'outil reprend une phrase par champ.
+- Les « Sources » du bandeau et de la carte du brief ne sont cliquables que si leur adresse commence par `https://` (les autres s'affichent sans lien).
+- Le coût de l'analyse d'un titre ou du brief (« ≈ x $ ») vient des tarifs du plan ; il s'affiche « coût inconnu » si un autre modèle (modèle de secours) a répondu.
+
+## Lot 19
+
+Aucun appel réel à Claude n'a été fait (pas de clé). Le code existe, ses tests sans réseau passent, et le panneau a été vu dans un navigateur avec un faux cœur.
+
+À faire au retour : poser les quatre suggestions du panneau, puis deux questions de ton choix ; noter tes remarques dans `remarques-lot19.md` (non créé en ton absence ; une remarque sur le contenu des réponses ne se corrige pas en changeant les consignes). Regarder en particulier :
+- les étapes qui s'affichent (« A consulté : … », « A cherché sur le web : … ») et que les chiffres des réponses sont ceux de l'application ;
+- « Nouvelle conversation » : le fil se vide et Claude ne se souvient plus de la question d'avant ;
+- une question sans clé affiche « Pour utiliser Claude, ajoute ta clé API Anthropic. » avec le bouton « Ajouter une clé API » ; sans accord, rien n'est envoyé ;
+- `Ctrl J` ouvre et ferme le panneau dans les trois vues et dans la fiche ; Entrée envoie, Maj Entrée passe à la ligne ;
+- le coût affiché sous chaque réponse et le total « Dépenses estimées ce mois-ci » des réglages.
+
+Liste complète des essais réels à faire au retour (lots 17 à 19, tous reportés faute de clé) :
+- Réglages : saisie de la clé, « Tester la connexion » (« Connexion réussie. »), clé fausse (message du plan et ligne « Claude » dans les erreurs), la clé est toujours là après redémarrage, « Supprimer la clé », la déconnexion de Trade Republic ne l'efface pas.
+- Analyse d'un titre détenu, avec recherche web (contexte, sources cliquables, niveaux, figure, Fibonacci, scénarios, phrases de lecture).
+- Analyse d'un titre non détenu (« Tu ne détiens pas ce titre. »).
+- Analyse avec la recherche web désactivée (un seul thème de contexte disant que le contexte n'a pas pu être vérifié), et avec Claude Sonnet 5.5.
+- « Relancer l'analyse », « Analyses précédentes », changer de vue pendant l'analyse puis revenir.
+- Brief du jour (« Expliquer ma journée », « Refaire »).
+- Les quatre suggestions et deux questions libres de l'assistant, dont une qui demande une recherche web et une qui porte sur un titre précis.
+
+Vérifié sans clé :
+- Tests Rust : définitions des quatre outils (`strict`, `additionalProperties: false`, tout dans `required`), `get_transactions` avec `kind` = `DIVIDEND` ne renvoie que des dividendes, aucun résultat d'outil ne contient la valeur de `accounts.id`, bornes de dates, types inconnus, boucle de l'assistant avec un faux serveur local (plusieurs appels d'outils dans un seul message de résultats, erreur d'outil renvoyée avec `is_error`, première question avec la date et pas la suivante, `pause_turn` sans message de l'utilisateur, 10 appels au plus, échec qui laisse la conversation comme avant, une ligne `ai_usage` par question).
+- Écran (navigateur, faux cœur) : sans clé, consentement puis envoi, étapes en direct, réponse en Markdown sûr (du HTML dans la réponse reste du texte), sources, ligne modèle · jetons · coût, erreur d'une demande, « Nouvelle conversation », `Ctrl J`, Maj Entrée.
+
+Écarts et décisions prises seul :
+- Sans clé, la question n'est pas envoyée et reste dans la zone de saisie ; sans accord au consentement, de même.
+- Si la conversation est vidée pendant qu'une question tourne, la réponse tardive est ignorée par l'écran ; une nouvelle question tout de suite peut répondre « Claude répond encore à la question précédente. Réessaie dans un instant. » (`AI_BUSY`).
+- Une question qui échoue, ou qui dépasse 10 appels, ne laisse rien dans la mémoire de la conversation. Chaque réponse reçue, y compris celles d'une suite `pause_turn`, est ajoutée telle quelle.
+- La réponse affichée est le texte de la dernière série d'appels (pas les phrases d'introduction écrites entre deux appels d'outils).
+- `get_portfolio_summary` donne une ligne par titre et par compte (un titre détenu sur deux comptes a deux lignes), la plus grosse valeur d'abord. `get_transactions` ne montre que les achats, ventes, dividendes et intérêts (pas les virements ni les paiements par carte). `get_instrument` refuse un ISIN inconnu de l'application.
+- L'avertissement « pas de conseil d'investissement » sous les réponses est le pied du panneau (texte du plan), pas une ligne ajoutée à chaque réponse.
+- `Ctrl J` ne fait rien pendant que la recherche (`Ctrl K`) est ouverte.
+- L'outil `get_tax_year` n'existe pas encore (lot 21).
+
+## Lot 20
+
+À regarder (avec les vraies données, rien n'a pu être vu avec Trade Republic) :
+- Les chiffres de `tax_year` pour l'année passée : ventes du CTO, prix moyen pondéré, moins-values reportées. À comparer avec l'IFU de Trade Republic quand l'écran Fiscalité sera là (lot 21).
+- Le fichier `Documents\Mon suivi\fiscalite-<année>.csv` : ouvert dans Excel, il doit afficher les accents, les virgules décimales et les quatre blocs. Non vérifié dans Excel (le test contrôle seulement le BOM UTF-8, le séparateur `;` et les titres).
+- `open_folder` n'a pas été appelée pour de vrai (elle aurait ouvert l'Explorateur) : seul le contrôle du chemin est testé.
+
+Vérifié sans Trade Republic : tests chiffrés du § 6.2 (prix moyen 110,10 / 550,50 / 149,50 ; crypto V = 2500, part 600, plus-value 150, PTA 1400 puis V = 2000, part 560, plus-value 240, PTA 840 ; reports 2022 à 2025 ; seuil de 305 € ; PEA à cinq ans le 2027-03-15), plus des tests de plus (perte expirée après dix ans, résumé, simulation de vente, dividendes et intérêts, réglages de taux, export CSV, chemin autorisé pour `open_folder`).
+
+Écarts et décisions prises seul :
+- Intérêts des espèces : la formule du plan (brut = montant + impôts, net = montant) est celle d'un dividende, dont le montant est enregistré net. Le montant d'un intérêt est enregistré tel que le fichier le donne, donc avant impôt : j'ai pris brut = montant et net = montant − impôts pour cette ligne seulement (dans l'export d'exemple : 0,50 € d'intérêts, 0,15 € d'impôt). Les deux autres lignes suivent le plan.
+- Une ligne de « Dividendes et intérêts » n'est écrite que s'il y a au moins une opération de ce type dans l'année.
+- Cessions de crypto : si la valeur globale V vaut 0 (aucun cours connu), la part imputée est 0. Un actif sans cours Trade Republic connu vaut 0 dans V. « Exonéré » n'est affiché que s'il y a au moins une cession dans l'année.
+- Valeur actuelle du PEA = valeur des titres détenus (les espèces du PEA ne sont pas suivies par l'application) ; versements = lignes `TRANSFER_IN` du PEA + versements d'avant Trade Republic (réglage). Les retraits du PEA ne sont pas déduits (le plan ne les prévoit pas).
+- `tax_year` répond aussi `years` (années ayant au moins un achat, une vente, un dividende ou des intérêts) pour le sélecteur d'année du lot 21, et `summary` contient quelques champs de plus (nombre de ventes, gain crypto avant exonération, base imposable, moins-values imputées) dont l'écran a besoin.
+- Les moins-values reportées affichent toutes les pertes créées jusqu'à l'année choisie, y compris celles déjà épuisées ou expirées.
+- Les taux sont lus dans `tax.rate_ir.<année>` et `tax.rate_ps.<année>` ; un texte qui n'est pas un nombre positif est ignoré (taux par défaut : 12,8 % et 17,2 % jusqu'en 2025, 18,6 % depuis 2026).
+- L'export ajoute des lignes de total, une ligne « Aucune … » quand un bloc est vide, et dans « Résumé » la base imposable, les moins-values imputées et les deux taux.
+
+## Lot 21
+
+À regarder, en lançant l'application avec les vraies données (rien n'a pu être vu avec Trade Republic) :
+- La vue Fiscalité à côté de `maquettes/etape2/fiscalite.html` : année proposée, bandeau, 6 cases, ventes du CTO, cessions de crypto, dividendes et intérêts, moins-values à reporter, Mon PEA, « Si je vendais aujourd'hui », taux.
+- **Taux à confirmer** : impôt sur le revenu 12,8 %, prélèvements sociaux 17,2 % jusqu'en 2025 et 18,6 % à partir de 2026. Les défauts du code sont inchangés ; corrige ceux de chaque année à l'écran si besoin (`remarques-lot21.md` non créé en ton absence).
+- **Comparer le total des ventes du CTO de l'année passée avec l'IFU de Trade Republic** (si tu l'as) et noter l'écart. Seule une erreur de calcul par rapport au § 6.2 serait corrigée.
+- Les champs du PEA : « Versements faits avant Trade Republic » et « Date d'ouverture » (enregistrés 500 ms après la dernière frappe). Vérifier la date du premier versement et le total des versements.
+- « Exporter en CSV » puis « Ouvrir le dossier » : l'Explorateur doit s'ouvrir sur `Documents\Mon suivi\fiscalite-<année>.csv`. Jamais appelé pour de vrai.
+- Dans l'assistant, une question de fiscalité doit afficher « A consulté : ta fiscalité <année> » (essai réel avec ta clé, comme les autres questions).
+
+Vérifié sans Trade Republic : la vue a été affichée dans un navigateur avec un faux cœur (années, textes vides, crypto exonérée, PEA avant et après cinq ans, enregistrement des champs, message d'export et bouton « Ouvrir le dossier »), à côté de la maquette : disposition conforme, aucune erreur de console. Tests Rust de `get_tax_year` : définition stricte, étape affichée, réponse sans numéro de compte.
+
+Décisions prises seul :
+- Années du sélecteur : celles qui ont un achat, une vente, un dividende ou des intérêts. Tant que tu n'as pas choisi, si l'année par défaut (année précédente avant le 1er juin, sinon l'année en cours) n'a rien, la dernière année précédente qui a des opérations est montrée.
+- La vue se recalcule à son ouverture, après une synchronisation, et au plus toutes les 2 s quand les cours bougent (valeur du PEA et simulation de vente).
+- Textes ajoutés que le plan ne donne pas : après cinq ans « le gain serait soumis aux seuls prélèvements sociaux », « il n'y aurait pas de gain à imposer » si le PEA ne gagne rien, « Aucune ligne détenue sur le CTO. », « Ouverture du plan » à la place de « Premier versement » quand la date saisie l'emporte.
+- Une moins-value qui n'est plus utilisable reste affichée, grisée.
+- L'outil `get_tax_year` renvoie les nombres arrondis au centime (quantités à six décimales).
+
+## Lot 22
+
+À faire au retour :
+- Installer `app\src-tauri\target\release\bundle\nsis\Vigie_0.2.0_x64-setup.exe`, application fermée, puis vérifier que les titres, les opérations, les alertes et les gains sont toujours là. Non fait : je n'ai ni installé ni lancé l'application.
+- Deux dossiers d'installation existent sur ce PC, tous deux en 0.1.0 : `%LOCALAPPDATA%\Mon suivi` (ancien nom) et `%LOCALAPPDATA%\Vigie`. Le nouvel installeur concerne « Vigie ». Désinstaller « Mon suivi » sans cocher la suppression des données, et ne pas lancer les deux en même temps (même base).
+- La base réelle est déjà en version 2 (probablement depuis le relevé du lot 15). La mise à niveau depuis la version 1 a été rejouée sur une copie reconstituée, sans perte (voir `mesures.md`).
+- Mesures **à faire** dans l'application installée (voir `mesures.md`, « Étape 2 ») : ouverture du Bilan (< 300 ms), ouverture d'une fiche déjà consultée (< 300 ms), mémoire après 10 minutes dont une analyse Claude (< 250 Mo), et les trois mesures de l'étape 1 (pas plus de 10 % de plus).
+- Un objectif non atteint est à noter, sans rien optimiser sans ton accord.
+
+Décisions prises seul :
+- Version `0.2.0` aussi dans `package-lock.json` et `Cargo.lock` (suite des trois fichiers demandés).
+- Les temps du cœur ont été mesurés par un test temporaire sur une copie de ta base, gardée dans le dossier temporaire de la session puis supprimée ; seuls des durées, des nombres de lignes et des rapports impôt/montant ont été affichés. Ce test n'est pas commité.
+- Sur tes données, l'impôt de chaque ligne d'intérêts vaut 30 à 38 % du montant enregistré : ce montant est donc bien le montant avant impôt, ce qui confirme le calcul des intérêts du lot 20.
+
+## Claude avec l'abonnement (0.2.1)
+
+À faire :
+- Installer Claude Code (`irm https://claude.ai/install.ps1 | iex` dans PowerShell), ouvrir un nouveau terminal, lancer `claude auth login` avec ton compte Claude.
+- Dans « Réglages de Claude » : vérifier « Connecté avec ton abonnement Claude Pro », puis « Tester la connexion ».
+- Lancer une analyse, le brief et deux questions de suite ; regarder dans les réglages de claude.ai ce que cela consomme.
+
+Non vérifié (aucun compte n'a été utilisé) :
+- Qu'un compte Pro connecté soit bien reconnu (`claude auth status`) et accepté au début d'une demande. En cas de doute, l'application refuse la demande plutôt que de risquer une facturation.
+- Le message affiché quand la limite de l'abonnement est atteinte.
+- La qualité des analyses avec Claude Sonnet 5.5, choisi par défaut avec l'abonnement.
+
+Décisions prises seul :
+- Le choix « Abonnement » est pris par défaut tant qu'aucune clé n'est enregistrée ; avec une clé déjà enregistrée, rien ne change.
+- Modèle par défaut avec l'abonnement : Sonnet 5.5, pour ménager les limites. Opus 5.5 reste au choix.
+- Le consentement « Avant d'utiliser Claude » est redemandé pour l'abonnement, car les données partent sous d'autres conditions.
+- Les coûts d'une demande faite avec l'abonnement sont enregistrés à zéro et affichés « compris dans ton abonnement ».
+
+## Mac (préparation du 2026-12-01)
+
+Voir `mac.md`. Rien n'a été compilé ni lancé sur Mac ; le workflow GitHub n'a jamais tourné.
+
+À faire avec un Mac :
+- Lancer « Construire pour Mac » sur GitHub (ou construire sur place), installer le `.dmg`, ouvrir l'application non signée.
+- Se connecter à Trade Republic, vérifier que le numéro et le code sont retrouvés après un redémarrage (trousseau).
+- Essayer les raccourcis `⌘ K`, `⌘ J`, `⌘ 1`, `⌘ 2`, `⌘ 3`, puis les réglages de Claude (détection de `claude`).
+
+Décisions prises seul :
+- Les commandes de connexion à Claude Code utilisent le chemin complet du programme (aussi sous Windows), pour le cas où son dossier n'est pas dans le PATH.
+- Les messages d'erreur de Claude Code renvoient vers les réglages au lieu de citer une commande.
+
+## Lot 23
+
+Fait : copie sans historique de l'ancien dépôt, relevés personnels remplacés par des relevés fictifs, documents nettoyés, `tr_discovery` écrit désormais dans `docs/tr-releves/` (ignoré par Git), `README.md` ajouté, vérification de publication lancée (script hors des deux dépôts).
+
+Écarts avec le plan :
+- `export.csv` : la ligne gardée `01a0620e` (versement au PEA) garde son identifiant, son compte et son type, mais son montant devient fictif (1 000 €). Le test ne lit pas ce montant.
+- `timelineDetailV2.json` : l'achat fictif est 0,6 Air Liquide à 165,00 € dans le PEA (99,00 € + 1,00 € de frais = 100,00 €), plutôt qu'Apple, qui ne peut pas être dans un PEA.
+- `compactPortfolioByType-ACC1.json` : la catégorie `cryptos` existait ; elle reçoit Bitcoin et Ethereum fictifs (le test exige des positions dans chaque catégorie).
+
+À regarder :
+- Les fiches de marché gardées (`instrument-*.json`, `stockDetails-*.json`) sont des données publiques, mais certaines ont été relevées sur des titres alors détenus. Rien n'indique dans le dépôt qu'ils l'étaient.
+
+- Décision de l'utilisateur : le dossier `maquettes/` n'est pas publié (plus utile). Les plans y font encore référence ; les maquettes restent dans l'ancien dépôt privé.

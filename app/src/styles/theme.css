@@ -1,0 +1,115 @@
+:root {
+  color-scheme: dark;
+  --fond: #121821;
+  --panneau: #18202b;
+  --panneau-2: #1f2935;
+  --trait: #2b3644;
+  --texte: #e4e8ee;
+  --texte-2: #9aa5b4;
+  --texte-3: #6b7686;
+  --laiton: #d4ae5a;
+  --hausse: #35b97a;
+  --baisse: #e5584f;
+  --mm1: #3987e5;
+  --mm2: #9085e9;
+  --pea: #3987e5;
+  --cto: #d95926;
+  --crypto: #199e70;
+  --pea-texte: #8fbdf2;
+  --grille: rgba(43, 54, 68, 0.55);
+  --bulle: rgba(13, 18, 25, 0.94);
+  --voile: rgba(8, 11, 16, 0.6);
+  --ombre: rgba(0, 0, 0, 0.35);
+  /* Gain of a day, from the biggest loss to the biggest gain. */
+  --perte-3: #b8433d;
+  --perte-2: #8a3a37;
+  --perte-1: #5a3332;
+  --neutre: #2a323d;
+  --gain-1: #25513f;
+  --gain-2: #2b7a57;
+  --gain-3: #35b97a;
+}
+
+/* The colours keep 6 hex digits: the charts add an alpha to them. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fond: #f3f5f8;
+  --panneau: #ffffff;
+  --panneau-2: #eaeef3;
+  --trait: #d5dbe3;
+  --texte: #17202b;
+  --texte-2: #4d5969;
+  --texte-3: #7a8594;
+  --laiton: #a37a1f;
+  --hausse: #1b8f57;
+  --baisse: #cf3d34;
+  --mm1: #2a6fc9;
+  --mm2: #6d5fd6;
+  --pea: #2a6fc9;
+  --cto: #c4501d;
+  --crypto: #13865e;
+  --pea-texte: #2563b0;
+  --grille: rgba(120, 135, 155, 0.22);
+  --bulle: rgba(255, 255, 255, 0.97);
+  --voile: rgba(23, 32, 43, 0.32);
+  --ombre: rgba(23, 32, 43, 0.14);
+  --perte-3: #d65049;
+  --perte-2: #eb9a94;
+  --perte-1: #f6d4d1;
+  --neutre: #e4e8ee;
+  --gain-1: #cdebdb;
+  --gain-2: #7ccaa2;
+  --gain-3: #1f9a5e;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--fond);
+  color: var(--texte);
+  font: 14px/1.4 "Barlow", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.num { font-family: "Barlow Semi Condensed", "Barlow", sans-serif; font-variant-numeric: tabular-nums; }
+.hausse { color: var(--hausse); }
+.baisse { color: var(--baisse); }
+.discret { color: var(--texte-2); }
+.tres-discret { color: var(--texte-3); }
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--laiton); outline-offset: 2px; }
+
+.tip {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  padding: 8px 10px;
+  border: 1px solid var(--trait);
+  border-radius: 6px;
+  background: var(--bulle);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tip .ligne { display: flex; justify-content: space-between; gap: 14px; }
+.tip .titre { margin-bottom: 4px; color: var(--texte-2); }
+
+.puce { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; border-radius: 1px; }
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--trait);
+  border-radius: 4px;
+  color: var(--texte-2);
+  font-size: 11px;
+  line-height: 17px;
+}
+.badge.pea { border-color: color-mix(in srgb, var(--pea) 60%, transparent); color: var(--pea-texte); }
+
+.segments { display: inline-flex; padding: 2px; border: 1px solid var(--trait); border-radius: 7px; }
+.segments button { padding: 3px 10px; border-radius: 5px; color: var(--texte-2); }
+.segments button[aria-pressed="true"] { background: var(--panneau-2); color: var(--texte); box-shadow: inset 0 -2px 0 var(--laiton); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

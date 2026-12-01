@@ -1,0 +1,61 @@
+# Vigie sur Mac
+
+Préparé le 2026-12-01 depuis un PC Windows : **le code n'a jamais été compilé ni lancé sur
+Mac.** Tout ce qui suit est à vérifier sur un vrai Mac.
+
+## Ce qui a été fait
+
+| Sujet | Changement |
+|---|---|
+| Codes enregistrés | `Cargo.toml` active le trousseau de macOS (`apple-native`) en plus du coffre de Windows. Sans cela, le téléphone, le PIN et la clé API n'auraient pas été retenus. |
+| Claude Code | `ai/claude_code.rs` cherche `claude` dans `~/.local/bin`, puis `/opt/homebrew/bin` et `/usr/local/bin` (Homebrew), puis dans le PATH. Une application lancée depuis le Finder n'a pas le PATH du terminal. |
+| Raccourcis | `Cmd` remplace `Ctrl` (recherche, panneau Claude, vues 1 à 3, « suivre » dans la recherche). Les étiquettes affichent « ⌘ ». |
+| Textes | « trousseau de macOS » à la place de « coffre sécurisé de Windows », commandes du Terminal, « version du système ». |
+| Commande de connexion | Les réglages montrent la commande avec le **chemin complet** du programme, car son dossier n'est pas toujours dans le PATH (le cas sur ton PC). |
+| Paquet | `tauri.conf.json` : macOS 13 minimum (le CSS utilise `:has` et `color-mix`), catégorie « Finance ». |
+| Construction | `.github/workflows/mac.yml` : construit un `.dmg` universel (Apple Silicon et Intel) sur un Mac de GitHub, à lancer à la main. |
+
+## Ce qui reste inconnu
+
+- La compilation sur macOS (le trousseau, le chemin des programmes, les dépendances C).
+- L'affichage dans le moteur web de macOS : graphiques, calendrier, fenêtre de 1600 px sur un portable.
+- Le trousseau : macOS peut demander l'autorisation à chaque nouvelle version non signée.
+- Le dossier d'export `Documents/Mon suivi` : macOS peut demander l'accès à Documents.
+- Trade Republic : l'application se présente toujours comme un navigateur Windows (`tr/device.rs`, `tr/mod.rs`). Cela ne devrait pas gêner, mais rien ne le garantit.
+- Le workflow GitHub n'a jamais tourné.
+
+## Construire
+
+Sans Mac : sur GitHub, onglet « Actions », « Construire pour Mac », « Run workflow ». Le `.dmg`
+est dans les « Artifacts » de l'exécution. Il faut que le dépôt soit sur GitHub avec la branche
+qui contient le fichier.
+
+Avec un Mac, depuis le dossier `app` (Xcode Command Line Tools, Rust et Node 22 installés) :
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm ci
+npm run tauri build -- --target universal-apple-darwin
+```
+
+Le `.dmg` est dans `src-tauri/target/universal-apple-darwin/release/bundle/dmg`.
+
+## Lancer une application non signée
+
+Sans signature d'Apple (compte développeur payant), macOS bloque le premier lancement. À
+essayer, dans l'ordre : clic droit sur l'application, « Ouvrir » ; puis « Réglages Système »,
+« Confidentialité et sécurité », « Ouvrir quand même » ; en dernier recours dans le Terminal :
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Vigie.app
+```
+
+## Données
+
+Base et journaux : `~/Library/Application Support/mon-suivi`. Codes : trousseau de session
+(« Trousseau d'accès »).
+
+## Claude Code sur Mac
+
+Installation : `curl -fsSL https://claude.ai/install.sh | bash` (ou `brew install --cask
+claude-code`). macOS 13 minimum. Connexion : `claude auth login`.

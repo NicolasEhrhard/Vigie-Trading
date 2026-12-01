@@ -1,0 +1,3 @@
+{
+  "error": "Trade Republic error on instrumentSuitability: {\"errors\":[{\"errorCode\":\"BAD_SUBSCRIPTION_TYPE\",\"errorField\":null,\"errorMessage\":\"Unknown topic type: instrumentSuitability.31\",\"meta\":{\"source\":\"MAPPER\"}}]}"
+}

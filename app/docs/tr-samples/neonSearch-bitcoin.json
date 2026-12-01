@@ -1,0 +1,476 @@
+{
+  "correlationId": "0b88f64c-c623-481d-a52d-ba661008c649",
+  "resultCount": 4053,
+  "results": [
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XF000BTC0017/v2",
+      "instrumentCategory": "crypto",
+      "instrumentType": "crypto",
+      "isin": "XF000BTC0017",
+      "name": "Bitcoin",
+      "searchSubtitle": "BTC",
+      "subtitle": "BTC",
+      "tags": [
+        {
+          "id": "payments",
+          "name": "Paiements",
+          "type": "attribute"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XF000BCH0011/v2",
+      "instrumentCategory": "crypto",
+      "instrumentType": "crypto",
+      "isin": "XF000BCH0011",
+      "name": "Bitcoin Cash",
+      "searchSubtitle": "BCH",
+      "subtitle": "BCH",
+      "tags": [
+        {
+          "id": "payments",
+          "name": "Paiements",
+          "type": "attribute"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [
+        "knockOutProduct"
+      ],
+      "hasCfd": false,
+      "imageId": "logos/DE000A1TNV91/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "DE000A1TNV91",
+      "name": "Bitcoin Group",
+      "tags": [
+        {
+          "id": "DE",
+          "name": "Allemagne",
+          "type": "country"
+        },
+        {
+          "id": "banking",
+          "name": "Banque & Finances",
+          "type": "sector"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/US02462A2033/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "US02462A2033",
+      "name": "American Bitcoin",
+      "tags": [
+        {
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        },
+        {
+          "id": "mining",
+          "name": "Industrie minière & Sidérurgique",
+          "type": "sector"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [
+        "vanillaWarrant",
+        "knockOutProduct",
+        "factorCertificate"
+      ],
+      "hasCfd": false,
+      "imageId": "logos/US09175A2069/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "US09175A2069",
+      "name": "BitMine Immersion Technology",
+      "tags": [
+        {
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        },
+        {
+          "id": "currency",
+          "name": "Monnaie",
+          "type": "sector"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/CA09175U1030/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "CA09175U1030",
+      "name": "Bitcoin Treasury",
+      "tags": [
+        {
+          "id": "CA",
+          "name": "Canada",
+          "type": "country"
+        },
+        {
+          "id": "currency",
+          "name": "Monnaie",
+          "type": "sector"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AEH1",
+      "name": "Long 47 140,58 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0E354",
+      "name": "Short 100 429,43 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AF04",
+      "name": "Short 87 255,82 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFT3",
+      "name": "Short 98 966,87 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AED0",
+      "name": "Long 50 003,13 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFW7",
+      "name": "Short 93 761,96 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFY3",
+      "name": "Short 95 063,19 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFS5",
+      "name": "Short 97 665,65 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFX5",
+      "name": "Short 96 364,42 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AFU1",
+      "name": "Short 92 460,74 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VJ93RS3",
+      "name": "Long 54 169,67 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VJ93RV7",
+      "name": "Short 89 126 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AEB4",
+      "name": "Long 48 571,86 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/XTV15WLZJMF0/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VY0AEA6",
+      "name": "Long 45 709,3 $",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "otherUnderlying",
+          "name": "Autre",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    }
+  ]
+}

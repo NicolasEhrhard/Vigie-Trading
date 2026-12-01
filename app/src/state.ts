@@ -1,0 +1,141 @@
+import { settingsGet, settingsSet, type IndicatorSpec, type Scope, type Unit } from "./api";
+
+export const PERIODS = ["1J", "5J", "1M", "3M", "6M", "YTD", "1A", "2A", "5A", "Max"] as const;
+export type Period = (typeof PERIODS)[number];
+export type Mode = "desk" | "focus";
+export type View = "marches" | "bilan" | "fiche" | "fiscalite";
+export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
+export type BilanRange = (typeof BILAN_RANGES)[number];
+export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
+export type BilanBenchmark = (typeof BILAN_BENCHMARKS)[number];
+export const BILAN_AXES = ["account", "kind", "sector", "country"] as const;
+export type BilanAxis = (typeof BILAN_AXES)[number];
+export const FICHE_RANGES = ["1M", "3M", "6M", "1A", "Max"] as const;
+export type FicheRange = (typeof FICHE_RANGES)[number];
+
+/** Choices of the main chart of the sheet, shared by every instrument. */
+export interface FicheChart {
+  type: "aire" | "bougies";
+  sma50: boolean;
+  sma200: boolean;
+  range: FicheRange;
+}
+
+/** Volume and trades are drawn from the candles; the others are computed by the core. */
+export interface Indicator {
+  id: string;
+  kind: IndicatorSpec["kind"] | "VOLUME" | "TRADES";
+  period?: number;
+}
+
+/** Unit chosen by a click on each period. */
+export const PERIOD_UNIT: Record<Period, Unit> = {
+  "1J": "1m",
+  "5J": "5m",
+  "1M": "1h",
+  "3M": "1h",
+  "6M": "1d",
+  YTD: "1d",
+  "1A": "1d",
+  "2A": "1d",
+  "5A": "1w",
+  Max: "1w",
+};
+
+const FIRST_INDICATORS: Indicator[] = [
+  { id: "sma20", kind: "SMA", period: 20 },
+  { id: "sma50", kind: "SMA", period: 50 },
+  { id: "rsi", kind: "RSI", period: 14 },
+  { id: "volume", kind: "VOLUME" },
+  { id: "trades", kind: "TRADES" },
+];
+
+interface State {
+  isin: string | null;
+  mode: Mode;
+  period: Period;
+  unit: Unit;
+  scope: Scope;
+  indicators: Indicator[];
+  view: View;
+  ficheIsin: string | null;
+  bilanScope: Scope;
+  bilanRange: BilanRange;
+  bilanBenchmark: BilanBenchmark;
+  bilanAxis: BilanAxis;
+  ficheChart: FicheChart;
+}
+
+export const state: Readonly<State> = {
+  isin: null,
+  mode: "desk",
+  period: "6M",
+  unit: "1d",
+  scope: "ALL",
+  indicators: FIRST_INDICATORS,
+  view: "marches",
+  ficheIsin: null,
+  bilanScope: "ALL",
+  bilanRange: "YTD",
+  bilanBenchmark: "MSCI_WORLD",
+  bilanAxis: "account",
+  ficheChart: { type: "aire", sma50: true, sma200: true, range: "6M" },
+};
+
+export async function loadState(): Promise<void> {
+  const read = async <K extends keyof State>(key: K, parse: (text: string) => State[K] | null) => {
+    const text = await settingsGet(`ui.${key}`);
+    const value = text === null ? null : parse(text);
+    if (value !== null) (state as State)[key] = value;
+  };
+  const oneOf =
+    <T extends string>(...values: readonly T[]) =>
+    (text: string) =>
+      values.find((value) => value === text) ?? null;
+
+  await Promise.all([
+    read("isin", (text) => text),
+    read("mode", oneOf<Mode>("desk", "focus")),
+    read("period", oneOf(...PERIODS)),
+    read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w")),
+    read("scope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite")),
+    read("ficheIsin", (text) => text),
+    read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
+    read("bilanRange", oneOf(...BILAN_RANGES)),
+    read("bilanBenchmark", oneOf(...BILAN_BENCHMARKS)),
+    read("bilanAxis", oneOf(...BILAN_AXES)),
+    read("ficheChart", (text) => {
+      try {
+        const saved = JSON.parse(text) as Partial<FicheChart>;
+        const range = FICHE_RANGES.find((value) => value === saved.range);
+        if (!range || (saved.type !== "aire" && saved.type !== "bougies")) return null;
+        return { type: saved.type, sma50: saved.sma50 !== false, sma200: saved.sma200 !== false, range };
+      } catch {
+        return null;
+      }
+    }),
+    read("indicators", (text) => {
+      try {
+        const list: unknown = JSON.parse(text);
+        return Array.isArray(list) ? (list as Indicator[]) : null;
+      } catch {
+        return null;
+      }
+    }),
+  ]);
+  // A sheet needs an instrument.
+  if (state.view === "fiche" && !state.ficheIsin) (state as State).view = "marches";
+}
+
+// One write at a time, so that the last change is the one kept.
+let writing: Promise<void> = Promise.resolve();
+
+/** Changes the state and remembers it for the next start. */
+export function remember<K extends keyof State>(key: K, value: NonNullable<State[K]>): void {
+  (state as State)[key] = value;
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  writing = writing
+    .then(() => settingsSet(`ui.${key}`, text))
+    .catch((error) => console.error(error));
+}

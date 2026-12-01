@@ -1,0 +1,272 @@
+{
+  "cursors": {
+    "after": "XXX",
+    "before": "XXX"
+  },
+  "items": [
+    {
+      "action": {
+        "payload": "bf5788af-b5bd-4d2e-a845-e2caba619385",
+        "type": "timelineDetail"
+      },
+      "actor": {
+        "accountId": "XXX",
+        "customerId": "XXX"
+      },
+      "amount": {
+        "currency": "EUR",
+        "fractionDigits": 2,
+        "value": -12.5
+      },
+      "avatar": {
+        "asset": "logos/merchant-exemple/v2",
+        "badge": null,
+        "profile": null
+      },
+      "badge": null,
+      "cashAccountNumber": null,
+      "deleted": false,
+      "eventType": "CARD_TRANSACTION",
+      "hidden": false,
+      "icon": "logos/merchant-exemple/v2",
+      "id": "bf5788af-b5bd-4d2e-a845-e2caba619385",
+      "presentation": {
+        "action": {
+          "payload": "bf5788af-b5bd-4d2e-a845-e2caba619385",
+          "type": "timelineDetail"
+        },
+        "content": {
+          "subtitle": "XXX",
+          "title": "Boulangerie Exemple",
+          "type": "default"
+        },
+        "leading": {
+          "icon": "logos/merchant-exemple/v2",
+          "type": "avatar"
+        },
+        "trailing": {
+          "strikethrough": false,
+          "title": "12,50 €",
+          "titleColor": "default",
+          "titleDataSensitivity": "SENSITIVE",
+          "type": "value"
+        },
+        "type": "listItem"
+      },
+      "status": "EXECUTED",
+      "subAmount": null,
+      "subtitle": null,
+      "timestamp": "2026-11-28T08:10:00.000+0000",
+      "title": "Boulangerie Exemple"
+    },
+    {
+      "action": {
+        "payload": "c2914c73-01ed-4964-add8-73e973fc635a",
+        "type": "timelineDetail"
+      },
+      "actor": null,
+      "amount": {
+        "currency": "EUR",
+        "fractionDigits": 2,
+        "value": 500
+      },
+      "avatar": {
+        "asset": "logos/contacts-M-Grey/v2",
+        "badge": null,
+        "profile": null
+      },
+      "badge": null,
+      "cashAccountNumber": "ACC3",
+      "deleted": false,
+      "eventType": "BANK_TRANSACTION_INCOMING",
+      "hidden": false,
+      "icon": "logos/contacts-M-Grey/v2",
+      "id": "c2914c73-01ed-4964-add8-73e973fc635a",
+      "presentation": {
+        "action": {
+          "payload": "c2914c73-01ed-4964-add8-73e973fc635a",
+          "type": "timelineDetail"
+        },
+        "content": {
+          "subtitle": "XXX",
+          "title": "XXX",
+          "type": "default"
+        },
+        "leading": {
+          "icon": "logos/contacts-M-Grey/v2",
+          "type": "avatar"
+        },
+        "trailing": {
+          "strikethrough": false,
+          "title": "+500,00 €",
+          "titleColor": "default",
+          "titleDataSensitivity": "SENSITIVE",
+          "type": "value"
+        },
+        "type": "listItem"
+      },
+      "status": "EXECUTED",
+      "subAmount": null,
+      "subtitle": "XXX",
+      "timestamp": "2026-11-27T18:00:00.000+0000",
+      "title": "XXX"
+    },
+    {
+      "action": {
+        "payload": "71782222-9977-4d75-ae5b-72c153e655d9",
+        "type": "timelineDetail"
+      },
+      "actor": null,
+      "amount": {
+        "currency": "EUR",
+        "fractionDigits": 2,
+        "value": -100
+      },
+      "avatar": {
+        "asset": "logos/FR0000120073/v2",
+        "badge": null,
+        "profile": null
+      },
+      "badge": null,
+      "cashAccountNumber": "ACC4",
+      "deleted": false,
+      "eventType": "TRADING_TRADE_EXECUTED",
+      "hidden": false,
+      "icon": "logos/FR0000120073/v2",
+      "id": "71782222-9977-4d75-ae5b-72c153e655d9",
+      "presentation": {
+        "action": {
+          "payload": "71782222-9977-4d75-ae5b-72c153e655d9",
+          "type": "timelineDetail"
+        },
+        "content": {
+          "subtitle": "26 nov. • Ordre d'achat",
+          "title": "Air Liquide",
+          "type": "default"
+        },
+        "leading": {
+          "icon": "logos/FR0000120073/v2",
+          "type": "avatar"
+        },
+        "trailing": {
+          "strikethrough": false,
+          "title": "100,00 €",
+          "titleColor": "default",
+          "titleDataSensitivity": "SENSITIVE",
+          "type": "value"
+        },
+        "type": "listItem"
+      },
+      "status": "EXECUTED",
+      "subAmount": null,
+      "subtitle": "Ordre d'achat",
+      "timestamp": "2026-11-26T09:00:00.000+0000",
+      "title": "Air Liquide"
+    },
+    {
+      "action": {
+        "payload": "f2498f77-b7c3-429d-9b1c-4dc22d80df7e",
+        "type": "timelineDetail"
+      },
+      "actor": null,
+      "amount": {
+        "currency": "EUR",
+        "fractionDigits": 2,
+        "value": -800
+      },
+      "avatar": {
+        "asset": "logos/US0378331005/v2",
+        "badge": null,
+        "profile": null
+      },
+      "badge": null,
+      "cashAccountNumber": "ACC3",
+      "deleted": false,
+      "eventType": "TRADING_TRADE_EXECUTED",
+      "hidden": false,
+      "icon": "logos/US0378331005/v2",
+      "id": "f2498f77-b7c3-429d-9b1c-4dc22d80df7e",
+      "presentation": {
+        "action": {
+          "payload": "f2498f77-b7c3-429d-9b1c-4dc22d80df7e",
+          "type": "timelineDetail"
+        },
+        "content": {
+          "subtitle": "15 sept. • Ordre d'achat",
+          "title": "Apple",
+          "type": "default"
+        },
+        "leading": {
+          "icon": "logos/US0378331005/v2",
+          "type": "avatar"
+        },
+        "trailing": {
+          "strikethrough": false,
+          "title": "800,00 €",
+          "titleColor": "default",
+          "titleDataSensitivity": "SENSITIVE",
+          "type": "value"
+        },
+        "type": "listItem"
+      },
+      "status": "EXECUTED",
+      "subAmount": null,
+      "subtitle": "Ordre d'achat",
+      "timestamp": "2026-09-15T09:00:00.000+0000",
+      "title": "Apple"
+    },
+    {
+      "action": {
+        "payload": "bb03f8d1-fc66-4011-8320-8297e97a68de",
+        "type": "timelineDetail"
+      },
+      "actor": null,
+      "amount": {
+        "currency": "EUR",
+        "fractionDigits": 2,
+        "value": 3.3
+      },
+      "avatar": {
+        "asset": "logos/FR0000120073/v2",
+        "badge": null,
+        "profile": null
+      },
+      "badge": null,
+      "cashAccountNumber": "ACC4",
+      "deleted": false,
+      "eventType": "SSP_CORPORATE_ACTION_CASH",
+      "hidden": false,
+      "icon": "logos/FR0000120073/v2",
+      "id": "bb03f8d1-fc66-4011-8320-8297e97a68de",
+      "presentation": {
+        "action": {
+          "payload": "bb03f8d1-fc66-4011-8320-8297e97a68de",
+          "type": "timelineDetail"
+        },
+        "content": {
+          "subtitle": "05 nov. • Dividende en espèces",
+          "title": "Air Liquide",
+          "type": "default"
+        },
+        "leading": {
+          "icon": "logos/FR0000120073/v2",
+          "type": "avatar"
+        },
+        "trailing": {
+          "strikethrough": false,
+          "title": "+3,30 €",
+          "titleColor": "default",
+          "titleDataSensitivity": "SENSITIVE",
+          "type": "value"
+        },
+        "type": "listItem"
+      },
+      "status": "EXECUTED",
+      "subAmount": null,
+      "subtitle": "Dividende en espèces",
+      "timestamp": "2026-11-05T09:00:00.000+0000",
+      "title": "Air Liquide"
+    }
+  ],
+  "startingTransactionId": null
+}

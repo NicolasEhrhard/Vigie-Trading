@@ -1,0 +1,107 @@
+//! Chart prices from public services: OpenFIGI, Yahoo Finance and Binance.
+
+pub mod binance;
+pub mod candles;
+pub mod openfigi;
+pub mod resolver;
+pub mod yahoo;
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use reqwest::RequestBuilder;
+use tokio::time::Instant;
+
+use crate::db::Db;
+use crate::error::{AppError, ErrorLog};
+
+const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub const YAHOO: &str = "YAHOO";
+pub const BINANCE: &str = "BINANCE";
+pub const OPENFIGI: &str = "OPENFIGI";
+
+pub struct Market {
+    /// Has no cookie store: nothing of the Trade Republic session can leak here.
+    http: reqwest::Client,
+    db: Db,
+    errors: ErrorLog,
+    /// Time of the last Yahoo call, to pace them.
+    yahoo_last: tokio::sync::Mutex<Option<Instant>>,
+    /// Times of the recent OpenFIGI calls, to respect its limit.
+    openfigi_calls: tokio::sync::Mutex<Vec<Instant>>,
+    /// Instruments searched in vain since the application started.
+    unresolved: tokio::sync::Mutex<HashSet<String>>,
+}
+
+impl Market {
+    pub fn new(db: Db, errors: ErrorLog) -> Result<Self, AppError> {
+        Ok(Self {
+            http: reqwest::Client::builder().timeout(HTTP_TIMEOUT).build()?,
+            db,
+            errors,
+            yahoo_last: Default::default(),
+            openfigi_calls: Default::default(),
+            unresolved: Default::default(),
+        })
+    }
+
+    /// Sends a request; any failure is recorded under `source` and `topic`.
+    async fn send(
+        &self,
+        source: &str,
+        topic: &str,
+        request: RequestBuilder,
+    ) -> Result<Response, AppError> {
+        let failed = |message: String| AppError::Market {
+            r#source: source.to_owned(),
+            message,
+        };
+        let result = async {
+            let response = request.send().await.map_err(reqwest::Error::without_url)?;
+            let status = response.status().as_u16();
+            let retry_after = response
+                .headers()
+                .get("retry-after")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse().ok());
+            let body = response.text().await.map_err(reqwest::Error::without_url)?;
+            Ok::<_, reqwest::Error>(Response {
+                status,
+                retry_after,
+                body,
+            })
+        }
+        .await;
+        match result {
+            Ok(response) => {
+                if response.status >= 400 {
+                    let message = format!("HTTP {}: {}", response.status, response.body);
+                    self.errors.record_error(source, topic, &message).await;
+                }
+                Ok(response)
+            }
+            Err(error) => {
+                let message = error.to_string();
+                self.errors.record_error(source, topic, &message).await;
+                Err(failed(message))
+            }
+        }
+    }
+
+    /// Records an unusable answer and returns it as an error.
+    async fn unusable(&self, source: &str, topic: &str, message: String) -> AppError {
+        self.errors.record_error(source, topic, &message).await;
+        AppError::Market {
+            r#source: source.to_owned(),
+            message,
+        }
+    }
+}
+
+struct Response {
+    status: u16,
+    /// Seconds to wait, given with a "too many requests" answer.
+    retry_after: Option<u64>,
+    body: String,
+}

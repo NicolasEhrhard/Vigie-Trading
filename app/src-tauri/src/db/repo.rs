@@ -1,0 +1,1246 @@
+//! Every SQL query of the application, always with bound parameters.
+
+use std::collections::BTreeMap;
+
+use chrono::NaiveDate;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::domain::classify::{Kind, FREE_RECEIPT};
+use crate::domain::positions::Movement;
+use crate::domain::tax::{Account, Op};
+use crate::error::AppError;
+use crate::market::candles::Candle;
+use crate::tr::export::Operation;
+
+const APP_ERRORS_KEPT: i64 = 500;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceRow {
+    pub source: String,
+    pub symbol: String,
+    pub exch_code: Option<String>,
+    pub label: String,
+    pub currency: Option<String>,
+    pub rank: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstrumentRow {
+    pub isin: String,
+    pub name: String,
+    pub kind: String,
+    pub tr_exchange: Option<String>,
+    pub tr_symbol: Option<String>,
+    pub pea_eligible: Option<bool>,
+    /// When the instrument sheet was last read; 0 when it never was.
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldRow {
+    pub account_id: String,
+    pub isin: String,
+    pub account_kind: String,
+    pub qty: f64,
+}
+
+pub fn account_upsert(
+    conn: &Connection,
+    id: &str,
+    kind: &str,
+    label: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO accounts(id, kind, label) VALUES(?1, ?2, ?3)
+         ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, label = excluded.label",
+        params![id, kind, label],
+    )?;
+    Ok(())
+}
+
+/// `(id, kind)` of every account.
+pub fn accounts(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement = conn.prepare("SELECT id, kind FROM accounts ORDER BY kind, id")?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Replaces the positions of the given accounts with `rows`: `(account_id, isin, qty)`.
+pub fn positions_replace(
+    conn: &mut Connection,
+    account_ids: &[String],
+    rows: &[(String, String, f64)],
+    synced_at: i64,
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    for account_id in account_ids {
+        tx.execute(
+            "DELETE FROM tr_positions WHERE account_id = ?1",
+            params![account_id],
+        )?;
+    }
+    for (account_id, isin, qty) in rows {
+        tx.execute(
+            "INSERT OR REPLACE INTO tr_positions(account_id, isin, qty, synced_at)
+             VALUES(?1, ?2, ?3, ?4)",
+            params![account_id, isin, qty, synced_at],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Positions currently held.
+pub fn held(conn: &Connection) -> Result<Vec<HeldRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT p.isin, a.kind, p.qty, p.account_id FROM tr_positions p
+         JOIN accounts a ON a.id = p.account_id
+         LEFT JOIN instruments i ON i.isin = p.isin
+         WHERE p.qty > 0
+         ORDER BY CASE a.kind WHEN 'PEA' THEN 0 WHEN 'CTO' THEN 1 ELSE 2 END,
+                  i.name COLLATE NOCASE, p.isin",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(HeldRow {
+                isin: row.get(0)?,
+                account_kind: row.get(1)?,
+                qty: row.get(2)?,
+                account_id: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Adds an instrument seen in a portfolio, without overwriting a sheet already read.
+pub fn instrument_seed(
+    conn: &Connection,
+    isin: &str,
+    name: &str,
+    kind: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO instruments(isin, name, kind, updated_at) VALUES(?1, ?2, ?3, 0)
+         ON CONFLICT(isin) DO UPDATE SET name = excluded.name, kind = excluded.kind
+         WHERE instruments.updated_at = 0",
+        params![isin, name, kind],
+    )?;
+    Ok(())
+}
+
+pub fn instrument_save(conn: &Connection, row: &InstrumentRow) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO instruments(isin, name, kind, tr_exchange, tr_symbol, pea_eligible, updated_at)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(isin) DO UPDATE SET
+           name = excluded.name, kind = excluded.kind, tr_exchange = excluded.tr_exchange,
+           tr_symbol = excluded.tr_symbol, pea_eligible = excluded.pea_eligible,
+           updated_at = excluded.updated_at",
+        params![
+            row.isin,
+            row.name,
+            row.kind,
+            row.tr_exchange,
+            row.tr_symbol,
+            row.pea_eligible,
+            row.updated_at
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn instrument_get(conn: &Connection, isin: &str) -> Result<Option<InstrumentRow>, AppError> {
+    let row = conn
+        .query_row(
+            "SELECT isin, name, kind, tr_exchange, tr_symbol, pea_eligible, updated_at
+             FROM instruments WHERE isin = ?1",
+            params![isin],
+            |row| {
+                Ok(InstrumentRow {
+                    isin: row.get(0)?,
+                    name: row.get(1)?,
+                    kind: row.get(2)?,
+                    tr_exchange: row.get(3)?,
+                    tr_symbol: row.get(4)?,
+                    pea_eligible: row.get(5)?,
+                    updated_at: row.get(6)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row)
+}
+
+/// Saves the raw answer of a topic for the instrument sheet (§ 5).
+pub fn document_save(
+    conn: &Connection,
+    isin: &str,
+    topic: &str,
+    json: &str,
+    fetched_at: i64,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO tr_documents(isin, topic, json, fetched_at) VALUES(?1, ?2, ?3, ?4)",
+        params![isin, topic, json, fetched_at],
+    )?;
+    Ok(())
+}
+
+/// The raw answer of a topic and when it was read.
+pub fn document_get(
+    conn: &Connection,
+    isin: &str,
+    topic: &str,
+) -> Result<Option<(String, i64)>, AppError> {
+    let document = conn
+        .query_row(
+            "SELECT json, fetched_at FROM tr_documents WHERE isin = ?1 AND topic = ?2",
+            params![isin, topic],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(document)
+}
+
+/// `(type, name)` of the tags of an instrument.
+pub fn tags(conn: &Connection, isin: &str) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement = conn
+        .prepare("SELECT type, name FROM instrument_tags WHERE isin = ?1 ORDER BY type, tag_id")?;
+    let rows = statement
+        .query_map(params![isin], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// An operation of the history of an instrument.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistoryRow {
+    pub account_kind: String,
+    pub movement: Movement,
+    /// Price of one share, when Trade Republic gives it.
+    pub price: Option<f64>,
+    pub fee: f64,
+}
+
+/// Buys, sales and dividends of one instrument, in date order, with the account kind.
+/// Same amounts as `movements`.
+pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT a.kind, t.ts,
+                CASE WHEN t.tr_type = ?2 THEN 'BUY' ELSE t.kind END,
+                t.shares,
+                CASE WHEN t.tr_type = ?2 THEN t.shares * COALESCE(
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
+                      ORDER BY c.day DESC LIMIT 1),
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
+                    0)
+                ELSE t.amount END,
+                t.price, t.fee
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE t.isin = ?1 AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.tr_type = ?2)
+         ORDER BY t.ts, t.id",
+    )?;
+    let rows = statement
+        .query_map(params![isin, FREE_RECEIPT], |row| {
+            let kind: String = row.get(2)?;
+            Ok(HistoryRow {
+                account_kind: row.get(0)?,
+                movement: Movement {
+                    ts: row.get(1)?,
+                    kind: match kind.as_str() {
+                        "BUY" => Kind::Buy,
+                        "SELL" => Kind::Sell,
+                        _ => Kind::Dividend,
+                    },
+                    shares: row.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
+                    amount: row.get(4)?,
+                },
+                price: row.get(5)?,
+                fee: row.get(6)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Replaces the tags of an instrument: `(type, id, name)`.
+pub fn tags_replace(
+    conn: &mut Connection,
+    isin: &str,
+    tags: &[(String, String, String)],
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM instrument_tags WHERE isin = ?1", params![isin])?;
+    for (kind, id, name) in tags {
+        tx.execute(
+            "INSERT OR REPLACE INTO instrument_tags(isin, type, tag_id, name)
+             VALUES(?1, ?2, ?3, ?4)",
+            params![isin, kind, id, name],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Name of the first tag of a type (`sector`, `country`...), when there is one.
+pub fn tag_name(conn: &Connection, isin: &str, kind: &str) -> Result<Option<String>, AppError> {
+    let name = conn
+        .query_row(
+            "SELECT name FROM instrument_tags WHERE isin = ?1 AND type = ?2
+             ORDER BY tag_id LIMIT 1",
+            params![isin, kind],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(name)
+}
+
+pub fn crypto_isin_by_symbol(conn: &Connection, symbol: &str) -> Result<Option<String>, AppError> {
+    let isin = conn
+        .query_row(
+            "SELECT isin FROM instruments WHERE kind = 'CRYPTO' AND tr_symbol = ?1",
+            params![symbol],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(isin)
+}
+
+/// Replaces the watch list, keeping the order given.
+pub fn watchlist_replace(conn: &mut Connection, isins: &[String]) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM watchlist", [])?;
+    for (position, isin) in (0i64..).zip(isins) {
+        tx.execute(
+            "INSERT OR IGNORE INTO watchlist(isin, position) VALUES(?1, ?2)",
+            params![isin, position],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn watchlist(conn: &Connection) -> Result<Vec<String>, AppError> {
+    strings(conn, "SELECT isin FROM watchlist ORDER BY position", [])
+}
+
+/// Instruments held or watched.
+pub fn tracked_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
+    strings(
+        conn,
+        "SELECT isin FROM tr_positions WHERE qty > 0
+         UNION SELECT isin FROM watchlist ORDER BY 1",
+        [],
+    )
+}
+
+/// Instruments held now, or bought or sold since `since` (unix seconds).
+pub fn isins_held_since(conn: &Connection, since: i64) -> Result<Vec<String>, AppError> {
+    strings(
+        conn,
+        "SELECT isin FROM tr_positions WHERE qty > 0
+         UNION SELECT isin FROM transactions
+               WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR tr_type = ?2)
+                 AND ts >= ?1
+         ORDER BY 1",
+        params![since, FREE_RECEIPT],
+    )
+}
+
+pub fn last_transaction_ts(conn: &Connection) -> Result<Option<i64>, AppError> {
+    let ts = conn.query_row("SELECT MAX(ts) FROM transactions", [], |row| row.get(0))?;
+    Ok(ts)
+}
+
+/// Inserts or replaces by identifier.
+pub fn transactions_upsert(
+    conn: &mut Connection,
+    operations: &[Operation],
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    for operation in operations {
+        tx.execute(
+            "INSERT OR REPLACE INTO transactions
+             (id, account_id, ts, kind, tr_type, isin, shares, price, amount, fee, tax, raw)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                operation.id,
+                operation.account_id,
+                operation.ts,
+                operation.kind.as_str(),
+                operation.tr_type,
+                operation.isin,
+                operation.shares,
+                operation.price,
+                operation.amount,
+                operation.fee,
+                operation.tax,
+                operation.raw
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Saves daily closes: `(day, close)` with days as `YYYY-MM-DD`.
+pub fn closes_upsert(
+    conn: &mut Connection,
+    isin: &str,
+    closes: &[(String, f64)],
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    for (day, close) in closes {
+        tx.execute(
+            "INSERT OR REPLACE INTO tr_daily_close(isin, day, close) VALUES(?1, ?2, ?3)",
+            params![isin, day, close],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Label of the preferred exchange that has a chart.
+pub fn main_source_label(conn: &Connection, isin: &str) -> Result<Option<String>, AppError> {
+    let label = conn
+        .query_row(
+            "SELECT label FROM chart_sources WHERE isin = ?1 ORDER BY rank LIMIT 1",
+            params![isin],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(label)
+}
+
+/// The last daily closes, oldest first: from the main exchange, else from Trade Republic.
+pub fn spark(conn: &Connection, isin: &str, count: u32) -> Result<Vec<f64>, AppError> {
+    let from_exchange = floats(
+        conn,
+        "SELECT c.c FROM candles c
+         JOIN (SELECT source, symbol FROM chart_sources WHERE isin = ?1 ORDER BY rank LIMIT 1) s
+           ON s.source = c.source AND s.symbol = c.symbol
+         WHERE c.interval = '1d' ORDER BY c.ts DESC LIMIT ?2",
+        params![isin, count],
+    )?;
+    if !from_exchange.is_empty() {
+        return Ok(from_exchange);
+    }
+    floats(
+        conn,
+        "SELECT close FROM tr_daily_close WHERE isin = ?1 ORDER BY day DESC LIMIT ?2",
+        params![isin, count],
+    )
+}
+
+pub fn sources(conn: &Connection, isin: &str) -> Result<Vec<SourceRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT source, symbol, exch_code, label, currency, rank
+         FROM chart_sources WHERE isin = ?1 ORDER BY rank",
+    )?;
+    let rows = statement
+        .query_map(params![isin], |row| {
+            Ok(SourceRow {
+                source: row.get(0)?,
+                symbol: row.get(1)?,
+                exch_code: row.get(2)?,
+                label: row.get(3)?,
+                currency: row.get(4)?,
+                rank: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub fn sources_replace(
+    conn: &mut Connection,
+    isin: &str,
+    sources: &[SourceRow],
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM chart_sources WHERE isin = ?1", params![isin])?;
+    for source in sources {
+        tx.execute(
+            "INSERT OR IGNORE INTO chart_sources
+             (isin, source, symbol, exch_code, label, currency, rank)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                isin,
+                source.source,
+                source.symbol,
+                source.exch_code,
+                source.label,
+                source.currency,
+                source.rank
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn source_currency_set(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    currency: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        "UPDATE chart_sources SET currency = ?3 WHERE source = ?1 AND symbol = ?2",
+        params![source, symbol, currency],
+    )?;
+    Ok(())
+}
+
+/// Currency of the prices of a series, when known.
+pub fn source_currency(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+) -> Result<Option<String>, AppError> {
+    let currency = conn
+        .query_row(
+            "SELECT currency FROM chart_sources
+             WHERE source = ?1 AND symbol = ?2 AND currency IS NOT NULL",
+            params![source, symbol],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(currency)
+}
+
+/// Buys, sales and dividends in date order: `(account_id, isin, movement)`.
+///
+/// Shares received without a payment count as bought at the Trade Republic close of
+/// that day, else at the oldest close known.
+pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, AppError> {
+    // The type is tested too: such lines may have been saved before they counted.
+    let mut statement = conn.prepare(
+        "SELECT account_id, isin, ts,
+                CASE WHEN tr_type = ?1 THEN 'BUY' ELSE kind END,
+                shares,
+                CASE WHEN tr_type = ?1 THEN shares * COALESCE(
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
+                      ORDER BY c.day DESC LIMIT 1),
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
+                    0)
+                ELSE amount END
+         FROM transactions t
+         WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL', 'DIVIDEND') OR tr_type = ?1)
+         ORDER BY ts, id",
+    )?;
+    let rows = statement
+        .query_map(params![FREE_RECEIPT], |row| {
+            let kind: String = row.get(3)?;
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                Movement {
+                    ts: row.get(2)?,
+                    kind: match kind.as_str() {
+                        "BUY" => Kind::Buy,
+                        "SELL" => Kind::Sell,
+                        _ => Kind::Dividend,
+                    },
+                    shares: row.get::<_, Option<f64>>(4)?.unwrap_or(0.0),
+                    amount: row.get(5)?,
+                },
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Daily Trade Republic closes of an instrument, by day.
+pub fn closes(conn: &Connection, isin: &str) -> Result<BTreeMap<NaiveDate, f64>, AppError> {
+    let mut statement = conn.prepare("SELECT day, close FROM tr_daily_close WHERE isin = ?1")?;
+    let rows = statement
+        .query_map(params![isin], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(day, close)| Some((day.parse().ok()?, close)))
+        .collect())
+}
+
+/// `(source, symbol)` chosen by the user.
+pub fn chart_choice(conn: &Connection, isin: &str) -> Result<Option<(String, String)>, AppError> {
+    let choice = conn
+        .query_row(
+            "SELECT source, symbol FROM chart_choice WHERE isin = ?1",
+            params![isin],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(choice)
+}
+
+pub fn chart_choice_set(
+    conn: &Connection,
+    isin: &str,
+    source: &str,
+    symbol: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO chart_choice(isin, source, symbol) VALUES(?1, ?2, ?3)
+         ON CONFLICT(isin) DO UPDATE SET source = excluded.source, symbol = excluded.symbol",
+        params![isin, source, symbol],
+    )?;
+    Ok(())
+}
+
+pub fn chart_choice_remove(conn: &Connection, isin: &str) -> Result<(), AppError> {
+    conn.execute("DELETE FROM chart_choice WHERE isin = ?1", params![isin])?;
+    Ok(())
+}
+
+/// Candles of one series, oldest first.
+pub fn candles(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+) -> Result<Vec<Candle>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT ts, o, h, l, c, v FROM candles
+         WHERE source = ?1 AND symbol = ?2 AND interval = ?3 ORDER BY ts",
+    )?;
+    let rows = statement
+        .query_map(params![source, symbol, interval], |row| {
+            Ok(Candle {
+                t: row.get(0)?,
+                o: row.get(1)?,
+                h: row.get(2)?,
+                l: row.get(3)?,
+                c: row.get(4)?,
+                v: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub fn candle_last_ts(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+) -> Result<Option<i64>, AppError> {
+    let ts = conn.query_row(
+        "SELECT MAX(ts) FROM candles WHERE source = ?1 AND symbol = ?2 AND interval = ?3",
+        params![source, symbol, interval],
+        |row| row.get(0),
+    )?;
+    Ok(ts)
+}
+
+pub fn candle_fetched_at(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+) -> Result<Option<i64>, AppError> {
+    let at = conn
+        .query_row(
+            "SELECT fetched_at FROM candle_fetch
+             WHERE source = ?1 AND symbol = ?2 AND interval = ?3",
+            params![source, symbol, interval],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(at)
+}
+
+/// Replaces the cached candles from `from` onwards, drops those older than
+/// `prune_before` and notes the time of the request.
+#[allow(clippy::too_many_arguments)]
+pub fn candles_store(
+    conn: &mut Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+    from: Option<i64>,
+    candles: &[Candle],
+    prune_before: Option<i64>,
+    fetched_at: i64,
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    if let Some(from) = from {
+        tx.execute(
+            "DELETE FROM candles
+             WHERE source = ?1 AND symbol = ?2 AND interval = ?3 AND ts >= ?4",
+            params![source, symbol, interval, from],
+        )?;
+    }
+    {
+        let mut insert = tx.prepare(
+            "INSERT OR REPLACE INTO candles(source, symbol, interval, ts, o, h, l, c, v)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        )?;
+        for c in candles {
+            insert.execute(params![
+                source, symbol, interval, c.t, c.o, c.h, c.l, c.c, c.v
+            ])?;
+        }
+    }
+    if let Some(before) = prune_before {
+        tx.execute(
+            "DELETE FROM candles
+             WHERE source = ?1 AND symbol = ?2 AND interval = ?3 AND ts < ?4",
+            params![source, symbol, interval, before],
+        )?;
+    }
+    tx.execute(
+        "INSERT OR REPLACE INTO candle_fetch(source, symbol, interval, fetched_at)
+         VALUES(?1, ?2, ?3, ?4)",
+        params![source, symbol, interval, fetched_at],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AlertRow {
+    pub id: i64,
+    pub direction: String,
+    pub price: f64,
+}
+
+/// The alerts of an instrument that have not triggered yet.
+pub fn alerts_active(conn: &Connection, isin: &str) -> Result<Vec<AlertRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT id, direction, price FROM alerts
+         WHERE isin = ?1 AND triggered_at IS NULL ORDER BY price DESC, id",
+    )?;
+    let rows = statement
+        .query_map(params![isin], alert_row)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Instruments with an alert still waiting.
+pub fn alert_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
+    strings(
+        conn,
+        "SELECT DISTINCT isin FROM alerts WHERE triggered_at IS NULL ORDER BY isin",
+        [],
+    )
+}
+
+pub fn alert_insert(
+    conn: &Connection,
+    isin: &str,
+    direction: &str,
+    price: f64,
+    created_at: i64,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO alerts(isin, direction, price, created_at) VALUES(?1, ?2, ?3, ?4)",
+        params![isin, direction, price, created_at],
+    )?;
+    Ok(())
+}
+
+pub fn alert_delete(conn: &Connection, id: i64) -> Result<(), AppError> {
+    conn.execute("DELETE FROM alerts WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+/// Marks the waiting alerts reached by `price` as triggered and returns them.
+pub fn alerts_trigger(
+    conn: &mut Connection,
+    isin: &str,
+    price: f64,
+    now: i64,
+) -> Result<Vec<AlertRow>, AppError> {
+    let tx = conn.transaction()?;
+    let reached = {
+        let mut statement = tx.prepare(
+            "SELECT id, direction, price FROM alerts
+             WHERE isin = ?1 AND triggered_at IS NULL
+               AND ((direction = 'ABOVE' AND ?2 >= price)
+                 OR (direction = 'BELOW' AND ?2 <= price))
+             ORDER BY id",
+        )?;
+        let rows = statement
+            .query_map(params![isin, price], alert_row)?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows
+    };
+    for alert in &reached {
+        tx.execute(
+            "UPDATE alerts SET triggered_at = ?2 WHERE id = ?1",
+            params![alert.id, now],
+        )?;
+    }
+    tx.commit()?;
+    Ok(reached)
+}
+
+fn alert_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AlertRow> {
+    Ok(AlertRow {
+        id: row.get(0)?,
+        direction: row.get(1)?,
+        price: row.get(2)?,
+    })
+}
+
+fn strings(
+    conn: &Connection,
+    sql: &str,
+    parameters: impl rusqlite::Params,
+) -> Result<Vec<String>, AppError> {
+    let mut statement = conn.prepare(sql)?;
+    let rows = statement
+        .query_map(parameters, |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Reads newest first and returns oldest first.
+fn floats(
+    conn: &Connection,
+    sql: &str,
+    parameters: impl rusqlite::Params,
+) -> Result<Vec<f64>, AppError> {
+    let mut statement = conn.prepare(sql)?;
+    let mut rows = statement
+        .query_map(parameters, |row| row.get(0))?
+        .collect::<Result<Vec<f64>, _>>()?;
+    rows.reverse();
+    Ok(rows)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppErrorRow {
+    pub ts: i64,
+    pub source: String,
+    pub topic: String,
+    pub message: String,
+}
+
+pub fn setting_get(conn: &Connection, key: &str) -> Result<Option<String>, AppError> {
+    let value = conn
+        .query_row(
+            "SELECT value FROM settings WHERE key = ?1",
+            params![key],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value)
+}
+
+pub fn setting_set(conn: &Connection, key: &str, value: &str) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO settings(key, value) VALUES(?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
+    Ok(())
+}
+
+pub fn app_error_insert(
+    conn: &mut Connection,
+    ts: i64,
+    source: &str,
+    topic: &str,
+    message: &str,
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO app_errors(ts, source, topic, message) VALUES(?1, ?2, ?3, ?4)",
+        params![ts, source, topic, message],
+    )?;
+    tx.execute(
+        "DELETE FROM app_errors WHERE id NOT IN
+         (SELECT id FROM app_errors ORDER BY id DESC LIMIT ?1)",
+        params![APP_ERRORS_KEPT],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Newest first.
+pub fn app_errors_recent(conn: &Connection, limit: u32) -> Result<Vec<AppErrorRow>, AppError> {
+    let mut statement = conn
+        .prepare("SELECT ts, source, topic, message FROM app_errors ORDER BY id DESC LIMIT ?1")?;
+    let rows = statement
+        .query_map(params![limit], |row| {
+            Ok(AppErrorRow {
+                ts: row.get(0)?,
+                source: row.get(1)?,
+                topic: row.get(2)?,
+                message: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+// ---- Claude (§ 5) ----
+
+/// What one request to Claude used, written once the request is over.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsageRow {
+    pub ts: i64,
+    pub feature: String,
+    pub model: String,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub web_searches: i64,
+    pub cost_usd: Option<f64>,
+}
+
+pub fn ai_usage_insert(conn: &Connection, row: &UsageRow) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO ai_usage(ts, feature, model, input_tokens, output_tokens, web_searches, cost_usd)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            row.ts,
+            row.feature,
+            row.model,
+            row.input_tokens,
+            row.output_tokens,
+            row.web_searches,
+            row.cost_usd
+        ],
+    )?;
+    Ok(())
+}
+
+/// Estimated cost and number of requests since `since` (unix seconds).
+pub fn ai_usage_since(conn: &Connection, since: i64) -> Result<(f64, i64), AppError> {
+    let totals = conn.query_row(
+        "SELECT COALESCE(SUM(cost_usd), 0), COUNT(*) FROM ai_usage WHERE ts >= ?1",
+        params![since],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok(totals)
+}
+
+/// An analysis of an instrument or a brief of the day, as kept in `ai_analyses`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnalysisRow {
+    pub id: i64,
+    pub kind: String,
+    pub isin: Option<String>,
+    pub created_at: i64,
+    pub model: String,
+    pub text: String,
+    /// JSON array of `{title, url}`.
+    pub sources: String,
+    pub truncated: bool,
+}
+
+/// What an analysis is saved with.
+pub struct NewAnalysis<'a> {
+    pub kind: &'a str,
+    pub isin: Option<&'a str>,
+    /// Paris day, `YYYY-MM-DD`.
+    pub day: &'a str,
+    pub model: &'a str,
+    pub text: &'a str,
+    pub sources: &'a str,
+    pub truncated: bool,
+}
+
+/// Saves an analysis and what its request used, in one transaction. The two share one
+/// time, which is how `ai_usage_of` finds the usage of an analysis again; the time is moved
+/// on by a second while another request of the same kind already has it.
+pub fn ai_analysis_save(
+    conn: &mut Connection,
+    analysis: &NewAnalysis<'_>,
+    now: i64,
+    usage: Option<&UsageRow>,
+) -> Result<AnalysisRow, AppError> {
+    let feature = if analysis.kind == "BRIEF" {
+        "BRIEF"
+    } else {
+        "INSTRUMENT"
+    };
+    let tx = conn.transaction()?;
+    let mut ts = now;
+    while tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM ai_usage WHERE feature = ?1 AND ts = ?2)",
+        params![feature, ts],
+        |row| row.get::<_, bool>(0),
+    )? {
+        ts += 1;
+    }
+    tx.execute(
+        "INSERT INTO ai_analyses(kind, isin, day, created_at, model, text, sources, truncated)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            analysis.kind,
+            analysis.isin,
+            analysis.day,
+            ts,
+            analysis.model,
+            analysis.text,
+            analysis.sources,
+            analysis.truncated
+        ],
+    )?;
+    let id = tx.last_insert_rowid();
+    if let Some(usage) = usage {
+        ai_usage_insert(
+            &tx,
+            &UsageRow {
+                ts,
+                feature: feature.to_owned(),
+                ..usage.clone()
+            },
+        )?;
+    }
+    tx.commit()?;
+    Ok(AnalysisRow {
+        id,
+        kind: analysis.kind.to_owned(),
+        isin: analysis.isin.map(str::to_owned),
+        created_at: ts,
+        model: analysis.model.to_owned(),
+        text: analysis.text.to_owned(),
+        sources: analysis.sources.to_owned(),
+        truncated: analysis.truncated,
+    })
+}
+
+fn analysis_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnalysisRow> {
+    Ok(AnalysisRow {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        isin: row.get(2)?,
+        created_at: row.get(3)?,
+        model: row.get(4)?,
+        text: row.get(5)?,
+        sources: row.get(6)?,
+        truncated: row.get(7)?,
+    })
+}
+
+const ANALYSIS_COLUMNS: &str = "id, kind, isin, created_at, model, text, sources, truncated";
+
+pub fn ai_analysis_get(conn: &Connection, id: i64) -> Result<Option<AnalysisRow>, AppError> {
+    let row = conn
+        .query_row(
+            &format!("SELECT {ANALYSIS_COLUMNS} FROM ai_analyses WHERE id = ?1"),
+            params![id],
+            analysis_row,
+        )
+        .optional()?;
+    Ok(row)
+}
+
+/// `(id, created_at, model)` of the analyses of an instrument, most recent first.
+pub fn ai_analyses_list(
+    conn: &Connection,
+    isin: &str,
+) -> Result<Vec<(i64, i64, String)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT id, created_at, model FROM ai_analyses
+         WHERE kind = 'INSTRUMENT' AND isin = ?1 ORDER BY created_at DESC, id DESC",
+    )?;
+    let rows = statement
+        .query_map(params![isin], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// The last brief written for a Paris day.
+pub fn ai_brief_of_day(conn: &Connection, day: &str) -> Result<Option<AnalysisRow>, AppError> {
+    let row = conn
+        .query_row(
+            &format!(
+                "SELECT {ANALYSIS_COLUMNS} FROM ai_analyses
+                 WHERE kind = 'BRIEF' AND day = ?1 ORDER BY created_at DESC, id DESC LIMIT 1"
+            ),
+            params![day],
+            analysis_row,
+        )
+        .optional()?;
+    Ok(row)
+}
+
+/// The usage written with an analysis (see `ai_analysis_save`).
+pub fn ai_usage_of(
+    conn: &Connection,
+    analysis: &AnalysisRow,
+) -> Result<Option<UsageRow>, AppError> {
+    let feature = if analysis.kind == "BRIEF" {
+        "BRIEF"
+    } else {
+        "INSTRUMENT"
+    };
+    let row = conn
+        .query_row(
+            "SELECT ts, feature, model, input_tokens, output_tokens, web_searches, cost_usd
+             FROM ai_usage WHERE feature = ?1 AND ts = ?2",
+            params![feature, analysis.created_at],
+            |row| {
+                Ok(UsageRow {
+                    ts: row.get(0)?,
+                    feature: row.get(1)?,
+                    model: row.get(2)?,
+                    input_tokens: row.get(3)?,
+                    output_tokens: row.get(4)?,
+                    web_searches: row.get(5)?,
+                    cost_usd: row.get(6)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row)
+}
+
+// ---- Operations read by the assistant (§ 7.9) ----
+
+/// What the assistant may ask about the operations. A text of `ALL` takes everything.
+#[derive(Debug, Clone, Default)]
+pub struct TransactionFilter {
+    pub isin: Option<String>,
+    /// Unix seconds, included.
+    pub from: Option<i64>,
+    pub to: Option<i64>,
+    /// `ALL`, `BUY`, `SELL`, `DIVIDEND` or `INTEREST`.
+    pub kind: String,
+}
+
+/// An operation without the number of its account.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolTransaction {
+    pub ts: i64,
+    pub account_kind: String,
+    /// `BUY`, `SELL`, `DIVIDEND` or `INTEREST`.
+    pub kind: String,
+    pub name: Option<String>,
+    pub isin: Option<String>,
+    pub shares: Option<f64>,
+    pub amount: f64,
+    pub fee: f64,
+    pub tax: f64,
+}
+
+/// The most recent operations first, at most `limit`.
+pub fn transactions_filtered(
+    conn: &Connection,
+    filter: &TransactionFilter,
+    limit: u32,
+) -> Result<Vec<ToolTransaction>, AppError> {
+    // Only fixed pieces of SQL are written here; the values are bound.
+    let kind_clause = match filter.kind.as_str() {
+        "BUY" => "t.kind = 'BUY'",
+        "SELL" => "t.kind = 'SELL'",
+        "DIVIDEND" => "t.kind = 'DIVIDEND'",
+        "INTEREST" => "t.tr_type = 'INTEREST_PAYMENT'",
+        _ => "(t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.tr_type = 'INTEREST_PAYMENT')",
+    };
+    let mut sql = format!(
+        "SELECT t.ts, a.kind, t.kind, t.tr_type, i.name, t.isin, t.shares, t.amount, t.fee, t.tax
+         FROM transactions t
+         JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN instruments i ON i.isin = t.isin
+         WHERE {kind_clause}"
+    );
+    let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    if let Some(isin) = &filter.isin {
+        values.push(Box::new(isin.clone()));
+        sql.push_str(&format!(" AND t.isin = ?{}", values.len()));
+    }
+    if let Some(from) = filter.from {
+        values.push(Box::new(from));
+        sql.push_str(&format!(" AND t.ts >= ?{}", values.len()));
+    }
+    if let Some(to) = filter.to {
+        values.push(Box::new(to));
+        sql.push_str(&format!(" AND t.ts <= ?{}", values.len()));
+    }
+    values.push(Box::new(limit));
+    sql.push_str(&format!(
+        " ORDER BY t.ts DESC, t.id DESC LIMIT ?{}",
+        values.len()
+    ));
+    let mut statement = conn.prepare(&sql)?;
+    let rows = statement
+        .query_map(rusqlite::params_from_iter(values.iter()), |row| {
+            let kind: String = row.get(2)?;
+            let tr_type: String = row.get(3)?;
+            Ok(ToolTransaction {
+                ts: row.get(0)?,
+                account_kind: row.get(1)?,
+                kind: if tr_type == "INTEREST_PAYMENT" {
+                    "INTEREST".to_owned()
+                } else {
+                    kind
+                },
+                name: row.get(4)?,
+                isin: row.get(5)?,
+                shares: row.get(6)?,
+                amount: row.get(7)?,
+                fee: row.get(8)?,
+                tax: row.get(9)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+// ---- Operations read by the tax estimate (§ 6.2) ----
+
+/// Every operation in date order, cash movements included. Shares received without a payment
+/// count as bought, valued as in `movements`.
+pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT t.ts, a.kind, t.isin, COALESCE(i.name, t.isin, ''),
+                CASE WHEN t.tr_type = ?1 THEN 'BUY' ELSE t.kind END,
+                t.tr_type, t.shares,
+                CASE WHEN t.tr_type = ?1 THEN t.shares * COALESCE(
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
+                      ORDER BY c.day DESC LIMIT 1),
+                    (SELECT c.close FROM tr_daily_close c
+                      WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
+                    0)
+                ELSE t.amount END,
+                t.tax
+         FROM transactions t
+         JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN instruments i ON i.isin = t.isin
+         ORDER BY t.ts, t.id",
+    )?;
+    let rows = statement
+        .query_map(params![FREE_RECEIPT], |row| {
+            let kind: String = row.get(4)?;
+            let account: String = row.get(1)?;
+            Ok(Op {
+                ts: row.get(0)?,
+                account: Account::from_kind(&account),
+                isin: row.get(2)?,
+                name: row.get(3)?,
+                kind: match kind.as_str() {
+                    "BUY" => Kind::Buy,
+                    "SELL" => Kind::Sell,
+                    "DIVIDEND" => Kind::Dividend,
+                    _ => Kind::Ignore,
+                },
+                tr_type: row.get(5)?,
+                shares: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+                amount: row.get(7)?,
+                tax: row.get(8)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}

@@ -1,0 +1,21 @@
+{
+  "relationships": [
+    {
+      "accountName": "XXX",
+      "accountState": "ACTIVE",
+      "accountType": "ADULT",
+      "bankingInfo": {
+        "bic": "XXX",
+        "iban": "XXX"
+      },
+      "customerId": "XXX",
+      "firstName": "XXX",
+      "lastName": "XXX",
+      "parents": null,
+      "profileAccessType": "EDITOR",
+      "profilePicture": null,
+      "relationshipType": "SELF",
+      "shortDisplayName": "XXX"
+    }
+  ]
+}

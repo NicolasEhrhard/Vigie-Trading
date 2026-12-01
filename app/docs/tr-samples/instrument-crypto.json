@@ -1,0 +1,550 @@
+{
+  "active": true,
+  "additionalBuyWarning": null,
+  "additionalBuyWarnings": null,
+  "alarmsName": "Ethereum",
+  "altName": null,
+  "bondInfo": null,
+  "cfdInfo": null,
+  "cfi": "ESXXXX",
+  "company": {
+    "countryOfOrigin": null,
+    "description": null,
+    "ipoDate": null,
+    "name": "Ethereum"
+  },
+  "corporateActionInfo": null,
+  "custodyCountry": null,
+  "custodyCountryCode": null,
+  "custodyType": null,
+  "derivativeInfo": null,
+  "derivativeProductCategories": [],
+  "derivativeProductCount": {},
+  "description": null,
+  "descriptions": null,
+  "deviatingTaxationCountry": null,
+  "dividends": [],
+  "eligibleForProducts": [],
+  "exchangeIds": [
+    "BHS",
+    "B2C",
+    "WMT",
+    "TIB"
+  ],
+  "exchangeStatuses": {},
+  "exchanges": [
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": null,
+      "firstSeen": 1619688193376,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.0000020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "settlementRoute": "DEFAULT",
+      "slug": "BHS",
+      "symbolAtExchange": "ETHEUR",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": null,
+      "firstSeen": 1614957838553,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.001"
+      },
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "settlementRoute": "DEFAULT",
+      "slug": "B2C",
+      "symbolAtExchange": "ETHEUR.SPOT",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": false,
+      "band": null,
+      "dmaTrading": null,
+      "firstSeen": 1666708716755,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.00020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "lastSeen": 1773126060563,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "settlementRoute": "DEFAULT",
+      "slug": "WMT",
+      "symbolAtExchange": "ETH/EUR",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": false,
+      "band": null,
+      "dmaTrading": null,
+      "firstSeen": 1674802844389,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.00020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "lastSeen": 1709276525662,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "settlementRoute": "DEFAULT",
+      "slug": "TIB",
+      "symbolAtExchange": "ETHEUR",
+      "tradingTimes": null,
+      "weight": null
+    }
+  ],
+  "financialTransactionTax": null,
+  "frRegisteredShareType": null,
+  "fractionalTradingAllowed": true,
+  "fundInfo": null,
+  "homeNsin": "000000000",
+  "homeSymbol": "ETH",
+  "imageId": "logos/XF000ETH0019/v2",
+  "instrumentCategory": "crypto",
+  "intlSymbol": null,
+  "isIPO": false,
+  "isSynthetic": false,
+  "isin": "XF000ETH0019",
+  "issuer": null,
+  "issuerDisplayName": null,
+  "issuerImageId": null,
+  "jurisdictions": {
+    "AT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "BE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "BG": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "DE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "EE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "ES": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": true,
+      "weights": {
+        "B2C": 0,
+        "BHS": 0,
+        "TIB": 1,
+        "WMT": 0
+      }
+    },
+    "FI": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "FR": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "GR": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "HR": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "IE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "IT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": true,
+      "weights": {
+        "B2C": 0,
+        "BHS": 0,
+        "TIB": 1,
+        "WMT": 0
+      }
+    },
+    "LT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "LU": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "LV": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "NL": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "PL": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "PT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "SI": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "SK": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    }
+  },
+  "kidLink": null,
+  "kidRequired": false,
+  "lastDividend": null,
+  "legacyTypeChar": "U",
+  "legalTypeId": "CRYPTO",
+  "listings": [
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": null,
+      "firstSeen": 1614957838553,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.001"
+      },
+      "id": "c47ab89a-e876-4da4-8e0c-0ff93012c779",
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "sedolCode": null,
+      "slug": "B2C",
+      "symbolAtExchange": "ETHEUR.SPOT",
+      "tickSizes": null,
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": null,
+      "firstSeen": 1619688193376,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.0000020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "id": "4d2215c8-a906-4f9a-83cc-a877345abc10",
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "sedolCode": null,
+      "slug": "BHS",
+      "symbolAtExchange": "ETHEUR",
+      "tickSizes": null,
+      "tradingTimes": null
+    },
+    {
+      "active": false,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": null,
+      "firstSeen": 1666708716755,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.00020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "id": "d36c510c-5039-41ca-a52e-a6bf4023f1f9",
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "sedolCode": null,
+      "slug": "WMT",
+      "symbolAtExchange": "ETH/EUR",
+      "tickSizes": null,
+      "tradingTimes": null
+    },
+    {
+      "active": false,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": null,
+      "firstSeen": 1674802844389,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": "1000.0",
+        "minOrderAmount": null,
+        "minOrderSize": "0.00020",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "0.0000010"
+      },
+      "id": "613dac61-e786-45ca-a9cc-c8baf3d1b73b",
+      "lastSeen": 1796022046985,
+      "lastTradingDay": null,
+      "nameAtExchange": "Ethereum",
+      "sedolCode": null,
+      "slug": "TIB",
+      "symbolAtExchange": "ETHEUR",
+      "tickSizes": null,
+      "tradingTimes": null
+    }
+  ],
+  "marketCap": {
+    "currencyId": null,
+    "value": null
+  },
+  "mutualFundInfo": null,
+  "name": "Ethereum",
+  "nextGenName": "Ethereum",
+  "noTradeVolume": false,
+  "notionalCurrency": null,
+  "officialNameA": null,
+  "officialNameB": null,
+  "originCountry": null,
+  "priceFactor": 1,
+  "primaryExchange": null,
+  "privateFundInfo": null,
+  "productEligibilities": {},
+  "proprietaryTradable": false,
+  "riskIndicator": null,
+  "sanctioned": false,
+  "savable": true,
+  "scope": null,
+  "shareType": null,
+  "shortName": "Ethereum",
+  "splits": [],
+  "tags": [
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "defi",
+      "name": "DeFi",
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "nft",
+      "name": "NFT",
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "payments",
+      "name": "Paiements",
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "smartcontracts",
+      "name": "Smart Contracts",
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "web3",
+      "name": "Web3",
+      "type": "attribute"
+    }
+  ],
+  "targetMarket": {
+    "investorExperience": "intermediateKnowledge",
+    "investorType": "retail"
+  },
+  "taxProviderInfo": {
+    "regnology": {
+      "instrumentSubType": null,
+      "instrumentType": null
+    },
+    "six": {
+      "characteristicsOfLegalForm": null,
+      "legalForm": null
+    },
+    "wmdaten": {
+      "bistaIssuerCategory": null,
+      "instrumentTypeA": null,
+      "instrumentTypeB": null,
+      "instrumentTypeC": null,
+      "instrumentTypeD": null,
+      "instrumentTypeE": null,
+      "instrumentTypeF": null,
+      "ukStampDuty": null
+    }
+  },
+  "tradable": true,
+  "tradingVenue": null,
+  "typeId": "crypto",
+  "usesWeightsForExchanges": false,
+  "warningMessage": null,
+  "warningMessages": null,
+  "wkn": "ETH001"
+}

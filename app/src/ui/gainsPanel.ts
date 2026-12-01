@@ -1,0 +1,143 @@
+import {
+  AreaSeries,
+  createChart,
+  CrosshairMode,
+  type Time,
+} from "lightweight-charts";
+import type { PortfolioSummary, Scope } from "../api";
+import { css, dateFr, eur, eurSigne, nombre, pct, sens } from "../format";
+import { remember, state } from "../state";
+import { chartColours, onThemeChange } from "../theme";
+
+const SCOPES: Record<string, Scope> = { Tous: "ALL", PEA: "PEA", CTO: "CTO", Crypto: "CRYPTO" };
+
+function cell<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text: string,
+): HTMLElementTagNameMap[K] {
+  const created = document.createElement(tag);
+  created.className = className;
+  created.textContent = text;
+  return created;
+}
+
+export function createGainsPanel(onSelect: (isin: string) => void, onScope: () => void) {
+  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const scopes = find("#compte");
+  const periods = find("#periodes");
+  const host = find("#courbe");
+  const positions = find("#positions");
+
+  const chart = createChart(host, {
+    autoSize: true,
+    layout: {
+      fontFamily: "'Barlow Semi Condensed', Barlow, sans-serif",
+      fontSize: 12,
+      attributionLogo: false,
+    },
+    grid: { vertLines: { visible: false } },
+    rightPriceScale: { borderVisible: false, minimumWidth: 56 },
+    timeScale: { borderVisible: false, minBarSpacing: 0.01 },
+    crosshair: {
+      mode: CrosshairMode.Magnet,
+      vertLine: { labelVisible: false },
+      horzLine: { visible: false, labelVisible: false },
+    },
+    handleScroll: false,
+    handleScale: false,
+    localization: { locale: "fr-FR", priceFormatter: (value: number) => nombre(value, 0) },
+  });
+  const area = chart.addSeries(AreaSeries, {
+    lineWidth: 2,
+    priceLineVisible: false,
+    lastValueVisible: false,
+  });
+  function paint(): void {
+    chart.applyOptions(chartColours("transparent", "--texte-3"));
+    const colour = css("--mm1");
+    area.applyOptions({ lineColor: colour, topColor: `${colour}40`, bottomColor: `${colour}00` });
+  }
+  paint();
+  onThemeChange(paint);
+  const tip = cell("div", "tip", "");
+  host.appendChild(tip);
+  let curve: PortfolioSummary["curve"] = [];
+
+  chart.subscribeCrosshairMove((event) => {
+    const day = event.time as Time | undefined;
+    const point = day === undefined ? undefined : curve.find((p) => p.day === day);
+    if (!point || !event.point) {
+      tip.style.display = "none";
+      return;
+    }
+    const difference = point.value - curve[0].value;
+    const line = (label: string, value: string, tone = "") => {
+      const row = cell("div", "ligne", "");
+      row.append(cell("span", "", label), cell("span", `num ${tone}`, value));
+      return row;
+    };
+    tip.replaceChildren(
+      cell("div", "titre", dateFr(point.day)),
+      line("Valeur", eur(point.value, 0)),
+      line("Depuis le début", eurSigne(difference, 0), sens(difference)),
+    );
+    tip.style.display = "block";
+    const left = event.point.x + 16 + tip.offsetWidth > host.clientWidth
+      ? event.point.x - 16 - tip.offsetWidth
+      : event.point.x + 16;
+    tip.style.left = `${left}px`;
+    tip.style.top = "4px";
+  });
+
+  function showScope(): void {
+    scopes.querySelectorAll("button").forEach((button) => {
+      button.setAttribute("aria-pressed", String(SCOPES[button.dataset.c!] === state.scope));
+    });
+  }
+
+  scopes.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    remember("scope", SCOPES[button.dataset.c!]);
+    showScope();
+    onScope();
+  });
+  showScope();
+
+  return {
+    show(summary: PortfolioSummary): void {
+      periods.replaceChildren(
+        ...summary.periods.map((period) => {
+          const row = document.createElement("li");
+          row.append(
+            cell("span", "", period.label),
+            cell("span", `num ${sens(period.gain)}`, eurSigne(period.gain, 0)),
+            cell("span", `num ${sens(period.gain)}`, pct(period.pct)),
+          );
+          return row;
+        }),
+      );
+      curve = summary.curve;
+      area.setData(curve.map((point) => ({ time: point.day, value: point.value })));
+      chart.timeScale().fitContent();
+      positions.replaceChildren(
+        ...summary.positions.map((position) => {
+          const row = cell("tr", "clic", "");
+          const gain = position.gainPct;
+          row.append(
+            cell("td", "", position.name),
+            cell("td", "num", eur(position.value, 0)),
+            cell("td", gain === undefined ? "num" : `num ${sens(gain)}`, pct(gain)),
+          );
+          row.tabIndex = 0;
+          row.addEventListener("click", () => onSelect(position.isin));
+          row.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") onSelect(position.isin);
+          });
+          return row;
+        }),
+      );
+    },
+  };
+}

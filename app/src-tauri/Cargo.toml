@@ -1,0 +1,59 @@
+[package]
+name = "mon-suivi"
+version = "0.2.1"
+edition = "2021"
+default-run = "mon-suivi"
+
+[lib]
+name = "mon_suivi_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# The survey of Trade Republic is a tool of development: an example, so that the installers
+# leave it out. `cargo run --example tr_discovery -- etape2`.
+[[example]]
+name = "tr_discovery"
+path = "examples/tr_discovery.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+tauri = { version = "2.12", features = [] }
+tauri-plugin-notification = "2.8"
+tauri-plugin-opener = "2"
+tokio = { version = "1.54", features = ["full"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+futures-util = "0.3"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "cookies", "http2", "charset", "system-proxy"] }
+reqwest_cookie_store = { version = "0.10", features = ["serde"] }
+cookie_store = "0.22"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+csv = "1.4"
+sha2 = "0.11"
+base64 = "0.23"
+urlencoding = "2.1"
+gethostname = "1.1"
+getrandom = "0.3"
+
+# The store of secrets of each system; without one, the codes would not be kept.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
+panic = "abort"

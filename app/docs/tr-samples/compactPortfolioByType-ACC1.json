@@ -1,0 +1,74 @@
+{
+  "categories": [
+    {
+      "categoryType": "stocksAndETFs",
+      "positions": [
+        {
+          "averageBuyIn": "205.0",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/US0378331005/v2",
+          "instrumentType": "stock",
+          "isin": "US0378331005",
+          "name": "Apple",
+          "netSize": "4.0",
+          "status": "ACTIVE",
+          "virtualSize": "4.0"
+        },
+        {
+          "averageBuyIn": "575.0",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/FR0000121014/v2",
+          "instrumentType": "stock",
+          "isin": "FR0000121014",
+          "name": "LVMH",
+          "netSize": "2.0",
+          "status": "ACTIVE",
+          "virtualSize": "2.0"
+        },
+        {
+          "averageBuyIn": "103.2",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/IE00B4L5Y983/v2",
+          "instrumentType": "fund",
+          "isin": "IE00B4L5Y983",
+          "name": "Core MSCI World USD (Acc)",
+          "netSize": "15.0",
+          "status": "ACTIVE",
+          "virtualSize": "15.0"
+        }
+      ]
+    },
+    {
+      "categoryType": "cryptos",
+      "positions": [
+        {
+          "averageBuyIn": "76000.0",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/XF000BTC0017/v2",
+          "instrumentType": "crypto",
+          "isin": "XF000BTC0017",
+          "name": "Bitcoin",
+          "netSize": "0.01",
+          "status": "ACTIVE",
+          "virtualSize": "0.01"
+        },
+        {
+          "averageBuyIn": "2500.0",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/XF000ETH0019/v2",
+          "instrumentType": "crypto",
+          "isin": "XF000ETH0019",
+          "name": "Ethereum",
+          "netSize": "0.2",
+          "status": "ACTIVE",
+          "virtualSize": "0.2"
+        }
+      ]
+    }
+  ]
+}

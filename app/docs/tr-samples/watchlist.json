@@ -1,0 +1,32 @@
+[
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "US0378331005",
+    "priceAdded": "0.0"
+  },
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "FR0000120073",
+    "priceAdded": "0.0"
+  },
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "FR0000121014",
+    "priceAdded": "0.0"
+  },
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "IE00B4L5Y983",
+    "priceAdded": "0.0"
+  },
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "XF000BTC0017",
+    "priceAdded": "0.0"
+  },
+  {
+    "createdDateTime": 1787529600000,
+    "instrumentId": "XF000ETH0019",
+    "priceAdded": "0.0"
+  }
+]

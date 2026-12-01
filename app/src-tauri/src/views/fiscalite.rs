@@ -1,0 +1,551 @@
+//! Calls of the Fiscalité view (§ 7.10): `tax_year`, `tax_export` and `open_folder`.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use chrono::{NaiveDate, Utc};
+use chrono_tz::Europe::Paris;
+use rusqlite::Connection;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::commands::{read_entries, Entry};
+use crate::db::repo;
+use crate::db::Db;
+use crate::domain::tax::{self, Account, Closes, HeldLine, Inputs, Op, PeaInput, Rates, TaxYear};
+use crate::error::AppError;
+use crate::state::AppState;
+use crate::sync::PriceBoard;
+
+/// Folder of `Documents` that holds the files written by the application.
+const EXPORT_DIR: &str = "Mon suivi";
+const BOM: &str = "\u{feff}";
+const LINE_END: &str = "\r\n";
+const YEARS: std::ops::RangeInclusive<i32> = 1970..=2200;
+
+fn today() -> NaiveDate {
+    Utc::now().with_timezone(&Paris).date_naive()
+}
+
+fn check_year(year: i32) -> Result<(), AppError> {
+    if YEARS.contains(&year) {
+        Ok(())
+    } else {
+        Err(AppError::Invalid(format!("Année invalide : {year}")))
+    }
+}
+
+/// A number typed by the user, with a comma or a point.
+fn parse_number(text: &str) -> Option<f64> {
+    text.trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite() && *value >= 0.0)
+}
+
+/// What the user can change on the screen.
+struct Settings {
+    rates: Rates,
+    prior_deposits: f64,
+    open_date: Option<NaiveDate>,
+}
+
+fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
+    let number = |key: String| -> Result<Option<f64>, AppError> {
+        Ok(repo::setting_get(conn, &key)?.and_then(|text| parse_number(&text)))
+    };
+    let defaults = Rates::default_for(year);
+    Ok(Settings {
+        rates: Rates {
+            ir: number(format!("tax.rate_ir.{year}"))?.unwrap_or(defaults.ir),
+            ps: number(format!("tax.rate_ps.{year}"))?.unwrap_or(defaults.ps),
+        },
+        prior_deposits: number("tax.pea_prior_deposits".to_owned())?.unwrap_or(0.0),
+        open_date: repo::setting_get(conn, "tax.pea_open_date")?
+            .and_then(|text| text.trim().parse::<NaiveDate>().ok()),
+    })
+}
+
+/// The lines of the CTO held now, one per instrument, the biggest first.
+fn held_in_cto(entries: &[Entry], prices: &PriceBoard) -> Vec<HeldLine> {
+    let mut lines: BTreeMap<&str, (String, f64, f64, f64)> = BTreeMap::new();
+    for entry in entries
+        .iter()
+        .filter(|entry| entry.account_kind == "CTO" && entry.qty > 0.0)
+    {
+        let line = lines
+            .entry(&entry.isin)
+            .or_insert_with(|| (entry.name.clone(), 0.0, 0.0, 0.0));
+        line.1 += entry.qty;
+        line.2 += entry.value(prices);
+        line.3 += entry.cost();
+    }
+    let mut held: Vec<HeldLine> = lines
+        .into_iter()
+        .map(|(isin, (name, qty, value, cost))| HeldLine {
+            name,
+            isin: isin.to_owned(),
+            qty,
+            value,
+            pmp: cost / qty,
+        })
+        .collect();
+    held.sort_by(|a, b| b.value.total_cmp(&a.value));
+    held
+}
+
+struct Loaded {
+    ops: Vec<Op>,
+    entries: Vec<Entry>,
+    closes: Closes,
+    settings: Settings,
+}
+
+fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
+    let ops = repo::tax_operations(conn)?;
+    let mut closes = Closes::new();
+    for op in ops.iter().filter(|op| op.account == Account::Crypto) {
+        if let Some(isin) = &op.isin {
+            if !closes.contains_key(isin) {
+                closes.insert(isin.clone(), repo::closes(conn, isin)?);
+            }
+        }
+    }
+    Ok(Loaded {
+        entries: read_entries(conn)?,
+        settings: read_settings(conn, year)?,
+        ops,
+        closes,
+    })
+}
+
+/// The estimate of a calendar year (§ 6.2), from the operations and the settings.
+pub async fn compute(
+    db: &Db,
+    prices: &PriceBoard,
+    year: i32,
+    today: NaiveDate,
+) -> Result<TaxYear, AppError> {
+    check_year(year)?;
+    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let pea_value = loaded
+        .entries
+        .iter()
+        .filter(|entry| entry.account_kind == "PEA")
+        .map(|entry| entry.value(prices))
+        .sum();
+    let held = held_in_cto(&loaded.entries, prices);
+    Ok(tax::estimate(
+        &loaded.ops,
+        &Inputs {
+            year,
+            today,
+            rates: loaded.settings.rates,
+            pea: PeaInput {
+                open_date: loaded.settings.open_date,
+                prior_deposits: loaded.settings.prior_deposits,
+                value: pea_value,
+            },
+            held: &held,
+            closes: &loaded.closes,
+        },
+    ))
+}
+
+#[tauri::command]
+pub async fn tax_year(state: State<'_, AppState>, year: i32) -> Result<TaxYear, AppError> {
+    compute(&state.db, &state.prices, year, today()).await
+}
+
+// ---- Export ----
+
+/// `1234.5` gives `1234,50`.
+fn money(value: f64) -> String {
+    let value = if value.abs() < 0.005 { 0.0 } else { value };
+    format!("{value:.2}").replace('.', ",")
+}
+
+/// Up to eight decimals, without the zeros at the end.
+fn quantity(value: f64) -> String {
+    let text = format!("{value:.8}");
+    text.trim_end_matches('0')
+        .trim_end_matches('.')
+        .replace('.', ",")
+}
+
+fn date(day: NaiveDate) -> String {
+    day.format("%d/%m/%Y").to_string()
+}
+
+fn field(text: &str) -> String {
+    if text.contains([';', '"', '\n', '\r']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_owned()
+    }
+}
+
+fn line(fields: &[String]) -> String {
+    let fields: Vec<String> = fields.iter().map(|text| field(text)).collect();
+    format!("{}{LINE_END}", fields.join(";"))
+}
+
+fn texts(fields: &[&str]) -> Vec<String> {
+    fields.iter().map(|text| (*text).to_owned()).collect()
+}
+
+/// The four blocks of the file, with the columns of the tables of the screen.
+fn export_text(tax: &TaxYear, year: i32) -> String {
+    let mut text = String::from(BOM);
+    let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
+
+    push(texts(&["Ventes du CTO"]));
+    push(texts(&[
+        "Date",
+        "Titre",
+        "Quantité",
+        "Prix de cession net",
+        "Prix moyen pondéré",
+        "Prix de revient des titres vendus",
+        "Plus ou moins-value",
+    ]));
+    if tax.cto_sales.is_empty() {
+        push(vec![format!("Aucune vente sur le CTO en {year}.")]);
+    }
+    for sale in &tax.cto_sales {
+        push(vec![
+            date(sale.day),
+            sale.name.clone(),
+            quantity(sale.qty),
+            money(sale.proceeds),
+            money(sale.pmp),
+            money(sale.cost),
+            money(sale.gain),
+        ]);
+    }
+    if !tax.cto_sales.is_empty() {
+        let mut total = vec![format!("Total {year}")];
+        total.extend(std::iter::repeat_n(String::new(), 5));
+        total.push(money(tax.summary.cto_net));
+        push(total);
+    }
+
+    text.push_str(LINE_END);
+    let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
+    push(texts(&["Cessions de crypto-monnaies"]));
+    push(texts(&[
+        "Date",
+        "Actif",
+        "Prix de cession",
+        "Valeur globale du portefeuille",
+        "Prix total d'acquisition avant",
+        "Part imputée",
+        "Plus ou moins-value",
+    ]));
+    if tax.crypto_sales.is_empty() {
+        push(vec![format!("Aucune cession de crypto-monnaie en {year}.")]);
+    }
+    for sale in &tax.crypto_sales {
+        push(vec![
+            date(sale.day),
+            sale.name.clone(),
+            money(sale.proceeds),
+            money(sale.portfolio_value),
+            money(sale.acquisition_before),
+            money(sale.part),
+            money(sale.gain),
+        ]);
+    }
+    if !tax.crypto_sales.is_empty() {
+        let exempt = if tax.summary.crypto_exempt {
+            " : cessions de l'année <= 305 €, exonéré"
+        } else {
+            ""
+        };
+        let mut total = vec![format!("Total {year}{exempt}")];
+        total.extend(std::iter::repeat_n(String::new(), 5));
+        total.push(money(tax.summary.crypto_gain));
+        push(total);
+    }
+
+    text.push_str(LINE_END);
+    let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
+    push(texts(&["Dividendes et intérêts"]));
+    push(texts(&["Origine", "Brut", "Impôts retenus", "Net reçu"]));
+    if tax.income.is_empty() {
+        push(vec![format!("Aucun dividende ni intérêt en {year}.")]);
+    }
+    for income in &tax.income {
+        push(vec![
+            income.label.to_owned(),
+            money(income.gross),
+            money(income.withheld),
+            money(income.net),
+        ]);
+    }
+
+    text.push_str(LINE_END);
+    let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
+    let summary = &tax.summary;
+    push(texts(&["Résumé"]));
+    push(texts(&["Libellé", "Valeur"]));
+    let crypto = if summary.crypto_exempt {
+        "Exonérées".to_owned()
+    } else {
+        money(summary.crypto_net)
+    };
+    for (label, value) in [
+        ("Plus-values nettes du CTO", money(summary.cto_net)),
+        ("Plus-values crypto", crypto),
+        (
+            "Dividendes bruts imposables (CTO)",
+            money(summary.dividends_gross),
+        ),
+        ("Intérêts bruts", money(summary.interest_gross)),
+        (
+            "Moins-values des années passées imputées",
+            money(summary.carry_used),
+        ),
+        ("Base imposable", money(summary.base)),
+        ("Impôts déjà retenus", money(summary.withheld)),
+        ("Impôt restant estimé", money(summary.tax_left)),
+        ("Impôt sur le revenu (%)", money(tax.rates.ir)),
+        ("Prélèvements sociaux (%)", money(tax.rates.ps)),
+    ] {
+        push(vec![label.to_owned(), value]);
+    }
+    text
+}
+
+/// Writes `fiscalite-<year>.csv` in `dir`, replacing an older file.
+fn write_export(dir: &Path, year: i32, tax: &TaxYear) -> Result<PathBuf, AppError> {
+    let write = || -> std::io::Result<PathBuf> {
+        std::fs::create_dir_all(dir)?;
+        let path = dir.join(format!("fiscalite-{year}.csv"));
+        std::fs::write(&path, export_text(tax, year))?;
+        Ok(path)
+    };
+    write().map_err(|error| {
+        AppError::Invalid(format!("Impossible d'enregistrer le fichier : {error}"))
+    })
+}
+
+fn export_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
+    app.path()
+        .document_dir()
+        .map(|dir| dir.join(EXPORT_DIR))
+        .map_err(|error| AppError::Invalid(format!("Dossier Documents introuvable : {error}")))
+}
+
+#[tauri::command]
+pub async fn tax_export(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    year: i32,
+) -> Result<String, AppError> {
+    let tax = compute(&state.db, &state.prices, year, today()).await?;
+    let path = write_export(&export_dir(&app)?, year, &tax)?;
+    Ok(path.display().to_string())
+}
+
+/// The path, if it is the folder of the application or something inside it.
+fn inside_export_dir(dir: &Path, path: &Path) -> Result<PathBuf, AppError> {
+    let refused =
+        || AppError::Invalid("Seul un fichier créé par l'application peut être ouvert.".into());
+    let base = std::fs::canonicalize(dir).map_err(|_| refused())?;
+    let target = std::fs::canonicalize(path).map_err(|_| refused())?;
+    if target.starts_with(&base) {
+        Ok(target)
+    } else {
+        Err(refused())
+    }
+}
+
+/// Shows a file or the folder written by the application in the file explorer.
+#[tauri::command]
+pub fn open_folder(app: AppHandle, path: String) -> Result<(), AppError> {
+    let allowed = inside_export_dir(&export_dir(&app)?, Path::new(&path))?;
+    app.opener()
+        .reveal_item_in_dir(allowed)
+        .map_err(|error| AppError::Invalid(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::classify::Kind;
+    use crate::domain::perf::end_of_day;
+    use crate::tr::export::Operation;
+
+    const ISIN: &str = "US0378331005";
+
+    fn day(year: i32, month: u32, number: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, number).unwrap()
+    }
+
+    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> Operation {
+        Operation {
+            id: id.to_owned(),
+            account_id: account.to_owned(),
+            ts,
+            kind,
+            tr_type: tr_type.to_owned(),
+            isin: Some(ISIN.to_owned()),
+            symbol: None,
+            shares: Some(10.0),
+            price: None,
+            amount: 1000.0,
+            fee: 0.0,
+            tax: 0.0,
+            raw: "{}".to_owned(),
+        }
+    }
+
+    /// A CTO that bought 10 shares for 1001 and sold 4 for 520, and a PEA with a deposit.
+    async fn database() -> Db {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let at = |month, number| end_of_day(day(2026, month, number)) - 3600;
+            let mut buy = operation("1", "CTO1", at(1, 12), Kind::Buy, "BUY");
+            buy.amount = 1001.0;
+            let mut sale = operation("2", "CTO1", at(3, 10), Kind::Sell, "SELL");
+            sale.shares = Some(4.0);
+            sale.amount = 520.0;
+            let mut dividend = operation("3", "CTO1", at(4, 1), Kind::Dividend, "DIVIDEND");
+            dividend.amount = 6.43;
+            dividend.tax = 3.77;
+            let mut deposit = operation("4", "PEA1", at(1, 3), Kind::Ignore, "TRANSFER_IN");
+            deposit.isin = None;
+            deposit.shares = None;
+            deposit.amount = 2000.0;
+            let mut interest = operation("5", "PEA1", at(5, 1), Kind::Ignore, "INTEREST_PAYMENT");
+            interest.isin = None;
+            interest.shares = None;
+            interest.amount = 0.5;
+            repo::account_upsert(conn, "PEA1", "PEA", "PEA")?;
+            repo::account_upsert(conn, "CTO1", "CTO", "CTO")?;
+            repo::instrument_seed(conn, ISIN, "Apple", "STOCK")?;
+            repo::transactions_upsert(conn, &[buy, sale, dividend, deposit, interest])?;
+            repo::closes_upsert(conn, ISIN, &[("2026-03-10".to_owned(), 130.0)])?;
+            repo::positions_replace(
+                conn,
+                &["PEA1".to_owned(), "CTO1".to_owned()],
+                &[("CTO1".to_owned(), ISIN.to_owned(), 6.0)],
+                1,
+            )
+        })
+        .await
+        .unwrap();
+        db
+    }
+
+    #[tokio::test]
+    async fn answers_for_each_year() {
+        let db = database().await;
+        let prices = PriceBoard::default();
+        for year in [2024, 2025, 2026] {
+            let result = compute(&db, &prices, year, day(2026, 11, 30))
+                .await
+                .unwrap();
+            assert_eq!(result.years, [2026]);
+            assert_eq!(result.cto_sales.len(), usize::from(year == 2026));
+        }
+        let result = compute(&db, &prices, 2026, day(2026, 11, 30))
+            .await
+            .unwrap();
+        // Bought at 100.10, sold 4 for 520: 520 - 400.40.
+        assert!((result.summary.cto_net - 119.60).abs() < 1e-6);
+        assert!((result.cto_sales[0].pmp - 100.10).abs() < 1e-9);
+        // Dividend: 6.43 net, 3.77 withheld.
+        let labels: Vec<&str> = result.income.iter().map(|line| line.label).collect();
+        assert_eq!(labels, ["Dividendes du CTO", "Intérêts des espèces"]);
+        assert!((result.income[0].gross - 10.20).abs() < 1e-9);
+        // The 6 shares left are worth 6 x 130.
+        assert_eq!(result.what_if.lines.len(), 1);
+        assert!((result.what_if.lines[0].value - 780.0).abs() < 1e-6);
+        assert!((result.what_if.lines[0].latent - (780.0 - 600.6)).abs() < 1e-6);
+        assert!((result.pea.deposits - 2000.0).abs() < 1e-9);
+        assert_eq!(result.pea.opened, Some(day(2026, 1, 3)));
+        assert_eq!(result.rates.ps, 18.6);
+        assert!(compute(&db, &prices, 1900, day(2026, 11, 30))
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn the_settings_change_the_rates_and_the_plan() {
+        let db = database().await;
+        db.call(|conn| {
+            repo::setting_set(conn, "tax.rate_ir.2026", "10,5")?;
+            repo::setting_set(conn, "tax.rate_ps.2026", "not a number")?;
+            repo::setting_set(conn, "tax.pea_prior_deposits", "1500")?;
+            repo::setting_set(conn, "tax.pea_open_date", "2019-06-01")
+        })
+        .await
+        .unwrap();
+        let result = compute(&db, &PriceBoard::default(), 2026, day(2026, 11, 30))
+            .await
+            .unwrap();
+        assert_eq!(result.rates.ir, 10.5);
+        // The text is not a number: the default stays.
+        assert_eq!(result.rates.ps, 18.6);
+        assert!((result.pea.deposits - 3500.0).abs() < 1e-9);
+        assert_eq!(result.pea.opened, Some(day(2019, 6, 1)));
+        assert!(!result.pea.before_five_years);
+    }
+
+    #[tokio::test]
+    async fn the_export_starts_with_the_bom_and_has_the_four_blocks() {
+        let db = database().await;
+        let result = compute(&db, &PriceBoard::default(), 2026, day(2026, 11, 30))
+            .await
+            .unwrap();
+        let dir = std::env::temp_dir().join(format!("mon-suivi-export-{}", std::process::id()));
+        let path = write_export(&dir, 2026, &result).unwrap();
+        assert_eq!(path.file_name().unwrap(), "fiscalite-2026.csv");
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(bytes[..3], [0xEF, 0xBB, 0xBF]);
+        let text = String::from_utf8(bytes[3..].to_vec()).unwrap();
+        assert!(text.starts_with("Ventes du CTO\r\n"));
+        for title in [
+            "Ventes du CTO",
+            "Cessions de crypto-monnaies",
+            "Dividendes et intérêts",
+            "Résumé",
+        ] {
+            assert!(text.contains(&format!("{title}\r\n")), "{title}");
+        }
+        // Dates and decimals as in France, `;` between the columns.
+        assert!(text.contains("10/03/2026;Apple;4;520,00;100,10;400,40;119,60\r\n"));
+        assert!(text.contains("Total 2026;;;;;;119,60\r\n"));
+        assert!(text.contains("Dividendes du CTO;10,20;3,77;6,43\r\n"));
+        assert!(text.contains("Aucune cession de crypto-monnaie en 2026.\r\n"));
+        // A second export replaces the file.
+        write_export(&dir, 2026, &result).unwrap();
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+        // Only what is inside the folder may be shown.
+        assert!(inside_export_dir(&dir, &path).is_ok());
+        assert!(inside_export_dir(&dir, &dir).is_ok());
+        assert!(inside_export_dir(&dir, &dir.join("absent.csv")).is_err());
+        assert!(inside_export_dir(&dir, &std::env::temp_dir()).is_err());
+        assert!(inside_export_dir(&dir, &dir.join("..")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn formats_numbers_and_fields() {
+        assert_eq!(money(1234.5), "1234,50");
+        assert_eq!(money(-0.001), "0,00");
+        assert_eq!(money(-12.345), "-12,35");
+        assert_eq!(quantity(0.5), "0,5");
+        assert_eq!(quantity(10.0), "10");
+        assert_eq!(quantity(0.12345678), "0,12345678");
+        assert_eq!(field("A;B"), "\"A;B\"");
+        assert_eq!(field("Dit \"oui\""), "\"Dit \"\"oui\"\"\"");
+        assert_eq!(parse_number(" 12,8 "), Some(12.8));
+        assert_eq!(parse_number("-1"), None);
+        assert_eq!(parse_number(""), None);
+    }
+}

@@ -1,0 +1,67 @@
+# Mesures de la version installée
+
+2026-11-30. Version 0.1.0, installée par `Mon suivi_0.1.0_x64-setup.exe` dans `%LOCALAPPDATA%\Mon suivi`.
+
+| Mesure | Objectif | Résultat | Verdict |
+|---|---|---|---|
+| Lancement → données en cache affichées | < 1,5 s | 0,54 s (médiane de 5 lancements ; 0,53 à 0,55 s) | atteint |
+| Changement de titre déjà en cache | < 150 ms | médiane 74 à 80 ms ; **3 changements sur 40 au-dessus de 150 ms** (au plus 176 ms) | **non atteint pour tous les titres** |
+| Mémoire après 10 minutes | < 200 Mo | 174 à 187 Mo (7 processus) | atteint |
+
+## Méthode
+
+- **Lancement :** chronométré depuis le démarrage du processus (et non depuis le double-clic) jusqu'à la liste, aux totaux, aux gains et au graphique affichés. Un inspecteur local était attaché à la fenêtre.
+- **Changement de titre :** deux passages sur les 20 autres titres ayant un graphique, unité « Jour », période « 6M ». Chronométré du clic jusqu'à deux rafraîchissements d'écran après la création du nouveau graphique, ce qui majore un peu le résultat.
+  - 1er passage : médiane 80 ms, de 38 à 176 ms, 2 au-dessus de 150 ms (le plus lent : un titre de la liste).
+  - 2e passage : médiane 74 ms, de 34 à 156 ms, 1 au-dessus de 150 ms (le plus lent : un autre titre de la liste).
+- **Mémoire :** processus « Mon suivi » et ses processus WebView2, plage de travail privée (la colonne « Mémoire » du Gestionnaire des tâches), 3 relevés entre 609 et 631 s après le lancement, fenêtre non réduite. En comptant aussi la mémoire partagée dans chaque processus, la somme est d'environ 525 Mo.
+
+## Piste non vérifiée
+
+La règle de sécurité du § 7.2 oblige l'application à utiliser le canal de repli entre l'écran et le cœur (voir `blocages.md`, lot 11). Les titres les plus lents pourraient en souffrir. Rien n'a été optimisé.
+
+## Décision de l'utilisateur
+
+2026-11-30 : l'écart sur le changement de titre est accepté. L'application reste telle quelle.
+
+## Étape 2
+
+2026-12-01. Version 0.2.0. L'installeur a été construit (`npm run tauri build`) mais **ni installé ni lancé** : les mesures « dans l'application » restent à faire.
+
+| Mesure | Objectif | Résultat | Verdict |
+|---|---|---|---|
+| Ouverture de la vue Bilan, données en cache | < 300 ms | cœur seul : 4,3 ms (médiane, tous les comptes) ; écran à mesurer | à mesurer |
+| Ouverture d'une fiche déjà consultée | < 300 ms | cœur seul : 5,6 ms en médiane, 12,4 ms au plus ; écran à mesurer | à mesurer |
+| Mémoire après 10 minutes, dont une analyse Claude | < 250 Mo | non mesurée | à mesurer |
+| Lancement → données en cache affichées (0.1.0 : 0,54 s) | au plus 0,59 s (+10 %) | non mesuré | à mesurer |
+| Changement de titre déjà en cache (0.1.0 : médiane 74 à 80 ms) | au plus 81 à 88 ms (+10 %) | non mesuré | à mesurer |
+| Mémoire après 10 minutes, sans analyse (0.1.0 : 174 à 187 Mo) | au plus 191 à 206 Mo (+10 %) et < 200 Mo | non mesurée | à mesurer |
+
+### Installeur
+
+| Fichier (dans `app\src-tauri\target\release\bundle\`) | Taille | 0.1.0 |
+|---|---|---|
+| `nsis\Vigie_0.2.0_x64-setup.exe` | 5 625 593 octets (5,36 Mio) | 5 225 479 octets (+7,7 %) |
+| `msi\Vigie_0.2.0_x64_en-US.msi` | 9 363 456 octets (8,93 Mio) | 8 749 056 octets (+7,0 %) |
+
+### Temps des commandes (cœur Rust seul)
+
+Programme de test temporaire (non commité), compilé comme la version publiée, sur une **copie** de la base réelle, supprimée ensuite : 213 opérations, 44 titres, 148 816 bougies. Chaque temps comprend la lecture de la base, le calcul et la mise en JSON. Il ne comprend ni le passage du cœur à l'écran, ni le dessin.
+
+| Commande | Mesures | Médiane | Plus long |
+|---|---|---|---|
+| `bilan_get`, tous les comptes (25 Ko de JSON) | 11 | 4,3 ms | 4,9 ms |
+| `bilan_get`, PEA / CTO / Crypto | 11 chacun | 3,2 / 3,8 / 3,1 ms | 4,2 ms |
+| Fiche : `instrument_sheet` + `technical_sheet` + `news_list` | 21 titres, 5 fois chacun | 5,6 ms | 12,4 ms |
+| dont `instrument_sheet` | 21 titres | 3,1 ms | 4,5 ms |
+| dont `technical_sheet` (jusqu'à 6 915 bougies par jour et 17 519 à l'heure) | 21 titres | 2,2 ms | 8,6 ms |
+| `tax_year` 2026 | 11 | 2,9 ms | 3,4 ms |
+
+Limites :
+- `benchmark_curve` n'est pas mesurée : aucun cours d'indice n'est encore en cache.
+- La base ne contient pas encore de fiche détaillée ni d'actualités (aucune synchronisation depuis le passage en version 2), et aucun cours en direct n'était chargé.
+- La fiche envoie à l'écran jusqu'à **1,85 Mo** de JSON (tout l'historique par jour). L'application passe par le canal de repli entre le cœur et l'écran (voir `blocages.md`, lot 11) : c'est le premier point à mesurer dans la vraie fenêtre.
+
+### Passage de la base en version 2
+
+La base réelle est **déjà** en version 2 (probablement depuis le relevé du lot 15, dont le programme ouvre la base). La mise à niveau a donc été rejouée sur une base en version 1 reconstituée avec les données de la copie : 5,6 ms, les 13 tables gardent le même nombre de lignes et le même contenu (hors `instruments.updated_at`, remis à 1 volontairement), 17 tables ensuite, aucune clé étrangère cassée.

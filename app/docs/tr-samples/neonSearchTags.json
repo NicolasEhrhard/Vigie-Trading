@@ -1,0 +1,6223 @@
+{
+  "tags": [
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration6M.png",
+      "id": "one_to_six_months",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "1 à 6 mois",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration12M.png",
+      "id": "six_to_twelve_months",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "6 à 12 mois",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration2Y.png",
+      "id": "one_to_two_years",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "1 à 2 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration4Y.png",
+      "id": "two_to_four_years",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "2 à 4 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration10Y.png",
+      "id": "four_to_ten_years",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "4 à 10 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration10MY.png",
+      "id": "more_than_ten_years",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "Plus de 10 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration6M.png",
+      "id": "one_to_six_months",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "1 à 6 mois",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration12M.png",
+      "id": "six_to_twelve_months",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "6 à 12 mois",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration2Y.png",
+      "id": "one_to_two_years",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "1 à 2 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration4Y.png",
+      "id": "two_to_four_years",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "2 à 4 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration10Y.png",
+      "id": "four_to_ten_years",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "4 à 10 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/Duration10MY.png",
+      "id": "more_than_ten_years",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Plus de 10 ans",
+      "productContext": null,
+      "type": "time_to_maturity"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "amundi",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Amundi",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lyxor",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Lyxor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dws",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Xtrackers",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ishares",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "iShares",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "wisdomtree",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "WisdomTree",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "invesco",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Invesco",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ubs",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "UBS",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "spdr",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "SPDR",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "bnp_paribas_asset_management",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "BNP Paribas",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "vanguard",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Vanguard",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ark",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "ARK",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "deka",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Deka",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hsbc",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "HSBC",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "j_p_morgan_asset_management",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "JP Morgan",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "legal_and_general",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Legal & General",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "van_eck",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "VanEck",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "global_x",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Global X",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hanetf",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "HANetf",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "fidelity",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Fidelity",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "franklin_templeton",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Franklin Templeton",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "first_trust",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "First Trust",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "natixis_investment_managers",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Natixis",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "credit_suisse",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Credit Suisse",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "rize",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Rize",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "pimco",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "PIMCO",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "tabula",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Tabula",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "goldman_sachs_asset_management",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Goldman Sachs",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "cobas_am",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Cobas AM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "azvalor",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Azvalor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "magallanes",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Magallanes",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "groupama",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Groupama",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "acatis",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ACATIS",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "algebris",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Algebris Investments",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "alliance_bernstein",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "AllianceBernstein",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "allianz",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Allianz Global Investors",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ampega",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Ampega",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "amundi",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Amundi",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "aqr",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "AQR Capital Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ark",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ARK",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ashmore",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Ashmore",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "assenagon",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Assenagon",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "aviva",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Aviva",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "axa",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Axa Investment Managers",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "azvalor",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Azvalor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "banque_de_luxembourg_investments",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Banque de Luxembourg Investments",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "blackrock",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "BlackRock",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "bnp_paribas_asset_management",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "BNP Paribas",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "candriam",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Candriam",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "capital_group",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Capital Group",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "china_post_global",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "China Post Global",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "citi",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Citi",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "cobas_am",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Cobas AM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "credit_suisse",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Credit Suisse",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "credit_mutuel_am",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Crédit Mutuel AM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "deka",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Deka",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dje_kapital",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "DJE Kapital",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dnb_am",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "DNB Asset Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dws_group",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "DWS Group",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ethenea_independent_investors",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ETHENEA",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "expatcapital",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Expat Capital",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "fidelity",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Fidelity",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "first_private",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "First Private",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "first_trust",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "First Trust",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "flossbach_von_storch",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Flossbach von Storch",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "franklin_templeton",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Franklin Templeton",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "fullerton",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Fullerton Fund Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "fundrock",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Fundrock",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "generali_investments",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Generali Investments",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "global_x",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Global X",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "goldman_sachs_asset_management",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Goldman Sachs",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "groupama",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Groupama",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hanetf",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "HANetf",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hansainvest",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "HANSAINVEST",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hsbc",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "HSBC",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ifm_independent_fund_management_ag",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "IFM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "invesco",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Invesco",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ipconcept",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "IPConcept",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ishares",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "iShares",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "janus_henderson",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Janus Henderson Investors",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "j_p_morgan_asset_management",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "JP Morgan",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "kbi_global_investors",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "KBI Global Investors",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lbbw",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "LBBW Asset Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lbp_am",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "LBP AM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "legal_and_general",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Legal & General",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lombard_odier",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lombard Odier",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lord_abbett",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lord Abbett",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lupus_alpha",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lupus alpha",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lyxor",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lyxor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lyxor_exchange_traded_funds",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lyxor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lyxor_funds_solutions",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Lyxor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "magallanes",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Magallanes",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "mdo_management_company",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "MDO Management Company",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "meag",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "MEAG",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "metzler",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Metzler Asset Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "mfs_investment_management",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "MFS Investment Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "natixis_investment_managers",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Natixis",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "neuberger_berman",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Neuberger Berman",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "nomura",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Nomura Asset Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "nordea",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Nordea",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "oddo_bhf",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ODDO BHF",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "partners_group",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Partners Group",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "pictet",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Pictet",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "pimco",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "PIMCO",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "polar_capital",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Polar Capital",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "rbc_bluebay",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "RBC BlueBay Asset Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "rize",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Rize",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "robeco",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Robeco",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "schroder",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Schroders",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "shareholder_value_management",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Shareholder Value Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "soc_gen",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Société Générale",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "spdr_etfs",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "SPDR",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "spdr",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "SPDR",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "structured_invest",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Structured Invest",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "swisscanto",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Swisscanto",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "tabula",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Tabula",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "threadneedle",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Threadneedle",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "three_rock",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Three Rock Capital Management",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ubs",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "UBS",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "union_investment",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Union Investment",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "universal_investment",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Universal Investment",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "van_eck",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "VanEck",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "vanguard",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Vanguard",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "vontobel",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Vontobel",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "warburg_invest",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Warburg Invest",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "wisdomtree",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "WisdomTree",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dws",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Xtrackers",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "zuercher_kantonalbank",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Zurich Cantonal Bank",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "oekoworld",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ÖKOWORLD",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "amundi",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Amundi",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "lyxor",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Lyxor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "dws",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Xtrackers",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ishares",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "iShares",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "wisdomtree",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "WisdomTree",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "invesco",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Invesco",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ubs",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "UBS",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "spdr",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "SPDR",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "bnp_paribas_asset_management",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "BNP Paribas",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "vanguard",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Vanguard",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "ark",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "ARK",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "deka",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Deka",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hsbc",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "HSBC",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "j_p_morgan_asset_management",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "JP Morgan",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "legal_and_general",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Legal & General",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "van_eck",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "VanEck",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "global_x",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Global X",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "hanetf",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "HANetf",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "fidelity",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Fidelity",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "franklin_templeton",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Franklin Templeton",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "first_trust",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "First Trust",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "natixis_investment_managers",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Natixis",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "credit_suisse",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Credit Suisse",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "rize",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Rize",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "pimco",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "PIMCO",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "tabula",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Tabula",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "goldman_sachs_asset_management",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Goldman Sachs",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "cobas_am",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Cobas AM",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "azvalor",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Azvalor",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "magallanes",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Magallanes",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "groupama",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Groupama",
+      "productContext": null,
+      "type": "issuer"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingIndices.png",
+      "id": "indexUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Indices",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingStocks.png",
+      "id": "stockUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Actions",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingMaterials.png",
+      "id": "rawMaterialUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Matières premières",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingCurrencies.png",
+      "id": "currencyUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Monnaies",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingCryptos.png",
+      "id": "cryptoUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Crypto",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/UnderlyingOthers.png",
+      "id": "otherUnderlying",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Autre",
+      "productContext": null,
+      "type": "underlying_category"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_NL.png",
+      "id": "aex",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "AEX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "atx",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "ATX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "caclarge",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "CAC Large 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacmid",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "CAC Mid 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacnext20",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "CAC NEXT 20",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacsmall",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "CAC SMALL",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cac40",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "CAC40",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "dax",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "DAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "dowjones",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "DJIA",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurostoxx50",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "EUROSTOXX50",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "ftse",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "FTSE 100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_IT.png",
+      "id": "ftsemib",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "FTSE MIB",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "ibex35",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "IBEX35",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "mdax",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "MDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "msci",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "MSCI World",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "nasdaq",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "NASDAQ-100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_JP.png",
+      "id": "nikkei",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Nikkei 225",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russell2000",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Russell 2000",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "sdax",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "SDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "smi",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "SMI",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "sp500",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "SP500",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "techdax",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "TecDax",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_NL.png",
+      "id": "aex",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "AEX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "atx",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "ATX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "caclarge",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "CAC Large 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacmid",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "CAC Mid 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacnext20",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "CAC NEXT 20",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacsmall",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "CAC SMALL",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cac40",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "CAC40",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "dax",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "DAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "dowjones",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "DJIA",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurostoxx50",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "EUROSTOXX50",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "ftse",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "FTSE 100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_IT.png",
+      "id": "ftsemib",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "FTSE MIB",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "ibex35",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "IBEX35",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "mdax",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "MDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "msci",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "MSCI World",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "nasdaq",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "NASDAQ-100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_JP.png",
+      "id": "nikkei",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Nikkei 225",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russell2000",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Russell 2000",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "sdax",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "SDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "smi",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "SMI",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "sp500",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "SP500",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "techdax",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "TecDax",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_NL.png",
+      "id": "aex",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "AEX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "atx",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ATX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "caclarge",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "CAC Large 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacmid",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "CAC Mid 60",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacnext20",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "CAC NEXT 20",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cacsmall",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "CAC SMALL",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "cac40",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "CAC40",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "dax",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "DAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "dowjones",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "DJIA",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurostoxx50",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "EUROSTOXX50",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "ftse",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "FTSE 100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_IT.png",
+      "id": "ftsemib",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "FTSE MIB",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "ibex35",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "IBEX35",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "mdax",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "MDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "msci",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "MSCI World",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "nasdaq",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "NASDAQ-100",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_JP.png",
+      "id": "nikkei",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Nikkei 225",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russell2000",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Russell 2000",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "sdax",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "SDAX",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "smi",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "SMI",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "sp500",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "SP500",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "techdax",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "TecDax",
+      "productContext": null,
+      "type": "index"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAlcoholTobacco.png",
+      "id": "alcoholtobacco",
+      "imageId": "logos/sector-alcoholtobacco/v2",
+      "instrumentType": "stock",
+      "name": "Alcool & Tabac",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorFood.png",
+      "id": "food",
+      "imageId": "logos/sector-food/v2",
+      "instrumentType": "stock",
+      "name": "Alimentation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorInsurance.png",
+      "id": "insurance",
+      "imageId": "logos/sector-insurance/v2",
+      "instrumentType": "stock",
+      "name": "Assurance",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAviation.png",
+      "id": "aviation",
+      "imageId": "logos/sector-aviation/v2",
+      "instrumentType": "stock",
+      "name": "Aviation & Aéronautique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "banking",
+      "imageId": "logos/sector-banking/v2",
+      "instrumentType": "stock",
+      "name": "Banque & Finances",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConsumer.png",
+      "id": "consumer",
+      "imageId": "logos/sector-consumer/v2",
+      "instrumentType": "stock",
+      "name": "Biens de consommation divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBiotech.png",
+      "id": "biotech",
+      "imageId": "logos/sector-biotech/v2",
+      "instrumentType": "stock",
+      "name": "Biotechnologie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorChemicals.png",
+      "id": "chemicals",
+      "imageId": "logos/sector-chemicals/v2",
+      "instrumentType": "stock",
+      "name": "Chimie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "trade",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Commerce divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorShopping.png",
+      "id": "shopping",
+      "imageId": "logos/sector-shopping/v2",
+      "instrumentType": "stock",
+      "name": "Commerce en détail & Magasins",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConstructions.png",
+      "id": "constructions",
+      "imageId": "logos/sector-constructions/v2",
+      "instrumentType": "stock",
+      "name": "Constructions & Matériel",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "credit",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Crédits titrisés",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "multiple",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Dans différents secteurs",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnvironment.png",
+      "id": "environment",
+      "imageId": "logos/sector-environment/v2",
+      "instrumentType": "stock",
+      "name": "Environnement & Recyclage",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "realestate",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Immobilier",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPrint.png",
+      "id": "print",
+      "imageId": "logos/sector-print/v2",
+      "instrumentType": "stock",
+      "name": "Industrie de l'impression",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTourism.png",
+      "id": "tourism",
+      "imageId": "logos/sector-tourism/v2",
+      "instrumentType": "stock",
+      "name": "Industrie hôtelière & Touristique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMining.png",
+      "id": "mining",
+      "imageId": "logos/sector-mining/v2",
+      "instrumentType": "stock",
+      "name": "Industrie minière & Sidérurgique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+      "id": "software",
+      "imageId": "logos/sector-software/v2",
+      "instrumentType": "stock",
+      "name": "Internet & Logiciels",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largecap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Large Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largemidcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Large/Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "all",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "stock",
+      "name": "Large/Mid/Small Cap",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMachinery.png",
+      "id": "machinery",
+      "imageId": "logos/sector-machinery/v2",
+      "instrumentType": "stock",
+      "name": "Machines",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMaterials.png",
+      "id": "materials",
+      "imageId": "logos/sector-materials/v2",
+      "instrumentType": "stock",
+      "name": "Matières premières",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midsmallcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Mid/Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "currency",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "stock",
+      "name": "Monnaie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "corporatebonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Obligations d'entreprises",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "governmentbonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Obligations d'État",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "inflation",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Obligations indexées sur l'inflation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "highyield",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "stock",
+      "name": "Obligations à haut rendement",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorComputers.png",
+      "id": "computers",
+      "imageId": "logos/sector-computers/v2",
+      "instrumentType": "stock",
+      "name": "Ordinateurs & Réseau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHoldings.png",
+      "id": "holdings",
+      "imageId": "logos/sector-holdings/v2",
+      "instrumentType": "stock",
+      "name": "Participations",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPharma.png",
+      "id": "pharma",
+      "imageId": "logos/sector-pharma/v2",
+      "instrumentType": "stock",
+      "name": "Produits pharmaceutiques & Cosmétiques",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOil.png",
+      "id": "oil",
+      "imageId": "logos/sector-oil/v2",
+      "instrumentType": "stock",
+      "name": "Pétrole & Gaz",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+      "id": "health",
+      "imageId": "logos/sector-health/v2",
+      "instrumentType": "stock",
+      "name": "Santé & Médecine",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorServices.png",
+      "id": "services",
+      "imageId": "logos/sector-services/v2",
+      "instrumentType": "stock",
+      "name": "Services",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "smallcaps",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "stock",
+      "name": "Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTextile.png",
+      "id": "textiles",
+      "imageId": "logos/sector-textile/v2",
+      "instrumentType": "stock",
+      "name": "Textiles & Vêtements",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTransportation.png",
+      "id": "transportation",
+      "imageId": "logos/sector-transportation/v2",
+      "instrumentType": "stock",
+      "name": "Trafic & Transport",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorCommunication.png",
+      "id": "communication",
+      "imageId": "logos/sector-communication/v2",
+      "instrumentType": "stock",
+      "name": "Télécommunications",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAuto.png",
+      "id": "automobiles",
+      "imageId": "logos/sector-auto/v2",
+      "instrumentType": "stock",
+      "name": "Véhicules",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorForestry.png",
+      "id": "forestry",
+      "imageId": "logos/sector-forestry/v2",
+      "instrumentType": "stock",
+      "name": "Économie forestière",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electrics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "stock",
+      "name": "Électrique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electronics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "stock",
+      "name": "Électronique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+      "id": "energy",
+      "imageId": "logos/sector-energy/v2",
+      "instrumentType": "stock",
+      "name": "Énergie & Eau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAlcoholTobacco.png",
+      "id": "alcoholtobacco",
+      "imageId": "logos/sector-alcoholtobacco/v2",
+      "instrumentType": "fund",
+      "name": "Alcool & Tabac",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorFood.png",
+      "id": "food",
+      "imageId": "logos/sector-food/v2",
+      "instrumentType": "fund",
+      "name": "Alimentation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorInsurance.png",
+      "id": "insurance",
+      "imageId": "logos/sector-insurance/v2",
+      "instrumentType": "fund",
+      "name": "Assurance",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAviation.png",
+      "id": "aviation",
+      "imageId": "logos/sector-aviation/v2",
+      "instrumentType": "fund",
+      "name": "Aviation & Aéronautique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "banking",
+      "imageId": "logos/sector-banking/v2",
+      "instrumentType": "fund",
+      "name": "Banque & Finances",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConsumer.png",
+      "id": "consumer",
+      "imageId": "logos/sector-consumer/v2",
+      "instrumentType": "fund",
+      "name": "Biens de consommation divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBiotech.png",
+      "id": "biotech",
+      "imageId": "logos/sector-biotech/v2",
+      "instrumentType": "fund",
+      "name": "Biotechnologie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorChemicals.png",
+      "id": "chemicals",
+      "imageId": "logos/sector-chemicals/v2",
+      "instrumentType": "fund",
+      "name": "Chimie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "trade",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Commerce divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorShopping.png",
+      "id": "shopping",
+      "imageId": "logos/sector-shopping/v2",
+      "instrumentType": "fund",
+      "name": "Commerce en détail & Magasins",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConstructions.png",
+      "id": "constructions",
+      "imageId": "logos/sector-constructions/v2",
+      "instrumentType": "fund",
+      "name": "Constructions & Matériel",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "credit",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Crédits titrisés",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "multiple",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Dans différents secteurs",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnvironment.png",
+      "id": "environment",
+      "imageId": "logos/sector-environment/v2",
+      "instrumentType": "fund",
+      "name": "Environnement & Recyclage",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "realestate",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Immobilier",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPrint.png",
+      "id": "print",
+      "imageId": "logos/sector-print/v2",
+      "instrumentType": "fund",
+      "name": "Industrie de l'impression",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTourism.png",
+      "id": "tourism",
+      "imageId": "logos/sector-tourism/v2",
+      "instrumentType": "fund",
+      "name": "Industrie hôtelière & Touristique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMining.png",
+      "id": "mining",
+      "imageId": "logos/sector-mining/v2",
+      "instrumentType": "fund",
+      "name": "Industrie minière & Sidérurgique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+      "id": "software",
+      "imageId": "logos/sector-software/v2",
+      "instrumentType": "fund",
+      "name": "Internet & Logiciels",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largecap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Large Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largemidcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Large/Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "all",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "fund",
+      "name": "Large/Mid/Small Cap",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMachinery.png",
+      "id": "machinery",
+      "imageId": "logos/sector-machinery/v2",
+      "instrumentType": "fund",
+      "name": "Machines",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMaterials.png",
+      "id": "materials",
+      "imageId": "logos/sector-materials/v2",
+      "instrumentType": "fund",
+      "name": "Matières premières",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midsmallcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Mid/Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "currency",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "fund",
+      "name": "Monnaie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "corporatebonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Obligations d'entreprises",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "governmentbonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Obligations d'État",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "inflation",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Obligations indexées sur l'inflation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "highyield",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "fund",
+      "name": "Obligations à haut rendement",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorComputers.png",
+      "id": "computers",
+      "imageId": "logos/sector-computers/v2",
+      "instrumentType": "fund",
+      "name": "Ordinateurs & Réseau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHoldings.png",
+      "id": "holdings",
+      "imageId": "logos/sector-holdings/v2",
+      "instrumentType": "fund",
+      "name": "Participations",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPharma.png",
+      "id": "pharma",
+      "imageId": "logos/sector-pharma/v2",
+      "instrumentType": "fund",
+      "name": "Produits pharmaceutiques & Cosmétiques",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOil.png",
+      "id": "oil",
+      "imageId": "logos/sector-oil/v2",
+      "instrumentType": "fund",
+      "name": "Pétrole & Gaz",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+      "id": "health",
+      "imageId": "logos/sector-health/v2",
+      "instrumentType": "fund",
+      "name": "Santé & Médecine",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorServices.png",
+      "id": "services",
+      "imageId": "logos/sector-services/v2",
+      "instrumentType": "fund",
+      "name": "Services",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "smallcaps",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "fund",
+      "name": "Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTextile.png",
+      "id": "textiles",
+      "imageId": "logos/sector-textile/v2",
+      "instrumentType": "fund",
+      "name": "Textiles & Vêtements",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTransportation.png",
+      "id": "transportation",
+      "imageId": "logos/sector-transportation/v2",
+      "instrumentType": "fund",
+      "name": "Trafic & Transport",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorCommunication.png",
+      "id": "communication",
+      "imageId": "logos/sector-communication/v2",
+      "instrumentType": "fund",
+      "name": "Télécommunications",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAuto.png",
+      "id": "automobiles",
+      "imageId": "logos/sector-auto/v2",
+      "instrumentType": "fund",
+      "name": "Véhicules",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorForestry.png",
+      "id": "forestry",
+      "imageId": "logos/sector-forestry/v2",
+      "instrumentType": "fund",
+      "name": "Économie forestière",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electrics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "fund",
+      "name": "Électrique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electronics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "fund",
+      "name": "Électronique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+      "id": "energy",
+      "imageId": "logos/sector-energy/v2",
+      "instrumentType": "fund",
+      "name": "Énergie & Eau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAlcoholTobacco.png",
+      "id": "alcoholtobacco",
+      "imageId": "logos/sector-alcoholtobacco/v2",
+      "instrumentType": "derivative",
+      "name": "Alcool & Tabac",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorFood.png",
+      "id": "food",
+      "imageId": "logos/sector-food/v2",
+      "instrumentType": "derivative",
+      "name": "Alimentation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorInsurance.png",
+      "id": "insurance",
+      "imageId": "logos/sector-insurance/v2",
+      "instrumentType": "derivative",
+      "name": "Assurance",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAviation.png",
+      "id": "aviation",
+      "imageId": "logos/sector-aviation/v2",
+      "instrumentType": "derivative",
+      "name": "Aviation & Aéronautique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "banking",
+      "imageId": "logos/sector-banking/v2",
+      "instrumentType": "derivative",
+      "name": "Banque & Finances",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConsumer.png",
+      "id": "consumer",
+      "imageId": "logos/sector-consumer/v2",
+      "instrumentType": "derivative",
+      "name": "Biens de consommation divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBiotech.png",
+      "id": "biotech",
+      "imageId": "logos/sector-biotech/v2",
+      "instrumentType": "derivative",
+      "name": "Biotechnologie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorChemicals.png",
+      "id": "chemicals",
+      "imageId": "logos/sector-chemicals/v2",
+      "instrumentType": "derivative",
+      "name": "Chimie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "trade",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Commerce divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorShopping.png",
+      "id": "shopping",
+      "imageId": "logos/sector-shopping/v2",
+      "instrumentType": "derivative",
+      "name": "Commerce en détail & Magasins",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConstructions.png",
+      "id": "constructions",
+      "imageId": "logos/sector-constructions/v2",
+      "instrumentType": "derivative",
+      "name": "Constructions & Matériel",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "credit",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Crédits titrisés",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "multiple",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Dans différents secteurs",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnvironment.png",
+      "id": "environment",
+      "imageId": "logos/sector-environment/v2",
+      "instrumentType": "derivative",
+      "name": "Environnement & Recyclage",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "realestate",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Immobilier",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPrint.png",
+      "id": "print",
+      "imageId": "logos/sector-print/v2",
+      "instrumentType": "derivative",
+      "name": "Industrie de l'impression",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTourism.png",
+      "id": "tourism",
+      "imageId": "logos/sector-tourism/v2",
+      "instrumentType": "derivative",
+      "name": "Industrie hôtelière & Touristique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMining.png",
+      "id": "mining",
+      "imageId": "logos/sector-mining/v2",
+      "instrumentType": "derivative",
+      "name": "Industrie minière & Sidérurgique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+      "id": "software",
+      "imageId": "logos/sector-software/v2",
+      "instrumentType": "derivative",
+      "name": "Internet & Logiciels",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largecap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Large Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largemidcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Large/Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "all",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "derivative",
+      "name": "Large/Mid/Small Cap",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMachinery.png",
+      "id": "machinery",
+      "imageId": "logos/sector-machinery/v2",
+      "instrumentType": "derivative",
+      "name": "Machines",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMaterials.png",
+      "id": "materials",
+      "imageId": "logos/sector-materials/v2",
+      "instrumentType": "derivative",
+      "name": "Matières premières",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midsmallcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Mid/Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "currency",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "derivative",
+      "name": "Monnaie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "corporatebonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Obligations d'entreprises",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "governmentbonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Obligations d'État",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "inflation",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Obligations indexées sur l'inflation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "highyield",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "derivative",
+      "name": "Obligations à haut rendement",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorComputers.png",
+      "id": "computers",
+      "imageId": "logos/sector-computers/v2",
+      "instrumentType": "derivative",
+      "name": "Ordinateurs & Réseau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHoldings.png",
+      "id": "holdings",
+      "imageId": "logos/sector-holdings/v2",
+      "instrumentType": "derivative",
+      "name": "Participations",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPharma.png",
+      "id": "pharma",
+      "imageId": "logos/sector-pharma/v2",
+      "instrumentType": "derivative",
+      "name": "Produits pharmaceutiques & Cosmétiques",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOil.png",
+      "id": "oil",
+      "imageId": "logos/sector-oil/v2",
+      "instrumentType": "derivative",
+      "name": "Pétrole & Gaz",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+      "id": "health",
+      "imageId": "logos/sector-health/v2",
+      "instrumentType": "derivative",
+      "name": "Santé & Médecine",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorServices.png",
+      "id": "services",
+      "imageId": "logos/sector-services/v2",
+      "instrumentType": "derivative",
+      "name": "Services",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "smallcaps",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "derivative",
+      "name": "Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTextile.png",
+      "id": "textiles",
+      "imageId": "logos/sector-textile/v2",
+      "instrumentType": "derivative",
+      "name": "Textiles & Vêtements",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTransportation.png",
+      "id": "transportation",
+      "imageId": "logos/sector-transportation/v2",
+      "instrumentType": "derivative",
+      "name": "Trafic & Transport",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorCommunication.png",
+      "id": "communication",
+      "imageId": "logos/sector-communication/v2",
+      "instrumentType": "derivative",
+      "name": "Télécommunications",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAuto.png",
+      "id": "automobiles",
+      "imageId": "logos/sector-auto/v2",
+      "instrumentType": "derivative",
+      "name": "Véhicules",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorForestry.png",
+      "id": "forestry",
+      "imageId": "logos/sector-forestry/v2",
+      "instrumentType": "derivative",
+      "name": "Économie forestière",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electrics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "derivative",
+      "name": "Électrique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electronics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "derivative",
+      "name": "Électronique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+      "id": "energy",
+      "imageId": "logos/sector-energy/v2",
+      "instrumentType": "derivative",
+      "name": "Énergie & Eau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAlcoholTobacco.png",
+      "id": "alcoholtobacco",
+      "imageId": "logos/sector-alcoholtobacco/v2",
+      "instrumentType": "bond",
+      "name": "Alcool & Tabac",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorFood.png",
+      "id": "food",
+      "imageId": "logos/sector-food/v2",
+      "instrumentType": "bond",
+      "name": "Alimentation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorInsurance.png",
+      "id": "insurance",
+      "imageId": "logos/sector-insurance/v2",
+      "instrumentType": "bond",
+      "name": "Assurance",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAviation.png",
+      "id": "aviation",
+      "imageId": "logos/sector-aviation/v2",
+      "instrumentType": "bond",
+      "name": "Aviation & Aéronautique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "banking",
+      "imageId": "logos/sector-banking/v2",
+      "instrumentType": "bond",
+      "name": "Banque & Finances",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConsumer.png",
+      "id": "consumer",
+      "imageId": "logos/sector-consumer/v2",
+      "instrumentType": "bond",
+      "name": "Biens de consommation divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBiotech.png",
+      "id": "biotech",
+      "imageId": "logos/sector-biotech/v2",
+      "instrumentType": "bond",
+      "name": "Biotechnologie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorChemicals.png",
+      "id": "chemicals",
+      "imageId": "logos/sector-chemicals/v2",
+      "instrumentType": "bond",
+      "name": "Chimie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "trade",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Commerce divers",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorShopping.png",
+      "id": "shopping",
+      "imageId": "logos/sector-shopping/v2",
+      "instrumentType": "bond",
+      "name": "Commerce en détail & Magasins",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConstructions.png",
+      "id": "constructions",
+      "imageId": "logos/sector-constructions/v2",
+      "instrumentType": "bond",
+      "name": "Constructions & Matériel",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "credit",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Crédits titrisés",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "multiple",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Dans différents secteurs",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnvironment.png",
+      "id": "environment",
+      "imageId": "logos/sector-environment/v2",
+      "instrumentType": "bond",
+      "name": "Environnement & Recyclage",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "realestate",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Immobilier",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPrint.png",
+      "id": "print",
+      "imageId": "logos/sector-print/v2",
+      "instrumentType": "bond",
+      "name": "Industrie de l'impression",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTourism.png",
+      "id": "tourism",
+      "imageId": "logos/sector-tourism/v2",
+      "instrumentType": "bond",
+      "name": "Industrie hôtelière & Touristique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMining.png",
+      "id": "mining",
+      "imageId": "logos/sector-mining/v2",
+      "instrumentType": "bond",
+      "name": "Industrie minière & Sidérurgique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+      "id": "software",
+      "imageId": "logos/sector-software/v2",
+      "instrumentType": "bond",
+      "name": "Internet & Logiciels",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largecap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Large Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "largemidcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Large/Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "all",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "bond",
+      "name": "Large/Mid/Small Cap",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMachinery.png",
+      "id": "machinery",
+      "imageId": "logos/sector-machinery/v2",
+      "instrumentType": "bond",
+      "name": "Machines",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMaterials.png",
+      "id": "materials",
+      "imageId": "logos/sector-materials/v2",
+      "instrumentType": "bond",
+      "name": "Matières premières",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Mid Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "midsmallcap",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Mid/Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "currency",
+      "imageId": "logos/sector-others/v2",
+      "instrumentType": "bond",
+      "name": "Monnaie",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "corporatebonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Obligations d'entreprises",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "governmentbonds",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Obligations d'État",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "inflation",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Obligations indexées sur l'inflation",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTrade.png",
+      "id": "highyield",
+      "imageId": "logos/sector-trade/v2",
+      "instrumentType": "bond",
+      "name": "Obligations à haut rendement",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorComputers.png",
+      "id": "computers",
+      "imageId": "logos/sector-computers/v2",
+      "instrumentType": "bond",
+      "name": "Ordinateurs & Réseau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHoldings.png",
+      "id": "holdings",
+      "imageId": "logos/sector-holdings/v2",
+      "instrumentType": "bond",
+      "name": "Participations",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPharma.png",
+      "id": "pharma",
+      "imageId": "logos/sector-pharma/v2",
+      "instrumentType": "bond",
+      "name": "Produits pharmaceutiques & Cosmétiques",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOil.png",
+      "id": "oil",
+      "imageId": "logos/sector-oil/v2",
+      "instrumentType": "bond",
+      "name": "Pétrole & Gaz",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+      "id": "health",
+      "imageId": "logos/sector-health/v2",
+      "instrumentType": "bond",
+      "name": "Santé & Médecine",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorServices.png",
+      "id": "services",
+      "imageId": "logos/sector-services/v2",
+      "instrumentType": "bond",
+      "name": "Services",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "smallcaps",
+      "imageId": "logos/sector-realestate/v2",
+      "instrumentType": "bond",
+      "name": "Small Caps",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTextile.png",
+      "id": "textiles",
+      "imageId": "logos/sector-textile/v2",
+      "instrumentType": "bond",
+      "name": "Textiles & Vêtements",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTransportation.png",
+      "id": "transportation",
+      "imageId": "logos/sector-transportation/v2",
+      "instrumentType": "bond",
+      "name": "Trafic & Transport",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorCommunication.png",
+      "id": "communication",
+      "imageId": "logos/sector-communication/v2",
+      "instrumentType": "bond",
+      "name": "Télécommunications",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorAuto.png",
+      "id": "automobiles",
+      "imageId": "logos/sector-auto/v2",
+      "instrumentType": "bond",
+      "name": "Véhicules",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorForestry.png",
+      "id": "forestry",
+      "imageId": "logos/sector-forestry/v2",
+      "instrumentType": "bond",
+      "name": "Économie forestière",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electrics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "bond",
+      "name": "Électrique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+      "id": "electronics",
+      "imageId": "logos/sector-electrics/v2",
+      "instrumentType": "bond",
+      "name": "Électronique",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+      "id": "energy",
+      "imageId": "logos/sector-energy/v2",
+      "instrumentType": "bond",
+      "name": "Énergie & Eau",
+      "productContext": null,
+      "type": "sector"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/de.png",
+      "id": "DE",
+      "imageId": "logos/flag-DE/v2",
+      "instrumentType": "stock",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/au.png",
+      "id": "AU",
+      "imageId": "logos/flag-AU/v2",
+      "instrumentType": "stock",
+      "name": "Australie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/at.png",
+      "id": "AT",
+      "imageId": "logos/flag-AT/v2",
+      "instrumentType": "stock",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/be.png",
+      "id": "BE",
+      "imageId": "logos/flag-BE/v2",
+      "instrumentType": "stock",
+      "name": "Belgique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bm.png",
+      "id": "BM",
+      "imageId": "logos/flag-BM/v2",
+      "instrumentType": "stock",
+      "name": "Bermudes",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/br.png",
+      "id": "BR",
+      "imageId": "logos/flag-BR/v2",
+      "instrumentType": "stock",
+      "name": "Brésil",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bg.png",
+      "id": "BG",
+      "imageId": "logos/flag-BG/v2",
+      "instrumentType": "stock",
+      "name": "Bulgarie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ca.png",
+      "id": "CA",
+      "imageId": "logos/flag-CA/v2",
+      "instrumentType": "stock",
+      "name": "Canada",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cn.png",
+      "id": "CN",
+      "imageId": "logos/flag-CN/v2",
+      "instrumentType": "stock",
+      "name": "Chine",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cy.png",
+      "id": "CY",
+      "imageId": "logos/flag-CY/v2",
+      "instrumentType": "stock",
+      "name": "Chypre",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/dk.png",
+      "id": "DK",
+      "imageId": "logos/flag-DK/v2",
+      "instrumentType": "stock",
+      "name": "Danemark",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/es.png",
+      "id": "ES",
+      "imageId": "logos/flag-ES/v2",
+      "instrumentType": "stock",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ee.png",
+      "id": "EE",
+      "imageId": "logos/flag-EE/v2",
+      "instrumentType": "stock",
+      "name": "Estonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fi.png",
+      "id": "FI",
+      "imageId": "logos/flag-FI/v2",
+      "instrumentType": "stock",
+      "name": "Finlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fr.png",
+      "id": "FR",
+      "imageId": "logos/flag-FR/v2",
+      "instrumentType": "stock",
+      "name": "France",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gr.png",
+      "id": "GR",
+      "imageId": "logos/flag-GR/v2",
+      "instrumentType": "stock",
+      "name": "Grèce",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hk.png",
+      "id": "HK",
+      "imageId": "logos/flag-HK/v2",
+      "instrumentType": "stock",
+      "name": "Hong Kong",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hu.png",
+      "id": "HU",
+      "imageId": "logos/flag-HU/v2",
+      "instrumentType": "stock",
+      "name": "Hongrie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/in.png",
+      "id": "IN",
+      "imageId": "logos/flag-IN/v2",
+      "instrumentType": "stock",
+      "name": "Inde",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ie.png",
+      "id": "IE",
+      "imageId": "logos/flag-IE/v2",
+      "instrumentType": "stock",
+      "name": "Irlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/il.png",
+      "id": "IL",
+      "imageId": "logos/flag-IL/v2",
+      "instrumentType": "stock",
+      "name": "Israël",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/it.png",
+      "id": "IT",
+      "imageId": "logos/flag-IT/v2",
+      "instrumentType": "stock",
+      "name": "Italie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/jp.png",
+      "id": "JP",
+      "imageId": "logos/flag-JP/v2",
+      "instrumentType": "stock",
+      "name": "Japon",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lv.png",
+      "id": "LV",
+      "imageId": "logos/flag-LV/v2",
+      "instrumentType": "stock",
+      "name": "Lettonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lt.png",
+      "id": "LT",
+      "imageId": "logos/flag-LT/v2",
+      "instrumentType": "stock",
+      "name": "Lituanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lu.png",
+      "id": "LU",
+      "imageId": "logos/flag-LU/v2",
+      "instrumentType": "stock",
+      "name": "Luxembourg",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/mx.png",
+      "id": "MX",
+      "imageId": "logos/flag-MX/v2",
+      "instrumentType": "stock",
+      "name": "Mexique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/no.png",
+      "id": "NO",
+      "imageId": "logos/flag-NO/v2",
+      "instrumentType": "stock",
+      "name": "Norvège",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/uz.png",
+      "id": "UZ",
+      "imageId": "logos/flag-UZ/v2",
+      "instrumentType": "stock",
+      "name": "Ouzbékistan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/nl.png",
+      "id": "NL",
+      "imageId": "logos/flag-NL/v2",
+      "instrumentType": "stock",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pl.png",
+      "id": "PL",
+      "imageId": "logos/flag-PL/v2",
+      "instrumentType": "stock",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pt.png",
+      "id": "PT",
+      "imageId": "logos/flag-PT/v2",
+      "instrumentType": "stock",
+      "name": "Portugal",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ro.png",
+      "id": "RO",
+      "imageId": "logos/flag-RO/v2",
+      "instrumentType": "stock",
+      "name": "Roumanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gb.png",
+      "id": "GB",
+      "imageId": "logos/flag-GB/v2",
+      "instrumentType": "stock",
+      "name": "Royaume-Uni",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cz.png",
+      "id": "CZ",
+      "imageId": "logos/flag-CZ/v2",
+      "instrumentType": "stock",
+      "name": "République tchèque",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sg.png",
+      "id": "SG",
+      "imageId": "logos/flag-SG/v2",
+      "instrumentType": "stock",
+      "name": "Singapour",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sk.png",
+      "id": "SK",
+      "imageId": "logos/flag-SK/v2",
+      "instrumentType": "stock",
+      "name": "Slovaquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/si.png",
+      "id": "SI",
+      "imageId": "logos/flag-SI/v2",
+      "instrumentType": "stock",
+      "name": "Slovénie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ch.png",
+      "id": "CH",
+      "imageId": "logos/flag-CH/v2",
+      "instrumentType": "stock",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/se.png",
+      "id": "SE",
+      "imageId": "logos/flag-SE/v2",
+      "instrumentType": "stock",
+      "name": "Suède",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tw.png",
+      "id": "TW",
+      "imageId": "logos/flag-TW/v2",
+      "instrumentType": "stock",
+      "name": "Taïwan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tk.png",
+      "id": "TK",
+      "imageId": "logos/flag-TK/v2",
+      "instrumentType": "stock",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+      "id": "US",
+      "imageId": "logos/flag-US/v2",
+      "instrumentType": "stock",
+      "name": "États-Unis",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ky.png",
+      "id": "KY",
+      "imageId": "logos/flag-KY/v2",
+      "instrumentType": "stock",
+      "name": "Îles Caïmans",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/de.png",
+      "id": "DE",
+      "imageId": "logos/flag-DE/v2",
+      "instrumentType": "derivative",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/au.png",
+      "id": "AU",
+      "imageId": "logos/flag-AU/v2",
+      "instrumentType": "derivative",
+      "name": "Australie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/at.png",
+      "id": "AT",
+      "imageId": "logos/flag-AT/v2",
+      "instrumentType": "derivative",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/be.png",
+      "id": "BE",
+      "imageId": "logos/flag-BE/v2",
+      "instrumentType": "derivative",
+      "name": "Belgique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bm.png",
+      "id": "BM",
+      "imageId": "logos/flag-BM/v2",
+      "instrumentType": "derivative",
+      "name": "Bermudes",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/br.png",
+      "id": "BR",
+      "imageId": "logos/flag-BR/v2",
+      "instrumentType": "derivative",
+      "name": "Brésil",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bg.png",
+      "id": "BG",
+      "imageId": "logos/flag-BG/v2",
+      "instrumentType": "derivative",
+      "name": "Bulgarie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ca.png",
+      "id": "CA",
+      "imageId": "logos/flag-CA/v2",
+      "instrumentType": "derivative",
+      "name": "Canada",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cn.png",
+      "id": "CN",
+      "imageId": "logos/flag-CN/v2",
+      "instrumentType": "derivative",
+      "name": "Chine",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cy.png",
+      "id": "CY",
+      "imageId": "logos/flag-CY/v2",
+      "instrumentType": "derivative",
+      "name": "Chypre",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/dk.png",
+      "id": "DK",
+      "imageId": "logos/flag-DK/v2",
+      "instrumentType": "derivative",
+      "name": "Danemark",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/es.png",
+      "id": "ES",
+      "imageId": "logos/flag-ES/v2",
+      "instrumentType": "derivative",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ee.png",
+      "id": "EE",
+      "imageId": "logos/flag-EE/v2",
+      "instrumentType": "derivative",
+      "name": "Estonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fi.png",
+      "id": "FI",
+      "imageId": "logos/flag-FI/v2",
+      "instrumentType": "derivative",
+      "name": "Finlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fr.png",
+      "id": "FR",
+      "imageId": "logos/flag-FR/v2",
+      "instrumentType": "derivative",
+      "name": "France",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gr.png",
+      "id": "GR",
+      "imageId": "logos/flag-GR/v2",
+      "instrumentType": "derivative",
+      "name": "Grèce",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hk.png",
+      "id": "HK",
+      "imageId": "logos/flag-HK/v2",
+      "instrumentType": "derivative",
+      "name": "Hong Kong",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hu.png",
+      "id": "HU",
+      "imageId": "logos/flag-HU/v2",
+      "instrumentType": "derivative",
+      "name": "Hongrie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/in.png",
+      "id": "IN",
+      "imageId": "logos/flag-IN/v2",
+      "instrumentType": "derivative",
+      "name": "Inde",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ie.png",
+      "id": "IE",
+      "imageId": "logos/flag-IE/v2",
+      "instrumentType": "derivative",
+      "name": "Irlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/il.png",
+      "id": "IL",
+      "imageId": "logos/flag-IL/v2",
+      "instrumentType": "derivative",
+      "name": "Israël",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/it.png",
+      "id": "IT",
+      "imageId": "logos/flag-IT/v2",
+      "instrumentType": "derivative",
+      "name": "Italie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/jp.png",
+      "id": "JP",
+      "imageId": "logos/flag-JP/v2",
+      "instrumentType": "derivative",
+      "name": "Japon",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lv.png",
+      "id": "LV",
+      "imageId": "logos/flag-LV/v2",
+      "instrumentType": "derivative",
+      "name": "Lettonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lt.png",
+      "id": "LT",
+      "imageId": "logos/flag-LT/v2",
+      "instrumentType": "derivative",
+      "name": "Lituanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lu.png",
+      "id": "LU",
+      "imageId": "logos/flag-LU/v2",
+      "instrumentType": "derivative",
+      "name": "Luxembourg",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/mx.png",
+      "id": "MX",
+      "imageId": "logos/flag-MX/v2",
+      "instrumentType": "derivative",
+      "name": "Mexique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/no.png",
+      "id": "NO",
+      "imageId": "logos/flag-NO/v2",
+      "instrumentType": "derivative",
+      "name": "Norvège",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/uz.png",
+      "id": "UZ",
+      "imageId": "logos/flag-UZ/v2",
+      "instrumentType": "derivative",
+      "name": "Ouzbékistan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/nl.png",
+      "id": "NL",
+      "imageId": "logos/flag-NL/v2",
+      "instrumentType": "derivative",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pl.png",
+      "id": "PL",
+      "imageId": "logos/flag-PL/v2",
+      "instrumentType": "derivative",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pt.png",
+      "id": "PT",
+      "imageId": "logos/flag-PT/v2",
+      "instrumentType": "derivative",
+      "name": "Portugal",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ro.png",
+      "id": "RO",
+      "imageId": "logos/flag-RO/v2",
+      "instrumentType": "derivative",
+      "name": "Roumanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gb.png",
+      "id": "GB",
+      "imageId": "logos/flag-GB/v2",
+      "instrumentType": "derivative",
+      "name": "Royaume-Uni",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cz.png",
+      "id": "CZ",
+      "imageId": "logos/flag-CZ/v2",
+      "instrumentType": "derivative",
+      "name": "République tchèque",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sg.png",
+      "id": "SG",
+      "imageId": "logos/flag-SG/v2",
+      "instrumentType": "derivative",
+      "name": "Singapour",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sk.png",
+      "id": "SK",
+      "imageId": "logos/flag-SK/v2",
+      "instrumentType": "derivative",
+      "name": "Slovaquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/si.png",
+      "id": "SI",
+      "imageId": "logos/flag-SI/v2",
+      "instrumentType": "derivative",
+      "name": "Slovénie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ch.png",
+      "id": "CH",
+      "imageId": "logos/flag-CH/v2",
+      "instrumentType": "derivative",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/se.png",
+      "id": "SE",
+      "imageId": "logos/flag-SE/v2",
+      "instrumentType": "derivative",
+      "name": "Suède",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tw.png",
+      "id": "TW",
+      "imageId": "logos/flag-TW/v2",
+      "instrumentType": "derivative",
+      "name": "Taïwan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tk.png",
+      "id": "TK",
+      "imageId": "logos/flag-TK/v2",
+      "instrumentType": "derivative",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+      "id": "US",
+      "imageId": "logos/flag-US/v2",
+      "instrumentType": "derivative",
+      "name": "États-Unis",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ky.png",
+      "id": "KY",
+      "imageId": "logos/flag-KY/v2",
+      "instrumentType": "derivative",
+      "name": "Îles Caïmans",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/de.png",
+      "id": "DE",
+      "imageId": "logos/flag-DE/v2",
+      "instrumentType": "bond",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/au.png",
+      "id": "AU",
+      "imageId": "logos/flag-AU/v2",
+      "instrumentType": "bond",
+      "name": "Australie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/at.png",
+      "id": "AT",
+      "imageId": "logos/flag-AT/v2",
+      "instrumentType": "bond",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/be.png",
+      "id": "BE",
+      "imageId": "logos/flag-BE/v2",
+      "instrumentType": "bond",
+      "name": "Belgique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bm.png",
+      "id": "BM",
+      "imageId": "logos/flag-BM/v2",
+      "instrumentType": "bond",
+      "name": "Bermudes",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/br.png",
+      "id": "BR",
+      "imageId": "logos/flag-BR/v2",
+      "instrumentType": "bond",
+      "name": "Brésil",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/bg.png",
+      "id": "BG",
+      "imageId": "logos/flag-BG/v2",
+      "instrumentType": "bond",
+      "name": "Bulgarie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ca.png",
+      "id": "CA",
+      "imageId": "logos/flag-CA/v2",
+      "instrumentType": "bond",
+      "name": "Canada",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cn.png",
+      "id": "CN",
+      "imageId": "logos/flag-CN/v2",
+      "instrumentType": "bond",
+      "name": "Chine",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cy.png",
+      "id": "CY",
+      "imageId": "logos/flag-CY/v2",
+      "instrumentType": "bond",
+      "name": "Chypre",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/dk.png",
+      "id": "DK",
+      "imageId": "logos/flag-DK/v2",
+      "instrumentType": "bond",
+      "name": "Danemark",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/es.png",
+      "id": "ES",
+      "imageId": "logos/flag-ES/v2",
+      "instrumentType": "bond",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ee.png",
+      "id": "EE",
+      "imageId": "logos/flag-EE/v2",
+      "instrumentType": "bond",
+      "name": "Estonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fi.png",
+      "id": "FI",
+      "imageId": "logos/flag-FI/v2",
+      "instrumentType": "bond",
+      "name": "Finlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fr.png",
+      "id": "FR",
+      "imageId": "logos/flag-FR/v2",
+      "instrumentType": "bond",
+      "name": "France",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gr.png",
+      "id": "GR",
+      "imageId": "logos/flag-GR/v2",
+      "instrumentType": "bond",
+      "name": "Grèce",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hk.png",
+      "id": "HK",
+      "imageId": "logos/flag-HK/v2",
+      "instrumentType": "bond",
+      "name": "Hong Kong",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/hu.png",
+      "id": "HU",
+      "imageId": "logos/flag-HU/v2",
+      "instrumentType": "bond",
+      "name": "Hongrie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/in.png",
+      "id": "IN",
+      "imageId": "logos/flag-IN/v2",
+      "instrumentType": "bond",
+      "name": "Inde",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ie.png",
+      "id": "IE",
+      "imageId": "logos/flag-IE/v2",
+      "instrumentType": "bond",
+      "name": "Irlande",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/il.png",
+      "id": "IL",
+      "imageId": "logos/flag-IL/v2",
+      "instrumentType": "bond",
+      "name": "Israël",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/it.png",
+      "id": "IT",
+      "imageId": "logos/flag-IT/v2",
+      "instrumentType": "bond",
+      "name": "Italie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/jp.png",
+      "id": "JP",
+      "imageId": "logos/flag-JP/v2",
+      "instrumentType": "bond",
+      "name": "Japon",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lv.png",
+      "id": "LV",
+      "imageId": "logos/flag-LV/v2",
+      "instrumentType": "bond",
+      "name": "Lettonie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lt.png",
+      "id": "LT",
+      "imageId": "logos/flag-LT/v2",
+      "instrumentType": "bond",
+      "name": "Lituanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/lu.png",
+      "id": "LU",
+      "imageId": "logos/flag-LU/v2",
+      "instrumentType": "bond",
+      "name": "Luxembourg",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/mx.png",
+      "id": "MX",
+      "imageId": "logos/flag-MX/v2",
+      "instrumentType": "bond",
+      "name": "Mexique",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/no.png",
+      "id": "NO",
+      "imageId": "logos/flag-NO/v2",
+      "instrumentType": "bond",
+      "name": "Norvège",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/uz.png",
+      "id": "UZ",
+      "imageId": "logos/flag-UZ/v2",
+      "instrumentType": "bond",
+      "name": "Ouzbékistan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/nl.png",
+      "id": "NL",
+      "imageId": "logos/flag-NL/v2",
+      "instrumentType": "bond",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pl.png",
+      "id": "PL",
+      "imageId": "logos/flag-PL/v2",
+      "instrumentType": "bond",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/pt.png",
+      "id": "PT",
+      "imageId": "logos/flag-PT/v2",
+      "instrumentType": "bond",
+      "name": "Portugal",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ro.png",
+      "id": "RO",
+      "imageId": "logos/flag-RO/v2",
+      "instrumentType": "bond",
+      "name": "Roumanie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/gb.png",
+      "id": "GB",
+      "imageId": "logos/flag-GB/v2",
+      "instrumentType": "bond",
+      "name": "Royaume-Uni",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/cz.png",
+      "id": "CZ",
+      "imageId": "logos/flag-CZ/v2",
+      "instrumentType": "bond",
+      "name": "République tchèque",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sg.png",
+      "id": "SG",
+      "imageId": "logos/flag-SG/v2",
+      "instrumentType": "bond",
+      "name": "Singapour",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/sk.png",
+      "id": "SK",
+      "imageId": "logos/flag-SK/v2",
+      "instrumentType": "bond",
+      "name": "Slovaquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/si.png",
+      "id": "SI",
+      "imageId": "logos/flag-SI/v2",
+      "instrumentType": "bond",
+      "name": "Slovénie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ch.png",
+      "id": "CH",
+      "imageId": "logos/flag-CH/v2",
+      "instrumentType": "bond",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/se.png",
+      "id": "SE",
+      "imageId": "logos/flag-SE/v2",
+      "instrumentType": "bond",
+      "name": "Suède",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tw.png",
+      "id": "TW",
+      "imageId": "logos/flag-TW/v2",
+      "instrumentType": "bond",
+      "name": "Taïwan",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/tk.png",
+      "id": "TK",
+      "imageId": "logos/flag-TK/v2",
+      "instrumentType": "bond",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+      "id": "US",
+      "imageId": "logos/flag-US/v2",
+      "instrumentType": "bond",
+      "name": "États-Unis",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ky.png",
+      "id": "KY",
+      "imageId": "logos/flag-KY/v2",
+      "instrumentType": "bond",
+      "name": "Îles Caïmans",
+      "productContext": null,
+      "type": "country"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "germany_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "northamerica",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Amérique du Nord",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_latinamerica.png",
+      "id": "latinamerica",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Amérique latine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asean",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "ASEAN",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_ex_japan",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Asie (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_asiapacific.png",
+      "id": "asiapacific",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Asie Pacifique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_pacific_ex_japan",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Asie-Pacifique (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "austria_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "china",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "spain_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Europe",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe_ex_uk",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Europe (hors Royaume-Uni)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "far_east_ex_japan",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Extrême-Orient (ex-Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "france_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "France",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorWorld.png",
+      "id": "global",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Global",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "greater_china",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Grande Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "greatbritain_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Grande-Bretagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "iberia",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Ibérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "india",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Inde",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "israel_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Israël",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "italy_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Italie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "japan",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Japon",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "global_emerging_markets",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Marchés émergents mondiaux",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_middleeastafrica.png",
+      "id": "middleeastasia",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Moyen-Orient & Afrique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "nordic",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Nordique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "netherlands_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "poland_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russia_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Russie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "switzerland_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "sweden_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Suède",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "turkey_region",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurozone",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Zone euro",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "usa",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "États-Unis d'Amérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "germany_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "northamerica",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Amérique du Nord",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_latinamerica.png",
+      "id": "latinamerica",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Amérique latine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asean",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "ASEAN",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_ex_japan",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Asie (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_asiapacific.png",
+      "id": "asiapacific",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Asie Pacifique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_pacific_ex_japan",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Asie-Pacifique (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "austria_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "china",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "spain_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Europe",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe_ex_uk",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Europe (hors Royaume-Uni)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "far_east_ex_japan",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Extrême-Orient (ex-Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "france_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "France",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorWorld.png",
+      "id": "global",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Global",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "greater_china",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Grande Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "greatbritain_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Grande-Bretagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "iberia",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Ibérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "india",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Inde",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "israel_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Israël",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "italy_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Italie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "japan",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Japon",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "global_emerging_markets",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Marchés émergents mondiaux",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_middleeastafrica.png",
+      "id": "middleeastasia",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Moyen-Orient & Afrique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "nordic",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Nordique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "netherlands_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "poland_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russia_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Russie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "switzerland_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "sweden_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Suède",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "turkey_region",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurozone",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "Zone euro",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "usa",
+      "imageId": null,
+      "instrumentType": "derivative",
+      "name": "États-Unis d'Amérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_DE.png",
+      "id": "germany_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Allemagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "northamerica",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Amérique du Nord",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_latinamerica.png",
+      "id": "latinamerica",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Amérique latine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asean",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "ASEAN",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_ex_japan",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Asie (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_asiapacific.png",
+      "id": "asiapacific",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Asie Pacifique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "asia_pacific_ex_japan",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Asie-Pacifique (hors Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_AT.png",
+      "id": "austria_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Autriche",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "china",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "spain_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Espagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Europe",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "europe_ex_uk",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Europe (hors Royaume-Uni)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "far_east_ex_japan",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Extrême-Orient (ex-Japon)",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_FR.png",
+      "id": "france_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "France",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorWorld.png",
+      "id": "global",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Global",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "greater_china",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Grande Chine",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_UK.png",
+      "id": "greatbritain_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Grande-Bretagne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "iberia",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Ibérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "india",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Inde",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "israel_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Israël",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "italy_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Italie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "japan",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Japon",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "global_emerging_markets",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Marchés émergents mondiaux",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_middleeastafrica.png",
+      "id": "middleeastasia",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Moyen-Orient & Afrique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "nordic",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Nordique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "netherlands_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Pays-Bas",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "poland_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Pologne",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "russia_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Russie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_CH.png",
+      "id": "switzerland_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Suisse",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "sweden_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Suède",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "turkey_region",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Turquie",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_EU.png",
+      "id": "eurozone",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "Zone euro",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/index_US.png",
+      "id": "usa",
+      "imageId": null,
+      "instrumentType": "mutualFund",
+      "name": "États-Unis d'Amérique",
+      "productContext": null,
+      "type": "region"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDAO.png",
+      "id": "dao",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "DAO",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDeFi.png",
+      "id": "defi",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "DeFi",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorGaming.png",
+      "id": "gaming",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Gaming",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorNFT.png",
+      "id": "nft",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "NFT",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPayments.png",
+      "id": "payments",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Paiements",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/savable.png",
+      "id": "savable",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Plan d'investissement programmé",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSmartcontracts.png",
+      "id": "smartcontracts",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Smart Contracts",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSports.png",
+      "id": "sports",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Sports",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMetaverse.png",
+      "id": "web3",
+      "imageId": null,
+      "instrumentType": "stock",
+      "name": "Web3",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDAO.png",
+      "id": "dao",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "DAO",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDeFi.png",
+      "id": "defi",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "DeFi",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorGaming.png",
+      "id": "gaming",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Gaming",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorNFT.png",
+      "id": "nft",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "NFT",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPayments.png",
+      "id": "payments",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Paiements",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/savable.png",
+      "id": "savable",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Plan d'investissement programmé",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSmartcontracts.png",
+      "id": "smartcontracts",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Smart Contracts",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSports.png",
+      "id": "sports",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Sports",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMetaverse.png",
+      "id": "web3",
+      "imageId": null,
+      "instrumentType": "fund",
+      "name": "Web3",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDAO.png",
+      "id": "dao",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "DAO",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorDeFi.png",
+      "id": "defi",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "DeFi",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorGaming.png",
+      "id": "gaming",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Gaming",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorNFT.png",
+      "id": "nft",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "NFT",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPayments.png",
+      "id": "payments",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Paiements",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/savable.png",
+      "id": "savable",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Plan d'investissement programmé",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSmartcontracts.png",
+      "id": "smartcontracts",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Smart Contracts",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSports.png",
+      "id": "sports",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Sports",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMetaverse.png",
+      "id": "web3",
+      "imageId": null,
+      "instrumentType": "crypto",
+      "name": "Web3",
+      "productContext": null,
+      "type": "attribute"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorRealEstate.png",
+      "id": "corporate",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "Entreprise",
+      "productContext": null,
+      "type": "bond_issuer_type"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "government",
+      "imageId": null,
+      "instrumentType": "bond",
+      "name": "État",
+      "productContext": null,
+      "type": "bond_issuer_type"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "eur",
+      "imageId": "logos/currency-eur/v2",
+      "instrumentType": "bond",
+      "name": "EUR",
+      "productContext": null,
+      "type": "currency"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "usd",
+      "imageId": "logos/currency-usd/v2",
+      "instrumentType": "bond",
+      "name": "USD",
+      "productContext": null,
+      "type": "currency"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "eur",
+      "imageId": "logos/currency-eur/v2",
+      "instrumentType": "fund",
+      "name": "EUR",
+      "productContext": null,
+      "type": "currency"
+    },
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorOthers.png",
+      "id": "usd",
+      "imageId": "logos/currency-usd/v2",
+      "instrumentType": "fund",
+      "name": "USD",
+      "productContext": null,
+      "type": "currency"
+    }
+  ]
+}

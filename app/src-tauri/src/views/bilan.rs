@@ -1,0 +1,550 @@
+//! Calls of the Bilan view (§ 7.10): `bilan_get` and `benchmark_curve`.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use chrono::{Datelike, NaiveDate, Utc};
+use chrono_tz::Europe::Paris;
+use serde::Serialize;
+use tauri::State;
+
+use crate::commands::{read_entries, Entry};
+use crate::db::repo;
+use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
+use crate::domain::classify::Kind;
+use crate::domain::perf::{self, Holding, PeriodGain};
+use crate::domain::positions::{position, Movement};
+use crate::error::AppError;
+use crate::market::candles::Interval;
+use crate::market::YAHOO;
+use crate::state::AppState;
+use crate::sync::PriceBoard;
+
+const ALL_ACCOUNTS: &str = "ALL";
+const SCOPES: [&str; 4] = [ALL_ACCOUNTS, "PEA", "CTO", "CRYPTO"];
+const NOT_IN_EUROS: &str = "Cet indice n'est pas coté en euros.";
+const UNCLASSIFIED: &str = "Non classé";
+const CRYPTO_LABEL: &str = "Crypto-monnaies";
+
+/// Key, label and Yahoo symbol of each index of comparison (§ 4.2).
+const BENCHMARKS: [(&str, &str, &str); 3] = [
+    ("MSCI_WORLD", "MSCI World", "EUNL.DE"),
+    ("SP500", "S&P 500", "SXR8.DE"),
+    ("CAC40", "CAC 40 (sans dividendes)", "^FCHI"),
+];
+
+#[derive(Serialize)]
+pub struct TodayGain {
+    gain: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pct: Option<f64>,
+}
+
+#[derive(Serialize)]
+pub struct Allocation {
+    account: Vec<Group>,
+    kind: Vec<Group>,
+    sector: Vec<Group>,
+    country: Vec<Group>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PositionRow {
+    isin: String,
+    name: String,
+    account: String,
+    qty: f64,
+    pru: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    price: Option<f64>,
+    value: f64,
+    weight_pct: f64,
+    latent: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    latent_pct: Option<f64>,
+    dividends: f64,
+    year_gain: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sold_on: Option<NaiveDate>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BilanView {
+    total: f64,
+    total_is_close: bool,
+    today: TodayGain,
+    periods: Vec<PeriodGain>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    irr: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    irr_note: Option<&'static str>,
+    curve: Vec<CurvePoint>,
+    years: Vec<i32>,
+    days: Vec<DayGain>,
+    months: Vec<MonthGain>,
+    allocation: Allocation,
+    positions: Vec<PositionRow>,
+}
+
+#[derive(Serialize)]
+pub struct BenchmarkPoint {
+    day: NaiveDate,
+    value: f64,
+}
+
+#[derive(Serialize)]
+pub struct BenchmarkCurve {
+    label: &'static str,
+    points: Vec<BenchmarkPoint>,
+}
+
+/// What the allocation needs to know about an instrument.
+struct Meta {
+    kind: String,
+    sector: Option<String>,
+    country: Option<String>,
+}
+
+fn today() -> NaiveDate {
+    Utc::now().with_timezone(&Paris).date_naive()
+}
+
+fn check_scope(scope: &str) -> Result<(), AppError> {
+    if SCOPES.contains(&scope) {
+        Ok(())
+    } else {
+        Err(AppError::Invalid(format!("unknown scope: {scope}")))
+    }
+}
+
+fn account_label(kind: &str) -> &'static str {
+    match kind {
+        "PEA" => "PEA",
+        "CTO" => "CTO",
+        _ => "Crypto",
+    }
+}
+
+fn kind_label(kind: &str) -> &'static str {
+    match kind {
+        "STOCK" => "Actions",
+        "ETF" => "ETF et fonds",
+        "CRYPTO" => CRYPTO_LABEL,
+        _ => bilan::OTHERS,
+    }
+}
+
+/// Sector or country of an instrument, according to its kind.
+fn classification(meta: &Meta, tag: Option<&String>, funds: &str) -> String {
+    match meta.kind.as_str() {
+        "ETF" => funds.to_owned(),
+        "CRYPTO" => CRYPTO_LABEL.to_owned(),
+        _ => tag.cloned().unwrap_or_else(|| UNCLASSIFIED.to_owned()),
+    }
+}
+
+fn allocation(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBoard) -> Allocation {
+    let held: Vec<(&Entry, f64, &Meta)> = entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0)
+        .filter_map(|entry| Some((entry, entry.value(prices), metas.get(&entry.isin)?)))
+        .collect();
+    let by = |label: &dyn Fn(&Entry, &Meta) -> String| {
+        bilan::group(
+            held.iter()
+                .map(|(entry, value, meta)| (label(entry, meta), *value))
+                .collect(),
+        )
+    };
+    Allocation {
+        account: by(&|entry, _| account_label(&entry.account_kind).to_owned()),
+        kind: by(&|_, meta| kind_label(&meta.kind).to_owned()),
+        sector: by(&|_, meta| {
+            classification(meta, meta.sector.as_ref(), "ETF (plusieurs secteurs)")
+        }),
+        country: by(&|_, meta| classification(meta, meta.country.as_ref(), "ETF (plusieurs pays)")),
+    }
+}
+
+/// One line per instrument and type of account held now or traded during `year` (h).
+fn position_rows(
+    entries: &[Entry],
+    prices: &PriceBoard,
+    year: i32,
+    today: NaiveDate,
+    now: i64,
+    total: f64,
+) -> Vec<PositionRow> {
+    let mut groups: BTreeMap<(&str, &str), Vec<&Entry>> = BTreeMap::new();
+    for entry in entries {
+        groups
+            .entry((&entry.isin, &entry.account_kind))
+            .or_default()
+            .push(entry);
+    }
+    let in_year =
+        |movement: &Movement| bilan::paris_day(movement.ts).is_some_and(|day| day.year() == year);
+    let mut rows: Vec<PositionRow> = groups
+        .into_iter()
+        .filter(|(_, group)| {
+            group.iter().any(|entry| entry.qty > 0.0)
+                || group
+                    .iter()
+                    .any(|entry| entry.holding.movements.iter().any(in_year))
+        })
+        .map(|((isin, account), group)| {
+            let qty: f64 = group.iter().map(|entry| entry.qty).sum();
+            let value: f64 = group.iter().map(|entry| entry.value(prices)).sum();
+            let cost: f64 = group.iter().map(|entry| entry.cost()).sum();
+            let holdings: Vec<Holding> = group.iter().map(|entry| entry.holding.clone()).collect();
+            let trading = perf::trading_days(&holdings);
+            let first = NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(today);
+            let last = NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or(today);
+            let year_gain = bilan::range_gain(&holdings, &trading, first, last, today, now, value);
+            let sold_on = (qty == 0.0)
+                .then(|| {
+                    holdings
+                        .iter()
+                        .flat_map(|holding| &holding.movements)
+                        .filter(|movement| movement.kind == Kind::Sell)
+                        .map(|movement| movement.ts)
+                        .max()
+                        .and_then(bilan::paris_day)
+                })
+                .flatten();
+            PositionRow {
+                isin: isin.to_owned(),
+                name: group[0].name.clone(),
+                account: account.to_owned(),
+                qty,
+                pru: if qty > 0.0 { cost / qty } else { 0.0 },
+                price: group[0].price(prices).map(|(price, _)| price),
+                value,
+                weight_pct: if total > 0.0 {
+                    value / total * 100.0
+                } else {
+                    0.0
+                },
+                latent: value - cost,
+                latent_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
+                dividends: holdings
+                    .iter()
+                    .map(|holding| position(&holding.movements).dividends)
+                    .sum(),
+                year_gain: year_gain.gain,
+                sold_on,
+            }
+        })
+        .collect();
+    // Sold lines last, each part from the best gain of the year to the worst.
+    rows.sort_by(|a, b| {
+        a.sold_on
+            .is_some()
+            .cmp(&b.sold_on.is_some())
+            .then(b.year_gain.total_cmp(&a.year_gain))
+    });
+    rows
+}
+
+/// What the allocation needs to know of the instruments held.
+fn read_metas(
+    conn: &rusqlite::Connection,
+    entries: &[Entry],
+) -> Result<HashMap<String, Meta>, AppError> {
+    let mut metas = HashMap::new();
+    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+        if metas.contains_key(&entry.isin) {
+            continue;
+        }
+        let kind = repo::instrument_get(conn, &entry.isin)?
+            .map_or_else(|| "OTHER".to_owned(), |instrument| instrument.kind);
+        metas.insert(
+            entry.isin.clone(),
+            Meta {
+                sector: repo::tag_name(conn, &entry.isin, "sector")?,
+                country: repo::tag_name(conn, &entry.isin, "country")?,
+                kind,
+            },
+        );
+    }
+    Ok(metas)
+}
+
+/// Everything the view shows for one scope and one calendar year.
+fn build(
+    mut entries: Vec<Entry>,
+    metas: &HashMap<String, Meta>,
+    scope: &str,
+    year: i32,
+    prices: &PriceBoard,
+    today: NaiveDate,
+    now: i64,
+) -> BilanView {
+    if scope != ALL_ACCOUNTS {
+        entries.retain(|entry| entry.account_kind == scope);
+    }
+    let total: f64 = entries.iter().map(|entry| entry.value(prices)).sum();
+    let total_is_close = entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0)
+        .any(|entry| entry.price(prices).is_none_or(|(_, is_close)| is_close));
+    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+
+    let periods = perf::periods(&holdings, today, now, total);
+    let today_gain = TodayGain {
+        gain: periods[0].gain,
+        pct: periods[0].pct,
+    };
+    let annual = bilan::annual_return(&holdings, now, total);
+    let years: Vec<i32> = holdings
+        .iter()
+        .flat_map(|holding| &holding.movements)
+        .filter_map(|movement| Some(bilan::paris_day(movement.ts)?.year()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+
+    BilanView {
+        total,
+        total_is_close,
+        today: today_gain,
+        periods,
+        irr: annual.rate,
+        irr_note: annual.note,
+        curve: bilan::curve(&holdings, today, total),
+        years,
+        days: bilan::day_gains(&holdings, year, today, now, total),
+        months: bilan::month_gains(&holdings, year, today, now, total),
+        allocation: allocation(&entries, metas, prices),
+        positions: position_rows(&entries, prices, year, today, now, total),
+    }
+}
+
+#[tauri::command]
+pub async fn bilan_get(
+    state: State<'_, AppState>,
+    scope: String,
+    year: i32,
+) -> Result<BilanView, AppError> {
+    check_scope(&scope)?;
+    let (entries, metas) = state
+        .db
+        .call(|conn| {
+            let entries = read_entries(conn)?;
+            let metas = read_metas(conn, &entries)?;
+            Ok((entries, metas))
+        })
+        .await?;
+    Ok(build(
+        entries,
+        &metas,
+        &scope,
+        year,
+        &state.prices,
+        today(),
+        Utc::now().timestamp(),
+    ))
+}
+
+/// What the money put into `scope` would be worth on an index quoted in euros.
+#[tauri::command]
+pub async fn benchmark_curve(
+    state: State<'_, AppState>,
+    scope: String,
+    key: String,
+) -> Result<BenchmarkCurve, AppError> {
+    check_scope(&scope)?;
+    let (_, label, symbol) = BENCHMARKS
+        .iter()
+        .find(|(name, _, _)| *name == key)
+        .copied()
+        .ok_or_else(|| AppError::Invalid(format!("unknown index: {key}")))?;
+
+    // A failure is recorded by the request; an older cache can still answer.
+    let refreshed = state
+        .market
+        .refresh(YAHOO, symbol, Interval::D1, false)
+        .await;
+    let candles = state.market.cached(YAHOO, symbol, Interval::D1).await?;
+    if candles.is_empty() {
+        return Err(refreshed.err().unwrap_or_else(|| {
+            AppError::Invalid("Aucun cours n'a été trouvé pour cet indice.".into())
+        }));
+    }
+    let currency = state
+        .db
+        .call(move |conn| repo::source_currency(conn, YAHOO, symbol))
+        .await?;
+    if currency.is_some_and(|currency| currency != "EUR") {
+        state
+            .errors
+            .record_error(YAHOO, "benchmark", &format!("{symbol} : {NOT_IN_EUROS}"))
+            .await;
+        return Err(AppError::Invalid(NOT_IN_EUROS.into()));
+    }
+
+    let mut entries = state.db.call(read_entries).await?;
+    if scope != ALL_ACCOUNTS {
+        entries.retain(|entry| entry.account_kind == scope);
+    }
+    let holdings: Vec<Holding> = entries.into_iter().map(|entry| entry.holding).collect();
+    let mut operations: Vec<Movement> = holdings
+        .iter()
+        .flat_map(|holding| &holding.movements)
+        .filter(|movement| matches!(movement.kind, Kind::Buy | Kind::Sell))
+        .copied()
+        .collect();
+    operations.sort_by_key(|movement| movement.ts);
+    let closes: BTreeMap<NaiveDate, f64> = candles
+        .iter()
+        .filter_map(|candle| Some((bilan::paris_day(candle.t)?, candle.c)))
+        .collect();
+    let days = bilan::curve_days(&holdings, today());
+    Ok(BenchmarkCurve {
+        label,
+        points: bilan::benchmark(&operations, &days, &closes)
+            .into_iter()
+            .map(|(day, value)| BenchmarkPoint { day, value })
+            .collect(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Db;
+    use crate::tr::export::Operation;
+
+    const ISIN: &str = "FR0000120271";
+
+    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> Operation {
+        Operation {
+            id: id.to_owned(),
+            account_id: account.to_owned(),
+            ts,
+            kind,
+            tr_type: tr_type.to_owned(),
+            isin: Some(ISIN.to_owned()),
+            symbol: None,
+            shares: Some(10.0),
+            price: None,
+            amount: 1000.0,
+            fee: 0.0,
+            tax: 0.0,
+            raw: "{}".to_owned(),
+        }
+    }
+
+    fn today() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 2, 12).unwrap()
+    }
+
+    /// A PEA and a CTO that both bought the instrument; the CTO sold it, the PEA got a dividend.
+    async fn database() -> Db {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let day = |month, number| NaiveDate::from_ymd_opt(2026, month, number).unwrap();
+            let bought = perf::end_of_day(day(1, 12)) - 3600;
+            let sold = perf::end_of_day(day(2, 10)) - 3600;
+            let operations = [
+                operation("1", "PEA1", bought, Kind::Buy, "BUY"),
+                operation("2", "CTO1", bought, Kind::Buy, "BUY"),
+                operation("3", "CTO1", sold, Kind::Sell, "SELL"),
+                operation("4", "PEA1", sold, Kind::Dividend, "DIVIDEND"),
+            ];
+            let closes: Vec<(String, f64)> = [
+                ("2026-01-12", 100.0),
+                ("2026-01-13", 101.0),
+                ("2026-02-10", 110.0),
+                ("2026-02-11", 112.0),
+            ]
+            .into_iter()
+            .map(|(day, close)| (day.to_owned(), close))
+            .collect();
+            let tags = [(
+                "sector".to_owned(),
+                "oil".to_owned(),
+                "Pétrole & Gaz".to_owned(),
+            )];
+            repo::account_upsert(conn, "PEA1", "PEA", "PEA")?;
+            repo::account_upsert(conn, "CTO1", "CTO", "CTO")?;
+            repo::instrument_seed(conn, ISIN, "TotalEnergies", "STOCK")?;
+            repo::tags_replace(conn, ISIN, &tags)?;
+            repo::transactions_upsert(conn, &operations)?;
+            repo::closes_upsert(conn, ISIN, &closes)?;
+            repo::positions_replace(
+                conn,
+                &["PEA1".to_owned(), "CTO1".to_owned()],
+                &[("PEA1".to_owned(), ISIN.to_owned(), 10.0)],
+                1,
+            )
+        })
+        .await
+        .unwrap();
+        db
+    }
+
+    async fn views(db: &Db, scope: &str) -> BilanView {
+        let (entries, metas) = db
+            .call(|conn| {
+                let entries = read_entries(conn)?;
+                let metas = read_metas(conn, &entries)?;
+                Ok((entries, metas))
+            })
+            .await
+            .unwrap();
+        let prices = PriceBoard::default();
+        build(
+            entries,
+            &metas,
+            scope,
+            2026,
+            &prices,
+            today(),
+            perf::end_of_day(today()),
+        )
+    }
+
+    #[tokio::test]
+    async fn answers_for_every_scope() {
+        let db = database().await;
+        for scope in SCOPES {
+            let view = views(&db, scope).await;
+            assert_eq!(view.periods.len(), 6, "{scope}");
+            // The Crypto account holds nothing in this example.
+            if scope == "CRYPTO" {
+                assert!(view.years.is_empty() && view.curve.is_empty());
+                continue;
+            }
+            assert_eq!(view.years, [2026], "{scope}");
+            assert_eq!(view.curve.last().unwrap().day, today(), "{scope}");
+            let held = scope == ALL_ACCOUNTS || scope == "PEA";
+            assert_eq!(view.allocation.account.len(), usize::from(held), "{scope}");
+            if held {
+                assert_eq!(view.allocation.sector[0].label, "Pétrole & Gaz");
+                assert_eq!(view.allocation.kind[0].label, "Actions");
+                // 10 shares at the last close of 112.
+                assert!((view.total - 1120.0).abs() < 1e-6, "{scope}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn sold_lines_come_last_with_their_day() {
+        let db = database().await;
+        let view = views(&db, ALL_ACCOUNTS).await;
+        let accounts: Vec<&str> = view
+            .positions
+            .iter()
+            .map(|row| row.account.as_str())
+            .collect();
+        assert_eq!(accounts, ["PEA", "CTO"]);
+        assert_eq!(view.positions[0].sold_on, None);
+        assert_eq!(
+            view.positions[1].sold_on,
+            NaiveDate::from_ymd_opt(2026, 2, 10)
+        );
+        assert!((view.positions[0].dividends - 1000.0).abs() < 1e-6);
+    }
+}

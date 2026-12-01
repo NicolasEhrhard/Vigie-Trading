@@ -1,0 +1,34 @@
+# Vigie
+
+*Elle veille, sans agir.*
+
+Vigie est une application de bureau pour Windows qui suit et analyse un compte Trade Republic (PEA, compte-titres, crypto-monnaies) : liste des titres et graphiques des cours, bilan du portefeuille, fiche détaillée d'un titre, estimation fiscale, et analyses par Claude.
+
+**Vigie ne passe aucun ordre de bourse.** Elle ne contient aucune fonction d'achat, de vente, de plan d'épargne ou de virement.
+
+## À savoir
+
+- Projet personnel, sans lien avec Trade Republic. Il utilise un accès non officiel qui peut cesser de fonctionner à tout moment.
+- Toutes les données restent sur l'ordinateur. Le téléphone, le code PIN et les clés sont gardés dans le coffre sécurisé de Windows.
+- Les chiffres (gains, fiscalité) sont calculés par l'application et peuvent différer des relevés officiels. L'estimation fiscale est indicative.
+- Claude décrit et explique ; il ne donne pas de conseil d'investissement.
+
+## Installer
+
+Télécharger l'installeur `Vigie_<version>_x64-setup.exe` de la dernière [version publiée](../../releases/latest).
+
+## Construire
+
+Il faut Node.js 22, Rust (stable) et les outils de compilation C++ de Visual Studio (voir `PLAN.md` § 3.1).
+
+```
+cd app
+npm ci
+npm run tauri build
+```
+
+L'installeur est écrit dans `app/src-tauri/target/release/bundle/nsis/`.
+
+## Licence
+
+Aucune licence : tous droits réservés.

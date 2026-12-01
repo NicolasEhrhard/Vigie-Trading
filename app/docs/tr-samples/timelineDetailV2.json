@@ -1,0 +1,251 @@
+{
+  "id": "70f620c7-5b70-46d3-a9ad-82a8e9291a5f",
+  "sections": [
+    {
+      "action": {
+        "payload": "FR0000120073",
+        "type": "instrumentDetail"
+      },
+      "data": {
+        "icon": {
+          "asset": "logos/FR0000120073/v2",
+          "badge": null
+        },
+        "status": "executed",
+        "subtitleText": "26 nov. · 09:00"
+      },
+      "title": "Vous avez investi 215,74 €",
+      "type": "header"
+    },
+    {
+      "data": [
+        {
+          "detail": {
+            "functionalStyle": "EXECUTED",
+            "text": "Exécuté",
+            "type": "status"
+          },
+          "style": "plain",
+          "title": "Acheter"
+        },
+        {
+          "detail": {
+            "displayValue": {
+              "text": "PEA",
+              "textDataSensitivity": "PUBLIC"
+            },
+            "text": "PEA",
+            "type": "text"
+          },
+          "style": "plain",
+          "title": "Portefeuille"
+        },
+        {
+          "detail": {
+            "displayValue": {
+              "text": "Air Liquide",
+              "textDataSensitivity": "PUBLIC"
+            },
+            "text": "Air Liquide",
+            "type": "text"
+          },
+          "style": "plain",
+          "title": "Actif"
+        },
+        {
+          "detail": {
+            "action": {
+              "displayMode": "bottomSheet",
+              "payload": {
+                "id": "00000000-0000-0000-0000-000000000000",
+                "sections": [
+                  {
+                    "data": {
+                      "status": "executed"
+                    },
+                    "title": "Transaction",
+                    "type": "header"
+                  },
+                  {
+                    "data": [
+                      {
+                        "detail": {
+                          "displayValue": {
+                            "text": "165,00 €",
+                            "textDataSensitivity": "PUBLIC"
+                          },
+                          "text": "165,00 €",
+                          "type": "text"
+                        },
+                        "style": "plain",
+                        "title": "Prix du titre"
+                      },
+                      {
+                        "detail": {
+                          "displayValue": {
+                            "text": "0,6",
+                            "textDataSensitivity": "PUBLIC"
+                          },
+                          "text": "0,6",
+                          "type": "text"
+                        },
+                        "style": "plain",
+                        "title": "Actions"
+                      },
+                      {
+                        "detail": {
+                          "displayValue": {
+                            "text": "99,00 €",
+                            "textDataSensitivity": "PUBLIC"
+                          },
+                          "text": "99,00 €",
+                          "type": "text"
+                        },
+                        "style": "plain",
+                        "title": "Total"
+                      }
+                    ],
+                    "type": "table"
+                  }
+                ]
+              },
+              "type": "infoPage"
+            },
+            "displayValue": {
+              "prefix": "0,6 × ",
+              "text": "165,00 €",
+              "textDataSensitivity": "PUBLIC"
+            },
+            "text": "0,6 ×  165,00 €",
+            "type": "text"
+          },
+          "style": "plain",
+          "title": "Transaction"
+        },
+        {
+          "detail": {
+            "displayValue": {
+              "text": "1,00 €",
+              "textDataSensitivity": "PUBLIC"
+            },
+            "text": "1,00 €",
+            "type": "text"
+          },
+          "style": "plain",
+          "title": "Frais"
+        },
+        {
+          "detail": {
+            "displayValue": {
+              "text": "100,00 €",
+              "textDataSensitivity": "PUBLIC"
+            },
+            "text": "100,00 €",
+            "type": "text"
+          },
+          "style": "plain",
+          "title": "Total"
+        }
+      ],
+      "title": "Synthèse",
+      "type": "table"
+    },
+    {
+      "data": [
+        {
+          "detail": {
+            "action": {
+              "payload": {
+                "currency": "EUR",
+                "executionPrice": 165,
+                "orderSize": 0.6,
+                "orderType": "buy",
+                "tradeId": "27ed296e-cd3e-4f1b-9917-c9d0c5208758"
+              },
+              "type": "orderbookSnapshot"
+            },
+            "content": {
+              "subtitle": "Prix d'exécution : 165,00 €",
+              "title": "Meilleur prix",
+              "type": "default"
+            },
+            "leading": {
+              "icon": "logos/exchange_tib/v2",
+              "type": "avatar"
+            },
+            "type": "listItem"
+          },
+          "style": "plain",
+          "title": ""
+        }
+      ],
+      "title": "Exécution",
+      "type": "table"
+    },
+    {
+      "style": "disclaimer",
+      "text": "En savoir plus sur Meilleur prix.",
+      "type": "text"
+    },
+    {
+      "data": [
+        {
+          "action": {
+            "payload": "XXX",
+            "type": "browserModal"
+          },
+          "id": "7d383dbf-2381-4fa7-8a4d-485e1374650a",
+          "postboxType": "EQUITIES_BUY_EX_ANTE",
+          "title": "Informations sur les coûts"
+        },
+        {
+          "action": {
+            "payload": "XXX",
+            "type": "browserModal"
+          },
+          "id": "d0ead07d-6509-463e-ba42-f5e80dc441b4",
+          "postboxType": "SECURITIES_SETTLEMENT",
+          "title": "Facturation"
+        }
+      ],
+      "title": "Documents",
+      "type": "documents"
+    },
+    {
+      "data": [
+        {
+          "detail": {
+            "action": {
+              "payload": {
+                "contextCategory": "NHC",
+                "contextParams": {
+                  "chat_flow_key": "NHC_0029_wealth_buying_selling_past_trade_execution",
+                  "customerSupportChatVisible": "false",
+                  "instrumentId": "FR0000120073",
+                  "instrumentType": "stock",
+                  "primId": "N0000000000",
+                  "timelineEventId": "70f620c7-5b70-46d3-a9ad-82a8e9291a5f",
+                  "tradeId": "27ed296e-cd3e-4f1b-9917-c9d0c5208758"
+                }
+              },
+              "type": "customerSupportChat"
+            },
+            "content": {
+              "title": "",
+              "type": "default"
+            },
+            "leading": {
+              "icon": "",
+              "type": "avatar"
+            },
+            "type": "listItem"
+          },
+          "style": "plain",
+          "title": ""
+        }
+      ],
+      "title": "",
+      "type": "table"
+    }
+  ]
+}

@@ -1,0 +1,548 @@
+{
+  "correlationId": "06ba3953-4716-49f6-a88f-87992e6d91aa",
+  "resultCount": 1096,
+  "results": [
+    {
+      "derivativeProductCategories": [
+        "knockOutProduct",
+        "vanillaWarrant",
+        "factorCertificate"
+      ],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "FR0000120271",
+      "name": "TotalEnergies",
+      "tags": [
+        {
+          "id": "FR",
+          "name": "France",
+          "type": "country"
+        },
+        {
+          "id": "cac40",
+          "name": "CAC40",
+          "type": "index"
+        },
+        {
+          "id": "caclarge",
+          "name": "CAC Large 60",
+          "type": "index"
+        },
+        {
+          "id": "eurostoxx50",
+          "name": "EUROSTOXX50",
+          "type": "index"
+        },
+        {
+          "id": "msci",
+          "name": "MSCI World",
+          "type": "index"
+        },
+        {
+          "id": "oil",
+          "name": "Pétrole & Gaz",
+          "type": "sector"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/GA0000121459/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "GA0000121459",
+      "name": "TotalEnergies EP Gabon",
+      "tags": [
+        {
+          "id": "cacsmall",
+          "name": "CAC SMALL",
+          "type": "index"
+        },
+        {
+          "id": "energy",
+          "name": "Énergie & Eau",
+          "type": "sector"
+        },
+        {
+          "id": "oil",
+          "name": "Pétrole & Gaz",
+          "type": "sector"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/CA89154B1022/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "CA89154B1022",
+      "name": "Total Energy Services",
+      "tags": [
+        {
+          "id": "CA",
+          "name": "Canada",
+          "type": "country"
+        },
+        {
+          "id": "energy",
+          "name": "Énergie & Eau",
+          "type": "sector"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "etfDescription": "Exposition à plusieurs actifs dans un seul ETF pour assurer une large diversification.",
+      "hasCfd": false,
+      "imageId": "logos/IE00B0M62V02/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "fund",
+      "isin": "IE00B0M62V02",
+      "mappedEtfIndexName": "EURO STOXX Total Market Growth Large",
+      "name": "Euro Total Market Growth EUR (Dist)",
+      "searchSubtitle": "iShares",
+      "subtitle": "iShares",
+      "tags": [
+        {
+          "id": "ishares",
+          "name": "iShares",
+          "type": "issuer"
+        },
+        {
+          "id": "largecap",
+          "name": "Large Caps",
+          "type": "sector"
+        },
+        {
+          "id": "multiple",
+          "name": "Dans différents secteurs",
+          "type": "sector"
+        },
+        {
+          "id": "europe",
+          "name": "Europe",
+          "type": "region"
+        },
+        {
+          "id": "eur",
+          "name": "EUR",
+          "type": "currency"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "ter": 0.4,
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "etfDescription": "Exposition à plusieurs actifs dans un seul ETF pour assurer une large diversification.",
+      "hasCfd": false,
+      "imageId": "logos/LU0397221945/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "fund",
+      "isin": "LU0397221945",
+      "mappedEtfIndexName": "Portfolio Total Return Strategy",
+      "name": "Portfolio Total Return EUR (Acc)",
+      "searchSubtitle": "Xtrackers",
+      "subtitle": "Xtrackers",
+      "tags": [
+        {
+          "id": "dws",
+          "name": "Xtrackers",
+          "type": "issuer"
+        },
+        {
+          "id": "all",
+          "name": "Large/Mid/Small Cap",
+          "type": "sector"
+        },
+        {
+          "id": "multiple",
+          "name": "Dans différents secteurs",
+          "type": "sector"
+        },
+        {
+          "id": "global",
+          "name": "Global",
+          "type": "region"
+        },
+        {
+          "id": "eur",
+          "name": "EUR",
+          "type": "currency"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "ter": 0.7,
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/ID1000104003/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "ID1000104003",
+      "name": "Total Bangun Persada",
+      "tags": [
+        {
+          "id": "constructions",
+          "name": "Constructions & Matériel",
+          "type": "sector"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/CA2798741013/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "stock",
+      "isin": "CA2798741013",
+      "name": "Edge Total Intelligence",
+      "tags": [
+        {
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        },
+        {
+          "id": "software",
+          "name": "Internet & Logiciels",
+          "type": "sector"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/IE000TD32PU3/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "fund",
+      "isin": "IE000TD32PU3",
+      "name": "Regan Total Return Income USD (Dist)",
+      "searchSubtitle": "HANetf",
+      "subtitle": "HANetf",
+      "tags": [
+        {
+          "id": "hanetf",
+          "name": "HANetf",
+          "type": "issuer"
+        },
+        {
+          "id": "multiple",
+          "name": "Dans différents secteurs",
+          "type": "sector"
+        },
+        {
+          "id": "usd",
+          "name": "USD",
+          "type": "currency"
+        },
+        {
+          "id": "savable",
+          "name": "Plan d'investissement programmé",
+          "type": "attribute"
+        }
+      ],
+      "ter": 0.75,
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VP1EP39",
+      "name": "Long 9,45 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VP1EP13",
+      "name": "Long 8,01 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VP9U5S6",
+      "name": "Long 15,16 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VH6A3S5",
+      "name": "Long 51,15 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VH6REK7",
+      "name": "Long 52,99 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VJ6PAM3",
+      "name": "Long 66,7 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VJ5P911",
+      "name": "Long 64 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VJ59C77",
+      "name": "Long 65,32 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VV1NQ27",
+      "name": "Long 45,19 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VP1SHK9",
+      "name": "Long 13,75 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VQ1C2K8",
+      "name": "Long 22,19 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    },
+    {
+      "derivativeProductCategories": [],
+      "hasCfd": false,
+      "imageId": "logos/FR0000120271/v2",
+      "instrumentCategory": "brokerage",
+      "instrumentType": "derivative",
+      "isin": "DE000VQ1KDE7",
+      "name": "Long 26,38 €",
+      "tags": [
+        {
+          "id": "vontobel",
+          "name": "Vontobel",
+          "type": "issuer"
+        },
+        {
+          "id": "stockUnderlying",
+          "name": "Actions",
+          "type": "underlying_category"
+        }
+      ],
+      "type": "instrument"
+    }
+  ]
+}

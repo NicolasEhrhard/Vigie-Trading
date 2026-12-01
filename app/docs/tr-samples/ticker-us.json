@@ -1,0 +1,30 @@
+{
+  "ask": {
+    "price": "25.05",
+    "size": 480,
+    "time": 1796047428736
+  },
+  "bid": {
+    "price": "24.9",
+    "size": 480,
+    "time": 1796047428736
+  },
+  "delta": null,
+  "last": {
+    "price": "24.9",
+    "size": 480,
+    "time": 1796047428736
+  },
+  "leverage": null,
+  "open": {
+    "price": "25.1",
+    "size": 0,
+    "time": 1796047428736
+  },
+  "pre": {
+    "price": "24.5",
+    "size": 0,
+    "time": 1796047428736
+  },
+  "qualityId": "realtime"
+}

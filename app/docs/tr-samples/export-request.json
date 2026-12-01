@@ -1,0 +1,15 @@
+{
+  "body": {
+    "from": "2026-09-01",
+    "to": "2026-11-30"
+  },
+  "response": {
+    "estimatedSecondsRemaining": 1,
+    "jobId": "b954b56f-8f46-4773-8dea-2ceb3946e433",
+    "status": "PENDING"
+  },
+  "status": {
+    "jobId": "b954b56f-8f46-4773-8dea-2ceb3946e433",
+    "status": "COMPLETED"
+  }
+}

@@ -1,0 +1,83 @@
+# Blocages et écarts
+
+## Références
+
+- pytr (https://github.com/pytr-org/pytr.git), copié dans `ref/pytr` le 2026-11-30 : commit `a2b7b99c9d39b4d8a72a13e880be4dc8deab6b59` du 2026-11-25.
+- Dossier du projet, choisi par l'utilisateur le 2026-11-30 : `%USERPROFILE%\Documents\GitHub\TradingPasView`. Il remplace `C:\Perso\TradeApp` partout où le plan le cite.
+
+## Blocages
+
+### 2026-11-30 — Lot 1, vérification : versions Tauri différentes
+
+- Commande : `npm run tauri dev`
+- Message : `Found version mismatched Tauri packages. Make sure the NPM package and Rust crate versions are on the same major/minor releases: tauri (v2.13.0) : @tauri-apps/api (v2.12.5)`
+- Solution : `Cargo.lock` verrouillé sur `tauri` 2.12.7 et `tauri-build` 2.7.6, conformes aux versions « 2.12 » et « 2.7 » du § 3.3. `Cargo.toml` est inchangé. Ne pas lancer `cargo update` sans revérifier avec `npx tauri info`.
+
+### 2026-11-30 — Lot 2, étape 3 : dossier de la base de données
+
+- Constat : le § 5 place la base dans `%APPDATA%\mon-suivi\` et cite `app.path().app_data_dir()`, qui renvoie `%APPDATA%\fr.perso.monsuivi\` à cause de l'identifiant du § 7.2.
+- Décision de l'utilisateur : garder `%APPDATA%\mon-suivi\` (base et journal), obtenu avec `app.path().data_dir()` suivi de `mon-suivi`.
+
+### 2026-11-30 — Lot 3, étape 2 : échec de la reprise au démarrage
+
+- Constat : le § 4.1.4 dit « Échec = effacer les cookies » sans distinguer un refus d'une panne réseau.
+- Choix : les cookies ne sont effacés que si Trade Republic refuse la session. Sans réponse du serveur, ou avec un code 429 ou 5xx, ils sont gardés et la reprise est retentée (1, 2, 5, 10 puis 30 secondes).
+
+### 2026-11-30 — Lot 4, étape 1 : `instrumentSuitability` refusée
+
+- Commande : `cargo run --bin tr_discovery`
+- Message : `{"errors":[{"errorCode":"BAD_SUBSCRIPTION_TYPE","errorField":null,"errorMessage":"Unknown topic type: instrumentSuitability.31","meta":{"source":"MAPPER"}}]}`
+- Effet : aucun sur l'éligibilité PEA, présente dans la fiche titre.
+- Décision de l'utilisateur (validation de `tr-correspondances.md`) : ne plus envoyer cette demande.
+- Même relevé : l'exemple « fr » est TotalEnergies (FR0000120271).
+
+### 2026-11-30 — Lot 5, étape 4 : type d'opération `FREE_RECEIPT`
+
+- Constat : l'export complet (depuis le 2019-01-01, accepté par le serveur) contient 2 lignes `FREE_RECEIPT` dans le PEA, absentes du relevé sur 90 jours : des titres reçus, avec une quantité et sans prix ni montant (2 réceptions de titres dans le PEA, en août et septembre 2026).
+- Traitement actuel : règle du § 6.1 pour un type inconnu (`IGNORE` et ligne dans `app_errors`).
+- Effet : ces titres ont ensuite été vendus ; sans cette entrée, les quantités calculées sont fausses et le produit de ces ventes compte entièrement comme un gain.
+- Décision de l'utilisateur (arrêt du lot 8) : transfert ou apport, compté à la valeur du jour de réception (voir `remarques-lot8.md`).
+
+### 2026-11-30 — Lot 5, étape 4 : `relationships/detailed` non appelée
+
+- Le § 7.9 la cite pour les comptes ; les correspondances validées montrent que `accountPairs` suffit. Elle n'est pas appelée.
+
+### 2026-11-30 — Lot 8 : « Mon prix de revient » sur un graphique en devise étrangère
+
+- Constat : le prix de revient est en euros (prix Trade Republic), mais la bourse principale de plusieurs titres cote en dollars. Tracée telle que décrite au § 7.3, la ligne serait à un niveau faux.
+- Choix : la ligne n'est tracée que si le graphique est en euros (`pru` absent sinon).
+- Confirmé par l'utilisateur.
+
+### 2026-11-30 — Lot 8 : pourcentages sur les longues périodes
+
+- Constat : avec la formule du § 6.4, quand rien n'était détenu au début de la période (compte ouvert récemment), « Depuis le 1er janvier » et « Sur 1 an » affichent le même gain que « Depuis l'origine » avec un pourcentage bien plus fort (environ -58 % et -63 % contre -17 %), car les achats récents pèsent peu dans la base.
+- Décision de l'utilisateur : une période où rien n'était détenu commence à la première opération.
+
+### 2026-11-30 — Lot 8 : remettre « Volume » ou « Mes achats et ventes »
+
+- Le § 7.3 donne une croix à chaque pastille, et le menu d'ajout ne cite pas ces deux éléments.
+- Choix : le menu les propose lorsqu'ils ont été retirés.
+
+### 2026-11-30 — Lot 10 : coupure réseau et journal des erreurs
+
+- Constat : le § 7.6 passe l'indicateur au rouge après toute ligne dans `app_errors`, alors que l'essai du lot 10 attend orange puis vert autour d'une coupure.
+- Choix : l'absence de réponse de Trade Republic (canal coupé, appel sans réponse, silence pendant la reconnexion) n'écrit pas dans `app_errors` ; elle s'affiche par « Reconnexion… » et figure dans le journal. Les refus et réponses inattendues restent enregistrés, comme toute erreur Yahoo, Binance ou OpenFIGI.
+- Un état orange passe avant le rouge. Le panneau ouvert par l'indicateur contient aussi « Se déconnecter et oublier mes identifiants ».
+
+### 2026-11-30 — Lot 11, étape 1 : constats sur la version construite
+
+- Commande : `npm run tauri build`, puis lancement de `target/release/mon-suivi.exe`.
+- Message : `Connecting to 'http://ipc.localhost/...' violates the following Content Security Policy directive: "default-src 'self'"` puis `IPC custom protocol failed, Tauri will now use the postMessage interface instead`.
+- Effet : la règle de sécurité imposée au § 7.2 bloque le canal rapide entre l'écran et le cœur ; l'application fonctionne avec le canal de repli. Règle inchangée.
+- Les deux installeurs contiennent aussi `tr_discovery.exe`, le programme de relevé du lot 4, déclaré par le `Cargo.toml` du § 3.3.
+
+### 2026-11-30 — Après le lot 11 : nouveau nom et nouveau logo
+
+- Demande de l'utilisateur : l'application s'appelle « Vigie », description « Elle veille, sans agir », avec un nouveau logo (src-tauri/icons/source.svg). Cela remplace le nom « Mon suivi » des § 7.2 et 7.3.
+- Inchangés, pour garder les données et la connexion : identifiant `fr.perso.monsuivi`, dossier `%APPDATA%\mon-suivi`, entrées `mon-suivi` du Gestionnaire d'identification, exécutable `mon-suivi.exe`.
+- Icônes regénérées avec `npx tauri icon`.
+
+### 2026-11-30 — Lot 4, étape 2 : anonymisation élargie
+
+- Constat : les règles du plan laissaient des données privées dans les réponses, dont des liens signés donnant accès aux documents du compte (`timelineDetailV2`).
+- Ajouts au masquage : liens signés, curseurs de page, IBAN et adresses e-mail dans un texte, noms et valeurs personnelles répétés ailleurs, libellés des virements, paiements, cartes, cadeaux et parrainages, référence de paiement, jetons, et dans les réponses de compte les noms, l'adresse, le BIC, la nationalité et le numéro fiscal. Le numéro de compte espèces est numéroté comme les comptes titres.

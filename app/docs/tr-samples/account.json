@@ -1,0 +1,78 @@
+{
+  "additionalNationalities": [],
+  "additionalTaxResidencies": [],
+  "birthdate": "XXX",
+  "birthplace": "XXX",
+  "cashAccount": {
+    "bankName": "XXX",
+    "bic": "XXX",
+    "iban": "XXX",
+    "logoUrl": null
+  },
+  "duplicateTradingEmail": null,
+  "email": "XXX",
+  "experience": {
+    "bond": {
+      "level": "NOT_PROVIDED",
+      "showsRiskWarning": true
+    },
+    "crypto": {
+      "level": "NOVICE",
+      "showsRiskWarning": true,
+      "tradeCount": 0
+    },
+    "derivative": {
+      "level": "NOVICE",
+      "showsRiskWarning": true,
+      "tradeCount": 0
+    },
+    "fund": {
+      "level": "NOVICE",
+      "showsRiskWarning": true,
+      "tradeCount": 0
+    },
+    "stock": {
+      "level": "NOVICE",
+      "showsRiskWarning": true,
+      "tradeCount": 0
+    }
+  },
+  "jurisdiction": "FR",
+  "mainNationality": "XXX",
+  "mainTaxResidency": {
+    "countryCode": "FR",
+    "tin": "XXX"
+  },
+  "name": "XXX",
+  "personId": "XXX",
+  "phoneNumber": "XXX",
+  "postalAddress": "XXX",
+  "referenceAccount": {
+    "bic": null,
+    "iban": "XXX"
+  },
+  "referenceAccountList": [
+    {
+      "bankName": "XXX",
+      "bic": null,
+      "iban": "XXX",
+      "logoUrl": "logos/bank_XXX/v2"
+    }
+  ],
+  "referenceAccountV2": null,
+  "referralDetails": null,
+  "registrationAccount": true,
+  "securitiesAccountNumber": "ACC1",
+  "supportDocuments": {
+    "accountClosing": "https://assets.traderepublic.com/assets/files/20201207_Demande_de_fermeture_du_compte-titres.pdf",
+    "addressConfirmation": "XXX",
+    "imprint": "https://traderepublic.com/fr-fr/imprint"
+  },
+  "taxExemptionOrder": null,
+  "taxInformationSyncTimestamp": 1791763839502,
+  "tinFormat": {
+    "keyboardLayout": "numerical",
+    "placeholder": "9999999999999"
+  },
+  "usTaxResidency": false
+}

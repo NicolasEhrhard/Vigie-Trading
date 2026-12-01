@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "accountAccessType": "OWNER",
+      "cashAccountNumber": "ACC3",
+      "currency": "EUR",
+      "productType": "DEFAULT",
+      "securitiesAccountNumber": "ACC1"
+    },
+    {
+      "accountAccessType": "OWNER",
+      "cashAccountNumber": "ACC4",
+      "currency": "EUR",
+      "productType": "TAX_WRAPPER",
+      "securitiesAccountNumber": "ACC2"
+    }
+  ],
+  "authAccountId": "XXX"
+}

@@ -1,0 +1,184 @@
+//! Secrets live in the Windows Credential Manager and nowhere else.
+
+use cookie_store::serde::json;
+use cookie_store::CookieStore;
+use keyring::Entry;
+
+use crate::error::AppError;
+
+const SERVICE: &str = "mon-suivi";
+const PHONE: &str = "tr.phone";
+const PIN: &str = "tr.pin";
+const COOKIE_COUNT: &str = "tr.cookies.count";
+const API_KEY: &str = "anthropic.api_key";
+/// Every key of Anthropic starts with this.
+pub const API_KEY_PREFIX: &str = "sk-ant-";
+// A Windows credential entry has a limited size.
+const COOKIE_CHUNK_CHARS: usize = 1000;
+
+/// Deliberately not `Debug`, so it cannot end up in a log.
+pub struct Credentials {
+    pub phone: String,
+    pub pin: String,
+}
+
+pub fn save_credentials(phone: &str, pin: &str) -> Result<(), AppError> {
+    write(PHONE, phone)?;
+    write(PIN, pin)
+}
+
+pub fn load_credentials() -> Result<Option<Credentials>, AppError> {
+    match (read(PHONE)?, read(PIN)?) {
+        (Some(phone), Some(pin)) => Ok(Some(Credentials { phone, pin })),
+        _ => Ok(None),
+    }
+}
+
+/// An empty store erases the saved cookies.
+pub fn save_cookies(store: &CookieStore) -> Result<(), AppError> {
+    delete_cookies()?;
+    if store.iter_any().next().is_none() {
+        return Ok(());
+    }
+    let mut buffer = Vec::new();
+    json::save_incl_expired_and_nonpersistent(store, &mut buffer)
+        .map_err(|_| AppError::Secret("could not serialize the cookies".into()))?;
+    let text = String::from_utf8(buffer)
+        .map_err(|_| AppError::Secret("could not serialize the cookies".into()))?;
+    let chunks = split_chunks(&text, COOKIE_CHUNK_CHARS);
+    for (index, chunk) in chunks.iter().enumerate() {
+        write(&cookie_entry(index), chunk)?;
+    }
+    // Written last: an interrupted save reads as "no cookies".
+    write(COOKIE_COUNT, &chunks.len().to_string())
+}
+
+pub fn load_cookies() -> Result<Option<CookieStore>, AppError> {
+    let Some(count) = cookie_count()? else {
+        return Ok(None);
+    };
+    let mut chunks = Vec::with_capacity(count);
+    for index in 0..count {
+        let Some(chunk) = read(&cookie_entry(index))? else {
+            return Ok(None);
+        };
+        chunks.push(chunk);
+    }
+    let text = chunks.concat();
+    let store = json::load(text.as_bytes())
+        .map_err(|_| AppError::Secret("the saved cookies are unreadable".into()))?;
+    Ok(Some(store))
+}
+
+/// Erases the Trade Republic secrets. The API key of Anthropic is not one of them: logging out
+/// of Trade Republic must not erase it.
+pub fn clear_all() -> Result<(), AppError> {
+    remove(PHONE)?;
+    remove(PIN)?;
+    delete_cookies()
+}
+
+/// Saves the API key of Anthropic. It is never written anywhere else.
+pub fn save_api_key(key: &str) -> Result<(), AppError> {
+    write(API_KEY, key)
+}
+
+pub fn load_api_key() -> Result<Option<String>, AppError> {
+    read(API_KEY)
+}
+
+pub fn delete_api_key() -> Result<(), AppError> {
+    remove(API_KEY).map(|_| ())
+}
+
+/// The last 4 characters of a key: the only part of it that may reach the screen.
+pub fn key_hint(key: &str) -> String {
+    let characters: Vec<char> = key.chars().collect();
+    characters[characters.len().saturating_sub(4)..]
+        .iter()
+        .collect()
+}
+
+fn split_chunks(text: &str, size: usize) -> Vec<String> {
+    let characters: Vec<char> = text.chars().collect();
+    characters
+        .chunks(size)
+        .map(|chunk| chunk.iter().collect())
+        .collect()
+}
+
+fn cookie_entry(index: usize) -> String {
+    format!("tr.cookies.{index}")
+}
+
+fn cookie_count() -> Result<Option<usize>, AppError> {
+    Ok(read(COOKIE_COUNT)?.and_then(|count| count.parse().ok()))
+}
+
+fn delete_cookies() -> Result<(), AppError> {
+    let count = cookie_count()?.unwrap_or(0);
+    remove(COOKIE_COUNT)?;
+    let mut index = 0;
+    // Also removes chunks left behind by an interrupted save.
+    while remove(&cookie_entry(index))? || index < count {
+        index += 1;
+    }
+    Ok(())
+}
+
+fn entry(name: &str) -> Result<Entry, AppError> {
+    Entry::new(SERVICE, name).map_err(secret_error)
+}
+
+fn read(name: &str) -> Result<Option<String>, AppError> {
+    match entry(name)?.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(secret_error(error)),
+    }
+}
+
+fn write(name: &str, value: &str) -> Result<(), AppError> {
+    entry(name)?.set_password(value).map_err(secret_error)
+}
+
+/// Returns whether the entry existed.
+fn remove(name: &str) -> Result<bool, AppError> {
+    match entry(name)?.delete_credential() {
+        Ok(()) => Ok(true),
+        Err(keyring::Error::NoEntry) => Ok(false),
+        Err(error) => Err(secret_error(error)),
+    }
+}
+
+fn secret_error(error: keyring::Error) -> AppError {
+    AppError::Secret(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_into_chunks_of_1000_characters_and_joins_back() {
+        let text: String = "abé€;".chars().cycle().take(2500).collect();
+        let chunks = split_chunks(&text, COOKIE_CHUNK_CHARS);
+        let lengths: Vec<usize> = chunks.iter().map(|c| c.chars().count()).collect();
+        assert_eq!(lengths, [1000, 1000, 500]);
+        assert_eq!(chunks.concat(), text);
+    }
+
+    #[test]
+    fn hints_with_the_last_four_characters_only() {
+        assert_eq!(key_hint("abcdefgh"), "efgh");
+        assert_eq!(key_hint("abc"), "abc");
+        assert_eq!(key_hint(""), "");
+    }
+
+    #[test]
+    fn splits_exact_multiples_without_an_empty_chunk() {
+        let text = "x".repeat(2000);
+        assert_eq!(split_chunks(&text, COOKIE_CHUNK_CHARS).len(), 2);
+        assert!(split_chunks("", COOKIE_CHUNK_CHARS).is_empty());
+    }
+}

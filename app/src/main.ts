@@ -1,0 +1,305 @@
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow-semi-condensed/400.css";
+import "@fontsource/barlow-semi-condensed/500.css";
+import "@fontsource/barlow-semi-condensed/600.css";
+import "./styles/theme.css";
+import "./styles/app.css";
+import "./styles/etape2.css";
+import {
+  authStatus,
+  onAlertTriggered,
+  onCandlesUpdated,
+  onErrorsChanged,
+  onAiRunning,
+  onAssistantStep,
+  onPrices,
+  onSheetUpdated,
+  onStatus,
+  onSyncDone,
+  portfolioSummary,
+  watchlistGet,
+  type AuthStatus,
+} from "./api";
+import { adaptShortcuts, isMod } from "./platform";
+import { loadState, remember, state, type Mode, type View } from "./state";
+import { createAssistantPanel } from "./ui/assistantPanel";
+import { createBilanView } from "./ui/bilanView";
+import { createChartView } from "./ui/chartView";
+import { createClaudeDialogs } from "./ui/claudeDialogs";
+import { createFicheView } from "./ui/ficheView";
+import { createFiscaliteView } from "./ui/fiscaliteView";
+import { createFocusPanel } from "./ui/focusPanel";
+import { createGainsPanel } from "./ui/gainsPanel";
+import { createLoginView } from "./ui/loginView";
+import { createPalette } from "./ui/palette";
+import { createRibbon } from "./ui/ribbon";
+import { createStatusPanel } from "./ui/statusPanel";
+import { showTotals } from "./ui/topbar";
+import { createViews } from "./ui/views";
+import { createWatchlist } from "./ui/watchlist";
+import { initTheme, onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "./theme";
+
+/** Gains follow the live prices, but not at every message. */
+const PRICE_REFRESH_MS = 2000;
+const SYNC_REFRESH_MS = 300;
+/** Ctrl 1, 2 and 3 (Cmd on a Mac). */
+const VIEW_KEYS: Record<string, View> = { "1": "marches", "2": "bilan", "3": "fiscalite" };
+
+const report = (error: unknown) => console.error(error);
+
+/** Runs `task` once after `delay`, however many times it is asked meanwhile. */
+function throttled(task: () => Promise<void>, delay: number): () => void {
+  let planned = false;
+  return () => {
+    if (planned) return;
+    planned = true;
+    setTimeout(() => {
+      planned = false;
+      task().catch(report);
+    }, delay);
+  };
+}
+
+async function start(): Promise<void> {
+  adaptShortcuts();
+  const login = createLoginView();
+  const indicator = createStatusPanel();
+  await onErrorsChanged(() => indicator.errorsChanged());
+  indicator.errorsChanged();
+  const apply = (status: AuthStatus) => {
+    login.update(status);
+    indicator.update(status);
+  };
+  await onStatus(apply);
+  apply(await authStatus());
+
+  // The charts measure their labels with these fonts.
+  await Promise.all(
+    [400, 600].map((weight) => document.fonts.load(`${weight} 12px "Barlow Semi Condensed"`)),
+  );
+  await loadState();
+  const chart = createChartView();
+  const watchlist = createWatchlist(open);
+  const gains = createGainsPanel(open, () => void showGains().catch(report));
+  const ribbon = createRibbon(open);
+  const focus = createFocusPanel();
+  const dialogs = createClaudeDialogs();
+  const assistant = createAssistantPanel(dialogs);
+  const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
+  const fiscalite = createFiscaliteView();
+  const fiche = createFicheView({
+    onOpenChart: (isin) => {
+      open(isin);
+      views.show("marches");
+    },
+    onBack: () => views.back(),
+    dialogs,
+  });
+  const palette = createPalette((isin) => {
+    if (state.view === "marches") open(isin);
+    else views.openSheet(isin);
+  });
+  const views = createViews((view) => {
+    // Full screen belongs to Marchés alone; the mode is kept for the way back.
+    if (view === "marches") showMode(state.mode);
+    else document.querySelector("#app")!.classList.remove("focus");
+    if (view === "bilan") {
+      bilan.refresh().catch(report);
+      bilan.loadBrief().catch(report);
+    }
+    if (view === "fiche") fiche.show().catch(report);
+    if (view === "fiscalite") fiscalite.refresh().catch(report);
+  });
+
+  // Light, dark or as the system; the charts draw their colours themselves.
+  const themeButton = document.querySelector<HTMLButtonElement>("#theme")!;
+  const THEME_NEXT: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
+  function showTheme(): void {
+    const choice = themeChoice();
+    themeButton.dataset.choix = choice;
+    themeButton.textContent = THEME_LABELS[choice];
+    themeButton.title = `Thème : ${THEME_LABELS[choice].toLowerCase()}. Clic : ${THEME_LABELS[THEME_NEXT[choice]].toLowerCase()}`;
+  }
+  themeButton.addEventListener("click", () => {
+    setTheme(THEME_NEXT[themeChoice()]);
+    showTheme();
+  });
+  showTheme();
+  onThemeChange(() => {
+    showTheme();
+    chart.retheme();
+    bilan.retheme();
+    fiche.retheme();
+    listAfterSync();
+  });
+
+  function open(isin: string): void {
+    remember("isin", isin);
+    watchlist.select(isin);
+    ribbon.select(isin);
+    chart.open(isin).catch(report);
+    focus.open(isin).catch(report);
+  }
+
+  /** Workstation or full screen; the instrument and the chart settings stay. */
+  function showMode(mode: Mode): void {
+    const full = mode === "focus";
+    document.querySelector("#app")!.classList.toggle("focus", full);
+    const key = document.createElement("kbd");
+    key.textContent = "F";
+    document
+      .querySelector("#basculer")!
+      .replaceChildren(full ? "Quitter le plein écran " : "Plein écran ", key);
+    ribbon.render();
+    if (full) focus.refresh().catch(report);
+    chart.fit();
+  }
+
+  /** Closes the panel of Claude; tells whether it was open. */
+  function closePanel(): boolean {
+    const wasOpen = assistant.isOpen();
+    assistant.close();
+    return wasOpen;
+  }
+
+  function toggleMode(): void {
+    const mode: Mode = state.mode === "focus" ? "desk" : "focus";
+    remember("mode", mode);
+    showMode(mode);
+  }
+
+  document.addEventListener("click", (event) => {
+    const action = (event.target as Element).closest<HTMLElement>("[data-action]")?.dataset.action;
+    if (action === "focus") toggleMode();
+    if (action === "chercher") palette.open();
+    if (action === "assistant") assistant.toggle();
+    if (action === "fiche" && state.isin) views.openSheet(state.isin);
+  });
+  // Before the other listeners, so that a menu closed by Escape does not also leave full screen.
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      // The login screen covers everything.
+      if (document.querySelector(".ecran-connexion:not([hidden])")) return;
+      const key = event.key.toLowerCase();
+      if (isMod(event) && key === "k") {
+        event.preventDefault();
+        palette.open();
+        return;
+      }
+      if (palette.isOpen()) {
+        palette.key(event);
+        return;
+      }
+      // In every view, also from the box of the panel; not while the search is open.
+      if (isMod(event) && key === "j") {
+        event.preventDefault();
+        assistant.toggle();
+        return;
+      }
+      const target = event.target;
+      const typing = target instanceof Element && target.closest("input, select, textarea");
+      const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
+      const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
+      // The dialogs and the panel of Claude come first.
+      if (key === "escape" && (dialogs.closeTop() || closePanel())) {
+        event.preventDefault();
+        return;
+      }
+      if (key === "escape" && !menu) {
+        if (state.view === "fiche") views.back();
+        else if (state.view === "marches" && state.mode === "focus") toggleMode();
+      }
+      if (key === "f" && plain && state.view === "marches") {
+        event.preventDefault();
+        toggleMode();
+      }
+      if (key === "i" && plain && state.view === "marches" && state.isin) {
+        event.preventDefault();
+        views.openSheet(state.isin);
+      }
+      const shortcut = isMod(event) ? VIEW_KEYS[key] : undefined;
+      if (shortcut && !typing) {
+        event.preventDefault();
+        views.show(shortcut);
+      }
+    },
+    true,
+  );
+
+  async function showGains(): Promise<void> {
+    const scope = state.scope;
+    const all = await portfolioSummary("ALL");
+    showTotals(all);
+    const shown = scope === "ALL" ? all : await portfolioSummary(scope);
+    if (scope === state.scope) gains.show(shown);
+  }
+
+  async function showList(): Promise<void> {
+    const items = await watchlistGet();
+    if (state.isin) {
+      watchlist.select(state.isin);
+      ribbon.select(state.isin);
+    }
+    watchlist.show(items);
+    ribbon.show(items);
+    // First start: nothing was open yet.
+    if (!state.isin && items.length) open(items[0].isin);
+  }
+
+  const gainsAfterPrices = throttled(showGains, PRICE_REFRESH_MS);
+  const listAfterSync = throttled(showList, SYNC_REFRESH_MS);
+  const gainsAfterSync = throttled(showGains, SYNC_REFRESH_MS);
+  const chartAfterSync = throttled(() => chart.refresh(), SYNC_REFRESH_MS);
+  const panelAfterPrices = throttled(() => focus.refresh(), PRICE_REFRESH_MS);
+  const panelAfterSync = throttled(() => focus.refresh(), SYNC_REFRESH_MS);
+  const bilanAfterPrices = throttled(() => bilan.refresh(false), PRICE_REFRESH_MS);
+  const bilanAfterSync = throttled(() => bilan.refresh(), SYNC_REFRESH_MS);
+  const fiscaliteAfterPrices = throttled(() => fiscalite.refresh(), PRICE_REFRESH_MS);
+  const fiscaliteAfterSync = throttled(() => fiscalite.refresh(), SYNC_REFRESH_MS);
+  const ficheAfterSync = throttled(async () => {
+    if (state.ficheIsin) fiche.updated(state.ficheIsin);
+  }, SYNC_REFRESH_MS);
+
+  await onPrices((updates) => {
+    watchlist.prices(updates);
+    chart.prices(updates);
+    ribbon.prices(updates);
+    palette.prices(updates);
+    fiche.prices(updates);
+    gainsAfterPrices();
+    if (state.view === "bilan") bilanAfterPrices();
+    if (state.view === "fiscalite") fiscaliteAfterPrices();
+    if (state.mode === "focus" && updates.some((update) => update.isin === state.isin)) {
+      panelAfterPrices();
+    }
+  });
+  await onSyncDone(() => {
+    listAfterSync();
+    gainsAfterSync();
+    chartAfterSync();
+    panelAfterSync();
+    if (state.view === "bilan") bilanAfterSync();
+    if (state.view === "fiscalite") fiscaliteAfterSync();
+    if (state.view === "fiche") ficheAfterSync();
+  });
+  await onSheetUpdated(({ isin }) => fiche.updated(isin));
+  await onAssistantStep(({ label }) => assistant.step(label));
+  await onAiRunning((event) => {
+    fiche.aiRunning(event);
+    bilan.aiRunning(event);
+  });
+  await onAlertTriggered(() => panelAfterSync());
+  await onCandlesUpdated(({ isin, unit }) => chart.candlesUpdated(isin, unit));
+
+  // Everything shows at once from the cache.
+  views.render();
+  if (state.isin) open(state.isin);
+  await Promise.all([showList(), showGains()]);
+}
+
+// Before anything is drawn, so that the first paint has the right colours.
+initTheme().catch(report);
+start().catch(report);

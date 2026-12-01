@@ -1,0 +1,1261 @@
+{
+  "active": true,
+  "additionalBuyWarning": null,
+  "additionalBuyWarnings": null,
+  "alarmsName": "Physical Silver USD (Acc)",
+  "altName": null,
+  "bondInfo": null,
+  "cfdInfo": null,
+  "cfi": "EYAYFT",
+  "company": {
+    "countryOfOrigin": null,
+    "description": null,
+    "ipoDate": 1302652800000,
+    "name": "Physical Silver USD (Acc)"
+  },
+  "corporateActionInfo": null,
+  "custodyCountry": "719",
+  "custodyCountryCode": "IE",
+  "custodyType": "akv",
+  "derivativeInfo": null,
+  "derivativeProductCategories": [],
+  "derivativeProductCount": {},
+  "description": null,
+  "descriptions": null,
+  "deviatingTaxationCountry": null,
+  "dividends": [],
+  "eligibleForProducts": [],
+  "exchangeIds": [
+    "LSX",
+    "TDG",
+    "XETR",
+    "XFRA",
+    "XMIL",
+    "XLON",
+    "TIB"
+  ],
+  "exchangeStatuses": {
+    "LSX": "ACTIVE"
+  },
+  "exchanges": [
+    {
+      "active": true,
+      "band": 7,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1625713892248,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "lastSeen": 1796024255575,
+      "lastTradingDay": null,
+      "nameAtExchange": "INVESC.PHYS.MKT.ETC00 XAG",
+      "settlementRoute": "DEFAULT",
+      "slug": "LSX",
+      "symbolAtExchange": "8PSB",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1778649422120,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "lastSeen": 1796024374012,
+      "lastTradingDay": null,
+      "nameAtExchange": "Invesco Physical Markets PLC ETC 2100 Silber",
+      "settlementRoute": "DEFAULT",
+      "slug": "TDG",
+      "symbolAtExchange": "8PSB",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1781679058250,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "lastSeen": 1796021437080,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "settlementRoute": "DEFAULT",
+      "slug": "XETR",
+      "symbolAtExchange": "8PSB",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1783150789431,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "lastSeen": 1796024135826,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "settlementRoute": "DEFAULT",
+      "slug": "XFRA",
+      "symbolAtExchange": "F8PSB",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1779806599884,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "lastSeen": 1796022340247,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "settlementRoute": "DEFAULT",
+      "slug": "XMIL",
+      "symbolAtExchange": "SSLV",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1779974432198,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "lastSeen": 1796023052370,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "settlementRoute": "DEFAULT",
+      "slug": "XLON",
+      "symbolAtExchange": "SSLV",
+      "tradingTimes": null,
+      "weight": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "firstSeen": 1738316299823,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "lastSeen": 1796061639444,
+      "lastTradingDay": null,
+      "nameAtExchange": "INV.PHY.MKT.O.E.ETC00 XAG",
+      "settlementRoute": "DEFAULT",
+      "slug": "TIB",
+      "symbolAtExchange": "IE00B43VDT70",
+      "tradingTimes": null,
+      "weight": null
+    }
+  ],
+  "financialTransactionTax": null,
+  "frRegisteredShareType": null,
+  "fractionalTradingAllowed": true,
+  "fundInfo": {
+    "category": "etf",
+    "complex": true,
+    "currency": "USD",
+    "domicile": "IE",
+    "duration": null,
+    "index": "LBMA Silver Price",
+    "launchDate": "2011-04-13",
+    "legalFormType": "other",
+    "market": null,
+    "maturityDate": "2100-12-31",
+    "method": "physical",
+    "netAssetValue": null,
+    "netAssetValueDate": null,
+    "ter": "0.190000",
+    "ucits": true,
+    "underlyingClass": "Autres",
+    "underlyingClassKey": "other",
+    "useOfProfits": "accumulating",
+    "useOfProfitsDisplayName": "Accumulatif",
+    "weightedAvgYieldToMaturity": null
+  },
+  "homeNsin": "000000000",
+  "homeSymbol": "8PSB",
+  "imageId": "logos/IE00B43VDT70/v2",
+  "instrumentCategory": "brokerage",
+  "intlSymbol": null,
+  "isIPO": false,
+  "isSynthetic": false,
+  "isin": "IE00B43VDT70",
+  "issuer": "INVESCO",
+  "issuerDisplayName": "Invesco",
+  "issuerImageId": "logos/issuer_invesco/v2",
+  "jurisdictions": {
+    "AT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "BE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "DE": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "EE": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "ES": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "FI": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "FR": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "GB": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "GR": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "IE": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "IT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "LT": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "LU": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "LV": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "NL": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "PL": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "PT": {
+      "active": true,
+      "fractionalTradingAllowed": true,
+      "kidLink": "XXX",
+      "kidRequired": true,
+      "proprietaryTradable": true,
+      "savable": true,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "SI": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    },
+    "SK": {
+      "active": false,
+      "fractionalTradingAllowed": false,
+      "kidLink": null,
+      "kidRequired": false,
+      "proprietaryTradable": false,
+      "savable": false,
+      "usesWeightsForExchanges": false,
+      "weights": null
+    }
+  },
+  "kidLink": "XXX",
+  "kidRequired": true,
+  "lastDividend": null,
+  "legacyTypeChar": "U",
+  "legalTypeId": "FUND",
+  "listings": [
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1625713892248,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "id": "dd19cd3f-1f25-4d34-8858-9dbb88fb2eaf",
+      "lastSeen": 1796024255575,
+      "lastTradingDay": null,
+      "nameAtExchange": "INVESC.PHYS.MKT.ETC00 XAG",
+      "sedolCode": "BWFGBX6",
+      "slug": "LSX",
+      "symbolAtExchange": "8PSB",
+      "tickSizes": [
+        [
+          0.0001,
+          2
+        ],
+        [
+          0.0002,
+          5
+        ],
+        [
+          0.0005,
+          10
+        ],
+        [
+          0.001,
+          20
+        ],
+        [
+          0.002,
+          50
+        ],
+        [
+          0.005,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.02,
+          500
+        ],
+        [
+          0.05,
+          1000
+        ],
+        [
+          0.1,
+          2000
+        ],
+        [
+          0.2,
+          5000
+        ],
+        [
+          0.5,
+          10000
+        ],
+        [
+          1,
+          20000
+        ],
+        [
+          2,
+          50000
+        ],
+        [
+          5
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796024374012,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "3a9a3c8c-e468-446d-86a5-7e4ff329c1c3",
+      "lastSeen": 1796024374012,
+      "lastTradingDay": null,
+      "nameAtExchange": "Invesco Physical Silver ETC",
+      "sedolCode": "BWFGBX6",
+      "slug": "TDG",
+      "symbolAtExchange": "8PSB",
+      "tickSizes": [
+        [
+          0.0001,
+          2
+        ],
+        [
+          0.0002,
+          5
+        ],
+        [
+          0.0005,
+          10
+        ],
+        [
+          0.001,
+          20
+        ],
+        [
+          0.002,
+          50
+        ],
+        [
+          0.005,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.02,
+          500
+        ],
+        [
+          0.05,
+          1000
+        ],
+        [
+          0.1,
+          2000
+        ],
+        [
+          0.2,
+          5000
+        ],
+        [
+          0.5,
+          10000
+        ],
+        [
+          1,
+          20000
+        ],
+        [
+          2,
+          50000
+        ],
+        [
+          5
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "firstSeen": 1738316299823,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": "1",
+        "minOrderSize": "0.0000010",
+        "orderAmountLimitCurrency": "EUR",
+        "stepSize": "0.0000010"
+      },
+      "id": "dcc358c8-5555-4012-ba79-f213f3afe024",
+      "lastSeen": 1796061639444,
+      "lastTradingDay": null,
+      "nameAtExchange": "INVESC.PHYS.MKT.ETC00 XAG",
+      "sedolCode": null,
+      "slug": "TIB",
+      "symbolAtExchange": "IE00B43VDT70",
+      "tickSizes": [
+        [
+          0.0001,
+          2
+        ],
+        [
+          0.0002,
+          5
+        ],
+        [
+          0.0005,
+          10
+        ],
+        [
+          0.001,
+          20
+        ],
+        [
+          0.002,
+          50
+        ],
+        [
+          0.005,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.02,
+          500
+        ],
+        [
+          0.05,
+          1000
+        ],
+        [
+          0.1,
+          2000
+        ],
+        [
+          0.2,
+          5000
+        ],
+        [
+          0.5,
+          10000
+        ],
+        [
+          1,
+          20000
+        ],
+        [
+          2,
+          50000
+        ],
+        [
+          5
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796021437080,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "830ae7fc-cb95-447e-993c-71918a261166",
+      "lastSeen": 1796021437080,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "sedolCode": "BWFGBX6",
+      "slug": "XETR",
+      "symbolAtExchange": "8PSB",
+      "tickSizes": [
+        [
+          0.0001,
+          0.1
+        ],
+        [
+          0.0001,
+          0.2
+        ],
+        [
+          0.0001,
+          0.5
+        ],
+        [
+          0.0001,
+          1
+        ],
+        [
+          0.0001,
+          2
+        ],
+        [
+          0.0002,
+          5
+        ],
+        [
+          0.0005,
+          10
+        ],
+        [
+          0.001,
+          20
+        ],
+        [
+          0.002,
+          50
+        ],
+        [
+          0.005,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.02,
+          500
+        ],
+        [
+          0.05,
+          1000
+        ],
+        [
+          0.1,
+          2000
+        ],
+        [
+          0.2,
+          5000
+        ],
+        [
+          0.5,
+          10000
+        ],
+        [
+          1,
+          20000
+        ],
+        [
+          2,
+          50000
+        ],
+        [
+          5
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796022340247,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "f8379fe9-7edc-4c08-b0c0-43866e71096e",
+      "lastSeen": 1796022340247,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "sedolCode": "BSTQW20",
+      "slug": "XMIL",
+      "symbolAtExchange": "SSLV",
+      "tickSizes": [
+        [
+          0.0001,
+          0.1
+        ],
+        [
+          0.0001,
+          0.2
+        ],
+        [
+          0.0001,
+          0.5
+        ],
+        [
+          0.0001,
+          1
+        ],
+        [
+          0.0002,
+          2
+        ],
+        [
+          0.0005,
+          5
+        ],
+        [
+          0.001,
+          10
+        ],
+        [
+          0.002,
+          20
+        ],
+        [
+          0.005,
+          50
+        ],
+        [
+          0.01,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.01,
+          500
+        ],
+        [
+          0.01,
+          1000
+        ],
+        [
+          0.01,
+          2000
+        ],
+        [
+          0.01,
+          5000
+        ],
+        [
+          0.01,
+          10000
+        ],
+        [
+          0.01,
+          20000
+        ],
+        [
+          0.01,
+          50000
+        ],
+        [
+          0.01
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "EUR",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796024135826,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "358758ad-d48f-4ef6-8c82-94ba029753ac",
+      "lastSeen": 1796024135826,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "sedolCode": "BWFGBX6",
+      "slug": "XFRA",
+      "symbolAtExchange": "F8PSB",
+      "tickSizes": [
+        [
+          0.0001,
+          0.1
+        ],
+        [
+          0.0001,
+          0.2
+        ],
+        [
+          0.0001,
+          0.5
+        ],
+        [
+          0.0001,
+          1
+        ],
+        [
+          0.0001,
+          2
+        ],
+        [
+          0.0002,
+          5
+        ],
+        [
+          0.0005,
+          10
+        ],
+        [
+          0.001,
+          20
+        ],
+        [
+          0.002,
+          50
+        ],
+        [
+          0.005,
+          100
+        ],
+        [
+          0.01,
+          200
+        ],
+        [
+          0.02,
+          500
+        ],
+        [
+          0.05,
+          1000
+        ],
+        [
+          0.1,
+          2000
+        ],
+        [
+          0.2,
+          5000
+        ],
+        [
+          0.5,
+          10000
+        ],
+        [
+          1,
+          20000
+        ],
+        [
+          2,
+          50000
+        ],
+        [
+          5
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "GBX",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796023052370,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "2c7f8148-b964-437f-b5f2-95eeeb3ea8f6",
+      "lastSeen": 1796023052370,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "sedolCode": "BD2Z2X0",
+      "slug": "XLON",
+      "symbolAtExchange": "SLVP",
+      "tickSizes": [
+        [
+          0.05,
+          10
+        ],
+        [
+          0.1,
+          500
+        ],
+        [
+          0.25,
+          1000
+        ],
+        [
+          0.5,
+          2500
+        ],
+        [
+          1
+        ]
+      ],
+      "tradingTimes": null
+    },
+    {
+      "active": true,
+      "band": null,
+      "currencyId": "USD",
+      "dmaTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "firstSeen": 1796023052370,
+      "firstTradingDay": null,
+      "fractionalTrading": {
+        "maxOrderAmount": null,
+        "maxOrderSize": null,
+        "minOrderAmount": null,
+        "minOrderSize": "1",
+        "orderAmountLimitCurrency": null,
+        "stepSize": "1"
+      },
+      "id": "06b129a0-aa1b-4359-a543-3f43a79a2298",
+      "lastSeen": 1796023052370,
+      "lastTradingDay": null,
+      "nameAtExchange": null,
+      "sedolCode": "B66SS94",
+      "slug": "XLON",
+      "symbolAtExchange": "SSLV",
+      "tickSizes": [
+        [
+          0.0005,
+          0.1
+        ],
+        [
+          0.001,
+          5
+        ],
+        [
+          0.0025,
+          10
+        ],
+        [
+          0.005,
+          25
+        ],
+        [
+          0.01
+        ]
+      ],
+      "tradingTimes": null
+    }
+  ],
+  "marketCap": {
+    "currencyId": "EUR",
+    "value": "808928966.87"
+  },
+  "mutualFundInfo": null,
+  "name": "Invesco Physical Markets plc - Invesco Physical Silver ETC",
+  "nextGenName": "Physical Silver USD (Acc)",
+  "noTradeVolume": false,
+  "notionalCurrency": "USD",
+  "officialNameA": "Invesco Physical Markets PLC",
+  "officialNameB": "Open End ETC Silber",
+  "originCountry": "IE",
+  "priceFactor": 1,
+  "primaryExchange": null,
+  "privateFundInfo": null,
+  "productEligibilities": {
+    "TAX_WRAPPER_DE_AVD": {
+      "status": "NOT_ELIGIBLE"
+    },
+    "TAX_WRAPPER_FR": {
+      "status": "NOT_ELIGIBLE"
+    }
+  },
+  "proprietaryTradable": true,
+  "riskIndicator": 6,
+  "sanctioned": false,
+  "savable": true,
+  "scope": null,
+  "shareType": null,
+  "shortName": "Physical Silver USD (Acc)",
+  "splits": [],
+  "tags": [
+    {
+      "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+      "id": "invesco",
+      "name": "Invesco",
+      "type": "issuer"
+    }
+  ],
+  "targetMarket": {
+    "investorExperience": "intermediateKnowledge",
+    "investorType": "retail"
+  },
+  "taxProviderInfo": {
+    "regnology": {
+      "instrumentSubType": 3,
+      "instrumentType": "INVESTMENT_FUND"
+    },
+    "six": {
+      "characteristicsOfLegalForm": null,
+      "legalForm": null
+    },
+    "wmdaten": {
+      "bistaIssuerCategory": "953",
+      "instrumentTypeA": "SEC",
+      "instrumentTypeB": "4000",
+      "instrumentTypeC": "4003",
+      "instrumentTypeD": "ZZZZ",
+      "instrumentTypeE": "U285",
+      "instrumentTypeF": "C304",
+      "ukStampDuty": null
+    }
+  },
+  "tradable": true,
+  "tradingVenue": "HAMN",
+  "typeId": "fund",
+  "usesWeightsForExchanges": false,
+  "warningMessage": null,
+  "warningMessages": null,
+  "wkn": "A1KX35"
+}

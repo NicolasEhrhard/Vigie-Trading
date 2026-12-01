@@ -1,0 +1,151 @@
+pub mod ai;
+pub mod alerts;
+pub mod commands;
+pub mod db;
+pub mod domain;
+pub mod error;
+pub mod events;
+pub mod market;
+pub mod secrets;
+pub mod state;
+pub mod sync;
+pub mod tr;
+pub mod views;
+
+use std::error::Error;
+use std::path::Path;
+use std::sync::Arc;
+
+use tauri::{AppHandle, Manager};
+use tracing_subscriber::EnvFilter;
+
+use crate::state::AppState;
+
+pub fn run() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data_dir = app.path().data_dir()?.join(state::APP_DIR_NAME);
+            std::fs::create_dir_all(&data_dir)?;
+            init_logging(&data_dir.join("logs"))?;
+            let for_errors = app.handle().clone();
+            let for_sync = app.handle().clone();
+            let app_state = AppState::new(
+                &data_dir,
+                move || events::errors_changed(&for_errors),
+                Arc::new(move |event| events::synchronisation(&for_sync, event)),
+            )?;
+            app.manage(app_state);
+            start_connection(app.handle().clone());
+            start_chart_updates(app.handle().clone());
+            tracing::info!("application started");
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::auth_status,
+            commands::auth_login,
+            commands::auth_submit_code,
+            commands::auth_logout,
+            commands::watchlist_get,
+            commands::watchlist_add,
+            commands::watchlist_remove,
+            commands::search,
+            commands::instrument_get,
+            commands::chart_choose_source,
+            commands::chart_refresh_sources,
+            commands::chart_data,
+            commands::portfolio_summary,
+            commands::position_detail,
+            commands::alerts_list,
+            commands::alert_add,
+            commands::alert_remove,
+            commands::settings_get,
+            commands::settings_set,
+            commands::errors_recent,
+            views::bilan::bilan_get,
+            views::bilan::benchmark_curve,
+            views::fiche::instrument_sheet,
+            views::fiche::technical_sheet,
+            views::fiche::news_list,
+            views::fiche::open_link,
+            views::fiscalite::tax_year,
+            views::fiscalite::tax_export,
+            views::fiscalite::open_folder,
+            views::claude::ai_status,
+            views::claude::ai_set_access,
+            views::claude::ai_set_key,
+            views::claude::ai_remove_key,
+            views::claude::ai_set_options,
+            views::claude::ai_consent,
+            views::claude::ai_test,
+            views::claude::ai_running,
+            views::claude::ai_analyze_instrument,
+            views::claude::ai_analyses_list,
+            views::claude::ai_analysis_get,
+            views::claude::ai_brief_today,
+            views::claude::ai_brief_run,
+            views::claude::assistant_send,
+            views::claude::assistant_reset,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+/// Connects in the background so that the screen shows at once.
+fn start_connection(app: AppHandle) {
+    let session = Arc::clone(&app.state::<AppState>().session);
+    // Set before the screen asks for the status, so it does not flash the login view.
+    let resume = session.prepare_resume();
+    let mut status = session.subscribe_status();
+
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let current = status.borrow_and_update().clone();
+            app.state::<AppState>().follow_connection(current.state);
+            events::status(&app, current);
+            if status.changed().await.is_err() {
+                break;
+            }
+        }
+    });
+    tauri::async_runtime::spawn(Arc::clone(&session).keep_alive());
+    if let Some(attempt) = resume {
+        tauri::async_runtime::spawn(async move { session.resume(attempt).await });
+    }
+}
+
+fn start_chart_updates(app: AppHandle) {
+    let (market, displayed) = {
+        let state = app.state::<AppState>();
+        (Arc::clone(&state.market), state.displayed.subscribe())
+    };
+    let for_visibility = app.clone();
+    tauri::async_runtime::spawn(market::candles::keep_updated(
+        market,
+        displayed,
+        move || {
+            for_visibility
+                .get_webview_window("main")
+                .is_some_and(|window| {
+                    window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true)
+                })
+        },
+        move |series| events::candles_updated(&app, series.isin.clone(), series.unit.clone()),
+    ));
+}
+
+fn init_logging(directory: &Path) -> Result<(), Box<dyn Error>> {
+    std::fs::create_dir_all(directory)?;
+    let appender = tracing_appender::rolling::daily(directory, "mon-suivi.log");
+    // Fixed level: verbose network logs would contain session cookies.
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::new("info"))
+        .with_ansi(false)
+        .with_writer(appender)
+        .try_init()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}

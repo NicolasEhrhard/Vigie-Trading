@@ -1,0 +1,604 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export type ConnectionState =
+  | "loggedOut"
+  | "waitingConfirmation"
+  | "needsAuthenticatorCode"
+  | "connected"
+  | "reconnecting";
+
+export interface AuthStatus {
+  state: ConnectionState;
+  secondsLeft?: number;
+}
+
+export type AccountKind = "PEA" | "CTO" | "CRYPTO";
+export type Scope = "ALL" | AccountKind;
+export type Unit = "1m" | "5m" | "15m" | "1h" | "1d" | "1w";
+export type Side = "BUY" | "SELL";
+export type Direction = "ABOVE" | "BELOW";
+
+export interface WatchItem {
+  isin: string;
+  name: string;
+  group: AccountKind | "WATCH";
+  exchangeLabel?: string;
+  spark: number[];
+  price?: number;
+  dayChangePct?: number;
+}
+
+export interface SearchHit {
+  isin: string;
+  name: string;
+  exchangeLabel?: string;
+  peaEligible?: boolean;
+  heldIn?: AccountKind;
+  price?: number;
+  dayChangePct?: number;
+}
+
+export interface ChartSource {
+  source: string;
+  symbol: string;
+}
+
+export interface Instrument {
+  isin: string;
+  name: string;
+  kind: "STOCK" | "ETF" | "CRYPTO" | "OTHER";
+  peaEligible?: boolean;
+  heldIn?: AccountKind;
+  watched: boolean;
+  price?: number;
+  dayChangePct?: number;
+  sources: (ChartSource & { label: string; rank: number })[];
+  chosen?: ChartSource;
+}
+
+export interface IndicatorSpec {
+  id: string;
+  kind: "SMA" | "EMA" | "BOLL" | "RSI" | "MACD";
+  period?: number;
+}
+
+export interface Candle {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
+export interface IndicatorSeries {
+  id: string;
+  lines: { name: string; values: (number | null)[] }[];
+}
+
+export interface Trade {
+  t: number;
+  side: Side;
+  qty: number;
+  amount: number;
+}
+
+export interface ChartData {
+  candles: Candle[];
+  indicators: IndicatorSeries[];
+  trades: Trade[];
+  pru?: number;
+  availableDays: number;
+}
+
+export interface Gain {
+  gain: number;
+  pct?: number;
+}
+
+export interface PortfolioSummary {
+  total: number;
+  totalIsClose: boolean;
+  today: Gain;
+  periods: (Gain & { label: string })[];
+  curve: { day: string; value: number }[];
+  positions: { isin: string; name: string; value: number; gainPct?: number }[];
+}
+
+export interface PositionDetail {
+  account?: AccountKind;
+  qty: number;
+  pru: number;
+  value: number;
+  gain: number;
+  gainPct?: number;
+  gainToday: number;
+  dividends: number;
+  trades: { ts: number; side: Side; qty: number; amount: number }[];
+}
+
+export interface BilanPoint {
+  day: string;
+  value: number;
+  invested: number;
+}
+
+export interface Group {
+  label: string;
+  value: number;
+  pct: number;
+}
+
+export interface BilanPosition {
+  isin: string;
+  name: string;
+  account: AccountKind;
+  qty: number;
+  pru: number;
+  price?: number;
+  value: number;
+  weightPct: number;
+  latent: number;
+  latentPct?: number;
+  dividends: number;
+  yearGain: number;
+  soldOn?: string;
+}
+
+export interface Bilan {
+  total: number;
+  totalIsClose: boolean;
+  today: Gain;
+  periods: (Gain & { label: string })[];
+  irr?: number;
+  irrNote?: string;
+  curve: BilanPoint[];
+  years: number[];
+  days: { day: string; gain: number; pct?: number }[];
+  months: { month: number; gain: number; pct?: number }[];
+  allocation: { account: Group[]; kind: Group[]; sector: Group[]; country: Group[] };
+  positions: BilanPosition[];
+}
+
+export type BenchmarkKey = "MSCI_WORLD" | "SP500" | "CAC40";
+
+export interface BenchmarkCurve {
+  label: string;
+  points: { day: string; value: number }[];
+}
+
+export interface Figure {
+  label: string;
+  value: string;
+}
+
+export interface Analysts {
+  buy: number;
+  hold: number;
+  sell: number;
+  targetAvg?: number;
+  targetHigh?: number;
+  targetLow?: number;
+}
+
+export interface SheetPosition {
+  account: AccountKind;
+  qty: number;
+  pru: number;
+  value: number;
+  latent: number;
+  latentPct?: number;
+  weightPct: number;
+  realized: number;
+  dividends: number;
+  firstBuy?: string;
+}
+
+export interface HistoryLine {
+  ts: number;
+  kind: "BUY" | "SELL" | "DIVIDEND";
+  account: AccountKind;
+  qty?: number;
+  price?: number;
+  amount: number;
+  fee: number;
+  pruAfter?: number;
+}
+
+export interface Sheet {
+  tags: { type: string; name: string }[];
+  description?: string;
+  keyFigures: Figure[];
+  analysts?: Analysts;
+  events: { day: string; label: string }[];
+  fund?: Figure[];
+  high52?: number;
+  low52?: number;
+  updatedAt?: number;
+  position?: SheetPosition;
+  history: HistoryLine[];
+}
+
+export interface Bar {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+export type Line = (number | null)[];
+
+export interface Performance {
+  label: string;
+  startDay?: string;
+  startClose?: number;
+  pct?: number;
+  perYearPct?: number;
+  closes: { t: string; c: number }[];
+}
+
+export interface Timeframe {
+  unit: string;
+  vsEma20?: boolean;
+  vsSma50?: boolean;
+  vsSma200?: boolean;
+  macdRising?: boolean;
+  rsi?: number;
+  stochK?: number;
+  score: number;
+  reading: string;
+  tone: "pos" | "warn" | "neg";
+}
+
+export interface Season {
+  title: string;
+  meanPct: number;
+  up: number;
+  total: number;
+  troughPct: number;
+  last10Pct: number;
+  last10Up: number;
+  last10Total: number;
+  path: { k: number; mean: number; p25: number; p75: number }[];
+  months: { month: number; pct?: number }[];
+  years: { year: number; pct: number }[];
+}
+
+export interface Technical {
+  sourceLabel?: string;
+  currency?: string;
+  lastDay?: string;
+  mm200Pct?: number;
+  atr?: number;
+  daily: Bar[];
+  sma50: Line;
+  sma200: Line;
+  macd?: { macd: Line; signal: Line; histogram: Line };
+  rsi: Line;
+  stoch?: { k: Line; d: Line };
+  performances: Performance[];
+  timeframes: Timeframe[];
+  season?: Season;
+}
+
+export interface NewsItem {
+  ts: number;
+  source?: string;
+  title: string;
+  url?: string;
+}
+
+export interface CtoSale {
+  day: string;
+  name: string;
+  isin: string;
+  qty: number;
+  proceeds: number;
+  pmp: number;
+  cost: number;
+  gain: number;
+}
+
+export interface CryptoSale {
+  day: string;
+  name: string;
+  isin: string;
+  proceeds: number;
+  portfolioValue: number;
+  acquisitionBefore: number;
+  part: number;
+  gain: number;
+}
+
+export interface IncomeLine {
+  label: string;
+  gross: number;
+  withheld: number;
+  net: number;
+}
+
+export interface Loss {
+  year: number;
+  amount: number;
+  used: number;
+  left: number;
+  usableUntil: number;
+}
+
+export interface TaxSummary {
+  ctoNet: number;
+  ctoSales: number;
+  cryptoNet: number;
+  cryptoGain: number;
+  cryptoProceeds: number;
+  cryptoSales: number;
+  cryptoExempt: boolean;
+  dividendsGross: number;
+  interestGross: number;
+  withheld: number;
+  carryUsed: number;
+  base: number;
+  taxLeft: number;
+}
+
+export interface TaxPea {
+  opened: string | null;
+  fiveYears: string | null;
+  beforeFiveYears: boolean;
+  deposits: number;
+  ceilingLeft: number;
+  value: number;
+  gain: number;
+  withdrawalTax: number;
+  planWouldClose: boolean;
+  priorDeposits: number;
+  openDateSetting: string | null;
+}
+
+export interface WhatIfLine {
+  name: string;
+  isin: string;
+  qty: number;
+  value: number;
+  pmp: number;
+  latent: number;
+  tax: number;
+}
+
+export interface TaxYear {
+  years: number[];
+  summary: TaxSummary;
+  ctoSales: CtoSale[];
+  cryptoSales: CryptoSale[];
+  income: IncomeLine[];
+  carry: Loss[];
+  pea: TaxPea;
+  whatIf: { lines: WhatIfLine[]; latent: number; tax: number };
+  rates: { ir: number; ps: number };
+}
+
+export interface Alert {
+  id: number;
+  direction: Direction;
+  price: number;
+}
+
+export interface ErrorRow {
+  ts: number;
+  source: string;
+  topic: string;
+  message: string;
+}
+
+export interface PriceUpdate {
+  isin: string;
+  price: number;
+  dayChangePct?: number;
+}
+
+/** The way Claude is reached: the subscription through Claude Code, or an API key. */
+export type AiAccess = "api" | "subscription";
+
+/** What the core knows about Claude Code, installed on this computer. */
+export interface AiCode {
+  installed: boolean;
+  /** Where the program is. */
+  program?: string;
+  signedIn: boolean;
+  plan?: string;
+  paidKey: boolean;
+}
+
+export interface AiStatus {
+  access: AiAccess;
+  /** A request can be sent. */
+  ready: boolean;
+  code: AiCode;
+  hasKey: boolean;
+  keyHint?: string;
+  model: string;
+  webSearch: boolean;
+  consent: boolean;
+  monthCostUsd: number;
+  monthRequests: number;
+}
+
+export interface AiRunning {
+  feature: "INSTRUMENT" | "BRIEF" | "ASSISTANT";
+  isin?: string;
+}
+
+export interface AiSource {
+  title: string;
+  url: string;
+}
+
+export type AiTone = "positif" | "prudent" | "negatif";
+export type AiEffect = "porteur" | "frein" | "neutre";
+export type AiLevelType = "objectif" | "plafond" | "plancher" | "invalidation";
+
+/** The analysis published by Claude, after the check of the core (§ 6.3 f). */
+export interface Analysis {
+  verdict: { texte: string; ton: AiTone };
+  these: string;
+  contexte: { theme: string; effet: AiEffect; texte: string }[];
+  agenda: { quand: string; quoi: string }[];
+  sources: { titre: string; url: string }[];
+  niveaux: { prix: number; libelle: string; type: AiLevelType }[];
+  scenarios: { condition: string; lecture: string }[];
+  figure: {
+    nom: string;
+    lignes: { date1: string; prix1: number; date2: string; prix2: number }[];
+    points: { date: string; prix: number }[];
+  };
+  fibo?: { date1: string; prix1: number; date2: string; prix2: number };
+  lectures: {
+    niveaux: string;
+    cours: string;
+    figure: string;
+    fibo: string;
+    macd: string;
+    rsi: string;
+    stochastique: string;
+    unites: string;
+    saisonnalite: string;
+  };
+}
+
+export interface AnalysisView {
+  id: number;
+  kind: "INSTRUMENT" | "BRIEF";
+  isin?: string;
+  createdAt: number;
+  model: string;
+  text?: string;
+  analysis?: Analysis;
+  sources: AiSource[];
+  truncated: boolean;
+  tokens: number;
+  webSearches: number;
+  costUsd?: number;
+}
+
+export interface AnalysisItem {
+  id: number;
+  createdAt: number;
+  model: string;
+}
+
+export interface AssistantReply {
+  text: string;
+  sources: AiSource[];
+  model: string;
+  tokens: number;
+  costUsd?: number;
+}
+
+export interface AiRunningEvent {
+  feature: "INSTRUMENT" | "BRIEF" | "ASSISTANT";
+  isin?: string;
+  running: boolean;
+}
+
+export type SyncDone = "portfolio" | "transactions" | "closes" | "watchlist";
+
+export const authStatus = () => invoke<AuthStatus>("auth_status");
+export const authLogin = (phone: string, pin: string) =>
+  invoke<void>("auth_login", { phone, pin });
+export const authSubmitCode = (code: string) => invoke<void>("auth_submit_code", { code });
+export const authLogout = () => invoke<void>("auth_logout");
+
+export const watchlistGet = () => invoke<WatchItem[]>("watchlist_get");
+export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { isin });
+export const watchlistRemove = (isin: string) => invoke<void>("watchlist_remove", { isin });
+export const search = (query: string) => invoke<SearchHit[]>("search", { query });
+
+export const instrumentGet = (isin: string) => invoke<Instrument>("instrument_get", { isin });
+export const chartChooseSource = (isin: string, source: string, symbol: string) =>
+  invoke<void>("chart_choose_source", { isin, source, symbol });
+export const chartRefreshSources = (isin: string) =>
+  invoke<Instrument>("chart_refresh_sources", { isin });
+export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
+  invoke<ChartData>("chart_data", { isin, unit, indicators });
+
+export const portfolioSummary = (scope: Scope) =>
+  invoke<PortfolioSummary>("portfolio_summary", { scope });
+export const positionDetail = (isin: string) =>
+  invoke<PositionDetail | null>("position_detail", { isin });
+
+export const bilanGet = (scope: Scope, year: number) =>
+  invoke<Bilan>("bilan_get", { scope, year });
+export const benchmarkCurve = (scope: Scope, key: BenchmarkKey) =>
+  invoke<BenchmarkCurve>("benchmark_curve", { scope, key });
+
+export const instrumentSheet = (isin: string) => invoke<Sheet>("instrument_sheet", { isin });
+export const technicalSheet = (isin: string) => invoke<Technical>("technical_sheet", { isin });
+export const newsList = (isin: string) => invoke<NewsItem[]>("news_list", { isin });
+export const openLink = (url: string) => invoke<void>("open_link", { url });
+
+export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
+export const taxExport = (year: number) => invoke<string>("tax_export", { year });
+export const openFolder = (path: string) => invoke<void>("open_folder", { path });
+
+export const aiStatus = (refresh = false) => invoke<AiStatus>("ai_status", { refresh });
+export const aiSetAccess = (access: AiAccess) => invoke<void>("ai_set_access", { access });
+export const aiSetKey = (key: string) => invoke<void>("ai_set_key", { key });
+export const aiRemoveKey = () => invoke<void>("ai_remove_key");
+export const aiSetOptions = (model: string, webSearch: boolean) =>
+  invoke<void>("ai_set_options", { model, webSearch });
+export const aiConsent = () => invoke<void>("ai_consent");
+export const aiTest = () => invoke<string>("ai_test");
+export const aiRunning = () => invoke<AiRunning[]>("ai_running");
+
+export const aiAnalyzeInstrument = (isin: string) =>
+  invoke<AnalysisView>("ai_analyze_instrument", { isin });
+export const aiAnalysesList = (isin: string) => invoke<AnalysisItem[]>("ai_analyses_list", { isin });
+export const aiAnalysisGet = (id: number) => invoke<AnalysisView>("ai_analysis_get", { id });
+export const aiBriefToday = () => invoke<AnalysisView | null>("ai_brief_today");
+export const aiBriefRun = () => invoke<AnalysisView>("ai_brief_run");
+
+export const assistantSend = (text: string) =>
+  invoke<AssistantReply>("assistant_send", { text });
+export const assistantReset = () => invoke<void>("assistant_reset");
+
+export const alertsList = (isin: string) => invoke<Alert[]>("alerts_list", { isin });
+export const alertAdd = (isin: string, direction: Direction, price: number) =>
+  invoke<void>("alert_add", { isin, direction, price });
+export const alertRemove = (id: number) => invoke<void>("alert_remove", { id });
+
+export const errorsRecent = () => invoke<ErrorRow[]>("errors_recent");
+export const settingsGet = (key: string) => invoke<string | null>("settings_get", { key });
+export const settingsSet = (key: string, value: string) =>
+  invoke<void>("settings_set", { key, value });
+
+function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {
+  return listen<T>(event, (received) => handler(received.payload));
+}
+
+export const onStatus = (handler: (status: AuthStatus) => void) => on("status", handler);
+export const onPrices = (handler: (prices: PriceUpdate[]) => void) => on("prices", handler);
+export const onSyncDone = (handler: (done: { what: SyncDone }) => void) =>
+  on("sync-done", handler);
+export const onCandlesUpdated = (handler: (series: { isin: string; unit: Unit }) => void) =>
+  on("candles-updated", handler);
+export const onAlertTriggered = (
+  handler: (alert: { isin: string; name: string; direction: Direction; price: number }) => void,
+) => on("alert-triggered", handler);
+export const onSheetUpdated = (handler: (sheet: { isin: string }) => void) =>
+  on("sheet-updated", handler);
+export const onAiRunning = (handler: (event: AiRunningEvent) => void) => on("ai-running", handler);
+export const onAssistantStep = (handler: (step: { label: string }) => void) =>
+  on("assistant-step", handler);
+export const onErrorsChanged = (handler: () => void) => on("errors-changed", handler);
+
+/** Errors of the calls to Claude that the screen recognises (§ 7.10). */
+export const AI_NO_KEY = "AI_NO_KEY";
+export const AI_NO_CODE = "AI_NO_CODE";
+export const AI_NO_CONSENT = "AI_NO_CONSENT";
+export const AI_BUSY = "AI_BUSY";
+
+/** The text of an error returned by a call of the core. */
+export const errorText = (error: unknown): string =>
+  typeof error === "string" ? error : error instanceof Error ? error.message : String(error);

@@ -1,0 +1,33 @@
+{
+  "categories": [
+    {
+      "categoryType": "stocksAndETFs",
+      "positions": [
+        {
+          "averageBuyIn": "160.0",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/FR0000120073/v2",
+          "instrumentType": "stock",
+          "isin": "FR0000120073",
+          "name": "Air Liquide",
+          "netSize": "6.0",
+          "status": "ACTIVE",
+          "virtualSize": "6.0"
+        },
+        {
+          "averageBuyIn": "101.5",
+          "bondInfo": null,
+          "derivativeInfo": null,
+          "imageId": "logos/IE00B4L5Y983/v2",
+          "instrumentType": "fund",
+          "isin": "IE00B4L5Y983",
+          "name": "Core MSCI World USD (Acc)",
+          "netSize": "10.0",
+          "status": "ACTIVE",
+          "virtualSize": "10.0"
+        }
+      ]
+    }
+  ]
+}

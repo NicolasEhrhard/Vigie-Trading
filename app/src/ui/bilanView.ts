@@ -1,0 +1,629 @@
+import {
+  AreaSeries,
+  createChart,
+  CrosshairMode,
+  LineSeries,
+  LineStyle,
+  LineType,
+  type IChartApi,
+  type ISeriesApi,
+  type Time,
+} from "lightweight-charts";
+import {
+  benchmarkCurve,
+  bilanGet,
+  type AccountKind,
+  type BenchmarkCurve,
+  type Bilan,
+  type BilanPosition,
+  type Group,
+  type Scope,
+} from "../api";
+import { css, dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
+import { chartColours } from "../theme";
+import { createBriefCard } from "./claudeCard";
+import {
+  BILAN_AXES,
+  BILAN_BENCHMARKS,
+  BILAN_RANGES,
+  remember,
+  state,
+  type BilanAxis,
+  type BilanBenchmark,
+  type BilanRange,
+} from "../state";
+
+const DAY_MS = 86_400_000;
+const RANGE_DAYS: Record<string, number> = { "1M": 31, "3M": 92, "1A": 365 };
+/** Gain of a day, from the biggest loss to the biggest gain; the theme gives the colours. */
+const LOSSES = ["var(--perte-1)", "var(--perte-2)", "var(--perte-3)"];
+const GAINS = ["var(--gain-1)", "var(--gain-2)", "var(--gain-3)"];
+const NEUTRAL = "var(--neutre)";
+const CELL_STEP = 16;
+const IRR_TIP =
+  "Taux de rendement interne annuel, calculé avec les dates de chaque achat, vente et dividende.";
+const KEEP_GREY = new Set(["Autres", "Non classé"]);
+
+const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = "",
+  text = "",
+): HTMLElementTagNameMap[K] {
+  const created = document.createElement(tag);
+  created.className = className;
+  created.textContent = text;
+  return created;
+}
+
+function row(label: Node | string, value: string, tone = ""): HTMLElement {
+  const line = node("div", "ligne");
+  line.append(node("span"), node("span", `num ${tone}`, value));
+  line.firstElementChild!.append(label);
+  return line;
+}
+
+function dot(colour: string): HTMLElement {
+  const mark = node("span", "puce");
+  mark.style.background = colour;
+  return mark;
+}
+
+/** Puts a tooltip next to a point of its host, on the left when it would not fit. */
+function placeTip(tip: HTMLElement, host: HTMLElement, x: number, y: number): void {
+  tip.style.display = "block";
+  const width = tip.offsetWidth;
+  const height = tip.offsetHeight;
+  const left = x + 16 + width > host.clientWidth ? x - 16 - width : x + 16;
+  const top = Math.min(Math.max(4, y - height / 2), host.clientHeight - height - 4);
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+
+const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
+const dayText = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** Monday is 0. */
+const weekdayIndex = (time: number) => (new Date(time).getUTCDay() + 6) % 7;
+
+/** Colour of a day, by the size of its gain against the biggest of the year. */
+function tint(gain: number, biggest: number): string {
+  const ratio = biggest > 0 ? Math.abs(gain) / biggest : 0;
+  if (!(ratio >= 0.08)) return NEUTRAL;
+  const step = ratio < 0.33 ? 0 : ratio < 0.66 ? 1 : 2;
+  return gain > 0 ? GAINS[step] : LOSSES[step];
+}
+
+interface Drawn {
+  chart: IChartApi;
+  value: ISeriesApi<"Area">;
+  invested: ISeriesApi<"Line">;
+  benchmark: ISeriesApi<"Line">;
+}
+
+/** The Bilan view: value of the portfolio, gains by day and month, allocation, positions. */
+export function createBilanView(
+  onOpenSheet: (isin: string) => void,
+  dialogs: Parameters<typeof createBriefCard>[0]["dialogs"],
+) {
+  const brief = createBriefCard({ host: find("#bilanBrief"), dialogs });
+  const valueLine = find("#bilanValeur");
+  const subLine = find("#bilanSous");
+  const scopes = find("#bilanCompte");
+  const ranges = find("#bilanDuree");
+  const compare = find<HTMLSelectElement>("#bilanIndice");
+  const legend = find("#bilanLegende");
+  const host = find("#bilanCourbe");
+  const band = find("#bilanBande");
+  const years = find("#bilanAnnee");
+  const daysZone = find("#bilanZoneJours");
+  const monthLabels = find("#bilanMoisJours");
+  const calendar = find("#bilanJours");
+  const dayTip = find("#bilanTipJours");
+  const monthsTitle = find("#bilanTitreMois");
+  const monthsZone = find("#bilanZoneMois");
+  const bars = find("#bilanBarres");
+  const monthNames = find("#bilanNomsMois");
+  const monthTip = find("#bilanTipMois");
+  const axes = find("#bilanAxe");
+  const split = find("#bilanRepartition");
+  const splitList = find("#bilanListeRepartition");
+  const positionsHelp = find("#bilanAidePositions");
+  const positionsHead = find("#bilanEnteteTable");
+  const positions = find("#bilanPositions");
+
+  let year: number | null = null;
+  let data: Bilan | null = null;
+  let benchmark: BenchmarkCurve | null = null;
+  let benchmarkKey = "";
+  // Only the answer to the latest request is drawn.
+  let ticket = 0;
+  let drawn: Drawn | null = null;
+  let values = new Map<string, { value: number; invested: number }>();
+  let benchmarkValues = new Map<string, number>();
+
+  const tip = node("div", "tip");
+  host.appendChild(tip);
+
+  function build(): Drawn {
+    const chart = createChart(host, {
+      autoSize: true,
+      layout: {
+        fontFamily: "'Barlow Semi Condensed', Barlow, sans-serif",
+        fontSize: 12,
+        attributionLogo: false,
+      },
+      rightPriceScale: { borderVisible: false, minimumWidth: 66 },
+      timeScale: { borderVisible: false, minBarSpacing: 0.01 },
+      crosshair: {
+        mode: CrosshairMode.Magnet,
+        horzLine: { visible: false, labelVisible: false },
+      },
+      localization: {
+        locale: "fr-FR",
+        priceFormatter: (price: number) => `${nombre(price / 1000, 0)} k€`,
+      },
+    });
+    chart.applyOptions(chartColours(css("--fond")));
+    const colour = css("--mm1");
+    const quiet = { priceLineVisible: false, lastValueVisible: false };
+    const value = chart.addSeries(AreaSeries, {
+      ...quiet,
+      lineColor: colour,
+      topColor: `${colour}40`,
+      bottomColor: `${colour}00`,
+      lineWidth: 2,
+    });
+    const invested = chart.addSeries(LineSeries, {
+      ...quiet,
+      color: css("--texte-3"),
+      lineWidth: 1,
+      lineType: LineType.WithSteps,
+    });
+    const benchmarkSeries = chart.addSeries(LineSeries, {
+      ...quiet,
+      color: css("--laiton"),
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+    });
+    chart.subscribeCrosshairMove((event) => {
+      const day = event.time as Time | undefined;
+      const point = typeof day === "string" ? values.get(day) : undefined;
+      if (!point || !event.point || typeof day !== "string") {
+        tip.style.display = "none";
+        return;
+      }
+      const lines: HTMLElement[] = [
+        node("div", "titre", dateFr(day)),
+        row(valueLabel("Valeur", css("--mm1")), eur(point.value, 0)),
+        row(valueLabel("Argent investi", css("--texte-3")), eur(point.invested, 0)),
+      ];
+      const other = benchmarkValues.get(day);
+      if (other !== undefined && benchmark) {
+        lines.push(row(valueLabel(benchmark.label, css("--laiton")), eur(other, 0)));
+      }
+      const gap = point.value - point.invested;
+      lines.push(row("Écart valeur − investi", eurSigne(gap, 0), sens(gap)));
+      tip.replaceChildren(...lines);
+      placeTip(tip, host, event.point.x, 40);
+    });
+    return { chart, value, invested, benchmark: benchmarkSeries };
+  }
+
+  function valueLabel(text: string, colour: string): Node {
+    const label = document.createDocumentFragment();
+    label.append(dot(colour), text);
+    return label;
+  }
+
+  function renderControls(): void {
+    const mark = (group: HTMLElement, attribute: string, current: string) => {
+      group.querySelectorAll("button").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.getAttribute(attribute) === current));
+      });
+    };
+    mark(scopes, "data-c", state.bilanScope);
+    mark(ranges, "data-d", state.bilanRange);
+    mark(axes, "data-a", state.bilanAxis);
+    compare.value = state.bilanBenchmark;
+  }
+
+  function renderHeader(bilan: Bilan): void {
+    valueLine.textContent = eur(bilan.total, 0);
+    if (bilan.totalIsClose) {
+      const note = node("span", "discret", " (cours de clôture)");
+      note.style.fontSize = "14px";
+      note.style.fontWeight = "400";
+      valueLine.append(note);
+    }
+    const { gain, pct: change } = bilan.today;
+    subLine.replaceChildren(
+      node("span", sens(gain), `${eurSigne(gain)} (${pct(change)})`),
+      " ",
+      node("span", "discret", "aujourd'hui"),
+    );
+  }
+
+  function rangeStart(last: string): string | null {
+    const range: BilanRange = state.bilanRange;
+    if (range === "Tout") return null;
+    if (range === "YTD") return `${last.slice(0, 4)}-01-01`;
+    return dayText(dayTime(last) - RANGE_DAYS[range] * DAY_MS);
+  }
+
+  function applyRange(): void {
+    if (!drawn || !data) return;
+    const curve = data.curve;
+    const from = curve.length ? rangeStart(curve[curve.length - 1].day) : null;
+    if (curve.length < 2 || from === null || from <= curve[0].day) {
+      drawn.chart.timeScale().fitContent();
+    } else {
+      drawn.chart.timeScale().setVisibleRange({ from, to: curve[curve.length - 1].day });
+    }
+  }
+
+  function renderCurve(bilan: Bilan): void {
+    drawn ??= build();
+    const curve = bilan.curve;
+    values = new Map(curve.map((point) => [point.day, point]));
+    benchmarkValues = new Map((benchmark?.points ?? []).map((point) => [point.day, point.value]));
+    drawn.value.setData(curve.map((point) => ({ time: point.day, value: point.value })));
+    drawn.invested.setData(curve.map((point) => ({ time: point.day, value: point.invested })));
+    drawn.benchmark.setData(
+      (benchmark?.points ?? []).map((point) => ({ time: point.day, value: point.value })),
+    );
+    applyRange();
+
+    const last = curve[curve.length - 1];
+    const lines: HTMLElement[] = [];
+    const entry = (colour: string, label: string, amount: string) => {
+      const item = node("span");
+      item.append(dot(colour), `${label} `, node("b", "num", amount));
+      return item;
+    };
+    if (last) {
+      lines.push(entry(css("--mm1"), "Valeur", eur(last.value, 0)));
+      lines.push(entry(css("--texte-3"), "Argent investi", eur(last.invested, 0)));
+      const same = benchmark?.points[benchmark.points.length - 1];
+      if (benchmark && same) {
+        const item = entry(css("--laiton"), `Même argent placé sur ${benchmark.label}`, eur(same.value, 0));
+        const gap = last.value - same.value;
+        item.append(" ", node("span", `num ${sens(gap)}`, `(${eurSigne(gap, 0)} pour toi)`));
+        lines.push(item);
+      }
+    }
+    legend.replaceChildren(...lines);
+  }
+
+  function renderBand(bilan: Bilan): void {
+    const cells = bilan.periods.map((period) => {
+      const cell = node("div");
+      cell.append(
+        node("div", "lib", period.label),
+        node("div", `g num ${sens(period.gain)}`, eurSigne(period.gain, 0)),
+        node("div", `p num ${sens(period.gain)}`, pct(period.pct)),
+      );
+      return cell;
+    });
+    const rate = node("div", "rendement");
+    rate.title = IRR_TIP;
+    rate.append(
+      node("div", "lib", "Rendement annuel moyen"),
+      node("div", "g num", bilan.irr === undefined ? "—" : pct(bilan.irr)),
+      node("div", "p discret", bilan.irrNote ?? "par an depuis l'origine"),
+    );
+    band.replaceChildren(...cells, rate);
+  }
+
+  function renderYears(bilan: Bilan): void {
+    years.replaceChildren(
+      ...bilan.years.map((value) => {
+        const button = node("button", "", String(value));
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(value === year));
+        button.addEventListener("click", () => {
+          if (value === year) return;
+          year = value;
+          refresh(false).catch(report);
+        });
+        return button;
+      }),
+    );
+  }
+
+  function renderDays(bilan: Bilan): void {
+    calendar.replaceChildren();
+    monthLabels.replaceChildren();
+    dayTip.style.display = "none";
+    const days = bilan.days;
+    if (!days.length) return;
+    const found = new Map(days.map((day) => [day.day, day]));
+    // Weekends only appear for crypto currencies, which trade every day.
+    const lines = days.some((day) => weekdayIndex(dayTime(day.day)) >= 5) ? 7 : 5;
+    calendar.style.gridTemplateRows = `repeat(${lines}, 13px)`;
+    const biggest = Math.max(...days.map((day) => Math.abs(day.gain)));
+    const first = dayTime(days[0].day);
+    const last = dayTime(days[days.length - 1].day);
+    let month = -1;
+    for (let time = first - weekdayIndex(first) * DAY_MS; time <= last; time += DAY_MS) {
+      if (weekdayIndex(time) >= lines) continue;
+      const day = found.get(dayText(time));
+      if (!day) {
+        calendar.appendChild(document.createElement("i"));
+        continue;
+      }
+      const dayMonth = new Date(time).getUTCMonth();
+      if (dayMonth !== month) {
+        month = dayMonth;
+        const label = node("span", "", MOIS[month]);
+        label.style.left = `${Math.floor(calendar.children.length / lines) * CELL_STEP}px`;
+        monthLabels.appendChild(label);
+      }
+      const cell = node("span");
+      cell.style.background = tint(day.gain, biggest);
+      cell.addEventListener("mouseenter", () => {
+        dayTip.replaceChildren(
+          node("div", "titre", dateFr(day.day)),
+          row("Gain du jour", eurSigne(day.gain), sens(day.gain)),
+          row("Variation", pct(day.pct), sens(day.gain)),
+        );
+        const box = cell.getBoundingClientRect();
+        const zone = daysZone.getBoundingClientRect();
+        placeTip(dayTip, daysZone, box.left - zone.left + 7, box.top - zone.top + 7);
+      });
+      cell.addEventListener("mouseleave", () => {
+        dayTip.style.display = "none";
+      });
+      calendar.appendChild(cell);
+    }
+  }
+
+  function renderMonths(bilan: Bilan): void {
+    monthsTitle.textContent = `Gain de chaque mois en ${year}`;
+    monthTip.style.display = "none";
+    const months = bilan.months;
+    const biggest = Math.max(...months.map((month) => Math.abs(month.gain)), 0);
+    bars.replaceChildren(
+      ...months.map((month) => {
+        const height = biggest > 0 ? (Math.abs(month.gain) / biggest) * 100 : 0;
+        const column = node("div", "col");
+        const up = node("div", "h");
+        const down = node("div", "b");
+        const fill = document.createElement("i");
+        fill.style.height = `${height}%`;
+        (month.gain >= 0 ? up : down).appendChild(fill);
+        column.append(up, down);
+        column.addEventListener("mouseenter", () => {
+          monthTip.replaceChildren(
+            node("div", "titre", `${MOIS[month.month - 1]} ${year}`),
+            row("Gain", eurSigne(month.gain, 0), sens(month.gain)),
+            row("Variation", pct(month.pct), sens(month.gain)),
+          );
+          const box = column.getBoundingClientRect();
+          const zone = monthsZone.getBoundingClientRect();
+          placeTip(monthTip, monthsZone, box.left - zone.left + box.width / 2, 60);
+        });
+        column.addEventListener("mouseleave", () => {
+          monthTip.style.display = "none";
+        });
+        return column;
+      }),
+    );
+    monthNames.replaceChildren(...months.map((month) => node("span", "", MOIS[month.month - 1])));
+  }
+
+  function renderAllocation(bilan: Bilan): void {
+    const axis: BilanAxis = state.bilanAxis;
+    const groups: Group[] = bilan.allocation[axis];
+    const accountColours: Record<string, string> = {
+      PEA: css("--pea"),
+      CTO: css("--cto"),
+      Crypto: css("--crypto"),
+    };
+    const palette = ["--mm1", "--laiton", "--mm2", "--hausse", "--cto", "--crypto", "--texte-2"].map(css);
+    const colourOf = (group: Group, index: number) => {
+      if (axis === "account") return accountColours[group.label] ?? css("--texte-3");
+      return KEEP_GREY.has(group.label) ? css("--texte-3") : palette[index % palette.length];
+    };
+    split.replaceChildren(
+      ...groups.map((group, index) => {
+        const part = document.createElement("i");
+        part.style.flex = String(group.value);
+        part.style.background = colourOf(group, index);
+        part.title = group.label;
+        return part;
+      }),
+    );
+    splitList.replaceChildren(
+      ...groups.map((group, index) => {
+        const line = node("div");
+        const name = node("span");
+        const swatch = node("span", "compte");
+        swatch.style.background = colourOf(group, index);
+        name.append(swatch, group.label);
+        line.append(
+          name,
+          node("span", "num", eur(group.value, 0)),
+          node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
+        );
+        return line;
+      }),
+    );
+  }
+
+  function renderPositions(bilan: Bilan): void {
+    const heads: [string, string][] = [
+      ["Titre", ""],
+      ["Compte", "g"],
+      ["Quantité", ""],
+      ["Prix de revient", ""],
+      ["Cours", ""],
+      ["Valeur", ""],
+      ["Poids", ""],
+      ["Gain latent", ""],
+      ["Dividendes reçus", ""],
+      [`Gain ${year}`, ""],
+      [`Part du gain ${year}`, "contrib"],
+    ];
+    positionsHead.replaceChildren(...heads.map(([text, className]) => node("th", className, text)));
+    positionsHelp.textContent = `Clique sur une ligne pour ouvrir la fiche du titre. La barre montre la part de chaque titre dans le gain de ${year}.`;
+
+    const accountColours: Record<AccountKind, string> = {
+      PEA: css("--pea"),
+      CTO: css("--cto"),
+      CRYPTO: css("--crypto"),
+    };
+    const sum = bilan.positions.reduce((total, line) => total + Math.abs(line.yearGain), 0);
+    const bar = (gain: number) => {
+      const part = sum > 0 ? (gain / sum) * 50 : 0;
+      const fill = document.createElement("i");
+      if (gain >= 0) {
+        fill.style.cssText = `left:50%;width:${part}%;background:var(--hausse);border-radius:0 3px 3px 0`;
+      } else {
+        fill.style.cssText = `right:50%;width:${-part}%;background:var(--baisse);border-radius:3px 0 0 3px`;
+      }
+      const track = node("div");
+      track.appendChild(fill);
+      const cell = node("td", "contrib");
+      cell.appendChild(track);
+      return cell;
+    };
+    const cell = (text: string, className = "num") => node("td", className, text);
+    const line = (position: BilanPosition) => {
+      const sold = position.soldOn !== undefined;
+      const tr = node("tr", sold ? "clic vendu" : "clic");
+      const name = node("td", "", position.name);
+      if (position.soldOn) {
+        name.append(" ", node("span", "badge", `Vendu le ${dateFr(position.soldOn)}`));
+      }
+      const account = node("td", "g");
+      const swatch = node("span", "compte");
+      swatch.style.background = accountColours[position.account];
+      account.append(swatch, nomCompte(position.account));
+      const latent = cell("", sold ? "num" : `num ${sens(position.latent)}`);
+      if (sold) latent.textContent = "—";
+      else {
+        latent.append(eurSigne(position.latent, 0));
+        if (position.latentPct !== undefined) {
+          latent.append(" ", node("span", "tres-discret", pct(position.latentPct)));
+        }
+      }
+      tr.append(
+        name,
+        account,
+        cell(quantite(position.qty)),
+        cell(sold ? "—" : nombre(position.pru)),
+        cell(sold || position.price === undefined ? "—" : nombre(position.price)),
+        cell(sold ? "—" : eur(position.value, 0)),
+        cell(sold ? "—" : `${nombre(position.weightPct)} %`),
+        latent,
+        cell(position.dividends > 0 ? eur(position.dividends) : "—"),
+        cell(eurSigne(position.yearGain, 0), `num ${sens(position.yearGain)}`),
+        bar(position.yearGain),
+      );
+      tr.tabIndex = 0;
+      tr.addEventListener("click", () => onOpenSheet(position.isin));
+      tr.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") onOpenSheet(position.isin);
+      });
+      return tr;
+    };
+    positions.replaceChildren(...bilan.positions.map(line));
+  }
+
+  function renderAll(bilan: Bilan): void {
+    renderControls();
+    renderHeader(bilan);
+    renderCurve(bilan);
+    renderBand(bilan);
+    renderYears(bilan);
+    renderDays(bilan);
+    renderMonths(bilan);
+    renderAllocation(bilan);
+    renderPositions(bilan);
+  }
+
+  const report = (error: unknown) => console.error(error);
+  const currentYear = () => Number(parisDay(Date.now() / 1000).slice(0, 4));
+
+  /** Asks the core again. The index is asked again only when `full` or when it changed. */
+  async function refresh(full = true): Promise<void> {
+    const mine = ++ticket;
+    const scope: Scope = state.bilanScope;
+    const wanted = year ?? currentYear();
+    let result = await bilanGet(scope, wanted);
+    if (mine !== ticket) return;
+    year = wanted;
+    // The current year may hold no operation yet: show the latest year that does.
+    if (result.years.length && !result.years.includes(wanted)) {
+      year = result.years[result.years.length - 1];
+      result = await bilanGet(scope, year);
+      if (mine !== ticket) return;
+    }
+    data = result;
+    const key = `${scope}|${state.bilanBenchmark}`;
+    if (state.bilanBenchmark === "NONE" || benchmarkKey !== key) {
+      benchmark = null;
+      benchmarkKey = "";
+    }
+    renderAll(result);
+    if (state.bilanBenchmark === "NONE" || (!full && benchmarkKey === key)) return;
+    try {
+      const curve = await benchmarkCurve(scope, state.bilanBenchmark);
+      if (mine !== ticket) return;
+      benchmark = curve;
+      benchmarkKey = key;
+    } catch (error) {
+      // Recorded by the core, and shown by the status indicator.
+      console.error(error);
+      // Not asked again at every price, only at the next full refresh.
+      benchmark = null;
+      benchmarkKey = key;
+      return;
+    }
+    renderCurve(result);
+  }
+
+  scopes.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    remember("bilanScope", button.dataset.c as Scope);
+    renderControls();
+    refresh(true).catch(report);
+  });
+  ranges.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    const range = BILAN_RANGES.find((value) => value === button?.dataset.d);
+    if (!range) return;
+    remember("bilanRange", range);
+    renderControls();
+    applyRange();
+  });
+  axes.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    const axis = BILAN_AXES.find((value) => value === button?.dataset.a);
+    if (!axis) return;
+    remember("bilanAxis", axis);
+    renderControls();
+    if (data) renderAllocation(data);
+  });
+  compare.addEventListener("change", () => {
+    const choice = BILAN_BENCHMARKS.find((value) => value === compare.value) as BilanBenchmark;
+    remember("bilanBenchmark", choice);
+    refresh(true).catch(report);
+  });
+  renderControls();
+
+  return {
+    refresh,
+    /** The theme changed: the curve is built again with its colours. */
+    retheme(): void {
+      drawn?.chart.remove();
+      drawn = null;
+      if (data) renderAll(data);
+    },
+    /** Reads the brief of today again. */
+    loadBrief: () => brief.load(),
+    aiRunning: brief.running,
+  };
+}

@@ -1,0 +1,81 @@
+import type { AccountKind } from "./api";
+
+const TWO = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NONE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const QUANTITY = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 4 });
+const PARIS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+export const MOIS = [
+  "janv.", "févr.", "mars", "avr.", "mai", "juin",
+  "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+];
+
+const minus = (text: string) => text.replace("-", "−");
+
+export const nombre = (value: number, decimals: 0 | 2 = 2) =>
+  minus((decimals ? TWO : NONE).format(value));
+export const quantite = (value: number) => minus(QUANTITY.format(value));
+export const eur = (value: number, decimals: 0 | 2 = 2) => `${nombre(value, decimals)} €`;
+export const signe = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "");
+export const eurSigne = (value: number, decimals: 0 | 2 = 2) =>
+  signe(value) + eur(Math.abs(value), decimals);
+export const pct = (value: number | undefined) =>
+  value === undefined ? "—" : `${signe(value)}${nombre(Math.abs(value))} %`;
+export const sens = (value: number) => (value >= 0 ? "hausse" : "baisse");
+
+export const nomCompte = (kind: AccountKind) => (kind === "CRYPTO" ? "Crypto" : kind);
+
+/** Wall clock time in Paris of a unix time in seconds. */
+export function parisParts(ts: number) {
+  const found: Record<string, number> = {};
+  for (const part of PARIS.formatToParts(ts * 1000)) {
+    if (part.type !== "literal") found[part.type] = Number(part.value);
+  }
+  return {
+    year: found.year,
+    month: found.month,
+    day: found.day,
+    hour: found.hour,
+    minute: found.minute,
+    second: found.second,
+  };
+}
+
+const offsets = new Map<number, number>();
+
+/** Seconds to add to UTC to get the time in Paris. */
+export function parisOffset(ts: number): number {
+  const hour = Math.floor(ts / 3600);
+  let offset = offsets.get(hour);
+  if (offset === undefined) {
+    const p = parisParts(hour * 3600);
+    offset = Date.UTC(p.year, p.month - 1, p.day, p.hour) / 1000 - hour * 3600;
+    offsets.set(hour, offset);
+  }
+  return offset;
+}
+
+/** `YYYY-MM-DD` in Paris. */
+export function parisDay(ts: number): string {
+  return new Date((ts + parisOffset(ts)) * 1000).toISOString().slice(0, 10);
+}
+
+/** « 26 nov. 2026 » from a `YYYY-MM-DD` day. */
+export function dateFr(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return `${date} ${MOIS[month - 1]} ${year}`;
+}
+
+/** Value of a colour variable of the theme. */
+export function css(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}

@@ -1,0 +1,505 @@
+{
+  "aggregatedDividends": [
+    {
+      "amount": null,
+      "amountCurrency": null,
+      "count": null,
+      "periodStartDate": "2026-01-01",
+      "price": null,
+      "priceCurrency": null,
+      "projected": null,
+      "projectedCount": null,
+      "yieldValue": null
+    },
+    {
+      "amount": null,
+      "amountCurrency": null,
+      "count": null,
+      "periodStartDate": "2025-01-01",
+      "price": null,
+      "priceCurrency": null,
+      "projected": null,
+      "projectedCount": null,
+      "yieldValue": null
+    },
+    {
+      "amount": null,
+      "amountCurrency": null,
+      "count": null,
+      "periodStartDate": "2024-01-01",
+      "price": null,
+      "priceCurrency": null,
+      "projected": null,
+      "projectedCount": null,
+      "yieldValue": null
+    },
+    {
+      "amount": null,
+      "amountCurrency": null,
+      "count": null,
+      "periodStartDate": "2023-01-01",
+      "price": null,
+      "priceCurrency": null,
+      "projected": null,
+      "projectedCount": null,
+      "yieldValue": null
+    },
+    {
+      "amount": null,
+      "amountCurrency": null,
+      "count": null,
+      "periodStartDate": "2022-01-01",
+      "price": null,
+      "priceCurrency": null,
+      "projected": null,
+      "projectedCount": null,
+      "yieldValue": null
+    }
+  ],
+  "analystRating": {
+    "recommendations": {
+      "buy": 10,
+      "hold": 20,
+      "outperform": 12,
+      "sell": 0,
+      "underperform": 0
+    },
+    "targetPrice": {
+      "average": 362.3045587660856,
+      "averageCurrency": "EUR",
+      "high": 501.9622159350187,
+      "highCurrency": "EUR",
+      "low": 22.68869216026285,
+      "lowCurrency": "EUR"
+    }
+  },
+  "company": {
+    "beta": 1.71738,
+    "ceoName": "Musk, Elon",
+    "cfoName": "Taneja, Vaibhav",
+    "cooName": null,
+    "countryCode": "US",
+    "dailyCloseYearSD": null,
+    "description": null,
+    "dividendYieldSnapshot": null,
+    "earningsCall": null,
+    "employeeCount": 134785,
+    "eps": 0.9814730309391256,
+    "epsCurrency": "EUR",
+    "marketCapCurrency": "EUR",
+    "marketCapSnapshot": 1443007210002.74,
+    "name": "Tesla Inc",
+    "pbRatioSnapshot": 17.71,
+    "peRatioSnapshot": 480.76,
+    "tickerSymbol": "TL0",
+    "yearFounded": 2024
+  },
+  "dividendFrequency": null,
+  "dividends": [],
+  "events": [
+    {
+      "description": "La prochaine assemblée générale des actionnaires de Tesla Inc aura lieu le 3 déc. 2026.",
+      "dividend": null,
+      "id": "16938481",
+      "timestamp": 1796331600000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 26 janv. 2027.",
+      "dividend": null,
+      "id": "16641555",
+      "timestamp": 1800997200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 20 avr. 2027.",
+      "dividend": null,
+      "id": "16745988",
+      "timestamp": 1808251200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 20 juil. 2027.",
+      "dividend": null,
+      "id": "16845404",
+      "timestamp": 1816113600000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 19 oct. 2027.",
+      "dividend": null,
+      "id": "16941208",
+      "timestamp": 1823976360000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    }
+  ],
+  "expectedDividend": null,
+  "hasKpis": true,
+  "isin": "US88160R1014",
+  "pastEvents": [
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 23 juil. 2024.",
+      "dividend": null,
+      "id": "16047381",
+      "timestamp": 1721764800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 23 juil. 2024 .",
+      "dividend": null,
+      "id": "16048570",
+      "timestamp": 1721770200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 23 oct. 2024.",
+      "dividend": null,
+      "id": "16047382",
+      "timestamp": 1729714020000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 23 oct. 2024 .",
+      "dividend": null,
+      "id": "16135540",
+      "timestamp": 1729719000000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 29 janv. 2025.",
+      "dividend": null,
+      "id": "16047383",
+      "timestamp": 1738184940000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 29 janv. 2025 .",
+      "dividend": null,
+      "id": "16218924",
+      "timestamp": 1738189800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 22 avr. 2025.",
+      "dividend": null,
+      "id": "16047384",
+      "timestamp": 1745352420000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 22 avr. 2025 .",
+      "dividend": null,
+      "id": "16311787",
+      "timestamp": 1745357400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 23 juil. 2025.",
+      "dividend": null,
+      "id": "16065317",
+      "timestamp": 1753301760000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 23 juil. 2025 .",
+      "dividend": null,
+      "id": "16425507",
+      "timestamp": 1753306200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 22 oct. 2025.",
+      "dividend": null,
+      "id": "16152630",
+      "timestamp": 1761163620000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 22 oct. 2025 .",
+      "dividend": null,
+      "id": "16521952",
+      "timestamp": 1761168600000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de Tesla Inc aura lieu le 6 nov. 2025.",
+      "dividend": null,
+      "id": "16503837",
+      "timestamp": 1762462800000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 28 janv. 2026.",
+      "dividend": null,
+      "id": "16241253",
+      "timestamp": 1769634000000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 28 janv. 2026 .",
+      "dividend": null,
+      "id": "16613973",
+      "timestamp": 1769639400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 22 avr. 2026.",
+      "dividend": null,
+      "id": "16334255",
+      "timestamp": 1776888420000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 22 avr. 2026 .",
+      "dividend": null,
+      "id": "16723190",
+      "timestamp": 1776893400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 22 juil. 2026.",
+      "dividend": null,
+      "id": "16444729",
+      "timestamp": 1784751240000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 22 juil. 2026 .",
+      "dividend": null,
+      "id": "16828924",
+      "timestamp": 1784755800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de Tesla Inc seront publiés le 21 oct. 2026.",
+      "dividend": null,
+      "id": "16539600",
+      "timestamp": 1792613160000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Tesla Inc a son prochain appel de revenus le 21 oct. 2026 .",
+      "dividend": null,
+      "id": "16925089",
+      "timestamp": 1792618200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    }
+  ],
+  "similarStocks": [
+    {
+      "isin": "CA82509L1076",
+      "name": "Shopify (A)",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+          "id": "software",
+          "name": "Internet & Logiciels",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ca.png",
+          "id": "CA",
+          "name": "Canada",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "NL0012969182",
+      "name": "Adyen",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+          "id": "software",
+          "name": "Internet & Logiciels",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/nl.png",
+          "id": "NL",
+          "name": "Pays-Bas",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US0162551016",
+      "name": "Align Technology",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+          "id": "health",
+          "name": "Santé & Médecine",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorPharma.png",
+          "id": "pharma",
+          "name": "Produits pharmaceutiques & Cosmétiques",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US0846701086",
+      "name": "Berkshire Hathaway (A)",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHoldings.png",
+          "id": "holdings",
+          "name": "Participations",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US1696561059",
+      "name": "Chipotle Mexican Grill",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorFood.png",
+          "id": "food",
+          "name": "Alimentation",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorTourism.png",
+          "id": "tourism",
+          "name": "Industrie hôtelière & Touristique",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US4523271090",
+      "name": "Illumina",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorHealth.png",
+          "id": "health",
+          "name": "Santé & Médecine",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US75886F1075",
+      "name": "Regeneron Pharmaceuticals",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBiotech.png",
+          "id": "biotech",
+          "name": "Biotechnologie",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US7960502018",
+      "name": "Samsung (Pref Shares GDR)",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+          "id": "electrics",
+          "name": "Électrique",
+          "type": "sector"
+        }
+      ]
+    },
+    {
+      "isin": "US7960508882",
+      "name": "Samsung (GDR)",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+          "id": "electrics",
+          "name": "Électrique",
+          "type": "sector"
+        }
+      ]
+    }
+  ],
+  "totalDivendendCount": 0
+}

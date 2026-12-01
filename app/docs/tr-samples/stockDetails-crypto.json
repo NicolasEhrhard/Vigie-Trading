@@ -1,0 +1,37 @@
+{
+  "aggregatedDividends": [],
+  "analystRating": {
+    "recommendations": null,
+    "targetPrice": null
+  },
+  "company": {
+    "beta": null,
+    "ceoName": null,
+    "cfoName": null,
+    "cooName": null,
+    "countryCode": null,
+    "dailyCloseYearSD": null,
+    "description": null,
+    "dividendYieldSnapshot": null,
+    "earningsCall": null,
+    "employeeCount": null,
+    "eps": null,
+    "epsCurrency": null,
+    "marketCapCurrency": null,
+    "marketCapSnapshot": null,
+    "name": null,
+    "pbRatioSnapshot": null,
+    "peRatioSnapshot": null,
+    "tickerSymbol": null,
+    "yearFounded": null
+  },
+  "dividendFrequency": null,
+  "dividends": [],
+  "events": [],
+  "expectedDividend": null,
+  "hasKpis": false,
+  "isin": "",
+  "pastEvents": [],
+  "similarStocks": [],
+  "totalDivendendCount": 0
+}

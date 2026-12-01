@@ -1,0 +1,1354 @@
+{
+  "aggregatedDividends": [
+    {
+      "amount": 3.6,
+      "amountCurrency": "EUR",
+      "count": 6,
+      "periodStartDate": "2026-01-01",
+      "price": 78.4,
+      "priceCurrency": "EUR",
+      "projected": true,
+      "projectedCount": 4,
+      "yieldValue": 0.045919
+    },
+    {
+      "amount": 3.28,
+      "amountCurrency": "EUR",
+      "count": 4,
+      "periodStartDate": "2025-01-01",
+      "price": 56.3,
+      "priceCurrency": "EUR",
+      "projected": false,
+      "projectedCount": null,
+      "yieldValue": 0.05826
+    },
+    {
+      "amount": 3.06,
+      "amountCurrency": "EUR",
+      "count": 4,
+      "periodStartDate": "2024-01-01",
+      "price": 52.64,
+      "priceCurrency": "EUR",
+      "projected": false,
+      "projectedCount": null,
+      "yieldValue": 0.058131
+    },
+    {
+      "amount": 2.86,
+      "amountCurrency": "EUR",
+      "count": 4,
+      "periodStartDate": "2023-01-01",
+      "price": 61.63,
+      "priceCurrency": "EUR",
+      "projected": false,
+      "projectedCount": null,
+      "yieldValue": 0.046406
+    },
+    {
+      "amount": 3.67,
+      "amountCurrency": "EUR",
+      "count": 5,
+      "periodStartDate": "2022-01-01",
+      "price": 59.07,
+      "priceCurrency": "EUR",
+      "projected": false,
+      "projectedCount": null,
+      "yieldValue": 0.06213
+    }
+  ],
+  "analystRating": {
+    "recommendations": {
+      "buy": 9,
+      "hold": 6,
+      "outperform": 8,
+      "sell": 0,
+      "underperform": 0
+    },
+    "targetPrice": {
+      "average": 88.78652456876883,
+      "averageCurrency": "EUR",
+      "high": 100.14578580815916,
+      "highCurrency": "EUR",
+      "low": 66.6240759331934,
+      "lowCurrency": "EUR"
+    }
+  },
+  "company": {
+    "beta": 0.25842,
+    "ceoName": "Pouyanne, Patrick",
+    "cfoName": "Sbraire, Jean-Pierre",
+    "cooName": null,
+    "countryCode": "FR",
+    "dailyCloseYearSD": null,
+    "description": "TotalEnergies SE est une société française dont l’activité principale est celle d’un groupe pétrolier mondial. Ses divisions de segment sont divisées en raffinage et chimie tels que le raffinage des produits pétroliers et la fabrication de produits chimiques de base et de spécialités, la distribution de produits pétroliers, la production d’électricité à partir de centrales à gaz à cycle combiné et les énergies renouvelables, La production, le commerce, le transport et la distribution de gaz comprennent principalement le gaz naturel liquéfié, le gaz naturel, le biogaz, l’hydrogène, le gaz de pétrole liquéfié et les hydrocarbures. Le groupe opère également dans le négoce et le transport maritime du pétrole brut et des produits pétroliers.",
+    "dividendYieldSnapshot": null,
+    "earningsCall": null,
+    "employeeCount": 102887,
+    "eps": 5.2896,
+    "epsCurrency": "EUR",
+    "marketCapCurrency": "EUR",
+    "marketCapSnapshot": 179396700000.0,
+    "name": "TotalEnergies SE",
+    "pbRatioSnapshot": 1.43,
+    "peRatioSnapshot": 8.6,
+    "tickerSymbol": "TOTB",
+    "yearFounded": 1954
+  },
+  "dividendFrequency": "quarterly",
+  "dividends": [
+    {
+      "amount": 0.9,
+      "amountCurrency": "EUR",
+      "exDate": "2026-09-30",
+      "id": "16847312",
+      "paymentDate": "2026-10-02",
+      "recordDate": "2026-10-01",
+      "type": "cash",
+      "yield": null
+    },
+    {
+      "amount": 0.85,
+      "amountCurrency": "EUR",
+      "exDate": "2026-06-30",
+      "id": "16668966",
+      "paymentDate": "2026-07-02",
+      "recordDate": "2026-07-01",
+      "type": "cash",
+      "yield": null
+    },
+    {
+      "amount": 0.85,
+      "amountCurrency": "EUR",
+      "exDate": "2026-03-31",
+      "id": "16550549",
+      "paymentDate": "2026-04-02",
+      "recordDate": "2026-04-01",
+      "type": "cash",
+      "yield": null
+    },
+    {
+      "amount": 0.85,
+      "amountCurrency": "EUR",
+      "exDate": "2025-12-31",
+      "id": "16445131",
+      "paymentDate": "2026-01-05",
+      "recordDate": "2026-01-02",
+      "type": "cash",
+      "yield": null
+    },
+    {
+      "amount": 0.85,
+      "amountCurrency": "EUR",
+      "exDate": "2025-10-01",
+      "id": "16350083",
+      "paymentDate": "2025-10-03",
+      "recordDate": "2025-10-02",
+      "type": "cash",
+      "yield": null
+    }
+  ],
+  "events": [
+    {
+      "description": "Le 31 déc. 2026 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.9,
+        "amountCurrency": "EUR",
+        "exDate": "2026-12-31",
+        "id": "16845912",
+        "paymentDate": "2027-01-05",
+        "recordDate": "2027-01-04",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16845912",
+      "timestamp": 1798718400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 10 févr. 2027.",
+      "dividend": null,
+      "id": "16658362",
+      "timestamp": 1802242800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 25 mars 2027.",
+      "dividend": null,
+      "id": "16845856",
+      "timestamp": 1805972340000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 31 mars 2027 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.9,
+        "amountCurrency": "EUR",
+        "exDate": "2027-03-31",
+        "id": "16951208",
+        "paymentDate": "2027-04-02",
+        "recordDate": "2027-04-01",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16951208",
+      "timestamp": 1806494400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 23 avr. 2027.",
+      "dividend": null,
+      "id": "16757597",
+      "timestamp": 1808477940000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 21 mai 2027.",
+      "dividend": null,
+      "id": "16805843",
+      "timestamp": 1810897140000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 23 juil. 2027.",
+      "dividend": null,
+      "id": "16845849",
+      "timestamp": 1816340340000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 28 sept. 2027.",
+      "dividend": null,
+      "id": "16845857",
+      "timestamp": 1822129140000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 28 oct. 2027.",
+      "dividend": null,
+      "id": "16845851",
+      "timestamp": 1824721140000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    }
+  ],
+  "expectedDividend": {
+    "amount": 0.9,
+    "amountCurrency": "EUR",
+    "exDate": "2027-03-31",
+    "id": "16951208",
+    "paymentDate": "2027-04-02",
+    "recordDate": "2027-04-01",
+    "type": "cash",
+    "yield": null
+  },
+  "hasKpis": true,
+  "isin": "FR0000120271",
+  "pastEvents": [
+    {
+      "description": "Le 24 juin 2021 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.66,
+        "amountCurrency": "EUR",
+        "exDate": "2021-06-24",
+        "id": "13627176",
+        "paymentDate": "2021-07-01",
+        "recordDate": "2021-06-25",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "13627176",
+      "timestamp": 1624536000000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 21 sept. 2021 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.66,
+        "amountCurrency": "EUR",
+        "exDate": "2021-09-21",
+        "id": "14678411",
+        "paymentDate": "2021-10-01",
+        "recordDate": "2021-09-22",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "14678411",
+      "timestamp": 1632225600000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 3 janv. 2022 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.66,
+        "amountCurrency": "EUR",
+        "exDate": "2022-01-03",
+        "id": "14936360",
+        "paymentDate": "2022-01-13",
+        "recordDate": "2022-01-04",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "14936360",
+      "timestamp": 1641211200000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 10 févr. 2022.",
+      "dividend": null,
+      "id": "13627886",
+      "timestamp": 1644493800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 10 févr. 2022 .",
+      "dividend": null,
+      "id": "15075786",
+      "timestamp": 1644494400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 22 mars 2022 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.66,
+        "amountCurrency": "EUR",
+        "exDate": "2022-03-22",
+        "id": "15020002",
+        "paymentDate": "2022-04-01",
+        "recordDate": "2022-03-23",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15020002",
+      "timestamp": 1647950400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 28 avr. 2022 .",
+      "dividend": null,
+      "id": "15186646",
+      "timestamp": 1651140000000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 28 avr. 2022.",
+      "dividend": null,
+      "id": "14679711",
+      "timestamp": 1651142640000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 25 mai 2022.",
+      "dividend": null,
+      "id": "13469433",
+      "timestamp": 1653465600000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 21 juin 2022 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.66,
+        "amountCurrency": "EUR",
+        "exDate": "2022-06-21",
+        "id": "15116286",
+        "paymentDate": "2022-07-01",
+        "recordDate": "2022-06-22",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15116286",
+      "timestamp": 1655812800000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 28 juil. 2022.",
+      "dividend": null,
+      "id": "14937664",
+      "timestamp": 1659003900000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 28 juil. 2022 .",
+      "dividend": null,
+      "id": "15259666",
+      "timestamp": 1659007800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 21 sept. 2022 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.69,
+        "amountCurrency": "EUR",
+        "exDate": "2022-09-21",
+        "id": "15195805",
+        "paymentDate": "2022-10-03",
+        "recordDate": "2022-09-22",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15195805",
+      "timestamp": 1663761600000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 27 sept. 2022.",
+      "dividend": null,
+      "id": "15344075",
+      "timestamp": 1664280000000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 28 sept. 2022.",
+      "dividend": null,
+      "id": "15092654",
+      "timestamp": 1664370000000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 27 oct. 2022 .",
+      "dividend": null,
+      "id": "15357924",
+      "timestamp": 1666870200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 27 oct. 2022.",
+      "dividend": null,
+      "id": "15092651",
+      "timestamp": 1666870800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 6 déc. 2022 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 1.0,
+        "amountCurrency": "EUR",
+        "exDate": "2022-12-06",
+        "id": "15371854",
+        "paymentDate": "2022-12-16",
+        "recordDate": "2022-12-07",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15371854",
+      "timestamp": 1670328000000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 2 janv. 2023 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.69,
+        "amountCurrency": "EUR",
+        "exDate": "2023-01-02",
+        "id": "15278999",
+        "paymentDate": "2023-01-12",
+        "recordDate": "2023-01-03",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15278999",
+      "timestamp": 1672660800000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 8 févr. 2023 .",
+      "dividend": null,
+      "id": "15415209",
+      "timestamp": 1675850400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 8 févr. 2023.",
+      "dividend": null,
+      "id": "15116775",
+      "timestamp": 1675857000000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 21 mars 2023.",
+      "dividend": null,
+      "id": "15355596",
+      "timestamp": 1679409000000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 22 mars 2023 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.69,
+        "amountCurrency": "EUR",
+        "exDate": "2023-03-22",
+        "id": "15371845",
+        "paymentDate": "2023-04-03",
+        "recordDate": "2023-03-23",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15371845",
+      "timestamp": 1679486400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 27 avr. 2023.",
+      "dividend": null,
+      "id": "15355598",
+      "timestamp": 1682575200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 27 avr. 2023 .",
+      "dividend": null,
+      "id": "15552251",
+      "timestamp": 1682595000000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 26 mai 2023.",
+      "dividend": null,
+      "id": "15567170",
+      "timestamp": 1685088000000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 21 juin 2023 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.74,
+        "amountCurrency": "EUR",
+        "exDate": "2023-06-21",
+        "id": "15465490",
+        "paymentDate": "2023-07-03",
+        "recordDate": "2023-06-22",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15465490",
+      "timestamp": 1687348800000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 27 juil. 2023.",
+      "dividend": null,
+      "id": "15278596",
+      "timestamp": 1690437600000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 27 juil. 2023 .",
+      "dividend": null,
+      "id": "15660781",
+      "timestamp": 1690452000000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 20 sept. 2023 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.74,
+        "amountCurrency": "EUR",
+        "exDate": "2023-09-20",
+        "id": "15563790",
+        "paymentDate": "2023-10-02",
+        "recordDate": "2023-09-21",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15563790",
+      "timestamp": 1695211200000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 26 oct. 2023.",
+      "dividend": null,
+      "id": "15355600",
+      "timestamp": 1698300000000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 26 oct. 2023 .",
+      "dividend": null,
+      "id": "15777291",
+      "timestamp": 1698319800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 2 janv. 2024 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.74,
+        "amountCurrency": "EUR",
+        "exDate": "2024-01-02",
+        "id": "15672088",
+        "paymentDate": "2024-01-12",
+        "recordDate": "2024-01-03",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15672088",
+      "timestamp": 1704196800000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 7 févr. 2024.",
+      "dividend": null,
+      "id": "15498059",
+      "timestamp": 1707285600000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 7 févr. 2024 .",
+      "dividend": null,
+      "id": "15845709",
+      "timestamp": 1707298200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 20 mars 2024 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.74,
+        "amountCurrency": "EUR",
+        "exDate": "2024-03-20",
+        "id": "15783376",
+        "paymentDate": "2024-04-03",
+        "recordDate": "2024-03-21",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15783376",
+      "timestamp": 1710936000000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 21 mars 2024.",
+      "dividend": null,
+      "id": "15911706",
+      "timestamp": 1711026000000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 26 avr. 2024.",
+      "dividend": null,
+      "id": "15563372",
+      "timestamp": 1714111200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 26 avr. 2024 .",
+      "dividend": null,
+      "id": "15955889",
+      "timestamp": 1714129200000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 24 mai 2024.",
+      "dividend": null,
+      "id": "15670362",
+      "timestamp": 1716552000000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 19 juin 2024 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.79,
+        "amountCurrency": "EUR",
+        "exDate": "2024-06-19",
+        "id": "15877807",
+        "paymentDate": "2024-07-01",
+        "recordDate": "2024-06-20",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "15877807",
+      "timestamp": 1718798400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 25 juil. 2024.",
+      "dividend": null,
+      "id": "15671902",
+      "timestamp": 1721887200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 25 juil. 2024 .",
+      "dividend": null,
+      "id": "16047686",
+      "timestamp": 1721910600000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 25 sept. 2024 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.79,
+        "amountCurrency": "EUR",
+        "exDate": "2024-09-25",
+        "id": "16070045",
+        "paymentDate": "2024-10-01",
+        "recordDate": "2024-09-26",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16070045",
+      "timestamp": 1727265600000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 2 oct. 2024.",
+      "dividend": null,
+      "id": "15943467",
+      "timestamp": 1727875800000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 31 oct. 2024.",
+      "dividend": null,
+      "id": "15783134",
+      "timestamp": 1730358000000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 31 oct. 2024 .",
+      "dividend": null,
+      "id": "16147429",
+      "timestamp": 1730372400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 2 janv. 2025 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.79,
+        "amountCurrency": "EUR",
+        "exDate": "2025-01-02",
+        "id": "16070048",
+        "paymentDate": "2025-01-06",
+        "recordDate": "2025-01-03",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16070048",
+      "timestamp": 1735819200000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 5 févr. 2025.",
+      "dividend": null,
+      "id": "15876993",
+      "timestamp": 1738735200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 5 févr. 2025 .",
+      "dividend": null,
+      "id": "16231325",
+      "timestamp": 1738764000000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 26 mars 2025 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.79,
+        "amountCurrency": "EUR",
+        "exDate": "2025-03-26",
+        "id": "16165437",
+        "paymentDate": "2025-04-01",
+        "recordDate": "2025-03-27",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16165437",
+      "timestamp": 1742990400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 27 mars 2025.",
+      "dividend": null,
+      "id": "16283220",
+      "timestamp": 1743082200000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 30 avr. 2025.",
+      "dividend": null,
+      "id": "15970092",
+      "timestamp": 1745992800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 30 avr. 2025 .",
+      "dividend": null,
+      "id": "16317908",
+      "timestamp": 1746010800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 23 mai 2025.",
+      "dividend": null,
+      "id": "16406838",
+      "timestamp": 1748001600000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 19 juin 2025 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.85,
+        "amountCurrency": "EUR",
+        "exDate": "2025-06-19",
+        "id": "16247676",
+        "paymentDate": "2025-07-01",
+        "recordDate": "2025-06-20",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16247676",
+      "timestamp": 1750334400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 24 juil. 2025.",
+      "dividend": null,
+      "id": "16066909",
+      "timestamp": 1753336800000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 24 juil. 2025 .",
+      "dividend": null,
+      "id": "16411669",
+      "timestamp": 1753354800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 29 sept. 2025.",
+      "dividend": null,
+      "id": "16069705",
+      "timestamp": 1759143540000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 1 oct. 2025 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.85,
+        "amountCurrency": "EUR",
+        "exDate": "2025-10-01",
+        "id": "16350083",
+        "paymentDate": "2025-10-03",
+        "recordDate": "2025-10-02",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16350083",
+      "timestamp": 1759320000000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 30 oct. 2025.",
+      "dividend": null,
+      "id": "16531974",
+      "timestamp": 1761807600000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 30 oct. 2025 .",
+      "dividend": null,
+      "id": "16546375",
+      "timestamp": 1761825600000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 31 déc. 2025 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.85,
+        "amountCurrency": "EUR",
+        "exDate": "2025-12-31",
+        "id": "16445131",
+        "paymentDate": "2026-01-05",
+        "recordDate": "2026-01-02",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16445131",
+      "timestamp": 1767182400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 11 févr. 2026.",
+      "dividend": null,
+      "id": "16248588",
+      "timestamp": 1770793200000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 11 févr. 2026 .",
+      "dividend": null,
+      "id": "16634965",
+      "timestamp": 1770818400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 26 mars 2026.",
+      "dividend": null,
+      "id": "16444035",
+      "timestamp": 1774530000000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 31 mars 2026 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.85,
+        "amountCurrency": "EUR",
+        "exDate": "2026-03-31",
+        "id": "16550549",
+        "paymentDate": "2026-04-02",
+        "recordDate": "2026-04-01",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16550549",
+      "timestamp": 1774958400000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 29 avr. 2026.",
+      "dividend": null,
+      "id": "16593618",
+      "timestamp": 1777443600000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 29 avr. 2026 .",
+      "dividend": null,
+      "id": "16737254",
+      "timestamp": 1777460400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "La prochaine assemblée générale des actionnaires de TotalEnergies SE aura lieu le 29 mai 2026.",
+      "dividend": null,
+      "id": "16634990",
+      "timestamp": 1780056000000,
+      "title": "Assemblée générale annuelle",
+      "type": "ANNUAL_GENERAL_MEETING",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 30 juin 2026 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.85,
+        "amountCurrency": "EUR",
+        "exDate": "2026-06-30",
+        "id": "16668966",
+        "paymentDate": "2026-07-02",
+        "recordDate": "2026-07-01",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16668966",
+      "timestamp": 1782820800000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 23 juil. 2026.",
+      "dividend": null,
+      "id": "16444040",
+      "timestamp": 1784786760000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 23 juil. 2026 .",
+      "dividend": null,
+      "id": "16830495",
+      "timestamp": 1784804400000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel d'analyste sur 28 sept. 2026.",
+      "dividend": null,
+      "id": "16693855",
+      "timestamp": 1790600400000,
+      "title": "Présentation des analystes",
+      "type": "ANALYST_CALL",
+      "webcastUrl": null
+    },
+    {
+      "description": "Le 30 sept. 2026 TotalEnergies SE sera négocié ex-dividende.",
+      "dividend": {
+        "amount": 0.9,
+        "amountCurrency": "EUR",
+        "exDate": "2026-09-30",
+        "id": "16847312",
+        "paymentDate": "2026-10-02",
+        "recordDate": "2026-10-01",
+        "type": "cash",
+        "yield": null
+      },
+      "id": "16847312",
+      "timestamp": 1790769600000,
+      "title": "Dividendes",
+      "type": "DIVIDEND",
+      "webcastUrl": null
+    },
+    {
+      "description": "Les résultats financiers de TotalEnergies SE seront publiés le 29 oct. 2026.",
+      "dividend": null,
+      "id": "16552936",
+      "timestamp": 1793259900000,
+      "title": "Communiqué financier",
+      "type": "EARNINGS_RELEASE",
+      "webcastUrl": null
+    },
+    {
+      "description": "TotalEnergies SE a son prochain appel de revenus le 29 oct. 2026 .",
+      "dividend": null,
+      "id": "16939039",
+      "timestamp": 1793278800000,
+      "title": "Earnings Calls",
+      "type": "EARNINGS_CALL",
+      "webcastUrl": null
+    }
+  ],
+  "similarStocks": [
+    {
+      "isin": "CA9628791027",
+      "name": "Wheaton Precious Metals",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMaterials.png",
+          "id": "materials",
+          "name": "Matières premières",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorMining.png",
+          "id": "mining",
+          "name": "Industrie minière & Sidérurgique",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/ca.png",
+          "id": "CA",
+          "name": "Canada",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "DE000A1DAHH0",
+      "name": "Brenntag",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorChemicals.png",
+          "id": "chemicals",
+          "name": "Chimie",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/de.png",
+          "id": "DE",
+          "name": "Allemagne",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "DE000A288904",
+      "name": "CompuGroup Medical",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+          "id": "software",
+          "name": "Internet & Logiciels",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/de.png",
+          "id": "DE",
+          "name": "Allemagne",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "ES0173516115",
+      "name": "Repsol",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+          "id": "energy",
+          "name": "Énergie & Eau",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/es.png",
+          "id": "ES",
+          "name": "Espagne",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "FR0000045072",
+      "name": "Crédit Agricole",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorBanking.png",
+          "id": "banking",
+          "name": "Banque & Finances",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fr.png",
+          "id": "FR",
+          "name": "France",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "FR0000125007",
+      "name": "Compagnie de Saint-Gobain",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorConstructions.png",
+          "id": "constructions",
+          "name": "Constructions & Matériel",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/fr.png",
+          "id": "FR",
+          "name": "France",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "IT0003132476",
+      "name": "Eni",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorEnergy.png",
+          "id": "energy",
+          "name": "Énergie & Eau",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/it.png",
+          "id": "IT",
+          "name": "Italie",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US16119P1084",
+      "name": "Charter Communications",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorCommunication.png",
+          "id": "communication",
+          "name": "Télécommunications",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US1924461023",
+      "name": "Cognizant Technology Solutions (A)",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorSoftware.png",
+          "id": "software",
+          "name": "Internet & Logiciels",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    },
+    {
+      "isin": "US83088M1027",
+      "name": "Skyworks Solutions",
+      "tags": [
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/SectorElectrics.png",
+          "id": "electronics",
+          "name": "Électronique",
+          "type": "sector"
+        },
+        {
+          "icon": "https://assets.traderepublic.com/v2/img/icon/flags_square/us.png",
+          "id": "US",
+          "name": "États-Unis",
+          "type": "country"
+        }
+      ]
+    }
+  ],
+  "totalDivendendCount": 23
+}

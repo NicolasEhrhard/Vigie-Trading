@@ -1,0 +1,146 @@
+import { search, watchlistAdd, type PriceUpdate, type SearchHit } from "../api";
+import { nombre, nomCompte, pct, sens } from "../format";
+import { isMod } from "../platform";
+
+const TYPING_DELAY_MS = 250;
+const NOTHING = "Aucun titre de ce nom n'est disponible chez Trade Republic.";
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = "",
+  text = "",
+): HTMLElementTagNameMap[K] {
+  const created = document.createElement(tag);
+  created.className = className;
+  created.textContent = text;
+  return created;
+}
+
+/** Search among the instruments Trade Republic offers (Ctrl K). */
+export function createPalette(onOpen: (isin: string) => void) {
+  const background = document.querySelector<HTMLElement>("#palette")!;
+  const input = document.querySelector<HTMLInputElement>("#saisie")!;
+  const results = document.querySelector<HTMLUListElement>("#resultats")!;
+  let hits: SearchHit[] = [];
+  let choice = 0;
+  let timer: number | undefined;
+  // Only the answer to the latest query is shown.
+  let request = 0;
+
+  const isOpen = () => background.dataset.ouvert === "true";
+
+  function entry(hit: SearchHit, index: number): HTMLLIElement {
+    const button = node("button", index === choice ? "actif" : "");
+    button.type = "button";
+    const names = node("span", "", hit.name);
+    const meta = node("div", "meta");
+    meta.append(node("span", "", hit.isin.startsWith("XF000") ? "Crypto-monnaie" : hit.isin));
+    if (hit.exchangeLabel) meta.append(node("span", "", hit.exchangeLabel));
+    if (hit.peaEligible) meta.append(node("span", "badge pea", "Éligible PEA"));
+    if (hit.heldIn) meta.append(node("span", "badge", `Dans mon ${nomCompte(hit.heldIn)}`));
+    names.appendChild(meta);
+    const quote = node("span", "num cotation", hit.price === undefined ? "" : nombre(hit.price));
+    if (hit.dayChangePct !== undefined) {
+      quote.appendChild(node("div", sens(hit.dayChangePct), pct(hit.dayChangePct)));
+    }
+    button.append(names, quote);
+    button.addEventListener("click", () => select(index));
+    const line = node("li");
+    line.appendChild(button);
+    return line;
+  }
+
+  function render(): void {
+    results.replaceChildren(...hits.map(entry));
+    results.querySelector(".actif")?.scrollIntoView({ block: "nearest" });
+  }
+
+  async function run(): Promise<void> {
+    const query = input.value.trim();
+    const ticket = ++request;
+    let found: SearchHit[] = [];
+    let answered = false;
+    if (query) {
+      try {
+        found = await search(query);
+        answered = true;
+      } catch (error) {
+        // Recorded by the core, and shown by the status indicator.
+        console.error(error);
+      }
+    }
+    if (ticket !== request) return;
+    hits = found;
+    choice = 0;
+    render();
+    if (answered && !hits.length) results.appendChild(node("li", "discret aucun", NOTHING));
+  }
+
+  function close(): void {
+    background.dataset.ouvert = "false";
+    window.clearTimeout(timer);
+    request++;
+  }
+
+  function select(index: number): void {
+    const hit = hits[index];
+    if (!hit) return;
+    close();
+    onOpen(hit.isin);
+  }
+
+  async function follow(index: number): Promise<void> {
+    const hit = hits[index];
+    if (!hit) return;
+    await watchlistAdd(hit.isin);
+    close();
+  }
+
+  input.addEventListener("input", () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void run(), TYPING_DELAY_MS);
+  });
+  background.addEventListener("click", (event) => {
+    if (event.target === background) close();
+  });
+
+  return {
+    isOpen,
+    open(): void {
+      background.dataset.ouvert = "true";
+      input.value = "";
+      hits = [];
+      choice = 0;
+      render();
+      input.focus();
+    },
+    /** Keys while the search is open. */
+    key(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = choice + (event.key === "ArrowDown" ? 1 : -1);
+        choice = Math.max(0, Math.min(hits.length - 1, next));
+        render();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (isMod(event)) follow(choice).catch((error) => console.error(error));
+        else select(choice);
+      }
+    },
+    prices(updates: PriceUpdate[]): void {
+      if (!isOpen()) return;
+      let changed = false;
+      for (const update of updates) {
+        for (const hit of hits.filter((other) => other.isin === update.isin)) {
+          hit.price = update.price;
+          hit.dayChangePct = update.dayChangePct;
+          changed = true;
+        }
+      }
+      if (changed) render();
+    },
+  };
+}

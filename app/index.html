@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie</title>
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="barre">
+    <span class="nom-app">Vigie</span>
+    <nav class="vues" aria-label="Vues">
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button>
+    </nav>
+    <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
+    <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
+    <button class="connexion" type="button" hidden></button>
+    <div class="total"><div class="num" id="total"></div><div id="totalJour" class="num" style="font-size:12px"></div></div>
+    <button class="theme" type="button" id="theme"></button>
+  </header>
+
+  <div class="ruban" id="ruban">
+    <button class="cmd connexion" type="button" hidden></button>
+    <button class="cmd" data-action="focus">Quitter le plein écran <kbd>Échap</kbd></button>
+    <button class="cmd" data-action="chercher">Chercher <kbd>Ctrl K</kbd></button>
+  </div>
+
+  <aside class="liste">
+    <div class="onglets"><div class="segments" id="filtreListe">
+      <button aria-pressed="true" data-f="Tous">Tout</button><button aria-pressed="false" data-f="PEA">PEA</button><button aria-pressed="false" data-f="CTO">CTO</button><button aria-pressed="false" data-f="Crypto">Crypto</button><button aria-pressed="false" data-f="Suivi">Suivis</button>
+    </div></div>
+    <ul id="liste"></ul>
+  </aside>
+
+  <main class="centre">
+    <div class="entete">
+      <div>
+        <h1 id="nom"></h1>
+        <div class="infos"><span id="isin"></span><span id="badges"></span></div>
+      </div>
+      <div><div class="prix num" id="prix"></div><div class="num" id="var" style="margin-top:4px"></div></div>
+      <div class="droite">
+        <label class="place">Cours affichés<select id="place"></select></label>
+        <button class="bascule" data-action="fiche" type="button">Fiche <kbd>I</kbd></button>
+        <button class="bascule" data-action="focus" id="basculer">Plein écran <kbd>F</kbd></button>
+      </div>
+    </div>
+    <div class="outils">
+      <div class="segments" id="durees">
+        <button data-p="1J">1J</button><button data-p="5J">5J</button><button data-p="1M">1M</button><button data-p="3M">3M</button><button data-p="6M">6M</button><button data-p="YTD">YTD</button><button data-p="1A">1A</button><button data-p="2A">2A</button><button data-p="5A">5A</button><button data-p="Max">Max</button>
+      </div>
+      <div class="segments" id="unites">
+        <button data-u="1m">1 min</button><button data-u="5m">5 min</button><button data-u="15m">15 min</button><button data-u="1h">1 h</button><button data-u="1d">Jour</button><button data-u="1w">Semaine</button>
+      </div>
+      <div class="indic" id="indic"></div>
+    </div>
+    <div class="source" id="source"></div>
+    <div id="graph"></div>
+    <div class="source" id="disponible"></div>
+  </main>
+
+  <aside class="perf">
+    <h2>Mes gains</h2>
+    <div class="segments" id="compte">
+      <button aria-pressed="true" data-c="Tous">Tous</button><button aria-pressed="false" data-c="PEA">PEA</button><button aria-pressed="false" data-c="CTO">CTO</button><button aria-pressed="false" data-c="Crypto">Crypto</button>
+    </div>
+    <ul class="periodes" id="periodes"></ul>
+    <div id="courbe"></div>
+    <h2>Positions</h2>
+    <table><thead><tr><th>Titre</th><th>Valeur</th><th>Gain</th></tr></thead><tbody id="positions"></tbody></table>
+  </aside>
+
+  <aside class="cote">
+    <section id="position"></section>
+    <section><h2>Mes opérations sur ce titre</h2><ul class="journal" id="journal"></ul></section>
+    <section><h2>Mes alertes de cours</h2><div id="alertes"></div></section>
+  </aside>
+
+  <main class="page-vue">
+    <section id="vueBilan" hidden>
+      <div class="page">
+        <section class="haut">
+          <div>
+            <div class="tete">
+              <div><div class="valeur num" id="bilanValeur"></div><div class="sous num" id="bilanSous"></div></div>
+              <div class="reglages-courbe">
+                <div class="segments" id="bilanCompte"><button type="button" aria-pressed="true" data-c="ALL">Tous</button><button type="button" aria-pressed="false" data-c="PEA">PEA</button><button type="button" aria-pressed="false" data-c="CTO">CTO</button><button type="button" aria-pressed="false" data-c="CRYPTO">Crypto</button></div>
+                <div class="segments" id="bilanDuree"><button type="button" aria-pressed="false" data-d="1M">1M</button><button type="button" aria-pressed="false" data-d="3M">3M</button><button type="button" aria-pressed="true" data-d="YTD">YTD</button><button type="button" aria-pressed="false" data-d="1A">1A</button><button type="button" aria-pressed="false" data-d="Tout">Tout</button></div>
+                <label class="comparer">Comparer avec<select id="bilanIndice"><option value="NONE">Aucun</option><option value="MSCI_WORLD">MSCI World</option><option value="SP500">S&amp;P 500</option><option value="CAC40">CAC 40</option></select></label>
+              </div>
+            </div>
+            <div class="legende-courbe" id="bilanLegende"></div>
+            <div id="bilanCourbe"></div>
+          </div>
+          <div id="bilanBrief"></div>
+        </section>
+
+        <section class="bande" id="bilanBande"></section>
+
+        <section class="deux">
+          <div>
+            <div class="ligne-titres"><h2>Gain de chaque jour</h2><div class="segments droite" id="bilanAnnee"></div></div>
+            <p class="aide">Une case par jour de bourse, hors versements et retraits. Survole une case pour le détail.</p>
+            <div class="zone" id="bilanZoneJours">
+              <div class="mois-cal" id="bilanMoisJours"></div>
+              <div class="calendrier" id="bilanJours"></div>
+              <div class="legende">Perte<i style="background:var(--perte-3)"></i><i style="background:var(--perte-2)"></i><i style="background:var(--perte-1)"></i><i style="background:var(--neutre)"></i><i style="background:var(--gain-1)"></i><i style="background:var(--gain-2)"></i><i style="background:var(--gain-3)"></i>Gain</div>
+              <div class="tip" id="bilanTipJours"></div>
+            </div>
+          </div>
+          <div>
+            <h2 id="bilanTitreMois"></h2>
+            <p class="aide">Hausse de la valeur hors versements et retraits, dividendes compris.</p>
+            <div class="zone" id="bilanZoneMois"><div class="barres" id="bilanBarres"></div><div class="mois-b" id="bilanNomsMois"></div><div class="tip" id="bilanTipMois"></div></div>
+          </div>
+        </section>
+
+        <section>
+          <div class="ligne-titres"><h2>Répartition</h2>
+            <div class="segments droite" id="bilanAxe"><button type="button" aria-pressed="true" data-a="account">Par compte</button><button type="button" aria-pressed="false" data-a="kind">Par type</button><button type="button" aria-pressed="false" data-a="sector">Par secteur</button><button type="button" aria-pressed="false" data-a="country">Par pays</button></div></div>
+          <div class="repartition" id="bilanRepartition"></div>
+          <div class="rep-liste" id="bilanListeRepartition"></div>
+        </section>
+
+        <section>
+          <h2>Mes positions</h2>
+          <p class="aide" id="bilanAidePositions"></p>
+          <table class="donnees">
+            <thead><tr id="bilanEnteteTable"></tr></thead>
+            <tbody id="bilanPositions"></tbody>
+          </table>
+        </section>
+      </div>
+    </section>
+    <section id="vueFiche" hidden>
+      <div class="fiche">
+        <nav class="menu" id="ficheMenu">
+          <a class="retour-vue" href="#" id="ficheRetour">← Retour</a>
+          <a href="#resume" data-s="resume" aria-current="true">Résumé</a><a href="#contexte" data-s="contexte">Contexte</a><a href="#niveaux" data-s="niveaux">Les niveaux</a><a href="#cours" data-s="cours">Le cours</a>
+          <a href="#performances" data-s="performances">Performances</a><a href="#figure" data-s="figure">La figure</a><a href="#fibo" data-s="fibo">Fibonacci</a><a href="#momentum" data-s="momentum">Momentum</a>
+          <a href="#ut" data-s="ut">Unités de temps</a><a href="#saison" data-s="saison">Saisonnalité</a><a href="#societe" data-s="societe">La société</a><a href="#historique" data-s="historique">Mon historique</a><a href="#actualites" data-s="actualites">Actualités</a>
+        </nav>
+
+        <div class="fiche-centre" id="ficheCentre">
+          <section id="resume">
+            <div class="fiche-entete">
+              <div class="desc" id="ficheDesc"></div>
+              <h1 id="ficheNom"></h1>
+              <div class="badges" id="ficheBadges"></div>
+              <div class="ligne-prix">
+                <span class="fiche-prix num" id="fichePrix"></span><span class="var num" id="ficheVar"></span><span class="tech num" id="ficheTech"></span>
+                <div class="actions"><button class="bouton" type="button" id="ficheOuvrir">Ouvrir le graphique</button><button class="bouton" type="button" id="ficheSuivre">☆ Suivre</button></div>
+              </div>
+              <div class="sous-prix" id="ficheSousPrix"></div>
+            </div>
+            <div class="verdict" id="ficheVerdict" style="margin-top:16px"></div>
+            <div class="fiche-outils">
+              <div class="segments" id="ficheType"><button type="button" aria-pressed="true" data-t="aire">Montagne</button><button type="button" aria-pressed="false" data-t="bougies">Bougies</button></div>
+              <div class="cases" id="ficheMoyennes"><button type="button" aria-pressed="true" data-m="sma50"><span class="puce" style="background:var(--laiton)"></span>MM50</button><button type="button" aria-pressed="true" data-m="sma200"><span class="puce" style="background:var(--mm2)"></span>MM200</button></div>
+              <div class="segments" id="ficheDuree" style="margin-left:auto"><button type="button" aria-pressed="false" data-d="1M">1M</button><button type="button" aria-pressed="false" data-d="3M">3M</button><button type="button" aria-pressed="true" data-d="6M">6M</button><button type="button" aria-pressed="false" data-d="1A">1A</button><button type="button" aria-pressed="false" data-d="Max">Max</button></div>
+            </div>
+            <div class="graphe haut" id="ficheGPrincipal"></div>
+          </section>
+
+          <section id="contexte"><h2>Le contexte, hors analyse technique</h2><p class="lecture" id="ficheLContexte"></p><div id="ficheContexte"></div></section>
+          <section id="niveaux"><h2>Les niveaux</h2><p class="lecture ia" id="ficheLNiveaux" hidden></p><div class="legende-g" id="ficheLegNiveaux"></div><div class="graphe" id="ficheGNiveaux"></div></section>
+          <section id="cours"><h2>Le cours et ses moyennes</h2><p class="lecture ia" id="ficheLCours" hidden></p><div class="legende-g" id="ficheLegCours"></div><div class="graphe" id="ficheGCours"></div></section>
+          <section id="performances"><h2>Performances</h2><p class="lecture" id="ficheLPerf"></p><div class="fiche-perfs" id="fichePerfs"></div><p class="pied-g" id="fichePiedPerf"></p></section>
+          <section id="figure"><h2 id="ficheTFigure">La figure</h2><p class="lecture ia" id="ficheLFigure" hidden></p><div id="ficheFigure"></div></section>
+          <section id="fibo"><h2 id="ficheTFibo">Fibonacci</h2><p class="lecture ia" id="ficheLFibo" hidden></p><div id="ficheFibo"></div></section>
+          <section id="momentum"><h2>Momentum</h2><p class="lecture">L'élan, la force et le moment, en journalier, sur le même axe de temps.</p>
+            <div class="momentum">
+              <div><h3>MACD 12, 26, 9 <span id="ficheVMacd"></span></h3><p class="lecture ia" id="ficheLMacd" hidden></p><div class="g" id="ficheGMacd"></div></div>
+              <div><h3>RSI 14 <span id="ficheVRsi"></span></h3><p class="lecture ia" id="ficheLRsi" hidden></p><div class="g" id="ficheGRsi"></div></div>
+              <div><h3>Stochastique 14, 3, 3 <span id="ficheVSto"></span></h3><p class="lecture ia" id="ficheLSto" hidden></p><div class="g" id="ficheGSto"></div></div>
+            </div>
+          </section>
+          <section id="ut"><h2>Les autres unités de temps</h2><p class="lecture">Les graphiques restent en journalier ; l'hebdomadaire, le 4 heures et l'heure complètent la lecture.</p>
+            <table class="donnees"><thead><tr><th>Unité</th><th>vs MME 20</th><th>vs MM50</th><th>vs MM200</th><th>MACD</th><th>RSI</th><th>Stoch.</th><th>Lecture</th></tr></thead><tbody id="ficheTUt"></tbody></table>
+            <p class="lecture ia" id="ficheLUt" style="margin-top:12px" hidden></p>
+          </section>
+          <section id="saison"><h2 id="ficheTSaison">Saisonnalité</h2><p class="lecture ia" id="ficheLSaison" hidden></p>
+            <p class="vide" id="ficheSaisonVide" hidden>Historique trop court : il faut au moins cinq années complètes.</p>
+            <div id="ficheSaisonCorps">
+              <div class="stats" id="ficheStats"></div>
+              <div class="saison">
+                <div class="carte"><h3>Chemin moyen <span>· bande : la moitié des années</span></h3><div class="g" id="ficheGChemin"></div></div>
+                <div class="carte"><h3>Performance moyenne par mois</h3><div class="gm" id="ficheGMois"></div><h3>Année par année <span>· les 10 dernières en clair</span></h3><div class="gm" id="ficheGAnnees"></div></div>
+              </div>
+            </div>
+          </section>
+          <section id="societe"><h2>La société</h2><p class="lecture" id="ficheSocieteDesc" hidden></p>
+            <div class="trois"><div><h3 class="sur">Chiffres clés</h3><div class="chiffres num" id="ficheChiffres"></div></div><div id="ficheAnalystes"></div><div><h3 class="sur">Agenda</h3><ul class="agenda-tr" id="ficheAgendaTr"></ul></div></div>
+            <p class="pied-g" id="ficheSocietePied"></p>
+          </section>
+          <section id="historique"><h2>Mon historique sur ce titre</h2><p class="lecture">Achats, ventes et dividendes, du plus récent au plus ancien, avec le prix de revient après chaque opération.</p>
+            <table class="donnees"><thead><tr><th>Date</th><th class="g">Opération</th><th class="g">Compte</th><th>Quantité</th><th>Prix unitaire</th><th>Montant</th><th>Frais</th><th>Prix de revient après</th></tr></thead><tbody id="ficheHistorique"></tbody></table>
+          </section>
+          <section id="actualites" hidden><h2>Actualités</h2><p class="lecture">Fournies par Trade Republic. Un clic ouvre l'article dans ton navigateur.</p><ul class="actus" id="ficheActus"></ul></section>
+          <p class="avertissement" id="ficheAvertissement" hidden></p>
+        </div>
+
+        <aside class="fiche-droite">
+          <div class="bloc" id="fichePosition"></div>
+          <div class="bloc" id="ficheScenarios"></div>
+          <div class="bloc" id="ficheEchelle"></div>
+        </aside>
+      </div>
+    </section>
+    <section id="vueFiscalite" hidden>
+      <div class="page">
+        <section class="tete">
+          <h1>Fiscalité</h1>
+          <div class="segments" id="fiscAnnee"></div>
+          <div class="droite"><button type="button" class="bouton" id="fiscExporter">Exporter en CSV</button></div>
+        </section>
+
+        <div class="bandeau">Estimation calculée à partir des opérations Trade Republic synchronisées. Elle ne remplace ni l'imprimé fiscal unique (IFU) envoyé par Trade Republic, ni un conseil fiscal. Les opérations faites chez d'autres courtiers ne sont pas comptées.</div>
+
+        <section class="resume" id="fiscResume"></section>
+
+        <section>
+          <h2>Ventes du compte-titres (CTO)</h2>
+          <p class="aide">Prix de revient selon le prix moyen pondéré d'acquisition, frais compris. Montants à rapprocher de la déclaration n° 2074 ou de l'IFU.</p>
+          <table class="donnees"><thead><tr><th>Date</th><th class="g">Titre</th><th>Quantité</th><th>Prix de cession net</th><th>Prix moyen pondéré</th><th>Prix de revient des titres vendus</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCto"></tbody><tfoot id="fiscCtoTotal"></tfoot></table>
+        </section>
+
+        <section>
+          <h2>Cessions de crypto-monnaies</h2>
+          <p class="aide">Méthode de l'article 150 VH bis : plus-value = prix de cession − prix total d'acquisition × prix de cession ÷ valeur globale du portefeuille crypto au moment de la vente.</p>
+          <table class="donnees cession"><thead><tr><th>Date</th><th class="g">Actif</th><th>Prix de cession</th><th>Valeur globale du portefeuille</th><th>Prix total d'acquisition avant</th><th>Part imputée</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCrypto"></tbody><tfoot id="fiscCryptoTotal"></tfoot></table>
+        </section>
+
+        <section class="deux">
+          <div>
+            <h2>Dividendes et intérêts</h2>
+            <p class="aide">Brut = net reçu + impôts retenus par Trade Republic. Les dividendes du PEA ne sont pas imposés tant que tu ne retires rien.</p>
+            <table class="donnees"><thead><tr><th class="g">Origine</th><th>Brut</th><th>Impôts retenus</th><th>Net reçu</th></tr></thead><tbody id="fiscRevenus"></tbody></table>
+          </div>
+          <div>
+            <h2>Moins-values à reporter</h2>
+            <p class="aide">Une moins-value nette du CTO s'impute sur les plus-values des dix années suivantes, la plus ancienne d'abord.</p>
+            <table class="donnees"><thead><tr><th class="g">Année d'origine</th><th>Moins-value</th><th>Déjà imputée</th><th>Reste</th><th>Utilisable jusqu'en</th></tr></thead><tbody id="fiscPertes"></tbody></table>
+          </div>
+        </section>
+
+        <section>
+          <h2>Mon PEA</h2>
+          <div class="pea" id="fiscPea"></div>
+          <div class="plafond"><i id="fiscPlafond"></i></div>
+          <p class="aide" id="fiscPlafondTexte"></p>
+          <div class="taux" style="margin-top:6px">
+            <div class="champ"><label for="fiscAvant">Versements faits avant Trade Republic</label><input id="fiscAvant" type="number" min="0" step="any" value="0"></div>
+            <div class="champ"><label for="fiscOuverture">Date d'ouverture, si le PEA a été transféré</label><input id="fiscOuverture" type="date"></div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Si je vendais aujourd'hui (CTO)</h2>
+          <p class="aide">Plus-value latente de chaque ligne du CTO et impôt estimé au prélèvement forfaitaire unique, sans tenir compte des autres revenus de l'année.</p>
+          <table class="donnees"><thead><tr><th class="g">Titre</th><th>Quantité</th><th>Valeur</th><th>Prix moyen pondéré</th><th>Plus ou moins-value latente</th><th>Impôt estimé</th></tr></thead><tbody id="fiscSimulation"></tbody><tfoot id="fiscSimTotal"></tfoot></table>
+        </section>
+
+        <section>
+          <h2>Taux utilisés</h2>
+          <p class="aide">Prélèvement forfaitaire unique = impôt sur le revenu + prélèvements sociaux. Vérifie les taux de l'année avant de t'en servir.</p>
+          <div class="taux">
+            <div class="champ"><label for="fiscIr">Impôt sur le revenu</label><input id="fiscIr" type="number" min="0" step="0.1" value="12.8"></div>
+            <div class="champ"><label for="fiscPs">Prélèvements sociaux</label><input id="fiscPs" type="number" min="0" step="0.1" value="18.6"></div>
+            <span class="discret" id="fiscPfu"></span>
+          </div>
+        </section>
+      </div>
+      <div class="toast" id="fiscToast" role="status"></div>
+    </section>
+  </main>
+</div>
+
+<aside class="tiroir" id="tiroir" data-ouvert="false" aria-label="Demander à Claude">
+  <header>
+    <h2 style="white-space:nowrap">Demander à Claude</h2>
+    <button class="bouton" type="button" id="tiroirReglages" title="Réglages de Claude">Réglages</button>
+    <button class="bouton" type="button" id="tiroirNouvelle">Nouvelle conversation</button>
+    <button class="bouton" type="button" id="tiroirFermer" aria-label="Fermer">✕</button>
+  </header>
+  <div class="fil" id="fil"></div>
+  <div class="suggestions" id="suggestions">
+    <button type="button">Combien m'ont rapporté mes dividendes cette année ?</button>
+    <button type="button">Quelle est ma position la plus lourde ?</button>
+    <button type="button">Comment a évolué mon PEA ce mois-ci ?</button>
+    <button type="button">Quelles positions sont en perte ?</button>
+  </div>
+  <form class="saisie-ia" id="formIa"><textarea id="question" placeholder="Pose une question sur ton portefeuille…" rows="1"></textarea><button class="bouton principal" id="envoyer" type="submit">Envoyer</button></form>
+  <p class="pied-ia">Claude lit tes positions et tes opérations dans l'application. Il peut se tromper. Il ne passe aucun ordre et ne donne pas de conseil d'investissement.</p>
+</aside>
+<div class="dialogue-fond" id="reglages" data-ouvert="false"></div>
+<div class="dialogue-fond" id="consentement" data-ouvert="false"></div>
+
+<div class="palette-fond" id="palette" data-ouvert="false">
+  <div class="palette" role="dialog" aria-label="Chercher un titre">
+    <input id="saisie" placeholder="Nom, ISIN ou symbole…" autocomplete="off">
+    <ul id="resultats"></ul>
+    <div class="pied">Seuls les titres disponibles chez Trade Republic apparaissent. Entrée pour ouvrir, Ctrl Entrée pour suivre, Échap pour fermer.</div>
+  </div>
+</div>
+</body>
+</html>
