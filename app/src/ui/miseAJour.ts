@@ -185,6 +185,7 @@ export function createMiseAJour() {
     async start(): Promise<void> {
       current = await appVersion();
       versionLine.textContent = `Vigie ${current}`;
+      document.querySelector("#versionApp")!.textContent = current;
       autoBox.checked = (await settingsGet(AUTO_KEY)) !== "0";
       setTimeout(() => void quietCheck(), FIRST_CHECK_MS);
       setInterval(() => void quietCheck(), CHECK_EVERY_MS);

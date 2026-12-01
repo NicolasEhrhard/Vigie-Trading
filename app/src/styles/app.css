@@ -10,7 +10,8 @@ body { overflow: hidden; }
 
 /* Workstation mode */
 .barre { grid-area: barre; display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); }
-.nom-app { font-weight: 600; }
+.nom-app { font-weight: 600; white-space: nowrap; }
+.nom-app small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--texte-3); }
 .recherche { flex: 0 1 460px; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-3); text-align: left; }
 .recherche:hover { color: var(--texte-2); }
 kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--trait); border-radius: 4px; font: 11px "Barlow"; }
