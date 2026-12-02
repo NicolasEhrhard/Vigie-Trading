@@ -87,6 +87,8 @@ pub struct ChartData {
     trades: Vec<ChartTrade>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pru: Option<f64>,
+    /// The cost was brought to the currency of the chart (it is in euros otherwise).
+    pru_converted: bool,
     available_days: i64,
 }
 
@@ -370,6 +372,7 @@ pub async fn chart_data(
             indicators: Vec::new(),
             trades,
             pru: None,
+            pru_converted: false,
             available_days: 0,
         });
     };
@@ -425,15 +428,53 @@ pub async fn chart_data(
     };
     let qty: f64 = entries.iter().map(|entry| entry.qty).sum();
     let cost: f64 = entries.iter().map(Entry::cost).sum();
-    // The cost is in euros: it has no meaning on a chart in another currency.
-    let pru = (currency.as_deref() == Some("EUR") && qty > 0.0 && cost > 0.0).then(|| cost / qty);
+    let price_now = entries.iter().find_map(|entry| entry.price(&state.prices)).map(|(price, _)| price);
+    let last_close = candles.last().map(|candle| candle.c);
+    let (pru, pru_converted) = chart_pru(
+        currency.as_deref(),
+        qty,
+        cost,
+        price_now,
+        last_close,
+    );
     Ok(ChartData {
         candles,
         indicators,
         trades,
         pru,
+        pru_converted,
         available_days,
     })
+}
+
+/// Cost per share on the scale of the chart, and whether it had to be converted.
+///
+/// The cost is in euros, since Trade Republic settles everything in euros. A chart in
+/// another currency gets it through the ratio between the price now in euros and the last
+/// close of the chart, the same scale as the day curve of the portfolio: the line then
+/// marks where the position stops losing money, at today's rate. Without a known
+/// currency, or without both prices, there is no line.
+fn chart_pru(
+    currency: Option<&str>,
+    qty: f64,
+    cost: f64,
+    price_now: Option<f64>,
+    last_close: Option<f64>,
+) -> (Option<f64>, bool) {
+    if qty <= 0.0 || cost <= 0.0 {
+        return (None, false);
+    }
+    let pru = cost / qty;
+    match currency {
+        Some("EUR") => (Some(pru), false),
+        Some(_) => match (price_now, last_close) {
+            (Some(now), Some(close)) if now > 0.0 && close > 0.0 => {
+                (Some(pru * close / now), true)
+            }
+            _ => (None, false),
+        },
+        None => (None, false),
+    }
 }
 
 #[tauri::command]
@@ -1104,6 +1145,35 @@ pub async fn errors_recent(state: State<'_, AppState>) -> Result<Vec<AppErrorRow
         .db
         .call(|conn| repo::app_errors_recent(conn, ERRORS_SHOWN))
         .await
+}
+
+#[cfg(test)]
+mod chart_pru_tests {
+    use super::*;
+
+    #[test]
+    fn a_chart_in_euros_keeps_the_cost_as_it_is() {
+        assert_eq!(
+            chart_pru(Some("EUR"), 4.0, 40.0, Some(12.0), Some(12.0)),
+            (Some(10.0), false)
+        );
+    }
+
+    #[test]
+    fn another_currency_goes_through_the_ratio_of_the_prices() {
+        // 10 € per share; the chart closes at 11.5 $ while the price now is 10 €.
+        let (pru, converted) = chart_pru(Some("USD"), 4.0, 40.0, Some(10.0), Some(11.5));
+        assert!(converted);
+        assert!((pru.unwrap() - 11.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn nothing_is_drawn_without_a_position_or_a_scale() {
+        assert_eq!(chart_pru(Some("USD"), 0.0, 40.0, Some(10.0), Some(11.0)), (None, false));
+        assert_eq!(chart_pru(Some("USD"), 4.0, 40.0, None, Some(11.0)), (None, false));
+        assert_eq!(chart_pru(Some("USD"), 4.0, 40.0, Some(10.0), Some(0.0)), (None, false));
+        assert_eq!(chart_pru(None, 4.0, 40.0, Some(10.0), Some(11.0)), (None, false));
+    }
 }
 
 #[cfg(test)]

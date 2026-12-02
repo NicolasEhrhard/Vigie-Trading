@@ -31,9 +31,9 @@ import {
   nombre,
   onDiscret,
   parisDay,
-  pct,
+  pctPerso,
   qte,
-  sens,
+  sensPerso,
 } from "../format";
 import { chartColours } from "../theme";
 import { createBriefCard } from "./claudeCard";
@@ -239,7 +239,7 @@ export function createBilanView(
         lines.push(row(valueLabel(benchmark.label, css("--laiton")), montant(other, 0)));
       }
       const gap = point.value - point.invested;
-      lines.push(row("Écart valeur − investi", montantSigne(gap, 0), sens(gap)));
+      lines.push(row("Écart valeur − investi", montantSigne(gap, 0), sensPerso(gap)));
       tip.replaceChildren(...lines);
       placeTip(tip, host, event.point.x, 40);
     });
@@ -274,7 +274,7 @@ export function createBilanView(
     }
     const { gain, pct: change } = bilan.today;
     subLine.replaceChildren(
-      node("span", sens(gain), `${montantSigne(gain)} (${pct(change)})`),
+      node("span", sensPerso(gain), `${montantSigne(gain)} (${pctPerso(change)})`),
       " ",
       node("span", "discret", "aujourd'hui"),
     );
@@ -324,7 +324,7 @@ export function createBilanView(
       if (benchmark && same) {
         const item = entry(css("--laiton"), `Même argent placé sur ${benchmark.label}`, montant(same.value, 0));
         const gap = last.value - same.value;
-        item.append(" ", node("span", `num ${sens(gap)}`, `(${montantSigne(gap, 0)} pour toi)`));
+        item.append(" ", node("span", `num ${sensPerso(gap)}`, `(${montantSigne(gap, 0)} pour toi)`));
         lines.push(item);
       }
     }
@@ -336,8 +336,8 @@ export function createBilanView(
       const cell = node("div");
       cell.append(
         node("div", "lib", period.label),
-        node("div", `g num ${sens(period.gain)}`, montantSigne(period.gain, 0)),
-        node("div", `p num ${sens(period.gain)}`, pct(period.pct)),
+        node("div", `g num ${sensPerso(period.gain)}`, montantSigne(period.gain, 0)),
+        node("div", `p num ${sensPerso(period.gain)}`, pctPerso(period.pct)),
       );
       return cell;
     });
@@ -345,7 +345,7 @@ export function createBilanView(
     rate.title = IRR_TIP;
     rate.append(
       node("div", "lib", "Rendement annuel moyen"),
-      node("div", "g num", bilan.irr === undefined ? "—" : pct(bilan.irr)),
+      node("div", "g num", bilan.irr === undefined ? "—" : pctPerso(bilan.irr)),
       node("div", "p discret", bilan.irrNote ?? "par an depuis l'origine"),
     );
     band.replaceChildren(...cells, rate);
@@ -400,8 +400,8 @@ export function createBilanView(
       cell.addEventListener("mouseenter", () => {
         dayTip.replaceChildren(
           node("div", "titre", dateFr(day.day)),
-          row("Gain du jour", montantSigne(day.gain), sens(day.gain)),
-          row("Variation", pct(day.pct), sens(day.gain)),
+          row("Gain du jour", montantSigne(day.gain), sensPerso(day.gain)),
+          row("Variation", pctPerso(day.pct), sensPerso(day.gain)),
         );
         const box = cell.getBoundingClientRect();
         const zone = daysZone.getBoundingClientRect();
@@ -432,8 +432,8 @@ export function createBilanView(
         column.addEventListener("mouseenter", () => {
           monthTip.replaceChildren(
             node("div", "titre", `${MOIS[month.month - 1]} ${year}`),
-            row("Gain", montantSigne(month.gain, 0), sens(month.gain)),
-            row("Variation", pct(month.pct), sens(month.gain)),
+            row("Gain", montantSigne(month.gain, 0), sensPerso(month.gain)),
+            row("Variation", pctPerso(month.pct), sensPerso(month.gain)),
           );
           const box = column.getBoundingClientRect();
           const zone = monthsZone.getBoundingClientRect();
@@ -536,12 +536,12 @@ export function createBilanView(
       const swatch = node("span", "compte");
       swatch.style.background = accountColours[position.account];
       account.append(swatch, nomCompte(position.account));
-      const latent = cell("", sold ? "num" : `num ${sens(position.latent)}`);
+      const latent = cell("", sold ? "num" : `num ${sensPerso(position.latent)}`);
       if (sold) latent.textContent = "—";
       else {
         latent.append(montantSigne(position.latent, 0));
         if (position.latentPct !== undefined) {
-          latent.append(" ", node("span", "tres-discret", pct(position.latentPct)));
+          latent.append(" ", node("span", "tres-discret", pctPerso(position.latentPct)));
         }
       }
       tr.append(
@@ -554,7 +554,7 @@ export function createBilanView(
         cell(sold ? "—" : `${nombre(position.weightPct)} %`),
         latent,
         cell(position.dividends > 0 ? montant(position.dividends) : "—"),
-        cell(montantSigne(position.yearGain, 0), `num ${sens(position.yearGain)}`),
+        cell(montantSigne(position.yearGain, 0), `num ${sensPerso(position.yearGain)}`),
         bar(position.yearGain),
       );
       tr.tabIndex = 0;

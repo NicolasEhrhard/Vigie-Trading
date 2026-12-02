@@ -5,7 +5,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import type { PortfolioSummary, Scope } from "../api";
-import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pct, sens } from "../format";
+import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pctPerso, sensPerso } from "../format";
 import { remember, state } from "../state";
 import { chartColours, onThemeChange } from "../theme";
 
@@ -83,7 +83,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
     tip.replaceChildren(
       cell("div", "titre", dateFr(point.day)),
       line("Valeur", montant(point.value, 0)),
-      line("Depuis le début", montantSigne(difference, 0), sens(difference)),
+      line("Depuis le début", montantSigne(difference, 0), sensPerso(difference)),
     );
     tip.style.display = "block";
     const left = event.point.x + 16 + tip.offsetWidth > host.clientWidth
@@ -115,8 +115,8 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
           const row = document.createElement("li");
           row.append(
             cell("span", "", period.label),
-            cell("span", `num ${sens(period.gain)}`, montantSigne(period.gain, 0)),
-            cell("span", `num ${sens(period.gain)}`, pct(period.pct)),
+            cell("span", `num ${sensPerso(period.gain)}`, montantSigne(period.gain, 0)),
+            cell("span", `num ${sensPerso(period.gain)}`, pctPerso(period.pct)),
           );
           return row;
         }),
@@ -131,7 +131,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
           row.append(
             cell("td", "", position.name),
             cell("td", "num", montant(position.value, 0)),
-            cell("td", gain === undefined ? "num" : `num ${sens(gain)}`, pct(gain)),
+            cell("td", gain === undefined ? "num" : `num ${sensPerso(gain)}`, pctPerso(gain)),
           );
           row.tabIndex = 0;
           row.addEventListener("click", () => onSelect(position.isin));

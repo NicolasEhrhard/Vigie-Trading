@@ -27,8 +27,10 @@ import {
   nombre,
   parisDay,
   pct,
+  pctPerso,
   qte,
   sens,
+  sensPerso,
   signe,
 } from "../format";
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
@@ -483,7 +485,7 @@ export function createFicheView(deps: {
     const value = current === undefined ? position.value : position.qty * current;
     const latent = value - position.qty * position.pru;
     const latentPct = position.pru > 0 ? (value / (position.qty * position.pru) - 1) * 100 : undefined;
-    const gain = node("div", `num ${sens(latent)}`, `${montantSigne(latent)} (${pct(latentPct)}) de gain latent`);
+    const gain = node("div", `num ${sensPerso(latent)}`, `${montantSigne(latent)} (${pctPerso(latentPct)}) de gain latent`);
     gain.style.margin = "2px 0 8px";
     const lines: Figure[] = [
       { label: "Quantité", value: qte(position.qty) },

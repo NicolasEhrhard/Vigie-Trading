@@ -186,6 +186,8 @@ export function createMiseAJour() {
       current = await appVersion();
       versionLine.textContent = `Vigie ${current}`;
       document.querySelector("#versionApp")!.textContent = current;
+      // The version leaves the bar in a narrow window; the title keeps it.
+      document.querySelector<HTMLElement>(".nom-app")!.title = `Vigie ${current}`;
       autoBox.checked = (await settingsGet(AUTO_KEY)) !== "0";
       setTimeout(() => void quietCheck(), FIRST_CHECK_MS);
       setInterval(() => void quietCheck(), CHECK_EVERY_MS);

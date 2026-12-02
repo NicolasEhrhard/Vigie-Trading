@@ -10,6 +10,15 @@
 body.discret .md { filter: blur(6px); user-select: none; }
 /* Deposits made before Trade Republic, typed by the user (Fiscalité). */
 body.discret #fiscAvant { filter: blur(5px); }
+/* The shapes of the user's gains give them away as well as the figures: the up or down arrow and the
+   small curve of the day, the curves of the portfolio, the calendar and the bars of the gains. */
+body.discret #jourIcone svg,
+body.discret #jourCourbe,
+body.discret #courbe,
+body.discret #bilanCourbe,
+body.discret #bilanJours,
+body.discret #bilanBarres,
+body.discret #bilanPositions td.contrib { visibility: hidden; }
 
 /* Printable reports (§ 5.2): hidden on screen, alone on paper, black on white whatever the theme. */
 #rapport { display: none; }

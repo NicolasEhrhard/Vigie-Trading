@@ -51,6 +51,11 @@ export const montant = (value: number, decimals: 0 | 2 = 2) =>
 export const montantSigne = (value: number, decimals: 0 | 2 = 2) =>
   discret ? `${MASQUE} €` : eurSigne(value, decimals);
 export const qte = (value: number) => (discret ? MASQUE : quantite(value));
+/** Colour class of a gain or loss of the user: none in discreet mode, the colour would give the sign away. */
+export const sensPerso = (value: number) => (discret ? "" : sens(value));
+/** A performance of the user in %: hidden in discreet mode, as it would give the amounts away. */
+export const pctPerso = (value: number | undefined) =>
+  discret && value !== undefined ? `${MASQUE} %` : pct(value);
 
 export const nomCompte = (kind: AccountKind) => (kind === "CRYPTO" ? "Crypto" : kind);
 

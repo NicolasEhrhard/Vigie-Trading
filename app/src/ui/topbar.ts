@@ -1,18 +1,23 @@
 import type { PortfolioSummary } from "../api";
-import { montant, montantSigne, pct, sens } from "../format";
+import { montant, montantSigne, pctPerso, sensPerso } from "../format";
 import type { View } from "../state";
 
 /** Value of the whole portfolio and gain of the day. */
 export function showTotals(summary: PortfolioSummary): void {
   const total = document.querySelector<HTMLElement>("#total")!;
   const today = document.querySelector<HTMLElement>("#totalJour")!;
-  const note = summary.totalIsClose ? " (cours de clôture)" : "";
-  total.textContent = montant(summary.total, 0) + note;
+  total.textContent = montant(summary.total, 0);
+  // The note stands under the figure, so that the bar keeps its height in a narrow window.
+  if (summary.totalIsClose) {
+    const note = document.createElement("small");
+    note.textContent = "cours de clôture";
+    total.appendChild(note);
+  }
   const { gain, pct: change } = summary.today;
-  today.className = `jour ${sens(gain)}`;
+  today.className = `jour ${sensPerso(gain)}`;
   today.querySelector("#jourIcone")!.innerHTML = gain >= 0 ? ARROW_UP : ARROW_DOWN;
   today.querySelector("#jourMontant")!.textContent = montantSigne(gain);
-  today.querySelector("#jourPct")!.textContent = `${pct(change)} aujourd'hui`;
+  today.querySelector("#jourPct")!.textContent = `${pctPerso(change)} aujourd'hui`;
   // The zero of the curve: what the portfolio was worth at the last close.
   closeValue = summary.total - gain;
   // The recent days stand in until the curve of the day is known.

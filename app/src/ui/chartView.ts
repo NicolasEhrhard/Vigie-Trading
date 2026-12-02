@@ -668,7 +668,7 @@ export function createChartView() {
             color: css("--laiton"),
             lineStyle: LineStyle.Dashed,
             lineWidth: 1,
-            title: "Mon prix de revient",
+            title: data.pruConverted ? "Mon prix de revient (converti)" : "Mon prix de revient",
           })
         : null;
   }

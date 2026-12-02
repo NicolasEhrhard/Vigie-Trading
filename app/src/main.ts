@@ -8,6 +8,7 @@ import "./styles/theme.css";
 import "./styles/app.css";
 import "./styles/etape2.css";
 import "./styles/etape3.css";
+import "./styles/etroit.css";
 import {
   authStatus,
   onAlertTriggered,
@@ -178,6 +179,36 @@ async function start(): Promise<void> {
     chart.fit();
   }
 
+  // The list and « Mes gains » can be folded away at any width.
+  const wide = window.matchMedia("(min-width: 1301px)");
+  function showPanels(): void {
+    const app = document.querySelector("#app")!;
+    app.classList.toggle("sans-liste", state.sansListe);
+    app.classList.toggle("sans-gains", state.sansGains);
+  }
+  function toggleList(): void {
+    remember("sansListe", !state.sansListe);
+    showPanels();
+  }
+  /** A column that is folded in a wide window; a panel over the chart in a narrow one. */
+  function toggleGains(): void {
+    if (wide.matches) {
+      remember("sansGains", !state.sansGains);
+      showPanels();
+    } else {
+      document.querySelector("#app")!.classList.toggle("gains-ouverts");
+    }
+  }
+  showPanels();
+
+  /** In a narrow window « Mes gains » slides over the chart; false when it is not out. */
+  function closeGains(): boolean {
+    const app = document.querySelector("#app")!;
+    const wasOpen = app.classList.contains("gains-ouverts");
+    app.classList.remove("gains-ouverts");
+    return wasOpen;
+  }
+
   /** Closes the panel of Claude; tells whether it was open. */
   function closePanel(): boolean {
     const wasOpen = assistant.isOpen();
@@ -196,6 +227,10 @@ async function start(): Promise<void> {
     if (action === "focus") toggleMode();
     if (action === "chercher") palette.open();
     if (action === "assistant") assistant.toggle();
+    if (action === "liste") toggleList();
+    if (action === "gains") toggleGains();
+    // A click on the chart or on the list puts the panel away again.
+    else if (!(event.target as Element).closest("#perf")) closeGains();
     if (action === "fiche" && state.isin) views.openSheet(state.isin);
   });
   // Before the other listeners, so that a menu closed by Escape does not also leave full screen.
@@ -226,7 +261,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || closePanel())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
@@ -243,6 +278,14 @@ async function start(): Promise<void> {
       if (key === "f" && plain && state.view === "marches") {
         event.preventDefault();
         toggleMode();
+      }
+      if (key === "l" && plain && state.view === "marches" && state.mode === "desk") {
+        event.preventDefault();
+        toggleList();
+      }
+      if (key === "g" && plain && state.view === "marches" && state.mode === "desk") {
+        event.preventDefault();
+        toggleGains();
       }
       if (key === "i" && plain && state.view === "marches" && state.isin) {
         event.preventDefault();

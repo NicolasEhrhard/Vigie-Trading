@@ -1,0 +1,92 @@
+/* Small windows and folding side panels. The window may go down to 1200 px, and a laptop of
+   1920 px at 150 % shows 1280. Loaded last: these rules win over the other sheets at the same weight. */
+
+/* Whatever the width: a figure or a label of the top bar never breaks over several lines. */
+.barre { min-width: 0; }
+.barre > * { flex: none; }
+.barre .recherche { flex: 0 1 340px; min-width: 150px; overflow: hidden; white-space: nowrap; }
+.barre .connexion, .barre .total, .barre .jour { white-space: nowrap; }
+.total small { display: block; font-size: 11px; font-weight: 400; color: var(--texte-3); }
+.entete { flex-wrap: wrap; row-gap: 10px; }
+.entete .infos { flex-wrap: wrap; }
+.entete .infos > span, .entete .badge, .bascule, .place { white-space: nowrap; }
+.entete .droite { flex-wrap: wrap; row-gap: 8px; }
+
+/* The five filters of the list must fit its narrowest width. */
+.liste .onglets .segments { display: flex; }
+.liste .onglets .segments button { flex: 1; padding: 3px 4px; }
+
+/* Widths of the two side panels; a folded panel has none. */
+.app { --larg-liste: 280px; --larg-gains: 320px; }
+.app:not(.focus):not(.vue-page) { grid-template-columns: var(--larg-liste) 1fr var(--larg-gains); }
+.app.sans-liste { --larg-liste: 0px; }
+.app.sans-liste .liste { display: none; }
+
+/* The buttons that fold a panel: a chevron on the right of the title of each one. */
+.liste > h2 { font-size: 14px; font-weight: 600; padding: 14px 16px 0; }
+.liste > h2, .perf > h2:first-child { display: flex; align-items: center; justify-content: space-between; }
+.liste > h2 + .onglets { padding-top: 8px; }
+.liste h2 .replier, .perf h2 .replier { width: 24px; height: 24px; border-radius: 5px; color: var(--texte-3); font-size: 18px; line-height: 1; }
+.replier:hover { color: var(--texte); background: var(--panneau-2); }
+
+/* The tabs that bring a folded panel back, on the edge of the window. */
+.onglet-liste, .onglet-gains {
+  display: none; position: fixed; top: 76px; z-index: 13; padding: 12px 6px;
+  border: 1px solid var(--trait); background: var(--panneau); color: var(--texte-2);
+  font-size: 13px; white-space: nowrap; writing-mode: vertical-rl;
+}
+.onglet-liste { left: 0; border-left: 0; border-radius: 0 8px 8px 0; }
+.onglet-gains { right: 0; border-right: 0; border-radius: 8px 0 0 8px; }
+.onglet-liste:hover, .onglet-gains:hover { color: var(--texte); }
+.onglet-liste::before { content: "› "; }
+.onglet-gains::before { content: "‹ "; }
+.app.sans-liste:not(.focus):not(.vue-page) .onglet-liste { display: block; }
+/* The tab keeps its own strip, so that it never hides a button of the header. */
+.app.sans-liste:not(.focus):not(.vue-page) .centre { padding-left: 30px; }
+
+@media (max-width: 1500px) {
+  .barre { gap: 12px; }
+  .barre kbd { display: none; }
+  .jour-courbe { display: none; }
+  .app { --larg-liste: clamp(230px, 19vw, 280px); --larg-gains: clamp(270px, 22vw, 320px); }
+}
+
+@media (max-width: 1350px) {
+  .barre .connexion, .barre .theme { font-size: 0; gap: 0; }
+  .barre .connexion { padding: 0 4px; }
+  .barre .theme { padding: 0 9px; }
+  .nom-app small { display: none; }
+}
+
+/* Wide enough: « Mes gains » is a column that the user can fold. */
+@media (min-width: 1301px) {
+  .app.sans-gains { --larg-gains: 0px; }
+  .app.sans-gains .perf { display: none; }
+  .app.sans-gains:not(.focus):not(.vue-page) .onglet-gains { display: block; }
+  .app.sans-gains:not(.focus):not(.vue-page) .centre { padding-right: 30px; }
+}
+
+/* Too narrow for a column: « Mes gains » slides over the chart, from its tab. */
+@media (max-width: 1300px) {
+  .app { --larg-liste: clamp(230px, 19vw, 260px); }
+  .app:not(.focus):not(.vue-page) { grid-template-columns: var(--larg-liste) 1fr; grid-template-areas: "barre barre" "liste centre"; }
+  .app:not(.focus):not(.vue-page) .centre { padding-right: 30px; }
+  .app .perf {
+    display: block; position: fixed; top: 60px; right: 0; bottom: 0; z-index: 12; width: 320px;
+    transform: translateX(100%); visibility: hidden;
+    transition: transform 0.18s ease, visibility 0s 0.18s;
+    box-shadow: -12px 0 30px var(--ombre);
+  }
+  .app.gains-ouverts .perf { transform: none; visibility: visible; transition: transform 0.18s ease; }
+  .app.focus .perf, .app.vue-page .perf { display: none; }
+  .app:not(.gains-ouverts):not(.focus):not(.vue-page) .onglet-gains { display: block; }
+}
+
+@media (max-width: 1100px) {
+  .ligne-titre { grid-template-columns: 1fr auto; }
+  .ligne-titre canvas { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .perf { transition: none !important; }
+}

@@ -91,6 +91,8 @@ export interface ChartData {
   indicators: IndicatorSeries[];
   trades: Trade[];
   pru?: number;
+  /** The cost was converted from euros to the currency of the chart. */
+  pruConverted?: boolean;
   availableDays: number;
 }
 

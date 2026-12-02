@@ -6,7 +6,7 @@ import {
   taxYear,
   type TaxYear,
 } from "../api";
-import { dateFr, montant, montantSigne, nombre, parisDay, qte, sens } from "../format";
+import { dateFr, montant, montantSigne, nombre, parisDay, qte, sensPerso } from "../format";
 
 const PEA_CEILING = 150_000;
 const SAVE_DELAY_MS = 500;
@@ -127,8 +127,8 @@ export function createFiscaliteView() {
       ? ["Exonérées", `cessions ${montant(figures.cryptoProceeds)} ≤ 305 €`]
       : [montantSigne(figures.cryptoNet), `cessions ${montant(figures.cryptoProceeds)}`];
     const cases: [string, string, string, string][] = [
-      ["Plus-values nettes du CTO", montantSigne(figures.ctoNet), `${sales} vente${sales > 1 ? "s" : ""}`, sens(figures.ctoNet)],
-      ["Plus-values crypto", crypto[0], crypto[1], figures.cryptoExempt ? "" : sens(figures.cryptoNet)],
+      ["Plus-values nettes du CTO", montantSigne(figures.ctoNet), `${sales} vente${sales > 1 ? "s" : ""}`, sensPerso(figures.ctoNet)],
+      ["Plus-values crypto", crypto[0], crypto[1], figures.cryptoExempt ? "" : sensPerso(figures.cryptoNet)],
       ["Dividendes bruts imposables", montant(figures.dividendsGross), "hors PEA", ""],
       ["Intérêts", montant(figures.interestGross), "compte espèces", ""],
       ["Impôts déjà retenus", montant(figures.withheld), "par Trade Republic", ""],
@@ -155,7 +155,7 @@ export function createFiscaliteView() {
               cell(montant(sale.proceeds)),
               cell(nombre(sale.pmp)),
               cell(montant(sale.cost)),
-              cell(montantSigne(sale.gain), `num ${sens(sale.gain)}`),
+              cell(montantSigne(sale.gain), `num ${sensPerso(sale.gain)}`),
             ),
           )
         : [emptyRow(7, `Aucune vente sur le CTO en ${shown}.`)]),
@@ -163,7 +163,7 @@ export function createFiscaliteView() {
     const net = result.summary.ctoNet;
     ctoTotal.replaceChildren(
       ...(sales.length
-        ? [totalRow(7, `Total ${shown}`, cell(montantSigne(net), `num ${sens(net)}`))]
+        ? [totalRow(7, `Total ${shown}`, cell(montantSigne(net), `num ${sensPerso(net)}`))]
         : []),
     );
   }
@@ -180,7 +180,7 @@ export function createFiscaliteView() {
               cell(montant(sale.portfolioValue)),
               cell(montant(sale.acquisitionBefore)),
               cell(montant(sale.part), "num formule"),
-              cell(montantSigne(sale.gain), `num ${sens(sale.gain)}`),
+              cell(montantSigne(sale.gain), `num ${sensPerso(sale.gain)}`),
             ),
           )
         : [emptyRow(7, `Aucune cession de crypto-monnaie en ${shown}.`)]),
@@ -189,7 +189,7 @@ export function createFiscaliteView() {
     const exempt = result.summary.cryptoExempt ? " · cessions de l'année ≤ 305 € : exonéré" : "";
     cryptoTotal.replaceChildren(
       ...(sales.length
-        ? [totalRow(7, `Total ${shown}${exempt}`, cell(montantSigne(gain), `num ${sens(gain)}`))]
+        ? [totalRow(7, `Total ${shown}${exempt}`, cell(montantSigne(gain), `num ${sensPerso(gain)}`))]
         : []),
     );
   }
@@ -289,7 +289,7 @@ export function createFiscaliteView() {
               cell(qte(line.qty)),
               cell(montant(line.value)),
               cell(nombre(line.pmp)),
-              cell(montantSigne(line.latent), `num ${sens(line.latent)}`),
+              cell(montantSigne(line.latent), `num ${sensPerso(line.latent)}`),
               cell(line.latent > 0 ? montant(line.tax) : "—"),
             ),
           )
@@ -300,7 +300,7 @@ export function createFiscaliteView() {
         ? [
             rowOf(
               Object.assign(cell("Tout vendre, pertes et gains compensés", ""), { colSpan: 4 }),
-              cell(montantSigne(latent), `num ${sens(latent)}`),
+              cell(montantSigne(latent), `num ${sensPerso(latent)}`),
               cell(montant(tax)),
             ),
           ]

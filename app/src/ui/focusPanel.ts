@@ -7,7 +7,7 @@ import {
   type Direction,
   type PositionDetail,
 } from "../api";
-import { dateFr, eur, montant, montantSigne, nomCompte, parisDay, pct, qte, sens } from "../format";
+import { dateFr, eur, montant, montantSigne, nomCompte, parisDay, pctPerso, qte, sensPerso } from "../format";
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -69,8 +69,8 @@ export function createFocusPanel() {
       const content = node("div", "contenu");
       const gain = node(
         "div",
-        `num depuis-achat ${sens(detail.gain)}`,
-        `${montantSigne(detail.gain)} (${pct(detail.gainPct)}) depuis l'achat`,
+        `num depuis-achat ${sensPerso(detail.gain)}`,
+        `${montantSigne(detail.gain)} (${pctPerso(detail.gainPct)}) depuis l'achat`,
       );
       const figures = node("div", "chiffres num");
       const figure = (label: string, value: string, tone = "") => {
@@ -78,7 +78,7 @@ export function createFocusPanel() {
       };
       figure("Quantité", qte(detail.qty));
       figure("Prix de revient", eur(detail.pru));
-      figure("Gain aujourd'hui", montantSigne(detail.gainToday), sens(detail.gainToday));
+      figure("Gain aujourd'hui", montantSigne(detail.gainToday), sensPerso(detail.gainToday));
       figure("Dividendes reçus", montant(detail.dividends));
       content.append(node("div", "gros num", montant(detail.value)), gain, figures);
       positionBlock.replaceChildren(

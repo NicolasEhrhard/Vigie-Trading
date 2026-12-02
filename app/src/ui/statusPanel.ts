@@ -70,6 +70,8 @@ export function createStatusPanel(extra?: HTMLElement) {
       indicator.hidden = shown === null;
       indicator.dataset.etat = shown?.[0] ?? "";
       indicator.textContent = shown?.[1] ?? "";
+      // In a narrow window only the dot stays; the title says what it means.
+      indicator.title = shown?.[1] ?? "";
     }
     if (shown === null) panel.hidden = true;
   }

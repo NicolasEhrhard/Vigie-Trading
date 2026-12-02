@@ -84,6 +84,9 @@ const FIRST_INDICATORS: Indicator[] = [
 interface State {
   isin: string | null;
   mode: Mode;
+  /** The side panels folded away by the user: the list on the left, « Mes gains » on the right. */
+  sansListe: boolean;
+  sansGains: boolean;
   period: Period;
   unit: Unit;
   scope: Scope;
@@ -101,6 +104,8 @@ interface State {
 export const state: Readonly<State> = {
   isin: null,
   mode: "desk",
+  sansListe: false,
+  sansGains: false,
   period: "6M",
   unit: "1d",
   scope: "ALL",
@@ -129,6 +134,8 @@ export async function loadState(): Promise<void> {
   await Promise.all([
     read("isin", (text) => text),
     read("mode", oneOf<Mode>("desk", "focus")),
+    read("sansListe", (text) => (text === "true" ? true : text === "false" ? false : null)),
+    read("sansGains", (text) => (text === "true" ? true : text === "false" ? false : null)),
     read("period", oneOf(...PERIODS)),
     read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w")),
     read("scope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),

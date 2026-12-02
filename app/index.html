@@ -33,6 +33,7 @@
   </div>
 
   <aside class="liste">
+    <h2>Mes titres<button class="replier" type="button" data-action="liste" title="Replier la liste (L)" aria-label="Replier la liste">‹</button></h2>
     <div class="onglets"><div class="segments" id="filtreListe">
       <button aria-pressed="true" data-f="Tous">Tout</button><button aria-pressed="false" data-f="PEA">PEA</button><button aria-pressed="false" data-f="CTO">CTO</button><button aria-pressed="false" data-f="Crypto">Crypto</button><button aria-pressed="false" data-f="Suivi">Suivis</button>
     </div></div>
@@ -66,8 +67,8 @@
     <div class="source" id="disponible"></div>
   </main>
 
-  <aside class="perf">
-    <h2>Mes gains</h2>
+  <aside class="perf" id="perf">
+    <h2>Mes gains<button class="replier" type="button" data-action="gains" title="Replier Mes gains (G)" aria-label="Replier Mes gains">›</button></h2>
     <div class="segments" id="compte">
       <button aria-pressed="true" data-c="Tous">Tous</button><button aria-pressed="false" data-c="PEA">PEA</button><button aria-pressed="false" data-c="CTO">CTO</button><button aria-pressed="false" data-c="Crypto">Crypto</button>
     </div>
@@ -76,6 +77,9 @@
     <h2>Positions</h2>
     <table><thead><tr><th>Titre</th><th>Valeur</th><th>Gain</th></tr></thead><tbody id="positions"></tbody></table>
   </aside>
+
+  <button class="onglet-liste" type="button" data-action="liste" title="Afficher la liste (L)">Mes titres</button>
+  <button class="onglet-gains" type="button" data-action="gains" aria-controls="perf" title="Afficher Mes gains (G)">Mes gains</button>
 
   <aside class="cote">
     <section id="position"></section>

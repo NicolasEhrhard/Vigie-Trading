@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.4
+
+- Le graphique d'un titre coté en dollars (ou dans une autre devise que l'euro) affiche maintenant ta ligne « Mon prix de revient (converti) ». Elle est placée à l'endroit où ta position passe de la perte au gain, au taux de change du jour.
+- La liste des titres et « Mes gains » se replient avec les flèches de leur titre, ou avec les touches L et G. Dans une fenêtre étroite, « Mes gains » glisse par-dessus le graphique.
+- Vigie tient mieux dans une petite fenêtre : la barre du haut ne casse plus ses chiffres sur plusieurs lignes.
+- Mode discret : les flèches, les courbes, les barres et les couleurs de gain ou de perte sont aussi masquées, ainsi que les pourcentages, qui auraient laissé deviner tes montants.
+
 ## 0.3.3
 
 - Le gain du jour, en haut à droite, est plus grand : un carré avec le montant, le pourcentage et la courbe de la journée. Le pointillé de la courbe est la clôture de la veille : sous le pointillé, la journée est en baisse ; au-dessus, elle est en hausse.
