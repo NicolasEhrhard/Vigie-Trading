@@ -19,6 +19,7 @@ import {
   onSheetUpdated,
   onStatus,
   onSyncDone,
+  dayCurve,
   portfolioSummary,
   watchlistGet,
   type AuthStatus,
@@ -39,7 +40,7 @@ import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
 import { createStatusPanel } from "./ui/statusPanel";
-import { showTotals } from "./ui/topbar";
+import { showDayCurve as drawDayCurve, showTotals } from "./ui/topbar";
 import { createViews } from "./ui/views";
 import { createWatchlist } from "./ui/watchlist";
 import { initTheme, onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "./theme";
@@ -47,6 +48,7 @@ import { initTheme, onThemeChange, setTheme, themeChoice, THEME_LABELS, type The
 /** Gains follow the live prices, but not at every message. */
 const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
+const DAY_CURVE_MS = 60_000;
 /** Ctrl 1, 2 and 3 (Cmd on a Mac). */
 const VIEW_KEYS: Record<string, View> = { "1": "marches", "2": "bilan", "3": "fiscalite" };
 
@@ -220,6 +222,7 @@ async function start(): Promise<void> {
       }
       const target = event.target;
       const typing = target instanceof Element && target.closest("input, select, textarea");
+      // The panel of an indicator carries the class of the menu.
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
@@ -258,8 +261,21 @@ async function start(): Promise<void> {
     const scope = state.scope;
     const all = await portfolioSummary("ALL");
     showTotals(all);
+    void showDayCurve();
     const shown = scope === "ALL" ? all : await portfolioSummary(scope);
     if (scope === state.scope) gains.show(shown);
+  }
+
+  /** The curve of the day moves slowly: asked once a minute at most. */
+  let dayCurveAt = 0;
+  async function showDayCurve(): Promise<void> {
+    if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
+    dayCurveAt = Date.now();
+    try {
+      drawDayCurve(await dayCurve());
+    } catch (error) {
+      report(error);
+    }
   }
 
   async function showList(): Promise<void> {

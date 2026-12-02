@@ -21,11 +21,30 @@ export interface FicheChart {
   range: FicheRange;
 }
 
+export const CANDLE_TYPES = ["bougies", "creuses", "heikin", "barres", "ligne", "aire"] as const;
+export type CandleType = (typeof CANDLE_TYPES)[number];
+
+/** How the prices of the main chart are drawn. A missing colour is the theme's. */
+export interface CandleStyle {
+  type: CandleType;
+  /** Rising candles, bars and volume. */
+  up?: string;
+  /** Falling candles, bars and volume. */
+  down?: string;
+  /** Line and area. */
+  line?: string;
+}
+
 /** Volume and trades are drawn from the candles; the others are computed by the core. */
 export interface Indicator {
   id: string;
   kind: IndicatorSpec["kind"] | "VOLUME" | "TRADES";
   period?: number;
+  /** The other settings, see `indicatorCatalog`. */
+  params?: number[];
+  /** One colour per line (#rrggbb); missing means the colour of the theme. */
+  colors?: (string | null)[];
+  width?: 1 | 2 | 3;
 }
 
 /** Unit chosen by a click on each period. */
@@ -42,6 +61,18 @@ export const PERIOD_UNIT: Record<Period, Unit> = {
   Max: "1w",
 };
 
+const KNOWN_INDICATORS: Indicator["kind"][] = [
+  "SMA",
+  "EMA",
+  "BOLL",
+  "RSI",
+  "MACD",
+  "STOCH",
+  "ATR",
+  "VOLUME",
+  "TRADES",
+];
+
 const FIRST_INDICATORS: Indicator[] = [
   { id: "sma20", kind: "SMA", period: 20 },
   { id: "sma50", kind: "SMA", period: 50 },
@@ -57,6 +88,7 @@ interface State {
   unit: Unit;
   scope: Scope;
   indicators: Indicator[];
+  candleStyle: CandleStyle;
   view: View;
   ficheIsin: string | null;
   bilanScope: Scope;
@@ -73,6 +105,7 @@ export const state: Readonly<State> = {
   unit: "1d",
   scope: "ALL",
   indicators: FIRST_INDICATORS,
+  candleStyle: { type: "bougies" },
   view: "marches",
   ficheIsin: null,
   bilanScope: "ALL",
@@ -115,10 +148,26 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
+    read("candleStyle", (text) => {
+      try {
+        const saved = JSON.parse(text) as Partial<CandleStyle>;
+        const type = CANDLE_TYPES.find((value) => value === saved.type);
+        if (!type) return null;
+        const colour = (value: unknown) =>
+          typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
+        return { type, up: colour(saved.up), down: colour(saved.down), line: colour(saved.line) };
+      } catch {
+        return null;
+      }
+    }),
     read("indicators", (text) => {
       try {
         const list: unknown = JSON.parse(text);
-        return Array.isArray(list) ? (list as Indicator[]) : null;
+        if (!Array.isArray(list)) return null;
+        // What an older or damaged setting holds is dropped, not drawn.
+        return (list as Indicator[]).filter(
+          (item) => typeof item?.id === "string" && KNOWN_INDICATORS.includes(item.kind),
+        );
       } catch {
         return null;
       }

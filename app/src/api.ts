@@ -59,8 +59,10 @@ export interface Instrument {
 
 export interface IndicatorSpec {
   id: string;
-  kind: "SMA" | "EMA" | "BOLL" | "RSI" | "MACD";
+  kind: "SMA" | "EMA" | "BOLL" | "RSI" | "MACD" | "STOCH" | "ATR";
   period?: number;
+  /** The other settings, in the order of the fields of the indicator. */
+  params?: number[];
 }
 
 export interface Candle {
@@ -525,6 +527,8 @@ export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[])
 
 export const portfolioSummary = (scope: Scope) =>
   invoke<PortfolioSummary>("portfolio_summary", { scope });
+/** Value of the whole portfolio through the last day, every five minutes. */
+export const dayCurve = () => invoke<{ t: number; value: number }[]>("day_curve");
 export const positionDetail = (isin: string) =>
   invoke<PositionDetail | null>("position_detail", { isin });
 

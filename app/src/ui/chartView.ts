@@ -1,4 +1,6 @@
 import {
+  AreaSeries,
+  BarSeries,
   CandlestickSeries,
   createChart,
   createSeriesMarkers,
@@ -11,6 +13,7 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type SeriesMarker,
+  type SeriesType,
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
@@ -29,14 +32,36 @@ import {
   type Unit,
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
-import { PERIOD_UNIT, remember, state, type Indicator, type Period } from "../state";
+import { indicatorLabel, isComputed, KINDS, safeColour, safeWidth, specOf } from "../indicatorCatalog";
+import { PERIOD_UNIT, remember, state, type CandleStyle, type CandleType, type Indicator, type Period } from "../state";
 import { chartColours } from "../theme";
-import { createIndicatorMenu, indicatorLabel } from "./indicatorMenu";
+import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
+import { createIndicatorEditor } from "./indicatorEditor";
+import { createIndicatorMenu } from "./indicatorMenu";
 
 const REFRESH_SOURCES = "refresh";
-/** Read at each drawing: they follow the theme. */
-const up = () => css("--hausse");
-const down = () => css("--baisse");
+/** Read at each drawing: the user's colour, else the theme's. */
+const up = () => safeColour(state.candleStyle.up) ?? css("--hausse");
+const down = () => safeColour(state.candleStyle.down) ?? css("--baisse");
+const curve = () => safeColour(state.candleStyle.line) ?? css("--texte");
+
+/** Smoothed candles: each one starts from the middle of the previous body. */
+function heikinAshi(candles: Candle[]): Candle[] {
+  const result: Candle[] = [];
+  candles.forEach((candle, index) => {
+    const close = (candle.o + candle.h + candle.l + candle.c) / 4;
+    const previous = result[index - 1];
+    const open = previous ? (previous.o + previous.c) / 2 : (candle.o + candle.c) / 2;
+    result.push({
+      ...candle,
+      o: open,
+      c: close,
+      h: Math.max(candle.h, open, close),
+      l: Math.min(candle.l, open, close),
+    });
+  });
+  return result;
+}
 const SECONDARY_PANE = 0.2;
 const DAY = 86_400;
 /** Room for weekends and holidays before calling a history too short. */
@@ -46,9 +71,46 @@ const NO_CHART_TEXT =
 
 const isDaily = (unit: Unit) => unit === "1d" || unit === "1w";
 
+function addPrices(chart: IChartApi, type: CandleType): ISeriesApi<SeriesType> {
+  const [rise, fall] = [up(), down()];
+  switch (type) {
+    case "barres":
+      return chart.addSeries(BarSeries, { upColor: rise, downColor: fall });
+    case "ligne":
+      return chart.addSeries(LineSeries, { color: curve(), lineWidth: 2 });
+    case "aire":
+      return chart.addSeries(AreaSeries, {
+        lineColor: curve(),
+        topColor: `${curve()}59`,
+        bottomColor: `${curve()}05`,
+        lineWidth: 2,
+      });
+    case "creuses":
+      return chart.addSeries(CandlestickSeries, {
+        upColor: "rgba(0, 0, 0, 0)",
+        downColor: fall,
+        borderVisible: true,
+        borderUpColor: rise,
+        borderDownColor: fall,
+        wickUpColor: rise,
+        wickDownColor: fall,
+      });
+    default:
+      return chart.addSeries(CandlestickSeries, {
+        upColor: rise,
+        downColor: fall,
+        borderVisible: false,
+        wickUpColor: rise,
+        wickDownColor: fall,
+      });
+  }
+}
+
 interface Drawn {
   chart: IChartApi;
-  candles: ISeriesApi<"Candlestick">;
+  /** The prices, drawn as candles, bars, a line or an area. */
+  candles: ISeriesApi<SeriesType>;
+  priceType: CandleType;
   markers: ISeriesMarkersPluginApi<Time>;
   volume: ISeriesApi<"Histogram"> | null;
   /** One series per line of each computed indicator, by `id/name`. */
@@ -213,6 +275,20 @@ export function createChartView() {
     () => state.indicators,
     (indicator) => changeIndicators([...state.indicators, indicator]),
   );
+  const editor = createIndicatorEditor({
+    current: () => state.indicators,
+    drawn: (indicator) => indicatorColours(state.indicators).get(indicator.id) ?? [],
+    change: (previous, next) =>
+      changeIndicators(state.indicators.map((other) => (other.id === previous ? next : other))),
+    remove: (id) => changeIndicators(state.indicators.filter((other) => other.id !== id)),
+  });
+  const candleEditor = createCandleEditor({
+    current: () => state.candleStyle,
+    drawn: () => ({ up: up(), down: down(), line: curve() }),
+    change: changeCandleStyle,
+  });
+  const styleButton = () => pills.querySelector<HTMLElement>(".style-bougies");
+  const pillOf = (id: string) => pills.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
 
   function selectedSource() {
     if (!instrument) return undefined;
@@ -270,16 +346,28 @@ export function createChartView() {
     const list = state.indicators.map((indicator) => {
       const pill = node("button", "pastille");
       pill.type = "button";
+      pill.dataset.id = indicator.id;
       pill.setAttribute("aria-pressed", "true");
-      const colour = colours.get(indicator.id);
+      const colour = colours.get(indicator.id)?.[0];
       if (colour) pill.appendChild(dot(colour));
       pill.append(indicatorLabel(indicator));
+      if (isComputed(indicator)) {
+        pill.title = "Modifier les réglages et les couleurs";
+        pill.setAttribute("aria-haspopup", "dialog");
+        pill.addEventListener("click", (event) => {
+          event.stopPropagation();
+          menu.close();
+          candleEditor.close();
+          editor.toggle(indicator.id, pillOf);
+        });
+      }
       const cross = node("span", "croix", "×");
       cross.setAttribute("role", "img");
       cross.setAttribute("aria-label", "Retirer");
       pill.appendChild(cross);
       cross.addEventListener("click", (event) => {
         event.stopPropagation();
+        editor.close();
         changeIndicators(state.indicators.filter((other) => other.id !== indicator.id));
       });
       return pill;
@@ -288,24 +376,45 @@ export function createChartView() {
     add.type = "button";
     add.addEventListener("click", (event) => {
       event.stopPropagation();
+      editor.close();
+      candleEditor.close();
       menu.toggle(add);
     });
-    pills.replaceChildren(...list, add);
+    const style = node("button", "ajout style-bougies", `Prix : ${CANDLE_NAMES[state.candleStyle.type]}`);
+    style.type = "button";
+    style.title = "Type de graphique et couleurs des bougies";
+    style.setAttribute("aria-haspopup", "dialog");
+    style.addEventListener("click", (event) => {
+      event.stopPropagation();
+      editor.close();
+      menu.close();
+      candleEditor.toggle(styleButton);
+    });
+    pills.replaceChildren(...list, add, style);
   }
 
-  /** Moving averages take the colours in order. */
-  function indicatorColours(indicators: Indicator[]): Map<string, string> {
+  function changeCandleStyle(style: CandleStyle): void {
+    remember("candleStyle", style);
+    renderTools();
+    candleEditor.refresh();
+    void load(false);
+  }
+
+  /** Colour of each line: the user's choice, else the theme's. Averages take theirs in order. */
+  function indicatorColours(indicators: Indicator[]): Map<string, string[]> {
     const averages = [css("--mm1"), css("--laiton"), css("--mm2"), css("--texte-2")];
-    const colours = new Map<string, string>();
+    const colours = new Map<string, string[]>();
     let next = 0;
     for (const indicator of indicators) {
-      if (indicator.kind === "SMA" || indicator.kind === "EMA") {
-        colours.set(indicator.id, averages[next++ % averages.length]);
-      } else if (indicator.kind === "RSI") {
-        colours.set(indicator.id, css("--mm2"));
-      } else if (indicator.kind === "MACD") {
-        colours.set(indicator.id, css("--mm1"));
-      }
+      if (!isComputed(indicator)) continue;
+      const automatic =
+        indicator.kind === "SMA" || indicator.kind === "EMA"
+          ? [averages[next++ % averages.length]]
+          : KINDS[indicator.kind].lines.map((line) => css(line.fallback));
+      colours.set(
+        indicator.id,
+        automatic.map((colour, slot) => safeColour(indicator.colors?.[slot]) ?? colour),
+      );
     }
     return colours;
   }
@@ -313,6 +422,7 @@ export function createChartView() {
   function changeIndicators(indicators: Indicator[]): void {
     remember("indicators", indicators);
     renderTools();
+    editor.refresh();
     void load(false);
   }
 
@@ -343,13 +453,8 @@ export function createChartView() {
       localization: { locale: "fr-FR", priceFormatter: (price: number) => nombre(price) },
     });
     chart.applyOptions(chartColours(css("--fond")));
-    const candles = chart.addSeries(CandlestickSeries, {
-      upColor: up(),
-      downColor: down(),
-      borderVisible: false,
-      wickUpColor: up(),
-      wickDownColor: down(),
-    });
+    const priceType = state.candleStyle.type;
+    const candles = addPrices(chart, priceType);
     const quiet = { lastValueVisible: false, priceLineVisible: false };
     let volume: ISeriesApi<"Histogram"> | null = null;
     if (state.indicators.some((indicator) => indicator.kind === "VOLUME")) {
@@ -361,9 +466,23 @@ export function createChartView() {
     const legend: Drawn["legend"] = [];
     const colours = indicatorColours(state.indicators);
     let pane = 1;
+    const levels = (series: ISeriesApi<"Line">, prices: number[]) => {
+      for (const price of prices) {
+        series.createPriceLine({
+          price,
+          color: css("--texte-3"),
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: "",
+        });
+      }
+    };
     for (const indicator of state.indicators) {
-      const colour = colours.get(indicator.id) ?? css("--texte-3");
-      const add = (name: string, color: string, width: 1 | 2, paneIndex = 0) => {
+      if (!isComputed(indicator)) continue;
+      const [colour, other = colour] = colours.get(indicator.id) ?? [];
+      const width = safeWidth(indicator);
+      const add = (name: string, color: string, paneIndex = 0) => {
         const series = chart.addSeries(
           LineSeries,
           { color, lineWidth: width, crosshairMarkerVisible: false, ...quiet },
@@ -374,34 +493,36 @@ export function createChartView() {
       };
       const label = indicatorLabel(indicator);
       if (indicator.kind === "SMA" || indicator.kind === "EMA") {
-        add("value", colour, 2);
+        add("value", colour);
         legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 2 });
       } else if (indicator.kind === "BOLL") {
-        for (const name of ["upper", "middle", "lower"]) add(name, colour, 1);
+        for (const name of ["upper", "middle", "lower"]) add(name, colour);
         legend.push({ key: `${indicator.id}/upper`, label: `${label} haut`, colour, decimals: 2 });
         legend.push({ key: `${indicator.id}/lower`, label: `${label} bas`, colour, decimals: 2 });
       } else if (indicator.kind === "RSI") {
-        const series = add("value", colour, 2, pane++);
+        const series = add("value", colour, pane++);
         series.applyOptions({ title: label });
-        for (const level of [30, 70]) {
-          series.createPriceLine({
-            price: level,
-            color: css("--texte-3"),
-            lineWidth: 1,
-            lineStyle: LineStyle.Dashed,
-            axisLabelVisible: true,
-            title: "",
-          });
-        }
+        levels(series, [30, 70]);
         legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 0 });
       } else if (indicator.kind === "MACD") {
         const index = pane++;
         const histogram = chart.addSeries(HistogramSeries, quiet, index);
         lines.set(`${indicator.id}/histogram`, histogram);
-        add("macd", css("--mm1"), 2, index).applyOptions({ title: "MACD" });
-        add("signal", css("--laiton"), 2, index);
-        legend.push({ key: `${indicator.id}/macd`, label: "MACD", colour: css("--mm1"), decimals: 2 });
-        legend.push({ key: `${indicator.id}/signal`, label: "Signal", colour: css("--laiton"), decimals: 2 });
+        add("macd", colour, index).applyOptions({ title: "MACD" });
+        add("signal", other, index);
+        legend.push({ key: `${indicator.id}/macd`, label: "MACD", colour, decimals: 2 });
+        legend.push({ key: `${indicator.id}/signal`, label: "Signal", colour: other, decimals: 2 });
+      } else if (indicator.kind === "STOCH") {
+        const index = pane++;
+        const fast = add("k", colour, index);
+        fast.applyOptions({ title: label });
+        add("d", other, index);
+        levels(fast, [20, 80]);
+        legend.push({ key: `${indicator.id}/k`, label: "%K", colour, decimals: 0 });
+        legend.push({ key: `${indicator.id}/d`, label: "%D", colour: other, decimals: 0 });
+      } else if (indicator.kind === "ATR") {
+        add("value", colour, pane++).applyOptions({ title: label });
+        legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 2 });
       }
     }
     const panes = chart.panes();
@@ -413,7 +534,7 @@ export function createChartView() {
       showTip(event.time, event.point);
     });
     const markers = createSeriesMarkers(candles, []);
-    return { chart, candles, markers, volume, lines, legend, priceLine: null };
+    return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null };
   }
 
   function showTip(time: Time | undefined, point: { x: number; y: number } | undefined): void {
@@ -487,15 +608,23 @@ export function createChartView() {
   function fill(data: ChartData, current: Drawn): void {
     const aligned = align(data, state.unit);
     shown = aligned;
-    current.candles.setData(
-      aligned.candles.map((c, i) => ({
-        time: aligned.times[i],
-        open: c.o,
-        high: c.h,
-        low: c.l,
-        close: c.c,
-      })),
-    );
+    if (current.priceType === "ligne" || current.priceType === "aire") {
+      (current.candles as ISeriesApi<"Line">).setData(
+        aligned.candles.map((c, i) => ({ time: aligned.times[i], value: c.c })),
+      );
+    } else {
+      const drawing = current.priceType === "heikin" ? heikinAshi(aligned.candles) : aligned.candles;
+      // Bars take the same data as candles.
+      (current.candles as ISeriesApi<"Candlestick">).setData(
+        drawing.map((c, i) => ({
+          time: aligned.times[i],
+          open: c.o,
+          high: c.h,
+          low: c.l,
+          close: c.c,
+        })),
+      );
+    }
     const [rise, fall] = [up(), down()];
     current.volume?.setData(
       aligned.candles.map((c, i) => ({
@@ -581,11 +710,9 @@ export function createChartView() {
     if (!current) return;
     const ticket = ++request;
     const unit = state.unit;
-    const specs = state.indicators.flatMap((i) =>
-      i.kind === "VOLUME" || i.kind === "TRADES"
-        ? []
-        : [{ id: i.id, kind: i.kind, period: i.period } satisfies IndicatorSpec],
-    );
+    const specs: IndicatorSpec[] = state.indicators.filter(isComputed).map(specOf);
+    // Drawn again from scratch when the indicators change: the zoom is taken from the old chart.
+    const keptRange = !reset && drawn ? drawn.chart.timeScale().getVisibleLogicalRange() : null;
     const data = await chartData(current.isin, unit, specs);
     if (ticket !== request) return;
     if (!selectedSource()) {
@@ -596,7 +723,7 @@ export function createChartView() {
     }
     showEmpty(false);
     const source = selectedSource();
-    const key = JSON.stringify([current.isin, unit, source?.source, source?.symbol, state.indicators]);
+    const key = JSON.stringify([current.isin, unit, source?.source, source?.symbol, state.indicators, state.candleStyle]);
     let rebuilt = false;
     if (key !== drawnKey || !drawn) {
       destroy();
@@ -606,7 +733,8 @@ export function createChartView() {
     }
     const wasEmpty = !shown?.candles.length;
     fill(data, drawn);
-    if (reset || rebuilt || wasEmpty) showPeriod();
+    if (rebuilt && keptRange) drawn.chart.timeScale().setVisibleLogicalRange(keptRange);
+    else if (reset || rebuilt || wasEmpty) showPeriod();
     showAvailability(data);
   }
 

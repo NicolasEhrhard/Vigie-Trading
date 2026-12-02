@@ -1,31 +1,8 @@
+import { averageId, indicatorLabel, KINDS, OFFERED } from "../indicatorCatalog";
 import type { Indicator } from "../state";
 
-const MIN_PERIOD = 2;
-const MAX_PERIOD = 400;
-
-export function indicatorLabel(indicator: Indicator): string {
-  switch (indicator.kind) {
-    case "SMA":
-      return `MM ${indicator.period}`;
-    case "EMA":
-      return `MME ${indicator.period}`;
-    case "BOLL":
-      return "Bollinger 20";
-    case "RSI":
-      return "RSI 14";
-    case "MACD":
-      return "MACD 12 26 9";
-    case "VOLUME":
-      return "Volume";
-    case "TRADES":
-      return "Mes achats et ventes";
-  }
-}
-
-const FIXED: Indicator[] = [
-  { id: "boll", kind: "BOLL", period: 20 },
-  { id: "rsi", kind: "RSI", period: 14 },
-  { id: "macd", kind: "MACD" },
+const ADDABLE: Indicator[] = [
+  ...OFFERED.map((kind): Indicator => ({ id: kind.toLowerCase(), kind })),
   // Offered again once removed.
   { id: "volume", kind: "VOLUME" },
   { id: "trades", kind: "TRADES" },
@@ -55,14 +32,15 @@ export function createIndicatorMenu(
     if (!current().some((other) => other.id === indicator.id)) add(indicator);
   }
 
-  function averageRow(kind: "SMA" | "EMA", label: string, suggested: number): HTMLElement {
+  function averageRow(kind: "SMA" | "EMA", label: string): HTMLElement {
+    const field = KINDS[kind].fields[0];
     const row = document.createElement("form");
     const input = document.createElement("input");
     input.type = "number";
-    input.min = String(MIN_PERIOD);
-    input.max = String(MAX_PERIOD);
+    input.min = String(field.min);
+    input.max = String(field.max);
     input.step = "1";
-    input.value = String(suggested);
+    input.value = String(kind === "SMA" ? 100 : 20);
     input.required = true;
     input.setAttribute("aria-label", `Période ${label}`);
     const button = document.createElement("button");
@@ -72,7 +50,7 @@ export function createIndicatorMenu(
     row.addEventListener("submit", (event) => {
       event.preventDefault();
       const period = Number(input.value);
-      choose({ id: `${kind.toLowerCase()}${period}`, kind, period });
+      choose({ id: averageId(kind, period), kind, period });
     });
     return row;
   }
@@ -80,9 +58,9 @@ export function createIndicatorMenu(
   function render(): void {
     const present = new Set(current().map((indicator) => indicator.id));
     menu.replaceChildren(
-      averageRow("SMA", "MM", 100),
-      averageRow("EMA", "MME", 20),
-      ...FIXED.filter((indicator) => !present.has(indicator.id)).map((indicator) =>
+      averageRow("SMA", "MM"),
+      averageRow("EMA", "MME"),
+      ...ADDABLE.filter((indicator) => !present.has(indicator.id)).map((indicator) =>
         entry(indicatorLabel(indicator), () => choose(indicator)),
       ),
     );
@@ -96,6 +74,9 @@ export function createIndicatorMenu(
   });
 
   return {
+    close(): void {
+      menu.hidden = true;
+    },
     toggle(anchor: HTMLElement): void {
       if (!menu.hidden) {
         menu.hidden = true;

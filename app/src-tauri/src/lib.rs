@@ -62,6 +62,7 @@ pub fn run() {
             commands::chart_refresh_sources,
             commands::chart_data,
             commands::portfolio_summary,
+            commands::day_curve,
             commands::position_detail,
             commands::alerts_list,
             commands::alert_add,

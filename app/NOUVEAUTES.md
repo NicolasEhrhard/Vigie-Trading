@@ -2,7 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
-## 0.3.2
+## 0.3.3
+
+- Le gain du jour, en haut à droite, est plus grand : un carré avec le montant, le pourcentage et la courbe de la journée. Le pointillé de la courbe est la clôture de la veille : sous le pointillé, la journée est en baisse ; au-dessus, elle est en hausse.
+- Graphique : choisis le style des prix (bougies, bougies creuses, Heikin-Ashi, barres, ligne ou aire) et leurs couleurs.
+- Graphique : deux nouveaux indicateurs, le stochastique et l'ATR, et chaque indicateur se règle (périodes, couleurs, épaisseur du trait).
 
 - « Depuis le 1er janvier », « Sur 1 an » et « Depuis l'origine » : le pourcentage rapporte maintenant ton gain ou ta perte à l'argent que tu as investi. Il est ainsi proche de celui de Trade Republic. Les montants en euros ne changent pas.
 - Le numéro de version de Vigie est affiché en haut à gauche, à côté de son nom.

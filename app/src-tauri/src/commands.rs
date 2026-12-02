@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use chrono::{Months, NaiveDate, Utc};
+use chrono::{DateTime, Months, NaiveDate, NaiveTime, TimeZone, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,9 @@ const WATCHED_GROUP: &str = "WATCH";
 const ALL_ACCOUNTS: &str = "ALL";
 const WEEKLY_UNIT: &str = "1w";
 const PERIOD_RANGE: std::ops::RangeInclusive<usize> = 2..=400;
+/// Smoothing of the stochastic: 1 keeps the raw line.
+const SMOOTHING_RANGE: std::ops::RangeInclusive<usize> = 1..=100;
+const BOLLINGER_WIDTH: std::ops::RangeInclusive<f64> = 0.5..=5.0;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
@@ -40,13 +43,20 @@ pub enum IndicatorKind {
     Boll,
     Rsi,
     Macd,
+    Stoch,
+    Atr,
 }
 
+/// `period` is the main length of the indicator; `params` holds the other settings, in
+/// the order of the chart's editor: Bollinger [width], MACD [slow, signal],
+/// stochastic [smoothing of %K, smoothing of %D].
 #[derive(Debug, Clone, Deserialize)]
 pub struct IndicatorSpec {
     id: String,
     kind: IndicatorKind,
     period: Option<usize>,
+    #[serde(default)]
+    params: Vec<f64>,
 }
 
 #[derive(Serialize)]
@@ -214,7 +224,27 @@ fn line(name: &'static str, values: indicators::Line) -> IndicatorLine {
     IndicatorLine { name, values }
 }
 
-fn compute(spec: &IndicatorSpec, closes: &[f64]) -> Result<IndicatorSeries, AppError> {
+/// A whole setting taken from `params`, else its default, within `range`.
+fn whole(
+    spec: &IndicatorSpec,
+    index: usize,
+    default: usize,
+    range: &std::ops::RangeInclusive<usize>,
+) -> Result<usize, AppError> {
+    let Some(&raw) = spec.params.get(index) else {
+        return Ok(default);
+    };
+    let value = raw as usize;
+    if raw.fract() == 0.0 && range.contains(&value) {
+        Ok(value)
+    } else {
+        Err(AppError::Invalid(format!("invalid setting: {raw}")))
+    }
+}
+
+fn compute(spec: &IndicatorSpec, candles: &[Candle]) -> Result<IndicatorSeries, AppError> {
+    let closes: Vec<f64> = candles.iter().map(|candle| candle.c).collect();
+    let closes = closes.as_slice();
     let period = |default: usize| -> Result<usize, AppError> {
         let period = spec.period.unwrap_or(default);
         if PERIOD_RANGE.contains(&period) {
@@ -227,7 +257,11 @@ fn compute(spec: &IndicatorSpec, closes: &[f64]) -> Result<IndicatorSeries, AppE
         IndicatorKind::Sma => vec![line("value", indicators::sma(closes, period(20)?))],
         IndicatorKind::Ema => vec![line("value", indicators::ema(closes, period(20)?))],
         IndicatorKind::Boll => {
-            let bands = indicators::bollinger(closes, period(20)?, 2.0);
+            let width = spec.params.first().copied().unwrap_or(2.0);
+            if !BOLLINGER_WIDTH.contains(&width) {
+                return Err(AppError::Invalid(format!("invalid width: {width}")));
+            }
+            let bands = indicators::bollinger(closes, period(20)?, width);
             vec![
                 line("upper", bands.upper),
                 line("middle", bands.middle),
@@ -236,12 +270,40 @@ fn compute(spec: &IndicatorSpec, closes: &[f64]) -> Result<IndicatorSeries, AppE
         }
         IndicatorKind::Rsi => vec![line("value", indicators::rsi(closes, period(14)?))],
         IndicatorKind::Macd => {
-            let result = indicators::macd(closes, 12, 26, 9);
+            let (fast, slow) = (period(12)?, whole(spec, 0, 26, &PERIOD_RANGE)?);
+            if fast >= slow {
+                return Err(AppError::Invalid(format!(
+                    "the fast average ({fast}) must be shorter than the slow one ({slow})"
+                )));
+            }
+            let signal = whole(spec, 1, 9, &PERIOD_RANGE)?;
+            let result = indicators::macd(closes, fast, slow, signal);
             vec![
                 line("macd", result.macd),
                 line("signal", result.signal),
                 line("histogram", result.histogram),
             ]
+        }
+        IndicatorKind::Stoch => {
+            let highs: Vec<f64> = candles.iter().map(|candle| candle.h).collect();
+            let lows: Vec<f64> = candles.iter().map(|candle| candle.l).collect();
+            let result = indicators::stochastic(
+                &highs,
+                &lows,
+                closes,
+                period(14)?,
+                whole(spec, 0, 3, &SMOOTHING_RANGE)?,
+                whole(spec, 1, 3, &SMOOTHING_RANGE)?,
+            );
+            vec![line("k", result.k), line("d", result.d)]
+        }
+        IndicatorKind::Atr => {
+            let highs: Vec<f64> = candles.iter().map(|candle| candle.h).collect();
+            let lows: Vec<f64> = candles.iter().map(|candle| candle.l).collect();
+            vec![line(
+                "value",
+                indicators::atr(&highs, &lows, closes, period(14)?),
+            )]
         }
     };
     Ok(IndicatorSeries {
@@ -353,10 +415,9 @@ pub async fn chart_data(
     } else {
         stored
     };
-    let closes: Vec<f64> = candles.iter().map(|candle| candle.c).collect();
     let indicators = indicators
         .iter()
-        .map(|spec| compute(spec, &closes))
+        .map(|spec| compute(spec, &candles))
         .collect::<Result<Vec<_>, _>>()?;
     let available_days = match (candles.first(), candles.last()) {
         (Some(first), Some(last)) => (last.t - first.t) / 86_400 + 1,
@@ -450,6 +511,145 @@ fn summarise(
         curve,
         positions,
     }
+}
+
+#[derive(Serialize)]
+pub struct DayPoint {
+    /// Unix seconds UTC.
+    t: i64,
+    value: f64,
+}
+
+/// What one instrument held brings to the curve of the day.
+struct DaySeries {
+    qty: f64,
+    /// Price now, in euros.
+    price: f64,
+    /// Candles of five minutes, oldest first, in the unit of the exchange.
+    candles: Vec<Candle>,
+}
+
+/// Midnight in Paris of the day of `ts`.
+fn paris_midnight(ts: i64) -> Option<i64> {
+    let day = DateTime::from_timestamp(ts, 0)?
+        .with_timezone(&Paris)
+        .date_naive();
+    Paris
+        .from_local_datetime(&day.and_time(NaiveTime::MIN))
+        .earliest()
+        .map(|date| date.timestamp())
+}
+
+/// Value of the portfolio over the last day with candles. Each series is scaled to end at
+/// its price now, so that an exchange in another currency still gives euros; an instrument
+/// that has not traded that day stays flat.
+fn day_points(series: &[DaySeries]) -> Vec<DayPoint> {
+    let Some(latest) = series
+        .iter()
+        .filter_map(|line| line.candles.last())
+        .map(|candle| candle.t)
+        .max()
+    else {
+        return Vec::new();
+    };
+    let Some(start) = paris_midnight(latest) else {
+        return Vec::new();
+    };
+    let days: Vec<(&DaySeries, &[Candle])> = series
+        .iter()
+        .map(|line| {
+            let from = line.candles.partition_point(|candle| candle.t < start);
+            (line, &line.candles[from..])
+        })
+        .collect();
+    let mut times: Vec<i64> = days
+        .iter()
+        .flat_map(|(_, candles)| candles.iter().map(|candle| candle.t))
+        .collect();
+    times.sort_unstable();
+    times.dedup();
+    let flat: f64 = days
+        .iter()
+        .filter(|(_, candles)| candles.is_empty())
+        .map(|(line, _)| line.qty * line.price)
+        .sum();
+    times
+        .into_iter()
+        .map(|t| {
+            let value = days
+                .iter()
+                .filter(|(_, candles)| !candles.is_empty())
+                .map(|(line, candles)| {
+                    let seen = candles.partition_point(|candle| candle.t <= t);
+                    // Before its first candle, an instrument stays at its opening.
+                    let price = match seen.checked_sub(1) {
+                        Some(i) => candles[i].c,
+                        None => candles[0].o,
+                    };
+                    let last = candles[candles.len() - 1].c;
+                    let scale = if last > 0.0 { line.price / last } else { 1.0 };
+                    line.qty * price * scale
+                })
+                .sum::<f64>();
+            DayPoint {
+                t,
+                value: value + flat,
+            }
+        })
+        .collect()
+}
+
+/// Value of the whole portfolio through the last day, from the candles of five minutes.
+#[tauri::command]
+pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppError> {
+    let (entries, sources) = state
+        .db
+        .call(|conn| {
+            let entries = read_entries(conn)?;
+            let mut sources = HashMap::new();
+            for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+                if sources.contains_key(&entry.isin) {
+                    continue;
+                }
+                let main = repo::sources(conn, &entry.isin)?
+                    .into_iter()
+                    .next()
+                    .map(|row| (row.source, row.symbol));
+                if let Some(found) = repo::chart_choice(conn, &entry.isin)?.or(main) {
+                    sources.insert(entry.isin.clone(), found);
+                }
+            }
+            Ok((entries, sources))
+        })
+        .await?;
+
+    // One line per instrument, even when two accounts hold it.
+    let mut held: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+        let Some((price, _)) = entry.price(&state.prices) else {
+            continue;
+        };
+        held.entry(entry.isin.clone()).or_insert((0.0, price)).0 += entry.qty;
+    }
+    let market = &state.market;
+    let series = futures_util::future::join_all(held.into_iter().filter_map(
+        |(isin, (qty, price))| {
+            let (source, symbol) = sources.get(&isin)?.clone();
+            Some(async move {
+                // A failure is recorded by the request; the cache then has to do.
+                let _ = market
+                    .refresh(&source, &symbol, Interval::M5, false)
+                    .await;
+                let candles = market
+                    .cached(&source, &symbol, Interval::M5)
+                    .await
+                    .unwrap_or_default();
+                DaySeries { qty, price, candles }
+            })
+        },
+    ))
+    .await;
+    Ok(day_points(&series))
 }
 
 /// `None` when the instrument was never held nor traded.
@@ -904,4 +1104,148 @@ pub async fn errors_recent(state: State<'_, AppState>) -> Result<Vec<AppErrorRow
         .db
         .call(|conn| repo::app_errors_recent(conn, ERRORS_SHOWN))
         .await
+}
+
+#[cfg(test)]
+mod day_curve_tests {
+    use super::*;
+
+    // 10:00, 10:05 and 10:10 in Paris on 2 December 2026.
+    const T0: i64 = 1_796_202_000;
+
+    fn candle(t: i64, open: f64, close: f64) -> Candle {
+        Candle {
+            t,
+            o: open,
+            h: open.max(close),
+            l: open.min(close),
+            c: close,
+            v: 1.0,
+        }
+    }
+
+    #[test]
+    fn adds_the_instruments_and_ends_at_their_price_now() {
+        let series = [
+            DaySeries {
+                qty: 2.0,
+                price: 11.0,
+                candles: vec![candle(T0, 10.0, 10.0), candle(T0 + 300, 10.0, 11.0)],
+            },
+            // Another currency: the scale brings it back to euros (price now 50 €).
+            DaySeries {
+                qty: 1.0,
+                price: 50.0,
+                candles: vec![candle(T0, 100.0, 100.0), candle(T0 + 300, 100.0, 100.0)],
+            },
+        ];
+        let points = day_points(&series);
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[0].t, T0);
+        assert!((points[0].value - (2.0 * 10.0 + 50.0)).abs() < 1e-9);
+        assert!((points[1].value - (2.0 * 11.0 + 50.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_instrument_without_candles_that_day_stays_flat() {
+        let yesterday = T0 - 86_400;
+        let series = [
+            DaySeries {
+                qty: 1.0,
+                price: 10.0,
+                candles: vec![candle(T0, 10.0, 12.0)],
+            },
+            DaySeries {
+                qty: 3.0,
+                price: 5.0,
+                candles: vec![candle(yesterday, 4.0, 4.5)],
+            },
+        ];
+        let points = day_points(&series);
+        assert_eq!(points.len(), 1);
+        assert!((points[0].value - (10.0 + 15.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn nothing_without_candles() {
+        assert!(day_points(&[]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod chart_indicator_tests {
+    use super::*;
+
+    fn bars(count: usize) -> Vec<Candle> {
+        (0..count)
+            .map(|i| {
+                let close = 100.0 + (i as f64 * 0.7).sin() * 5.0 + i as f64 * 0.1;
+                Candle {
+                    t: 1_700_000_000 + i as i64 * 86_400,
+                    o: close - 0.3,
+                    h: close + 1.0,
+                    l: close - 1.0,
+                    c: close,
+                    v: 1000.0,
+                }
+            })
+            .collect()
+    }
+
+    fn spec(kind: IndicatorKind, period: Option<usize>, params: &[f64]) -> IndicatorSpec {
+        IndicatorSpec {
+            id: "x".into(),
+            kind,
+            period,
+            params: params.to_vec(),
+        }
+    }
+
+    fn names(series: &IndicatorSeries) -> Vec<&'static str> {
+        series.lines.iter().map(|line| line.name).collect()
+    }
+
+    #[test]
+    fn stochastic_and_atr_are_drawn_from_the_candles() {
+        let candles = bars(60);
+        let stoch = compute(&spec(IndicatorKind::Stoch, None, &[]), &candles).unwrap();
+        assert_eq!(names(&stoch), ["k", "d"]);
+        assert_eq!(stoch.lines[0].values.len(), 60);
+        assert!(stoch.lines[1].values[59].is_some());
+        let atr = compute(&spec(IndicatorKind::Atr, Some(10), &[]), &candles).unwrap();
+        assert!(atr.lines[0].values[10].is_some());
+        assert!(atr.lines[0].values[9].is_none());
+    }
+
+    #[test]
+    fn settings_change_the_result() {
+        let candles = bars(80);
+        let wide = compute(&spec(IndicatorKind::Boll, None, &[3.0]), &candles).unwrap();
+        let narrow = compute(&spec(IndicatorKind::Boll, None, &[1.0]), &candles).unwrap();
+        let (high, low) = (
+            wide.lines[0].values[70].unwrap(),
+            narrow.lines[0].values[70].unwrap(),
+        );
+        assert!(high > low);
+        let macd = compute(&spec(IndicatorKind::Macd, Some(5), &[10.0, 3.0]), &candles).unwrap();
+        // The signal starts at the 10th bar of the line, plus 3 for its own average.
+        assert_eq!(
+            macd.lines[1].values.iter().position(Option::is_some),
+            Some(10 - 1 + 3 - 1)
+        );
+    }
+
+    #[test]
+    fn wrong_settings_are_refused() {
+        let candles = bars(30);
+        for bad in [
+            spec(IndicatorKind::Macd, Some(26), &[12.0]),
+            spec(IndicatorKind::Macd, Some(12), &[26.5]),
+            spec(IndicatorKind::Boll, None, &[9.0]),
+            spec(IndicatorKind::Stoch, None, &[0.0]),
+            spec(IndicatorKind::Atr, Some(1), &[]),
+        ] {
+            assert!(compute(&bad, &candles).is_err(), "{bad:?}");
+        }
+    }
 }
