@@ -115,12 +115,26 @@ pub struct PositionLine {
     gain_pct: Option<f64>,
 }
 
+/// Gain of the day of what one account holds, or held today, of one instrument.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayLine {
+    isin: String,
+    name: String,
+    account: String,
+    gain: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pct: Option<f64>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PortfolioSummary {
     total: f64,
     total_is_close: bool,
     today: TodayGain,
+    /// The gain of the day line by line; the lines add up to `today`.
+    today_lines: Vec<DayLine>,
     periods: Vec<PeriodGain>,
     curve: Vec<CurvePoint>,
     positions: Vec<PositionLine>,
@@ -548,10 +562,51 @@ fn summarise(
         total,
         total_is_close,
         today: today_gain,
+        today_lines: day_lines(entries, prices, today, now),
         periods,
         curve,
         positions,
     }
+}
+
+/// The gain of the day split by line, the best first. Every line starts from the same close
+/// as the whole portfolio, so that the lines add up to its figure. A line sold today, or one
+/// that only paid a dividend today, is kept.
+fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64) -> Vec<DayLine> {
+    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let yesterday = today.pred_opt().unwrap_or(today);
+    let day = perf::start_day(&perf::trading_days(&holdings), yesterday);
+    let start = perf::end_of_day(day);
+    let mut lines: Vec<DayLine> = entries
+        .iter()
+        .filter(|entry| {
+            entry.qty > 0.0
+                || entry
+                    .holding
+                    .movements
+                    .iter()
+                    .any(|movement| movement.ts > start && movement.ts <= now)
+        })
+        .map(|entry| {
+            let own = std::slice::from_ref(&entry.holding);
+            let value = entry.value(prices);
+            // As for the periods: a line empty at the close is measured from its first
+            // operation, else the percentage would compare the gain with almost nothing.
+            let found = match perf::first_operation_if_empty(own, start) {
+                Some(first) => perf::gain(own, first - 1, 0.0, now, value),
+                None => perf::gain(own, start, perf::value_at(own, day), now, value),
+            };
+            DayLine {
+                isin: entry.isin.clone(),
+                name: entry.name.clone(),
+                account: entry.account_kind.clone(),
+                gain: found.gain,
+                pct: found.pct,
+            }
+        })
+        .collect();
+    lines.sort_by(|a, b| b.gain.total_cmp(&a.gain));
+    lines
 }
 
 #[derive(Debug, Serialize)]
@@ -1269,6 +1324,36 @@ mod day_curve_tests {
         let entries = [entry(15.0, vec![movement(at(10), Kind::Buy, 5.0, 550.0)])];
         let found = gains(&entries, &[(at(9), 105.0), (at(11), 111.0)], 111.0);
         assert_eq!(found, [(at(9), 50.0), (at(11), 115.0), (at(12), 115.0)]);
+    }
+
+    #[test]
+    fn the_lines_of_the_day_add_up_to_the_figure_of_the_bar() {
+        // Held and partly paid out, sold today, bought today, and sold before the day.
+        let held = entry(10.0, vec![movement(at(8), Kind::Dividend, 0.0, 7.0)]);
+        let mut sold = entry(0.0, vec![movement(at(10), Kind::Sell, 10.0, 1040.0)]);
+        sold.account_kind = "PEA".into();
+        let mut bought = entry(2.0, Vec::new());
+        bought.isin = OTHER.into();
+        bought.holding.movements = vec![movement(at(9), Kind::Buy, 2.0, 190.0)];
+        let mut gone = entry(0.0, vec![movement(at(-24), Kind::Sell, 10.0, 990.0)]);
+        gone.account_kind = "CRYPTO".into();
+        let entries = [held, sold, bought, gone];
+
+        let summary = summarise(&entries, &board(102.0), date(2), at(12));
+        let found: Vec<(&str, &str, f64)> = summary
+            .today_lines
+            .iter()
+            .map(|line| (line.isin.as_str(), line.account.as_str(), line.gain))
+            .collect();
+        assert_eq!(
+            found,
+            [(ISIN, "PEA", 40.0), (ISIN, "CTO", 27.0), (OTHER, "CTO", 14.0)]
+        );
+        let sum: f64 = summary.today_lines.iter().map(|line| line.gain).sum();
+        assert!((sum - summary.today.gain).abs() < 1e-9);
+        // Bought today: compared with what was paid.
+        let pct = summary.today_lines[2].pct.unwrap();
+        assert!((pct - 14.0 / 190.0 * 100.0).abs() < 0.01, "{pct}");
     }
 
     #[test]

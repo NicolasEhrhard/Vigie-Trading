@@ -31,6 +31,7 @@ import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createChartView } from "./ui/chartView";
 import { createClaudeDialogs } from "./ui/claudeDialogs";
+import { createDayPanel } from "./ui/dayPanel";
 import { createDiscret } from "./ui/discret";
 import { createFicheView } from "./ui/ficheView";
 import { createFiscaliteView } from "./ui/fiscaliteView";
@@ -97,6 +98,10 @@ async function start(): Promise<void> {
   const gains = createGainsPanel(open, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
   const focus = createFocusPanel();
+  const dayPanel = createDayPanel((isin) => {
+    if (state.view === "marches") open(isin);
+    else views.openSheet(isin);
+  });
   const dialogs = createClaudeDialogs();
   const assistant = createAssistantPanel(dialogs);
   const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
@@ -114,6 +119,7 @@ async function start(): Promise<void> {
     else views.openSheet(isin);
   });
   const views = createViews((view) => {
+    dayPanel.close();
     // Full screen belongs to Marchés alone; the mode is kept for the way back.
     if (view === "marches") showMode(state.mode);
     else document.querySelector("#app")!.classList.remove("focus");
@@ -168,6 +174,8 @@ async function start(): Promise<void> {
 
   /** Workstation or full screen; the instrument and the chart settings stay. */
   function showMode(mode: Mode): void {
+    // Full screen has no top bar to hang the detail of the day from.
+    dayPanel.close();
     const full = mode === "focus";
     document.querySelector("#app")!.classList.toggle("focus", full);
     const key = document.createElement("kbd");
@@ -262,7 +270,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || closePanel() || closeGains())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || dayPanel.close() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
@@ -305,6 +313,7 @@ async function start(): Promise<void> {
     const scope = state.scope;
     const all = await portfolioSummary("ALL");
     showTotals(all);
+    dayPanel.show(all);
     void showDayCurve();
     const shown = scope === "ALL" ? all : await portfolioSummary(scope);
     if (scope === state.scope) gains.show(shown);
@@ -316,7 +325,9 @@ async function start(): Promise<void> {
     if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
     dayCurveAt = Date.now();
     try {
-      drawDayCurve(await dayCurve());
+      const points = await dayCurve();
+      drawDayCurve(points);
+      dayPanel.showCurve(points);
     } catch (error) {
       // Not connected yet, or no answer: asked again sooner.
       dayCurveAt -= DAY_CURVE_MS - DAY_CURVE_RETRY_MS;

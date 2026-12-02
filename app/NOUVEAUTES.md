@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.7
+
+- Clique sur le gain du jour, en haut à droite, pour voir son détail : une ligne par titre et par compte, avec le gain en euros et en %, de la plus forte hausse à la plus forte baisse, et le total de chaque compte. Les titres vendus dans la journée et les dividendes reçus sont comptés.
+- Dans ce panneau, la courbe de la journée est plus grande : passe la souris dessus pour lire l'heure et le gain à ce moment-là.
+- Un clic sur une ligne ouvre le titre ; Échap ou un clic ailleurs ferme le panneau. En mode discret, les montants et la courbe sont masqués et les lignes sont classées par nom.
+
 ## 0.3.6
 
 - Les actions et les ETF sont maintenant valorisés comme dans Trade Republic, à mi-chemin entre le prix de vente et le prix d'achat. La valeur du portefeuille, les gains et les alertes s'en rapprochent. En vendant tout de suite, tu toucherais un peu moins. La crypto ne change pas.

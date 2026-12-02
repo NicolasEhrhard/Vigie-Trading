@@ -25,6 +25,31 @@ kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--trait); border-
 .jour-courbe { flex: none; overflow: visible; cursor: crosshair; }
 .tip-jour { position: fixed; z-index: 50; font-size: 13px; font-weight: 600; }
 .tip-jour .discret { margin-right: 10px; font-weight: 400; }
+
+/* The detail of the gain of the day, opened from the figure of the bar. */
+.jour[role="button"] { cursor: pointer; }
+.jour[role="button"]:hover, .jour[aria-expanded="true"] { border-color: var(--texte-3); }
+body.jour-ouvert .tip-jour { display: none !important; }
+.detail-jour { position: fixed; z-index: 20; display: flex; flex-direction: column; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 80px); border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); }
+.detail-jour[hidden] { display: none; }
+.detail-tete { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 8px; }
+.detail-tete h2 { margin-right: auto; font-size: 14px; font-weight: 600; }
+.detail-tete .montant { font-size: 19px; font-weight: 600; }
+.detail-zone { position: relative; flex: none; height: 80px; margin: 0 14px 8px; cursor: crosshair; }
+.detail-zone[hidden] { display: none; }
+.detail-courbe { display: block; width: 100%; height: 100%; overflow: visible; fill: none; }
+.detail-point { display: none; position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: currentColor; pointer-events: none; }
+.detail-tip { top: 0; font-size: 13px; font-weight: 600; }
+.detail-tip .discret { margin-right: 10px; font-weight: 400; }
+.detail-courbe line { stroke: var(--texte-3); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.detail-courbe polyline { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.detail-lignes { list-style: none; min-height: 0; overflow: auto; border-top: 1px solid var(--trait); font-size: 13px; }
+.detail-lignes button, .detail-lignes .aucune { display: grid; grid-template-columns: 1fr 48px 90px 68px; gap: 8px; width: 100%; padding: 6px 14px; text-align: right; }
+.detail-lignes .aucune { display: block; text-align: left; }
+.detail-lignes button:hover { background: var(--panneau-2); }
+.detail-lignes .nom { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-lignes .compte { text-align: left; color: var(--texte-3); }
+.detail-comptes { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 14px; border-top: 1px solid var(--trait); font-size: 13px; color: var(--texte-2); }
 .connexion { display: flex; align-items: center; gap: 6px; color: var(--texte-2); font-size: 12px; }
 .connexion::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hausse); }
 

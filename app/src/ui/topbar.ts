@@ -63,7 +63,7 @@ const CURVE_POINTS = 30;
 let plotted: { x: number; y: number; value: number; at: number }[] = [];
 
 /** « 14:35 » in Paris of a unix time in seconds. */
-function clock(ts: number): string {
+export function clock(ts: number): string {
   const { hour, minute } = parisParts(ts);
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }

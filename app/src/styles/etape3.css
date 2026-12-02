@@ -14,6 +14,7 @@ body.discret #fiscAvant { filter: blur(5px); }
    small curve of the day, the curves of the portfolio, the calendar and the bars of the gains. */
 body.discret #jourIcone svg,
 body.discret #jourCourbe,
+body.discret .detail-courbe,
 body.discret #courbe,
 body.discret #bilanCourbe,
 body.discret #bilanJours,

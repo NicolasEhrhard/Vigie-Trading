@@ -105,6 +105,8 @@ export interface PortfolioSummary {
   total: number;
   totalIsClose: boolean;
   today: Gain;
+  /** The gain of the day by line, the best first; they add up to `today`. */
+  todayLines: (Gain & { isin: string; name: string; account: string })[];
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
   positions: { isin: string; name: string; value: number; gainPct?: number }[];
