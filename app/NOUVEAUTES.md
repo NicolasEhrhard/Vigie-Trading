@@ -2,6 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.5
+
+- La courbe du jour, en haut à droite, est corrigée : elle part maintenant de la clôture de la veille (le pointillé) et ne glisse plus sous le zéro. Les valeurs dont la Bourse n'a pas encore ouvert, comme les américaines le matin, restent à leur clôture jusqu'à leur ouverture, et la courbe finit sur le montant affiché.
+- Passe la souris sur cette courbe : une infobulle donne l'heure et le gain du jour à ce moment-là, en vert ou en rouge.
+
 ## 0.3.4
 
 - Le graphique d'un titre coté en dollars (ou dans une autre devise que l'euro) affiche maintenant ta ligne « Mon prix de revient (converti) ». Elle est placée à l'endroit où ta position passe de la perte au gain, au taux de change du jour.

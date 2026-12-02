@@ -1,5 +1,5 @@
 import type { PortfolioSummary } from "../api";
-import { montant, montantSigne, pctPerso, sensPerso } from "../format";
+import { montant, montantSigne, parisParts, pctPerso, sensPerso } from "../format";
 import type { View } from "../state";
 
 /** Value of the whole portfolio and gain of the day. */
@@ -48,12 +48,62 @@ const ARROW_DOWN =
 /** Days drawn while the curve of the day is not there. */
 const CURVE_POINTS = 30;
 
+/** The points of the curve as drawn: place in the 64 × 30 box, and value. */
+let plotted: { x: number; y: number; value: number; at: number }[] = [];
+
+/** « 14:35 » in Paris of a unix time in seconds. */
+function clock(ts: number): string {
+  const { hour, minute } = parisParts(ts);
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+let tipBound = false;
+
+/** Under the mouse, the gain of the day at that moment of the curve. */
+function bindCurveTip(): void {
+  tipBound = true;
+  const svg = document.querySelector<SVGSVGElement>("#jourCourbe")!;
+  const dot = svg.querySelector<SVGCircleElement>("#jourPoint")!;
+  const tip = document.createElement("div");
+  tip.className = "tip tip-jour num";
+  document.body.appendChild(tip);
+  const hide = () => {
+    tip.style.display = "none";
+    dot.setAttribute("visibility", "hidden");
+  };
+  svg.addEventListener("mouseleave", hide);
+  svg.addEventListener("mousemove", (event) => {
+    // The days drawn before the curve of the day is there are not a gain of the day.
+    if (!dayDrawn || plotted.length < 2) return hide();
+    const box = svg.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * 64;
+    let near = plotted[0];
+    for (const point of plotted) {
+      if (Math.abs(point.x - x) < Math.abs(near.x - x)) near = point;
+    }
+    const gain = near.value - closeValue;
+    tip.className = `tip tip-jour num ${sensPerso(gain)}`;
+    const time = document.createElement("span");
+    time.className = "discret";
+    time.textContent = clock(near.at);
+    tip.replaceChildren(time, montantSigne(gain));
+    tip.style.display = "block";
+    const left = box.left + (near.x / 64) * box.width - tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(4, Math.min(left, window.innerWidth - tip.offsetWidth - 4))}px`;
+    tip.style.top = `${box.bottom + 8}px`;
+    dot.setAttribute("cx", near.x.toFixed(1));
+    dot.setAttribute("cy", near.y.toFixed(1));
+    dot.setAttribute("visibility", "visible");
+  });
+}
+
 /** Points of any scale as a small line in a 64 × 30 box. */
 function drawCurve(points: { x: number; value: number }[]): void {
+  if (!tipBound) bindCurveTip();
   const line = document.querySelector<SVGPolylineElement>("#jourCourbe polyline")!;
   const zero = document.querySelector<SVGLineElement>("#jourZero")!;
   if (points.length < 2) {
     line.setAttribute("points", "");
+    plotted = [];
     return;
   }
   const values = points.map((point) => point.value);
@@ -63,9 +113,15 @@ function drawCurve(points: { x: number; value: number }[]): void {
   const y = (value: number) => (27 - ((value - low) / span) * 24).toFixed(1);
   const first = points[0].x;
   const width = points[points.length - 1].x - first || 1;
+  plotted = points.map((point) => ({
+    x: ((point.x - first) / width) * 64,
+    y: Number(y(point.value)),
+    value: point.value,
+    at: point.x,
+  }));
   line.setAttribute(
     "points",
-    points.map((point) => `${(((point.x - first) / width) * 64).toFixed(1)},${y(point.value)}`).join(" "),
+    plotted.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" "),
   );
   zero.setAttribute("y1", y(closeValue));
   zero.setAttribute("y2", y(closeValue));

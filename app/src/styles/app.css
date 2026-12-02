@@ -22,7 +22,9 @@ kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--trait); border-
 .jour-texte { display: flex; flex-direction: column; line-height: 1.15; }
 .jour-montant { font-size: 19px; font-weight: 600; }
 .jour-pct { font-size: 12px; }
-.jour-courbe { flex: none; }
+.jour-courbe { flex: none; overflow: visible; cursor: crosshair; }
+.tip-jour { position: fixed; z-index: 50; font-size: 13px; font-weight: 600; }
+.tip-jour .discret { margin-right: 10px; font-weight: 400; }
 .connexion { display: flex; align-items: center; gap: 6px; color: var(--texte-2); font-size: 12px; }
 .connexion::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hausse); }
 
