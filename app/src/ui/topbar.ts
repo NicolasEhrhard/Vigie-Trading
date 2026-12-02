@@ -18,27 +18,38 @@ export function showTotals(summary: PortfolioSummary): void {
   today.querySelector("#jourIcone")!.innerHTML = gain >= 0 ? ARROW_UP : ARROW_DOWN;
   today.querySelector("#jourMontant")!.textContent = montantSigne(gain);
   today.querySelector("#jourPct")!.textContent = `${pctPerso(change)} aujourd'hui`;
-  // The zero of the curve: what the portfolio was worth at the last close.
-  closeValue = summary.total - gain;
-  // The recent days stand in until the curve of the day is known.
-  if (!dayDrawn) {
-    const recent = summary.curve.slice(-CURVE_POINTS);
-    drawCurve(
-      recent.map((point, i) => ({ x: i, value: point.value })),
-    );
+  todayGain = gain;
+  if (dayPoints.length) {
+    drawDay();
+    return;
   }
+  // The recent days stand in until the curve of the day is known; its zero is what the
+  // portfolio was worth at the last close.
+  zeroValue = summary.total - gain;
+  const recent = summary.curve.slice(-CURVE_POINTS);
+  drawCurve(recent.map((point, i) => ({ x: i, value: point.value })));
 }
 
 /** The curve of the day, in time: the hours without trading leave a flat stretch. */
-export function showDayCurve(points: { t: number; value: number }[]): void {
-  if (points.length < 2) return;
-  dayDrawn = true;
-  drawCurve(points.map((point) => ({ x: point.t, value: point.value })));
+export function showDayCurve(points: { t: number; gain: number }[]): void {
+  // Too few points: a new day has just begun, and the recent days come back.
+  dayPoints = points.length < 2 ? [] : points;
+  if (dayPoints.length) drawDay();
 }
 
-let dayDrawn = false;
-/** Value at the last close: the dotted line of the curve, where the gain of the day is 0. */
-let closeValue = 0;
+function drawDay(): void {
+  zeroValue = 0;
+  const last = dayPoints.length - 1;
+  // The curve is asked less often than the figure: its end follows the figure.
+  drawCurve(
+    dayPoints.map((point, i) => ({ x: point.t, value: i === last ? todayGain : point.gain })),
+  );
+}
+
+let dayPoints: { t: number; gain: number }[] = [];
+let todayGain = 0;
+/** The dotted line of the curve, where the gain of the day is 0. */
+let zeroValue = 0;
 
 const ARROW_UP =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>';
@@ -73,14 +84,14 @@ function bindCurveTip(): void {
   svg.addEventListener("mouseleave", hide);
   svg.addEventListener("mousemove", (event) => {
     // The days drawn before the curve of the day is there are not a gain of the day.
-    if (!dayDrawn || plotted.length < 2) return hide();
+    if (!dayPoints.length || plotted.length < 2) return hide();
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * 64;
     let near = plotted[0];
     for (const point of plotted) {
       if (Math.abs(point.x - x) < Math.abs(near.x - x)) near = point;
     }
-    const gain = near.value - closeValue;
+    const gain = near.value - zeroValue;
     tip.className = `tip tip-jour num ${sensPerso(gain)}`;
     const time = document.createElement("span");
     time.className = "discret";
@@ -108,8 +119,8 @@ function drawCurve(points: { x: number; value: number }[]): void {
   }
   const values = points.map((point) => point.value);
   // The scale always holds the zero, so that its place says if the day is up or down.
-  const low = Math.min(...values, closeValue);
-  const span = Math.max(...values, closeValue) - low || 1;
+  const low = Math.min(...values, zeroValue);
+  const span = Math.max(...values, zeroValue) - low || 1;
   const y = (value: number) => (27 - ((value - low) / span) * 24).toFixed(1);
   const first = points[0].x;
   const width = points[points.length - 1].x - first || 1;
@@ -123,8 +134,8 @@ function drawCurve(points: { x: number; value: number }[]): void {
     "points",
     plotted.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" "),
   );
-  zero.setAttribute("y1", y(closeValue));
-  zero.setAttribute("y2", y(closeValue));
+  zero.setAttribute("y1", y(zeroValue));
+  zero.setAttribute("y2", y(zeroValue));
 }
 
 /** The tabs of the top bar; the active one carries `aria-current`. */

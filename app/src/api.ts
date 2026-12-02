@@ -529,8 +529,8 @@ export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[])
 
 export const portfolioSummary = (scope: Scope) =>
   invoke<PortfolioSummary>("portfolio_summary", { scope });
-/** Value of the whole portfolio through the last day, every five minutes. */
-export const dayCurve = () => invoke<{ t: number; value: number }[]>("day_curve");
+/** Gain of the day through the day, from the Trade Republic prices every ten minutes. */
+export const dayCurve = () => invoke<{ t: number; gain: number }[]>("day_curve");
 export const positionDetail = (isin: string) =>
   invoke<PositionDetail | null>("position_detail", { isin });
 

@@ -38,6 +38,8 @@ pub enum ConnectionState {
 /// What exists only while the account is connected.
 struct Live {
     channel: Channel,
+    /// Price history, opened on demand.
+    history: Channel,
     synchronisation: JoinHandle<()>,
     requests: mpsc::UnboundedSender<Request>,
 }
@@ -122,6 +124,14 @@ impl AppState {
             .ok_or(AppError::NotConnected)
     }
 
+    /// The price history channel, when connected.
+    pub fn history_channel(&self) -> Result<Channel, AppError> {
+        self.live()
+            .as_ref()
+            .map(|live| live.history.clone())
+            .ok_or(AppError::NotConnected)
+    }
+
     pub fn request_sync(&self, request: Request) {
         if let Some(live) = self.live().as_ref() {
             // Fails only when the synchronisation has just been stopped.
@@ -147,6 +157,7 @@ impl AppState {
                 if let Some(live) = live.take() {
                     live.synchronisation.abort();
                     live.channel.close();
+                    live.history.close();
                     self.prices.clear();
                 }
             }
@@ -155,6 +166,11 @@ impl AppState {
 
     fn go_live(&self) -> Live {
         let channel = Channel::open(Kind::Main, Arc::clone(&self.session), self.errors.clone());
+        let history = Channel::open(
+            Kind::History,
+            Arc::clone(&self.session),
+            self.errors.clone(),
+        );
         let (requests, receiver) = mpsc::unbounded_channel();
         let context = Context {
             db: self.db.clone(),
@@ -167,7 +183,8 @@ impl AppState {
         };
         Live {
             channel,
-            synchronisation: tokio::spawn(sync::run(context, receiver)),
+            history: history.clone(),
+            synchronisation: tokio::spawn(sync::run(context, history, receiver)),
             requests,
         }
     }

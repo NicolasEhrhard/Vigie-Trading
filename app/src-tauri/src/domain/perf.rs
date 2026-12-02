@@ -120,6 +120,12 @@ pub(crate) fn first_operation_if_empty(holdings: &[Holding], start: i64) -> Opti
         .min()
 }
 
+/// The day whose close a period starting after `limit` is measured from: the last trading
+/// day not after it.
+pub fn start_day(days: &BTreeSet<NaiveDate>, limit: NaiveDate) -> NaiveDate {
+    days.range(..=limit).next_back().copied().unwrap_or(limit)
+}
+
 /// The six periods of the screen, ending now.
 pub fn periods(
     holdings: &[Holding],
@@ -157,7 +163,7 @@ pub fn periods(
     let mut result: Vec<PeriodGain> = bounds
         .into_iter()
         .map(|(label, limit, long)| {
-            let day = days.range(..=limit).next_back().copied().unwrap_or(limit);
+            let day = start_day(&days, limit);
             let close = end_of_day(day);
             let mut value = match first_operation_if_empty(holdings, close) {
                 // Else the percentage would compare the gain with almost nothing.

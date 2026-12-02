@@ -25,7 +25,7 @@ use crate::tr::models::{
     self, AccountPairs, CompactPortfolio, Instrument, PriceHistory, Ticker, WatchEntry,
 };
 use crate::tr::topics;
-use crate::tr::ws::{Channel, Kind, Subscription};
+use crate::tr::ws::{Channel, Subscription};
 
 const PORTFOLIO_EVERY: Duration = Duration::from_secs(30 * 60);
 const CLOSES_EVERY: Duration = Duration::from_secs(6 * 3600);
@@ -35,7 +35,7 @@ const HELD_WINDOW_MONTHS: u32 = 13;
 const EXPORT_OVERLAP_SECS: i64 = 7 * 86_400;
 /// Start of the first export: older than any account.
 const FIRST_EXPORT_DAY: (i32, u32, u32) = (2019, 1, 1);
-const DEFAULT_EXCHANGE: &str = "LSX";
+pub(crate) const DEFAULT_EXCHANGE: &str = "LSX";
 pub const CRYPTO_ACCOUNT: &str = "CRYPTO";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -66,7 +66,10 @@ pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LivePrice {
+    /// What a share is worth now.
     pub price: f64,
+    /// The last price on the side the price history follows.
+    pub last: f64,
     pub previous_close: f64,
 }
 
@@ -147,12 +150,11 @@ pub struct Context {
 }
 
 /// Runs for as long as the account is connected. Cancelled by dropping the future.
-pub async fn run(context: Context, mut requests: mpsc::UnboundedReceiver<Request>) {
-    let history = Channel::open(
-        Kind::History,
-        Arc::clone(&context.session),
-        context.errors.clone(),
-    );
+pub async fn run(
+    context: Context,
+    history: Channel,
+    mut requests: mpsc::UnboundedReceiver<Request>,
+) {
     // Dropping the set stops the price subscriptions with the synchronisation.
     let mut tasks = JoinSet::new();
     tasks.spawn(publish_prices(
@@ -688,21 +690,16 @@ async fn follow_ticker(isin: String, mut subscription: Subscription, context: Co
     while let Some(Ok(answer)) = subscription.next().await {
         match models::read::<Ticker>(answer) {
             Ok(ticker) => {
+                let price = ticker.value_price(&isin);
                 context.prices.update(
                     &isin,
                     LivePrice {
-                        price: ticker.last.price,
+                        price,
+                        last: ticker.last.price,
                         previous_close: ticker.pre.price,
                     },
                 );
-                check_alerts(
-                    &context.db,
-                    &context.errors,
-                    &context.emit,
-                    &isin,
-                    ticker.last.price,
-                )
-                .await;
+                check_alerts(&context.db, &context.errors, &context.emit, &isin, price).await;
             }
             Err(error) if !reported => {
                 reported = true;
@@ -767,6 +764,7 @@ mod tests {
         let board = PriceBoard::default();
         let price = LivePrice {
             price: 110.0,
+            last: 110.0,
             previous_close: 100.0,
         };
         board.update("FR0000120271", price);

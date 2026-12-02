@@ -2,6 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.6
+
+- Les actions et les ETF sont maintenant valorisés comme dans Trade Republic, à mi-chemin entre le prix de vente et le prix d'achat. La valeur du portefeuille, les gains et les alertes s'en rapprochent. En vendant tout de suite, tu toucherais un peu moins. La crypto ne change pas.
+- La courbe du jour, en haut à droite, et son infobulle sont corrigées : elles utilisent les cours de la journée de Trade Republic, avec le même calcul que le montant affiché. Les achats et les ventes du jour comptent à partir de leur heure.
+
 ## 0.3.5
 
 - La courbe du jour, en haut à droite, est corrigée : elle part maintenant de la clôture de la veille (le pointillé) et ne glisse plus sous le zéro. Les valeurs dont la Bourse n'a pas encore ouvert, comme les américaines le matin, restent à leur clôture jusqu'à leur ouverture, et la courbe finit sur le montant affiché.

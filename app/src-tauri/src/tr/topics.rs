@@ -95,6 +95,21 @@ pub async fn aggregate_history_light(
         .await
 }
 
+/// Prices of the current day, one every ten minutes. `history` must be the history channel.
+pub async fn aggregate_history_day(
+    history: &Channel,
+    isin: &str,
+    exchange: &str,
+) -> Result<Value, AppError> {
+    history
+        .request(json!({
+            "type": "aggregateHistoryLight",
+            "range": "1d",
+            "id": format!("{isin}.{exchange}")
+        }))
+        .await
+}
+
 pub async fn timeline_transactions(
     channel: &Channel,
     after: Option<&str>,

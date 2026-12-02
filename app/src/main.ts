@@ -50,6 +50,7 @@ import { initTheme, onThemeChange, setTheme, themeChoice, THEME_LABELS, type The
 const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
+const DAY_CURVE_RETRY_MS = 10_000;
 /** Ctrl 1, 2 and 3 (Cmd on a Mac). */
 const VIEW_KEYS: Record<string, View> = { "1": "marches", "2": "bilan", "3": "fiscalite" };
 
@@ -317,6 +318,8 @@ async function start(): Promise<void> {
     try {
       drawDayCurve(await dayCurve());
     } catch (error) {
+      // Not connected yet, or no answer: asked again sooner.
+      dayCurveAt -= DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
       report(error);
     }
   }

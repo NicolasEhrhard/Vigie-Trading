@@ -1,9 +1,9 @@
 //! Calls made by the screen.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use chrono::{DateTime, Months, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{Months, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,7 @@ use crate::market::candles::{self, Candle, Displayed, Interval};
 use crate::state::AppState;
 use crate::sync::{self, PriceBoard, Request};
 use crate::tr::auth::AuthStatus;
-use crate::tr::models::{self, SearchAnswer};
+use crate::tr::models::{self, PriceHistory, SearchAnswer};
 use crate::tr::topics;
 
 const ERRORS_SHOWN: u32 = 20;
@@ -554,185 +554,153 @@ fn summarise(
     }
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct DayPoint {
     /// Unix seconds UTC.
     t: i64,
-    value: f64,
+    /// Gain of the day at that time, in euros.
+    gain: f64,
 }
 
-/// What one instrument held brings to the curve of the day.
-struct DaySeries {
-    qty: f64,
-    /// Price now, in euros.
-    price: f64,
-    /// Trade Republic close of the day before, in euros: where the gain of the day starts.
-    previous: Option<f64>,
-    /// Candles of five minutes, oldest first, in the unit of the exchange.
-    candles: Vec<Candle>,
-}
+/// Trade Republic prices through the day, by instrument: time in unix seconds and price in
+/// euros, oldest first.
+type DayPrices = HashMap<String, Vec<(i64, f64)>>;
 
-/// Midnight in Paris of the day of `ts`.
-fn paris_midnight(ts: i64) -> Option<i64> {
-    let day = DateTime::from_timestamp(ts, 0)?
-        .with_timezone(&Paris)
-        .date_naive();
-    Paris
-        .from_local_datetime(&day.and_time(NaiveTime::MIN))
-        .earliest()
-        .map(|date| date.timestamp())
-}
-
-/// Value of the portfolio over the last day with candles. Each series is scaled so that the
-/// last candle of the day before lands on the close of the day before, the zero of the gain:
-/// an exchange in another currency still gives euros, and the curve starts where the gain
-/// does. Without that close the series ends at its price now. An instrument that has not
-/// traded that day stays flat. A last point at `now` carries the live prices.
-fn day_points(series: &[DaySeries], now: i64) -> Vec<DayPoint> {
-    let Some(latest) = series
+/// Each aggregate tells the price at its end.
+fn day_prices(history: PriceHistory) -> Vec<(i64, f64)> {
+    let length = history.resolution / 1000;
+    let mut prices: Vec<(i64, f64)> = history
+        .aggregates
         .iter()
-        .filter_map(|line| line.candles.last())
-        .map(|candle| candle.t)
-        .max()
-    else {
-        return Vec::new();
-    };
-    let Some(start) = paris_midnight(latest) else {
-        return Vec::new();
-    };
-    // Each line: its candles of the day, the factor from its unit to euros, and the price it
-    // holds until its first candle (its last close of the day before).
-    let days: Vec<(&DaySeries, &[Candle], f64, f64)> = series
+        .map(|point| (point.time.div_euclid(1000) + length, point.close))
+        .collect();
+    prices.sort_by_key(|(t, _)| *t);
+    prices
+}
+
+/// What was held of the instrument of `entry` at `t`: the quantity now, without what has
+/// been bought or sold since.
+fn qty_at(entry: &Entry, t: i64) -> f64 {
+    let since: f64 = entry
+        .holding
+        .movements
         .iter()
-        .map(|line| {
-            let from = line.candles.partition_point(|candle| candle.t < start);
-            let today = &line.candles[from..];
-            let before = line.candles[..from].last().map(|candle| candle.c);
-            let scale = match (line.previous, before, today.last()) {
-                (Some(previous), Some(before), _) if previous > 0.0 && before > 0.0 => {
-                    previous / before
-                }
-                (_, _, Some(last)) if last.c > 0.0 => line.price / last.c,
-                _ => 1.0,
-            };
-            // Without that close, the opening is the best guess.
-            let rest = before.or_else(|| today.first().map(|candle| candle.o));
-            (line, today, scale, rest.unwrap_or(0.0))
+        .filter(|movement| movement.ts > t)
+        .map(|movement| match movement.kind {
+            Kind::Buy => movement.shares,
+            Kind::Sell => -movement.shares,
+            Kind::Dividend | Kind::Ignore => 0.0,
         })
-        .collect();
-    let mut times: Vec<i64> = days
-        .iter()
-        .flat_map(|(_, candles, _, _)| candles.iter().map(|candle| candle.t))
-        .collect();
-    times.sort_unstable();
-    times.dedup();
-    // No candle at all: the instrument stays at the close of the day before, and only the
-    // last point, from the live prices, tells where it stands.
-    let flat: f64 = days
-        .iter()
-        .filter(|(_, candles, _, _)| candles.is_empty())
-        .map(|(line, _, _, _)| line.qty * line.previous.unwrap_or(line.price))
         .sum();
+    entry.qty - since
+}
+
+/// Gain of the day through the day, counted as the figure of the bar is: same starting
+/// close, same operations, same Trade Republic prices. Before its first price of the day an
+/// instrument stays at that close. The history follows the selling side: each of its prices
+/// gets the distance there is now between that side and the value of a share. The last
+/// point, at `now`, is the figure of the bar. Empty while no price of the day is known.
+fn day_points(
+    entries: &[Entry],
+    history: &DayPrices,
+    prices: &PriceBoard,
+    today: NaiveDate,
+    now: i64,
+) -> Vec<DayPoint> {
+    let yesterday = today.pred_opt().unwrap_or(today);
+    let last_night = perf::end_of_day(yesterday);
+    let times: BTreeSet<i64> = history
+        .values()
+        .flatten()
+        .map(|(t, _)| *t)
+        .filter(|t| *t > last_night && *t < now)
+        .collect();
+    if times.is_empty() {
+        return Vec::new();
+    }
+    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let day = perf::start_day(&perf::trading_days(&holdings), yesterday);
+    let start = perf::end_of_day(day);
+    let value_before = perf::value_at(&holdings, day);
+    let point = |t: i64, value: f64| DayPoint {
+        t,
+        gain: perf::gain(&holdings, start, value_before, t, value).gain,
+    };
+    let price_at = |entry: &Entry, t: i64| {
+        let of_the_day = history.get(&entry.isin).and_then(|series| {
+            series
+                .iter()
+                .rev()
+                .find(|(at, _)| *at <= t && *at > last_night)
+        });
+        let shift = prices
+            .get(&entry.isin)
+            .map_or(0.0, |live| live.price - live.last);
+        of_the_day.map(|(_, price)| price + shift).or_else(|| {
+            let before = entry.holding.closes.range(..=day).next_back();
+            before.map(|(_, close)| *close)
+        })
+    };
     let mut points: Vec<DayPoint> = times
         .into_iter()
         .map(|t| {
-            let value = days
+            let value = entries
                 .iter()
-                .filter(|(_, candles, _, _)| !candles.is_empty())
-                .map(|(line, candles, scale, rest)| {
-                    let seen = candles.partition_point(|candle| candle.t <= t);
-                    // Before its first candle (a market not yet open), it stays at its last
-                    // close: its gap at the opening belongs to the opening.
-                    let price = match seen.checked_sub(1) {
-                        Some(i) => candles[i].c,
-                        None => *rest,
-                    };
-                    line.qty * price * scale
-                })
-                .sum::<f64>();
-            DayPoint {
-                t,
-                value: value + flat,
-            }
+                .map(|entry| price_at(entry, t).map_or(0.0, |price| qty_at(entry, t) * price))
+                .sum();
+            point(t, value)
         })
         .collect();
-    // The last candle may be old, or come from another exchange than the live price: the
-    // curve then ends on the value shown in the bar.
-    if let Some(last) = points.last() {
-        if now > last.t && paris_midnight(now) == Some(start) {
-            let value = series.iter().map(|line| line.qty * line.price).sum();
-            points.push(DayPoint { t: now, value });
-        }
-    }
+    let value_now = entries.iter().map(|entry| entry.value(prices)).sum();
+    points.push(point(now, value_now));
     points
 }
 
-/// Value of the whole portfolio through the last day, from the candles of five minutes.
+/// Gain of the whole portfolio through the day, from the Trade Republic prices.
 #[tauri::command]
 pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppError> {
-    let (entries, sources) = state
+    let channel = state.history_channel()?;
+    let today = today();
+    let last_night = perf::end_of_day(today.pred_opt().unwrap_or(today));
+    let (entries, wanted) = state
         .db
-        .call(|conn| {
+        .call(move |conn| {
             let entries = read_entries(conn)?;
-            let mut sources = HashMap::new();
-            for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
-                if sources.contains_key(&entry.isin) {
-                    continue;
-                }
-                let main = repo::sources(conn, &entry.isin)?
-                    .into_iter()
-                    .next()
-                    .map(|row| (row.source, row.symbol));
-                if let Some(found) = repo::chart_choice(conn, &entry.isin)?.or(main) {
-                    sources.insert(entry.isin.clone(), found);
-                }
+            // Held now, or traded today.
+            let mut wanted = BTreeMap::new();
+            for entry in entries.iter().filter(|entry| {
+                entry.qty > 0.0 || entry.holding.movements.iter().any(|m| m.ts > last_night)
+            }) {
+                let exchange = repo::instrument_get(conn, &entry.isin)?
+                    .and_then(|row| row.tr_exchange)
+                    .unwrap_or_else(|| sync::DEFAULT_EXCHANGE.into());
+                wanted.insert(entry.isin.clone(), exchange);
             }
-            Ok((entries, sources))
+            Ok((entries, wanted))
         })
         .await?;
 
-    // One line per instrument, even when two accounts hold it.
-    let today = today();
-    let mut held: BTreeMap<String, (f64, f64, Option<f64>)> = BTreeMap::new();
-    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
-        let Some((price, _)) = entry.price(&state.prices) else {
-            continue;
-        };
-        // The close the gain of the day starts from.
-        let previous = entry
-            .holding
-            .closes
-            .range(..today)
-            .next_back()
-            .map(|(_, close)| *close);
-        held.entry(entry.isin.clone())
-            .or_insert((0.0, price, previous))
-            .0 += entry.qty;
-    }
-    let market = &state.market;
-    let series = futures_util::future::join_all(held.into_iter().filter_map(
-        |(isin, (qty, price, previous))| {
-            let (source, symbol) = sources.get(&isin)?.clone();
-            Some(async move {
-                // A failure is recorded by the request; the cache then has to do.
-                let _ = market
-                    .refresh(&source, &symbol, Interval::M5, false)
-                    .await;
-                let candles = market
-                    .cached(&source, &symbol, Interval::M5)
-                    .await
-                    .unwrap_or_default();
-                DaySeries {
-                    qty,
-                    price,
-                    previous,
-                    candles,
-                }
-            })
-        },
+    // One failure fails the whole curve: without its prices an instrument would stay flat
+    // and the curve would give wrong amounts.
+    let requests = wanted.into_iter().map(|(isin, exchange)| {
+        let channel = channel.clone();
+        async move {
+            let answer = topics::aggregate_history_day(&channel, &isin, &exchange).await?;
+            let history: PriceHistory = models::read(answer)?;
+            Ok::<_, AppError>((isin, day_prices(history)))
+        }
+    });
+    let history: DayPrices = futures_util::future::try_join_all(requests)
+        .await?
+        .into_iter()
+        .collect();
+    Ok(day_points(
+        &entries,
+        &history,
+        &state.prices,
+        today,
+        Utc::now().timestamp(),
     ))
-    .await;
-    Ok(day_points(&series, Utc::now().timestamp()))
 }
 
 /// `None` when the instrument was never held nor traded.
@@ -1221,117 +1189,142 @@ mod chart_pru_tests {
 #[cfg(test)]
 mod day_curve_tests {
     use super::*;
+    use crate::domain::positions::Movement;
+    use crate::sync::LivePrice;
 
-    // 10:00, 10:05 and 10:10 in Paris on 2 December 2026.
-    const T0: i64 = 1_796_202_000;
+    const ISIN: &str = "FR0000120271";
+    const OTHER: &str = "US0378331005";
 
-    fn candle(t: i64, open: f64, close: f64) -> Candle {
-        Candle {
-            t,
-            o: open,
-            h: open.max(close),
-            l: open.min(close),
-            c: close,
-            v: 1.0,
+    fn date(number: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, number).unwrap()
+    }
+
+    /// A time of 2 December 2026, in Paris.
+    fn at(hour: i64) -> i64 {
+        perf::end_of_day(date(1)) + 1 + hour * 3600
+    }
+
+    fn movement(ts: i64, kind: Kind, shares: f64, amount: f64) -> Movement {
+        Movement {
+            ts,
+            kind,
+            shares,
+            amount,
         }
     }
 
-    #[test]
-    fn adds_the_instruments_and_ends_at_their_price_now() {
-        let series = [
-            DaySeries {
-                qty: 2.0,
-                price: 11.0,
-                previous: None,
-                candles: vec![candle(T0, 10.0, 10.0), candle(T0 + 300, 10.0, 11.0)],
+    /// 10 shares bought before the day, closed at 100 € the day before.
+    fn entry(qty: f64, today: Vec<Movement>) -> Entry {
+        let mut movements = vec![movement(at(-48), Kind::Buy, 10.0, 900.0)];
+        movements.extend(today);
+        Entry {
+            account_kind: "CTO".into(),
+            isin: ISIN.into(),
+            name: "Titre".into(),
+            qty,
+            holding: Holding {
+                movements,
+                closes: BTreeMap::from([(date(1), 100.0), (date(2), 103.0)]),
             },
-            // Another currency: the scale brings it back to euros (price now 50 €).
-            DaySeries {
-                qty: 1.0,
-                price: 50.0,
-                previous: None,
-                candles: vec![candle(T0, 100.0, 100.0), candle(T0 + 300, 100.0, 100.0)],
-            },
-        ];
-        let points = day_points(&series, 0);
-        assert_eq!(points.len(), 2);
-        assert_eq!(points[0].t, T0);
-        assert!((points[0].value - (2.0 * 10.0 + 50.0)).abs() < 1e-9);
-        assert!((points[1].value - (2.0 * 11.0 + 50.0)).abs() < 1e-9);
+        }
+    }
+
+    fn board(price: f64) -> PriceBoard {
+        let prices = PriceBoard::default();
+        for isin in [ISIN, OTHER] {
+            prices.update(
+                isin,
+                LivePrice {
+                    price,
+                    last: price,
+                    previous_close: 100.0,
+                },
+            );
+        }
+        prices
+    }
+
+    /// Times and gains, to the cent, at noon.
+    fn gains(entries: &[Entry], series: &[(i64, f64)], price: f64) -> Vec<(i64, f64)> {
+        let history = HashMap::from([(ISIN.to_owned(), series.to_vec())]);
+        day_points(entries, &history, &board(price), date(2), at(12))
+            .iter()
+            .map(|point| (point.t, (point.gain * 100.0).round() / 100.0))
+            .collect()
     }
 
     #[test]
-    fn an_instrument_without_candles_that_day_stays_flat() {
-        let yesterday = T0 - 86_400;
-        let series = [
-            DaySeries {
-                qty: 1.0,
-                price: 10.0,
-                previous: None,
-                candles: vec![candle(T0, 10.0, 12.0)],
-            },
-            DaySeries {
-                qty: 3.0,
-                price: 5.0,
-                previous: None,
-                candles: vec![candle(yesterday, 4.0, 4.5)],
-            },
-        ];
-        let points = day_points(&series, 0);
-        assert_eq!(points.len(), 1);
-        assert!((points[0].value - (10.0 + 15.0)).abs() < 1e-9);
+    fn starts_from_the_close_and_ends_on_the_figure_of_the_bar() {
+        let entries = [entry(10.0, Vec::new())];
+        let found = gains(&entries, &[(at(9), 101.0), (at(10), 99.0)], 102.0);
+        assert_eq!(found, [(at(9), 10.0), (at(10), -10.0), (at(12), 20.0)]);
+        let holdings = [entries[0].holding.clone()];
+        let bar = perf::periods(&holdings, date(2), at(12), 1020.0)[0].gain;
+        assert!((bar - 20.0).abs() < 1e-9);
     }
 
     #[test]
-    fn a_market_not_yet_open_stays_at_its_last_close() {
-        let yesterday = T0 - 86_400;
-        let series = [
-            DaySeries {
-                qty: 1.0,
-                price: 10.0,
-                previous: Some(10.0),
-                candles: vec![candle(yesterday, 10.0, 10.0), candle(T0, 10.0, 10.5)],
-            },
-            // Opens 5 minutes later, 2 % under its close: the gap comes with its first candle.
-            DaySeries {
-                qty: 1.0,
-                price: 98.0,
-                previous: Some(100.0),
-                candles: vec![candle(yesterday, 100.0, 100.0), candle(T0 + 300, 98.0, 98.0)],
-            },
-        ];
-        let points = day_points(&series, 0);
-        assert_eq!(points.len(), 2);
-        assert!((points[0].value - (10.5 + 100.0)).abs() < 1e-9);
-        assert!((points[1].value - (10.5 + 98.0)).abs() < 1e-9);
+    fn a_buy_of_the_day_counts_only_from_its_time() {
+        // 5 more at 110 € at 10:00.
+        let entries = [entry(15.0, vec![movement(at(10), Kind::Buy, 5.0, 550.0)])];
+        let found = gains(&entries, &[(at(9), 105.0), (at(11), 111.0)], 111.0);
+        assert_eq!(found, [(at(9), 50.0), (at(11), 115.0), (at(12), 115.0)]);
     }
 
     #[test]
-    fn nothing_without_candles() {
-        assert!(day_points(&[], 0).is_empty());
+    fn a_sale_of_the_day_keeps_its_gain() {
+        let entries = [entry(0.0, vec![movement(at(10), Kind::Sell, 10.0, 1040.0)])];
+        let found = gains(&entries, &[(at(9), 102.0), (at(11), 90.0)], 90.0);
+        assert_eq!(found, [(at(9), 20.0), (at(11), 40.0), (at(12), 40.0)]);
     }
 
     #[test]
-    fn starts_from_the_close_of_the_day_before_and_ends_at_the_live_price() {
-        let yesterday = T0 - 86_400;
-        // Closed at 100 €; peaked at 101 € during the day; the live price is 99.7 €, while
-        // the last candle, old, still says 100.4 €. The curve must still pass above 100.
-        let series = [DaySeries {
-            qty: 10.0,
-            price: 99.7,
-            previous: Some(100.0),
-            candles: vec![
-                candle(yesterday, 100.0, 100.0),
-                candle(T0, 100.0, 101.0),
-                candle(T0 + 300, 101.0, 100.4),
-            ],
-        }];
-        let points = day_points(&series, T0 + 900);
-        assert_eq!(points.len(), 3);
-        assert!((points[0].value - 1010.0).abs() < 1e-9);
-        assert!((points[1].value - 1004.0).abs() < 1e-9);
-        assert_eq!(points[2].t, T0 + 900);
-        assert!((points[2].value - 997.0).abs() < 1e-9);
+    fn an_instrument_without_a_price_yet_stays_at_its_close() {
+        let mut other = entry(10.0, Vec::new());
+        other.isin = OTHER.into();
+        let entries = [entry(10.0, Vec::new()), other];
+        let history = HashMap::from([
+            (ISIN.to_owned(), vec![(at(9), 101.0)]),
+            (OTHER.to_owned(), vec![(at(11), 104.0)]),
+        ]);
+        let points = day_points(&entries, &history, &board(101.0), date(2), at(12));
+        assert!((points[0].gain - 10.0).abs() < 1e-9);
+        assert!((points[1].gain - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_history_is_moved_to_the_value_of_a_share() {
+        let entries = [entry(10.0, Vec::new())];
+        let prices = PriceBoard::default();
+        prices.update(
+            ISIN,
+            LivePrice {
+                price: 102.5,
+                last: 102.0,
+                previous_close: 100.0,
+            },
+        );
+        let history = HashMap::from([(ISIN.to_owned(), vec![(at(9), 101.0)])]);
+        let points = day_points(&entries, &history, &prices, date(2), at(12));
+        assert!((points[0].gain - 15.0).abs() < 1e-9);
+        assert!((points[1].gain - 25.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn nothing_without_a_price_of_the_day() {
+        let entries = [entry(10.0, Vec::new())];
+        assert!(gains(&entries, &[(at(-30), 99.0)], 100.0).is_empty());
+        assert!(gains(&entries, &[], 100.0).is_empty());
+    }
+
+    #[test]
+    fn an_aggregate_tells_the_price_at_its_end() {
+        let history: PriceHistory = models::read(serde_json::json!({
+            "resolution": 600_000,
+            "aggregates": [{ "time": 1_796_194_800_000_i64, "close": "42.5" }]
+        }))
+        .unwrap();
+        assert_eq!(day_prices(history), [(1_796_195_400, 42.5)]);
     }
 }
 
