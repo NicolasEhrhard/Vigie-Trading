@@ -2,6 +2,16 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.10
+
+- Vigie est plus rapide pour changer de titre et ouvrir une fiche.
+- Une icône reste dans la zone de notification : survole-la pour voir le gain du jour. Un réglage permet d’y garder Vigie quand tu fermes la fenêtre.
+- Les résultats des entreprises et les dividendes s’affichent sur le grand graphique (bulles « E » et « D »).
+- De nouvelles alertes, dans la liste « Me prévenir quand… » d’un titre, et une cloche (Ctrl K) qui les rassemble avec le journal de celles déjà déclenchées.
+- « Pourquoi ? », dans le détail du gain du jour, montre ce qui s’est passé sur un titre.
+- Dans le Bilan : « À venir » (agenda et dividendes attendus sur 12 mois), « Vue de l’intérieur » des ETF, « Risque » et « Ce que ça coûte ».
+- Dans la Fiscalité : « Simuler une vente », « PFU ou barème », les moins-values qui expirent cette année et le compte à rebours des cinq ans du PEA, avec une notification ce jour-là.
+
 ## 0.3.9
 
 - Trie tes positions dans « Mes gains » : clique sur Titre, Valeur ou Gain, et clique à nouveau pour inverser l'ordre.
