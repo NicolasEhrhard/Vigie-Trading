@@ -573,8 +573,33 @@ Décisions prises seul :
 
 Limite de la formule du § 5.7 : un gros achat sur un très petit portefeuille peut donner un rendement du jour extrême, le mouvement des titres achetés étant rapporté à la valeur de la veille.
 
+## Lot 41
+
+Fait : section « Ce que ça coûte » du Bilan, après « Risque », et la même section dans le PDF, après les positions (`domain/costs.rs`).
+
+Vérifié par les tests Rust : frais courants d'un ETF détenu la moitié de l'année, achats et vente dans l'année, TER absent, totaux, part des gains, coût de sortie, et la lecture de la base jusqu'à la vue.
+Vérifié dans un navigateur avec des données inventées : le tableau, les deux phrases, le mode discret (montants masqués, pourcentage visible), thèmes sombre et clair, et le contenu du PDF (aspect regardé en appliquant les règles d'impression à l'écran, pas dans l'aperçu d'impression).
+Pas refait : la mesure du temps de `bilan_get` du lot 40, alors que cette commande calcule maintenant aussi l'impôt estimé de chaque année.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : les frais courants (Trade Republic donne-t-il le TER de chaque ETF ?) et l'impôt estimé, à comparer avec « Impôt restant estimé » de la Fiscalité pour la même année (périmètre « Tous ») ;
+- le coût de sortie, qui demande Trade Republic connecté ;
+- la section dans le vrai PDF.
+
+Décisions prises seul :
+- le total additionne tous les postes affichés, impôt estimé et coût de sortie compris ;
+- le coût de sortie ne figure que pour l'année en cours et « Depuis l'origine » ;
+- « Depuis l'origine » additionne l'impôt restant estimé de chaque année, même si tu l'as déjà payé ensuite ;
+- l'impôt estimé d'un périmètre est calculé avec les seules opérations de ce type de compte : la somme des périmètres peut différer de « Tous » ;
+- frais courants : chaque jour détenu, week-ends et aujourd'hui compris, avec le dernier cours connu ;
+- coût de sortie : écart entre la valeur comptée par Trade Republic et son cours vendeur, jamais négatif ; une ligne sans cours en direct n'est pas comptée, « — » si aucune ne l'est ;
+- « Part de tes gains » utilise le gain « Depuis l'origine » du haut du Bilan ; les intérêts n'y sont pas, alors que leur impôt compte dans le total ;
+- « Au rythme actuel » : seuls les ETF au TER connu ; la phrase disparaît s'il n'y en a aucun ;
+- phrase écrite « les frais courants de tes ETF coûtent … sur 12 mois ».
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
 - Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).
 - « Vue de l'intérieur » : montrer les 11 secteurs sans en regrouper dans « Autres » (il faudrait plus de couleurs).
+- « Ce que ça coûte » : compter aussi les taxes payées à l'achat (taxe sur les transactions financières) ; le § 5.8 ne retient que les impôts des dividendes et des intérêts.

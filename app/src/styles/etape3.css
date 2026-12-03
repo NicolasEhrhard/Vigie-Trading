@@ -52,6 +52,7 @@ body.discret #bilanPositions td.contrib { visibility: hidden; }
   #rapport .mois { width: 60%; }
   #rapport .cote-a-cote { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; break-inside: avoid; }
   #rapport .positions { font-size: 9pt; }
+  #rapport .couts small { display: block; font-size: 8pt; color: #555; }
   #rapport .pied { margin-top: 8mm; font-size: 8pt; color: #555; }
 }
 

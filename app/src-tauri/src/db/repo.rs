@@ -7,6 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 use crate::domain::classify::{Kind, FREE_RECEIPT};
+use crate::domain::costs::Charge;
 use crate::domain::positions::Movement;
 use crate::domain::tax::{Account, Op};
 use crate::error::AppError;
@@ -1346,6 +1347,30 @@ pub fn transactions_filtered(
                 fee: row.get(8)?,
                 tax: row.get(9)?,
             })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// The fee of every operation and the tax withheld on dividends and interests, with the kind
+/// of their account.
+pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT a.kind, t.ts, t.fee,
+                CASE WHEN t.kind = 'DIVIDEND' OR t.tr_type = 'INTEREST_PAYMENT'
+                     THEN t.tax ELSE 0 END
+         FROM transactions t JOIN accounts a ON a.id = t.account_id",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                Charge {
+                    ts: row.get(1)?,
+                    fee: row.get(2)?,
+                    withheld: row.get(3)?,
+                },
+            ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)

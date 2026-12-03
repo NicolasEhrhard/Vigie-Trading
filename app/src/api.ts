@@ -226,6 +226,25 @@ export interface WhyMoving {
   events: { kind: CalendarKind; offset: number }[];
 }
 
+/** The costs of a calendar year, or since the first operation. */
+export interface CostColumn {
+  orders: number;
+  fundFees: number;
+  /** Funds held in the period whose yearly fees are not known. */
+  unknownFunds: number;
+  withheld: number;
+  estimatedTax?: number;
+  exit?: number;
+  total: number;
+}
+
+export interface Costs {
+  year: CostColumn;
+  all: CostColumn;
+  sharePct?: number;
+  yearlyFundFees?: number;
+}
+
 export interface Bilan {
   expectedDividends: ExpectedDividends;
   total: number;
@@ -243,6 +262,7 @@ export interface Bilan {
   inside?: Inside;
   /** Absent below sixty days of history. */
   risk?: Risk;
+  costs: Costs;
   positions: BilanPosition[];
 }
 

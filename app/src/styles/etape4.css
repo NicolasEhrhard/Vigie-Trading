@@ -97,3 +97,9 @@
 #vueBilan .matrice th.nom { max-width: 200px; padding-right: 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #vueBilan .matrice td { width: 30px; height: 22px; border-radius: 3px; }
 #vueBilan .matrice td.inconnue { background: var(--neutre); }
+
+/* Bilan: what it costs (lot 41). */
+#vueBilan .couts td { vertical-align: top; }
+#vueBilan .couts td div { font-size: 12px; }
+#vueBilan .couts tr.total td { font-weight: 600; }
+#vueBilan .couts p { margin: 10px 0 0; }

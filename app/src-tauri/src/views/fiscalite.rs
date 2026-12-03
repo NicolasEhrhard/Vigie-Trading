@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use chrono::{NaiveDate, Utc};
+use chrono::{Datelike, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager, State};
@@ -12,6 +12,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::db::Db;
+use crate::domain::bilan::paris_day;
 use crate::domain::tax::{self, Account, Closes, HeldLine, Inputs, Op, PeaInput, Rates, TaxYear};
 use crate::error::AppError;
 use crate::state::AppState;
@@ -102,8 +103,8 @@ struct Loaded {
     settings: Settings,
 }
 
-fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
-    let ops = repo::tax_operations(conn)?;
+/// The daily closes of the crypto-currencies, which value what is held on the day of a sale.
+fn crypto_closes(conn: &Connection, ops: &[Op]) -> Result<Closes, AppError> {
     let mut closes = Closes::new();
     for op in ops.iter().filter(|op| op.account == Account::Crypto) {
         if let Some(isin) = &op.isin {
@@ -112,6 +113,47 @@ fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
             }
         }
     }
+    Ok(closes)
+}
+
+/// « Impôt restant estimé » of each calendar year from the first operation to this one, for
+/// one type of account or all of them (PLAN-4 § 5.8).
+pub(crate) fn taxes_left(
+    conn: &Connection,
+    account: Option<Account>,
+    today: NaiveDate,
+) -> Result<BTreeMap<i32, f64>, AppError> {
+    let mut ops = repo::tax_operations(conn)?;
+    if let Some(account) = account {
+        ops.retain(|op| op.account == account);
+    }
+    let Some(first) = ops.first().and_then(|op| paris_day(op.ts)) else {
+        return Ok(BTreeMap::new());
+    };
+    let closes = crypto_closes(conn, &ops)?;
+    let mut left = BTreeMap::new();
+    for year in first.year()..=today.year() {
+        let inputs = Inputs {
+            year,
+            today,
+            rates: read_settings(conn, year)?.rates,
+            // Neither the PEA nor « Si je vendais » count in the tax of a year.
+            pea: PeaInput {
+                open_date: None,
+                prior_deposits: 0.0,
+                value: 0.0,
+            },
+            held: &[],
+            closes: &closes,
+        };
+        left.insert(year, tax::estimate(&ops, &inputs).summary.tax_left);
+    }
+    Ok(left)
+}
+
+fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
+    let ops = repo::tax_operations(conn)?;
+    let closes = crypto_closes(conn, &ops)?;
     Ok(Loaded {
         entries: read_entries(conn)?,
         settings: read_settings(conn, year)?,

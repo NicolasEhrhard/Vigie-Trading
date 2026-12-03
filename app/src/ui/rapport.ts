@@ -1,13 +1,14 @@
 // Printable reports (§ 5.2 of PLAN-3): built in `#rapport` just before printing, then emptied.
 // Every text goes through `textContent`. The amounts are never hidden: the report is for the user.
-import { bilanGet, printPage, type Bilan, type BilanPoint, type Group, type Scope } from "../api";
+import { bilanGet, printPage, type Bilan, type BilanPoint, type CostColumn, type Costs, type Group, type Scope } from "../api";
 import { dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
 import { isMac } from "../platform";
 
 const SVG = "http://www.w3.org/2000/svg";
+const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const SCOPE_LABELS: Record<Scope, string> = { ALL: "Tous les comptes", PEA: "PEA", CTO: "CTO", CRYPTO: "Crypto" };
 
-type Cell = string | { text: string; className?: string };
+type Cell = string | { text: string; className?: string; note?: string };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const created = document.createElement(tag);
@@ -26,7 +27,10 @@ function table(head: string[], rows: Cell[][], className = ""): HTMLTableElement
     const line = body.appendChild(el("tr"));
     for (const cell of row) {
       if (typeof cell === "string") line.appendChild(el("td", "", cell));
-      else line.appendChild(el("td", cell.className ?? "", cell.text));
+      else {
+        const added = line.appendChild(el("td", cell.className ?? "", cell.text));
+        if (cell.note) added.appendChild(el("small", "", cell.note));
+      }
     }
   }
   return result;
@@ -71,6 +75,51 @@ async function print(content: HTMLElement[], name: string): Promise<void> {
 }
 
 // ---------- Bilan ----------
+
+/** One line of « Ce que ça coûte »: the value of the year shown, then since the first operation. */
+export interface CostRow {
+  label: string;
+  note?: string;
+  values: { text: string; note?: string }[];
+  total?: boolean;
+}
+
+/** The table of the costs (§ 5.8), shared by the screen and the report; `money` writes an amount. */
+export function costRows(costs: Costs, money: (value: number) => string): CostRow[] {
+  const row = (label: string, value: (column: CostColumn) => number | undefined, note?: string): CostRow => ({
+    label,
+    note,
+    values: [costs.year, costs.all].map((column) => {
+      const found = value(column);
+      return { text: found === undefined ? "—" : money(found) };
+    }),
+  });
+  const funds = row("Frais courants des ETF", (column) => column.fundFees);
+  [costs.year, costs.all].forEach((column, index) => {
+    if (column.unknownFunds) funds.values[index].note = `frais courants inconnus pour ${column.unknownFunds} ETF`;
+  });
+  return [
+    row("Frais d'ordres", (column) => column.orders),
+    funds,
+    row("Impôts retenus", (column) => column.withheld),
+    row("Impôt estimé", (column) => column.estimatedTax, "estimation"),
+    row("Coût de sortie actuel", (column) => column.exit),
+    { ...row("Total des frais et impôts", (column) => column.total), total: true },
+  ];
+}
+
+/** The two sentences under the table. */
+export function costSentences(costs: Costs, money: (value: number) => string): string[] {
+  const sentences = [
+    costs.sharePct === undefined
+      ? "Part de tes gains : —"
+      : `Les frais et impôts représentent ${ONE_DECIMAL.format(costs.sharePct)} % de ce que ton portefeuille a produit depuis l'origine.`,
+  ];
+  if (costs.yearlyFundFees !== undefined) {
+    sentences.push(`Au rythme actuel, les frais courants de tes ETF coûtent ${money(costs.yearlyFundFees)} sur 12 mois.`);
+  }
+  return sentences;
+}
 
 /** Value (line) and money put in (steps) of the year, drawn by hand: 180 × 60 mm. */
 function curveSvg(points: BilanPoint[]): SVGSVGElement {
@@ -204,6 +253,17 @@ function bilanReport(bilan: Bilan, scope: Scope, year: number): HTMLElement[] {
       ? table(["Titre", "Compte", "Quantité", "Prix de revient", "Valeur", "Poids", "Gain latent", "Dividendes", `Gain ${year}`], rows, "positions")
       : el("p", "", "Aucune position."),
   );
+
+  parts.push(el("h2", "", "Ce que ça coûte"));
+  const costs: Cell[][] = costRows(bilan.costs, eur).map((line) => {
+    const className = line.total ? "total" : "";
+    return [
+      { text: line.label, className, note: line.note },
+      ...line.values.map((value) => ({ ...value, className })),
+    ];
+  });
+  parts.push(table(["Poste", String(year), "Depuis l'origine"], costs, "couts"));
+  parts.push(...costSentences(bilan.costs, eur).map((sentence) => el("p", "", sentence)));
 
   parts.push(el("p", "pied", "Chiffres calculés par Vigie à partir des opérations Trade Republic synchronisées. Ils peuvent différer des relevés officiels."));
   return parts;

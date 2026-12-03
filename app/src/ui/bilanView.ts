@@ -43,7 +43,7 @@ import {
 import { chartColours } from "../theme";
 import { createBriefCard } from "./claudeCard";
 import { money } from "./evenements";
-import { imprimerBilan } from "./rapport";
+import { costRows, costSentences, imprimerBilan } from "./rapport";
 import {
   BILAN_AXES,
   BILAN_BENCHMARKS,
@@ -179,6 +179,9 @@ export function createBilanView(
   const correlations = find("#bilanCorr");
   const correlationsZone = find("#bilanZoneCorr");
   const correlationsTip = find("#bilanTipCorr");
+  const costsYear = find("#bilanCoutsAnnee");
+  const costsBody = find("#bilanCouts");
+  const costsSentences = find("#bilanCoutsPhrases");
   const positionsHelp = find("#bilanAidePositions");
   const positionsHead = find("#bilanEnteteTable");
   const positions = find("#bilanPositions");
@@ -764,6 +767,29 @@ export function createBilanView(
     renderCorrelations(risk.correlations.names, risk.correlations.values);
   }
 
+  /** The amounts are masked in discreet mode; the percentage is not. */
+  function renderCosts(bilan: Bilan): void {
+    const money = (value: number) => montant(value);
+    costsYear.textContent = String(year);
+    costsBody.replaceChildren(
+      ...costRows(bilan.costs, money).map((cost) => {
+        const line = node("tr", cost.total ? "total" : "");
+        const name = node("td", "", cost.label);
+        if (cost.note) name.appendChild(node("div", "tres-discret", cost.note));
+        line.append(
+          name,
+          ...cost.values.map(({ text, note }) => {
+            const cell = node("td", "num", text);
+            if (note) cell.appendChild(node("div", "tres-discret", note));
+            return cell;
+          }),
+        );
+        return line;
+      }),
+    );
+    costsSentences.replaceChildren(...costSentences(bilan.costs, money).map((sentence) => node("p", "", sentence)));
+  }
+
   function renderPositions(bilan: Bilan): void {
     const heads: [string, string][] = [
       ["Titre", ""],
@@ -855,6 +881,7 @@ export function createBilanView(
     renderMonths(bilan);
     renderAllocation(bilan);
     renderRisk(bilan);
+    renderCosts(bilan);
     renderPositions(bilan);
   }
 

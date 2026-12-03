@@ -13,17 +13,20 @@ use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
 use crate::domain::classify::Kind;
+use crate::domain::costs::{self, Costs};
 use crate::domain::lookthrough::{self, Held, Inside};
 use crate::domain::perf::{self, Holding, PeriodGain};
 use crate::domain::positions::{position, Movement};
 use crate::domain::risk::{self, Risk};
+use crate::domain::tax::Account;
 use crate::error::AppError;
 use crate::market::candles::Interval;
 use crate::market::{fundamentals, BINANCE, YAHOO};
 use crate::state::AppState;
 use crate::sync::PriceBoard;
-use crate::tr::models::Instrument;
+use crate::tr::models::{FundInfo, Instrument};
 use crate::views::fiche::series_of;
+use crate::views::fiscalite;
 
 const ALL_ACCOUNTS: &str = "ALL";
 const SCOPES: [&str; 4] = [ALL_ACCOUNTS, "PEA", "CTO", "CRYPTO"];
@@ -119,6 +122,8 @@ pub struct BilanView {
     /// Absent below sixty days of history (PLAN-4 § 5.7).
     #[serde(skip_serializing_if = "Option::is_none")]
     risk: Option<Risk>,
+    /// What it costs (PLAN-4 § 5.8).
+    costs: Costs,
 }
 
 #[derive(Serialize)]
@@ -394,16 +399,70 @@ struct Quotes {
 struct Known {
     metas: HashMap<String, Meta>,
     quotes: Quotes,
+    spending: Spending,
+}
+
+/// What the costs are counted with.
+struct Spending {
+    /// Fees and withheld taxes of the accounts of the scope.
+    charges: Vec<costs::Charge>,
+    /// Tax left to pay of each calendar year.
+    taxes: BTreeMap<i32, f64>,
+    /// The funds held now or before, by ISIN, with their yearly fees when known.
+    funds: HashMap<String, Option<f64>>,
 }
 
 fn read_known(
     conn: &rusqlite::Connection,
     entries: &[Entry],
+    scope: &str,
     today: NaiveDate,
 ) -> Result<Known, AppError> {
     let metas = read_metas(conn, entries)?;
     let quotes = read_quotes(conn, &metas, today)?;
-    Ok(Known { metas, quotes })
+    let spending = read_spending(conn, entries, scope, today)?;
+    Ok(Known {
+        metas,
+        quotes,
+        spending,
+    })
+}
+
+fn read_spending(
+    conn: &rusqlite::Connection,
+    entries: &[Entry],
+    scope: &str,
+    today: NaiveDate,
+) -> Result<Spending, AppError> {
+    let all = scope == ALL_ACCOUNTS;
+    let charges = repo::charges(conn)?
+        .into_iter()
+        .filter(|(account, _)| all || account == scope)
+        .map(|(_, charge)| charge)
+        .collect();
+    let account = (!all).then(|| Account::from_kind(scope));
+    let mut funds = HashMap::new();
+    for entry in entries {
+        if funds.contains_key(&entry.isin)
+            || repo::instrument_get(conn, &entry.isin)?.is_none_or(|row| row.kind != "ETF")
+        {
+            continue;
+        }
+        let ter = fund_info(conn, &entry.isin)?.and_then(|info| info.ter);
+        funds.insert(entry.isin.clone(), ter);
+    }
+    Ok(Spending {
+        charges,
+        taxes: fiscalite::taxes_left(conn, account, today)?,
+        funds,
+    })
+}
+
+/// What Trade Republic says about a fund.
+fn fund_info(conn: &rusqlite::Connection, isin: &str) -> Result<Option<FundInfo>, AppError> {
+    Ok(repo::document_get(conn, isin, "instrument")?
+        .and_then(|(json, _)| serde_json::from_str::<Instrument>(&json).ok())
+        .and_then(|instrument| instrument.fund_info))
 }
 
 /// The close of each Paris day of a series from `from`.
@@ -428,9 +487,7 @@ fn quote_currency(
     kind: &str,
 ) -> Result<Option<String>, AppError> {
     let fund = if kind == "ETF" {
-        repo::document_get(conn, isin, "instrument")?
-            .and_then(|(json, _)| serde_json::from_str::<Instrument>(&json).ok())
-            .and_then(|instrument| instrument.fund_info?.currency)
+        fund_info(conn, isin)?.and_then(|info| info.currency)
     } else {
         None
     };
@@ -528,6 +585,49 @@ fn measure_risk(
     })
 }
 
+/// What selling every share and fund now would lose: the gap between what Trade Republic
+/// counts them and the price to sell at. Crypto-currencies count for nothing.
+fn exit_cost(entries: &[Entry], prices: &PriceBoard) -> Option<f64> {
+    entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0 && entry.account_kind != CRYPTO_SCOPE)
+        .filter_map(|entry| {
+            let live = prices.get(&entry.isin)?;
+            Some(entry.qty * (live.price - live.last).max(0.0))
+        })
+        .reduce(|sum, cost| sum + cost)
+}
+
+/// What the accounts of the scope cost, the year shown and since the first operation.
+fn measure_costs(
+    entries: &[Entry],
+    known: &Known,
+    prices: &PriceBoard,
+    year: i32,
+    gain: f64,
+    today: NaiveDate,
+) -> Costs {
+    let mut funds: BTreeMap<&str, costs::Fund> = BTreeMap::new();
+    for entry in entries {
+        let Some(ter) = known.spending.funds.get(&entry.isin) else {
+            continue;
+        };
+        let fund = funds.entry(&entry.isin).or_default();
+        fund.ter = *ter;
+        fund.holdings.push(entry.holding.clone());
+        fund.value += entry.value(prices);
+    }
+    costs::measure(costs::Input {
+        year,
+        today,
+        charges: &known.spending.charges,
+        funds: &funds.into_values().collect::<Vec<_>>(),
+        taxes: &known.spending.taxes,
+        exit: exit_cost(entries, prices),
+        gain,
+    })
+}
+
 /// Everything the view shows for one scope and one calendar year.
 fn build(
     mut entries: Vec<Entry>,
@@ -565,9 +665,13 @@ fn build(
     let curve = bilan::curve(&holdings, today, total);
     let risk = measure_risk(&entries, known, &curve, scope, prices, today);
     let metas = &known.metas;
+    // The last period is the one since the first operation.
+    let gain = periods.last().map_or(0.0, |period| period.gain);
+    let costs = measure_costs(&entries, known, prices, year, gain, today);
 
     BilanView {
         risk,
+        costs,
         expected_dividends: expected_dividends(&entries, today),
         total,
         total_is_close,
@@ -603,10 +707,13 @@ pub async fn bilan_get(
     }
     let (entries, known) = state
         .db
-        .call(|conn| {
-            let entries = read_entries(conn)?;
-            let known = read_known(conn, &entries, today())?;
-            Ok((entries, known))
+        .call({
+            let scope = scope.clone();
+            move |conn| {
+                let entries = read_entries(conn)?;
+                let known = read_known(conn, &entries, &scope, today())?;
+                Ok((entries, known))
+            }
         })
         .await?;
     Ok(build(
@@ -687,6 +794,7 @@ pub async fn benchmark_curve(
 mod tests {
     use super::*;
     use crate::db::Db;
+    use crate::sync::LivePrice;
     use crate::tr::export::Operation;
 
     const ISIN: &str = "FR0000120271";
@@ -759,10 +867,11 @@ mod tests {
     }
 
     async fn views(db: &Db, scope: &str) -> BilanView {
+        let wanted = scope.to_owned();
         let (entries, known) = db
-            .call(|conn| {
+            .call(move |conn| {
                 let entries = read_entries(conn)?;
-                let known = read_known(conn, &entries, today())?;
+                let known = read_known(conn, &entries, &wanted, today())?;
                 Ok((entries, known))
             })
             .await
@@ -956,6 +1065,75 @@ mod tests {
         // Too short a history: nothing is measured.
         let short = with_funds(NaiveDate::from_ymd_opt(2026, 1, 12).unwrap()).await;
         assert!(views(&short, ALL_ACCOUNTS).await.risk.is_none());
+    }
+
+    #[tokio::test]
+    async fn counts_what_the_accounts_cost() {
+        let first = NaiveDate::from_ymd_opt(2026, 1, 12).unwrap();
+        let db = with_funds(first).await;
+        db.call(move |conn| {
+            let ts = perf::end_of_day(first) - 3600;
+            // The first purchase of Apple had a fee; a dividend had tax withheld.
+            let buy = Operation {
+                isin: Some("US0378331005".to_owned()),
+                fee: 1.0,
+                ..operation("US0378331005", "PEA1", ts, Kind::Buy, "BUY")
+            };
+            let dividend = Operation {
+                isin: Some("US0378331005".to_owned()),
+                shares: None,
+                amount: 10.0,
+                tax: 4.0,
+                ..operation("dividend", "PEA1", ts, Kind::Dividend, "DIVIDEND")
+            };
+            repo::transactions_upsert(conn, &[buy, dividend])?;
+            // One fund gives its yearly fees, the other does not.
+            let sheet = r#"{"isin":"IE00B4L5Y983","shortName":"Fonds Monde A","typeId":"fund",
+                "fundInfo":{"ter":"0.2"}}"#;
+            repo::document_save(conn, "IE00B4L5Y983", "instrument", sheet, 1)?;
+            repo::closes_upsert(conn, "IE00B4L5Y983", &[("2026-01-12".to_owned(), 300.0)])
+        })
+        .await
+        .unwrap();
+        let costs = views(&db, ALL_ACCOUNTS).await.costs;
+        assert_eq!((costs.all.orders, costs.all.withheld), (1.0, 4.0));
+        // 3 000 held from January 12th to February 12th.
+        let fees = 3000.0 * 0.002 * 32.0 / 365.0;
+        assert!((costs.all.fund_fees - fees).abs() < 1e-9, "{costs:?}");
+        assert_eq!(costs.all.unknown_funds, 1);
+        assert!((costs.yearly_fund_fees.unwrap() - 6.0).abs() < 1e-9);
+        assert_eq!(costs.year.estimated_tax, Some(0.0));
+        // No price to sell at without Trade Republic.
+        assert_eq!(costs.year.exit, None);
+        // Nothing of the PEA counts for the CTO.
+        let cto = views(&db, "CTO").await.costs;
+        assert_eq!((cto.all.total, cto.yearly_fund_fees), (0.0, None));
+    }
+
+    #[test]
+    fn counts_the_gap_to_the_selling_price_of_what_is_not_crypto() {
+        let entry = |account: &str, isin: &str, qty| Entry {
+            account_kind: account.into(),
+            isin: isin.into(),
+            name: "Titre".into(),
+            qty,
+            holding: Holding::default(),
+        };
+        let entries = [
+            entry("PEA", ISIN, 10.0),
+            entry("CRYPTO", "XF000BTC0017", 1.0),
+        ];
+        let prices = PriceBoard::default();
+        assert_eq!(exit_cost(&entries, &prices), None);
+        let live = |price, last| LivePrice {
+            price,
+            last,
+            previous_close: 100.0,
+            day: None,
+        };
+        prices.update(ISIN, live(100.05, 100.0));
+        prices.update("XF000BTC0017", live(60.0, 50.0));
+        assert!((exit_cost(&entries, &prices).unwrap() - 0.5).abs() < 1e-9);
     }
 
     #[test]
