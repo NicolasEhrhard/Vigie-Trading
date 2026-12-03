@@ -99,3 +99,25 @@ Programme hors du dépôt (`%USERPROFILE%\Documents\GitHub\mesures-vigie\mesures
 - La mémoire n'a été mesurée qu'**une fois** dans chaque cas (un lancement, 3 relevés). La cause de l'écart avec la 0.1.0 n'a pas été cherchée.
 - La mémoire avec analyse est celle **après** l'analyse, à 10 minutes : le pic pendant l'analyse n'a pas été relevé.
 - Le reste de l'activité de l'ordinateur pendant les mesures n'a pas été contrôlé.
+
+## Étape 4, canal rapide
+
+2026-12-03. La règle de sécurité autorise `ipc:` et `http://ipc.localhost` (PLAN-4 § 5.1). Version construite (numéro encore 0.3.9), installée par-dessus la 0.3.9 sur le même ordinateur, mesurée avec le même programme et la même méthode. Les objectifs sont ceux de l'étape 2.
+
+La console n'affiche **plus** `IPC custom protocol failed`.
+
+| Mesure | Objectif | 0.3.9 | Canal rapide | Verdict |
+|---|---|---|---|---|
+| Lancement → données en cache affichées (médiane de 5) | < 1,5 s et au plus 0,59 s | 665 ms (595 à 689) | 661 ms (657 à 694) | **au plus 0,59 s : non atteint** |
+| Changement de titre, 1er passage (médiane) | au plus 81 à 88 ms | 68 ms (26 à 224) | 53 ms (20 à 173) | atteint |
+| Changement de titre, 2e passage (médiane) | au plus 81 à 88 ms | 64 ms (27 à 217) | 52 ms (21 à 148) | atteint |
+| Changements de titre au-dessus de 150 ms | aucun | 3 sur 40 | 1 sur 40 | **non atteint** |
+| Ouverture du Bilan (médiane de 11) | < 300 ms | 50 ms (47 à 69) | 34 ms (26 à 50) | atteint |
+| Ouverture d'une fiche déjà consultée (médiane de 105) | < 300 ms | 129 ms (48 à 337) | 64 ms (32 à 148) | atteint |
+| Fiches au-dessus de 300 ms | — | 2 sur 105 | aucune | — |
+| Mémoire après 10 minutes, sans analyse | au plus 191 à 206 Mo et < 200 Mo | 258 à 265 Mo | 224 à 232 Mo | **non atteint** |
+| Mémoire après 10 minutes, dont une analyse Claude | < 250 Mo | 262 à 270 Mo | 221 à 232 Mo (analyse de 69 s) | atteint |
+
+**Fiche :** l'ouverture est sous 300 ms en médiane, l'allègement conditionnel du § 5.1 n'est donc **pas** fait.
+
+Limites : les mêmes que pour la référence. En particulier, une seule mesure de mémoire dans chaque cas : l'écart avec la référence n'est pas forcément dû en entier au canal rapide.

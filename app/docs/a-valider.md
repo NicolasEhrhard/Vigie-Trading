@@ -362,3 +362,17 @@ Fait : clé publique de signature posée dans `tauri.conf.json` (clé minisign `
 Fait : version `0.3.0` dans `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` et `Cargo.lock` ; section `## 0.3.0` de `NOUVEAUTES.md` (vérifiée avec l'expression de l'action GitHub). L'export PDF de la Fiscalité (lot 26) n'a pas été fait, à la demande de l'utilisateur : les nouveautés ne le citent pas.
 
 Reste à faire par l'utilisateur : fusionner `etape-3` dans `main`, pousser le tag `v0.3.0`, suivre l'action « Publier une version », installer la 0.3.0 à la main une fois, puis essayer la mise à jour automatique avec une 0.3.1.
+
+## Lot 31
+
+Fait : canal rapide autorisé dans `tauri.conf.json` ; version construite et installée par-dessus la 0.3.9 (même numéro). Mesures avant et après dans `mesures.md`. La fiche n'a pas été allégée (64 ms en médiane).
+
+La Vigie installée est maintenant cette version de travail, et non la 0.3.9 publiée.
+
+Objectifs de l'étape 2 encore non atteints : lancement (661 ms pour 590 ms), mémoire sans analyse (224 à 232 Mo pour 200 Mo), un changement de titre sur 40 au-dessus de 150 ms.
+
+Avant le lot 31 : `cargo fmt --check` échouait sur `commands.rs` ; corrigé dans un commit à part.
+
+## Idées
+
+- Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
