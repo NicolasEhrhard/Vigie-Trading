@@ -19,6 +19,7 @@ import {
   type Bilan,
   type BilanPosition,
   type Group,
+  type Inside,
   type Scope,
 } from "../api";
 import {
@@ -61,7 +62,7 @@ const NEUTRAL = "var(--neutre)";
 const CELL_STEP = 16;
 const IRR_TIP =
   "Taux de rendement interne annuel, calculé avec les dates de chaque achat, vente et dividende.";
-const KEEP_GREY = new Set(["Autres", "Non classé"]);
+const KEEP_GREY = new Set(["Autres", "Non classé", "ETF (sans détail)", "Autres actifs"]);
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
@@ -160,11 +161,16 @@ export function createBilanView(
   const axes = find("#bilanAxe");
   const split = find("#bilanRepartition");
   const splitList = find("#bilanListeRepartition");
+  const insideChoice = find("#bilanInterieur");
+  const exposure = find("#bilanExposition");
+  const companies = find("#bilanSocietes");
   const positionsHelp = find("#bilanAidePositions");
   const positionsHead = find("#bilanEnteteTable");
   const positions = find("#bilanPositions");
 
   let year: number | null = null;
+  /** The sectors are shown through the funds. */
+  let seenInside = false;
   let data: Bilan | null = null;
   let benchmark: BenchmarkCurve | null = null;
   let benchmarkKey = "";
@@ -529,7 +535,14 @@ export function createBilanView(
 
   function renderAllocation(bilan: Bilan): void {
     const axis: BilanAxis = state.bilanAxis;
-    const groups: Group[] = bilan.allocation[axis];
+    // Only the sectors can be seen through the funds.
+    const inside = axis === "sector" ? bilan.inside : undefined;
+    insideChoice.hidden = !inside;
+    insideChoice.querySelectorAll("button").forEach((button) => {
+      button.setAttribute("aria-pressed", String((button.dataset.i === "oui") === seenInside));
+    });
+    renderExposure(seenInside ? inside : undefined);
+    const groups: Group[] = inside && seenInside ? inside.sectors : bilan.allocation[axis];
     const accountColours: Record<string, string> = {
       PEA: css("--pea"),
       CTO: css("--cto"),
@@ -560,6 +573,27 @@ export function createBilanView(
           name,
           node("span", "num", montant(group.value, 0)),
           node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
+        );
+        return line;
+      }),
+    );
+  }
+
+  /** What is held of each company, directly and through the funds. */
+  function renderExposure(inside: Inside | undefined): void {
+    exposure.hidden = !inside?.companies.length;
+    const cell = (text: string) => node("td", "num", text);
+    const amount = (value: number) => cell(value > 0 ? montant(value, 0) : "—");
+    companies.replaceChildren(
+      ...(inside?.companies ?? []).map((company) => {
+        const line = node("tr");
+        line.append(
+          node("td", "", company.name),
+          amount(company.direct),
+          amount(company.viaFunds),
+          amount(company.total),
+          cell(`${nombre(company.pct)} %`),
+          node("td", "g recouvrement", company.lines ? `dans ${company.lines} de tes lignes` : ""),
         );
         return line;
       }),
@@ -723,6 +757,12 @@ export function createBilanView(
     if (!axis) return;
     remember("bilanAxis", axis);
     renderControls();
+    if (data) renderAllocation(data);
+  });
+  insideChoice.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    seenInside = button.dataset.i === "oui";
     if (data) renderAllocation(data);
   });
   compare.addEventListener("change", () => {

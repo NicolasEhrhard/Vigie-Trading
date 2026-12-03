@@ -11,11 +11,12 @@ use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
 use crate::domain::classify::Kind;
+use crate::domain::lookthrough::{self, Held, Inside};
 use crate::domain::perf::{self, Holding, PeriodGain};
 use crate::domain::positions::{position, Movement};
 use crate::error::AppError;
 use crate::market::candles::Interval;
-use crate::market::YAHOO;
+use crate::market::{fundamentals, YAHOO};
 use crate::state::AppState;
 use crate::sync::PriceBoard;
 
@@ -100,6 +101,9 @@ pub struct BilanView {
     days: Vec<DayGain>,
     months: Vec<MonthGain>,
     allocation: Allocation,
+    /// What the funds hold, when at least one is held (PLAN-4 § 5.6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inside: Option<Inside>,
     positions: Vec<PositionRow>,
 }
 
@@ -119,7 +123,12 @@ pub struct BenchmarkCurve {
 struct Meta {
     kind: String,
     sector: Option<String>,
+    sector_id: Option<String>,
     country: Option<String>,
+    /// Yahoo symbols, to find a company among the lines of the funds.
+    symbols: Vec<String>,
+    /// Content of a fund, when Yahoo gave it.
+    fund: Option<lookthrough::FundContent>,
 }
 
 fn today() -> NaiveDate {
@@ -181,6 +190,28 @@ fn allocation(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBo
         }),
         country: by(&|_, meta| classification(meta, meta.country.as_ref(), "ETF (plusieurs pays)")),
     }
+}
+
+/// What is held, one line per instrument, seen through the funds.
+fn inside(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBoard) -> Option<Inside> {
+    let mut held: BTreeMap<&str, Held> = BTreeMap::new();
+    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+        let Some(meta) = metas.get(&entry.isin) else {
+            continue;
+        };
+        held.entry(&entry.isin)
+            .or_insert_with(|| Held {
+                isin: entry.isin.clone(),
+                name: entry.name.clone(),
+                kind: meta.kind.clone(),
+                value: 0.0,
+                sector_id: meta.sector_id.clone(),
+                symbols: meta.symbols.clone(),
+                fund: meta.fund.clone(),
+            })
+            .value += entry.value(prices);
+    }
+    lookthrough::inside(&held.into_values().collect::<Vec<_>>())
 }
 
 /// One line per instrument and type of account held now or traded during `year` (h).
@@ -311,11 +342,25 @@ fn read_metas(
         }
         let kind = repo::instrument_get(conn, &entry.isin)?
             .map_or_else(|| "OTHER".to_owned(), |instrument| instrument.kind);
+        let symbols = repo::sources(conn, &entry.isin)?
+            .into_iter()
+            .filter(|source| source.source == YAHOO)
+            .map(|source| source.symbol)
+            .collect();
+        let fund = if kind == "ETF" {
+            repo::market_document(conn, &entry.isin, YAHOO, fundamentals::FUND)?
+                .and_then(|(_, json, _)| lookthrough::fund_content(&json))
+        } else {
+            None
+        };
         metas.insert(
             entry.isin.clone(),
             Meta {
                 sector: repo::tag_name(conn, &entry.isin, "sector")?,
+                sector_id: repo::tag_id(conn, &entry.isin, "sector")?,
                 country: repo::tag_name(conn, &entry.isin, "country")?,
+                symbols,
+                fund,
                 kind,
             },
         );
@@ -370,6 +415,7 @@ fn build(
         days: bilan::day_gains(&holdings, year, today, now, total),
         months: bilan::month_gains(&holdings, year, today, now, total),
         allocation: allocation(&entries, metas, prices),
+        inside: inside(&entries, metas, prices),
         positions: position_rows(&entries, prices, year, today, now, total),
     }
 }
@@ -580,6 +626,8 @@ mod tests {
                 // 10 shares at the last close of 112.
                 assert!((view.total - 1120.0).abs() < 1e-6, "{scope}");
             }
+            // No fund is held: nothing to open.
+            assert!(view.inside.is_none(), "{scope}");
         }
     }
 
@@ -599,6 +647,81 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 2, 10)
         );
         assert!((view.positions[0].dividends - 1000.0).abs() < 1e-6);
+    }
+
+    /// Two funds that follow the world, and a share both hold.
+    async fn with_funds() -> Db {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let day = NaiveDate::from_ymd_opt(2026, 1, 12).unwrap();
+            let bought = perf::end_of_day(day) - 3600;
+            repo::account_upsert(conn, "PEA1", "PEA", "PEA")?;
+            let lines = [
+                ("US0378331005", "Apple", "STOCK", 200.0, "AAPL"),
+                ("FR0000120271", "TotalEnergies", "STOCK", 60.0, "TTE.PA"),
+                ("IE00B4L5Y983", "Fonds Monde A", "ETF", 300.0, "EUNL.DE"),
+                ("IE00B5BMR087", "Fonds Monde B", "ETF", 200.0, "SXR8.DE"),
+            ];
+            for (isin, name, kind, close, symbol) in lines {
+                repo::instrument_seed(conn, isin, name, kind)?;
+                let buy = Operation {
+                    isin: Some(isin.to_owned()),
+                    ..operation(isin, "PEA1", bought, Kind::Buy, "BUY")
+                };
+                repo::transactions_upsert(conn, &[buy])?;
+                repo::closes_upsert(conn, isin, &[("2026-02-11".to_owned(), close)])?;
+                repo::sources_replace(
+                    conn,
+                    isin,
+                    &[repo::SourceRow {
+                        source: YAHOO.into(),
+                        symbol: symbol.into(),
+                        exch_code: None,
+                        label: symbol.into(),
+                        currency: None,
+                        rank: 0,
+                    }],
+                )?;
+            }
+            for (symbol, json) in [
+                (
+                    "EUNL.DE",
+                    include_str!("../../../docs/yahoo-samples/quoteSummary-EUNL.DE.json"),
+                ),
+                (
+                    "SXR8.DE",
+                    include_str!("../../../docs/yahoo-samples/quoteSummary-SXR8.DE.json"),
+                ),
+            ] {
+                repo::market_document_save(conn, YAHOO, symbol, fundamentals::FUND, json, 1)?;
+            }
+            let tag = [("sector".to_owned(), "oil".to_owned(), "Pétrole".to_owned())];
+            repo::tags_replace(conn, "FR0000120271", &tag)?;
+            let held: Vec<(String, String, f64)> = lines
+                .iter()
+                .map(|line| ("PEA1".to_owned(), line.0.to_owned(), 10.0))
+                .collect();
+            repo::positions_replace(conn, &["PEA1".to_owned()], &held, 1)
+        })
+        .await
+        .unwrap();
+        db
+    }
+
+    #[tokio::test]
+    async fn opens_the_funds_held() {
+        let db = with_funds().await;
+        let view = views(&db, ALL_ACCOUNTS).await;
+        let inside = view.inside.as_ref().unwrap();
+        let apple = &inside.companies[0];
+        assert_eq!(apple.name, "Apple");
+        // In direct, and in both funds.
+        assert_eq!(apple.lines, Some(3));
+        assert!((apple.direct - 2000.0).abs() < 1e-6);
+        assert!(apple.via_funds > 0.0);
+        assert!(inside.sectors.iter().any(|group| group.label == "Énergie"));
+        let sum: f64 = inside.sectors.iter().map(|group| group.value).sum();
+        assert!((sum - view.total).abs() < 1e-6, "{sum} {}", view.total);
     }
 
     #[test]

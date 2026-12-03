@@ -526,7 +526,30 @@ Défauts trouvés dans la vraie fenêtre et corrigés :
 
 Décision prise seul : le § 4.1 demande une ligne pour toute erreur ; un 404 est compris comme une donnée qui manque, dont le plan ne veut aucun message à l'écran.
 
+## Lot 39
+
+Fait : « Vue de l'intérieur » dans la répartition par secteur du Bilan, et tableau « Exposition réelle par société » avec la mention de recouvrement (`domain/lookthrough.rs`).
+
+Vérifié par les tests Rust : poids des secteurs ramenés à 100 %, « Autres actifs », ETF sans données, association par symbole puis par nom, recouvrement, table des secteurs Trade Republic, et la lecture de la base jusqu'à la vue.
+Vérifié dans un navigateur avec des données inventées (2 ETF Monde et une action présente dans les deux) : bascule, tableau, mention de recouvrement, mode discret, thèmes sombre et clair.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : les secteurs et les sociétés de tes ETF, une fois leurs données reçues de Yahoo ;
+- une même société citée deux fois dans le tableau (nom ou symbole trop différents entre Trade Republic et Yahoo).
+
+La base contient deux secteurs absents du tableau du § 5.6, `largecap` et `multiple` : ils comptent « Non classé ».
+
+Décisions prises seul :
+- le tableau n'apparaît qu'avec « Vue de l'intérieur » ; la bascule revient sur « Telle quelle » à chaque lancement ;
+- pas de bascule sans ETF détenu, pas de tableau sans société à montrer ;
+- « Autres actifs » est la part du fonds qui n'est pas en actions (`stockPosition`) ;
+- comme « Telle quelle », le graphique garde 7 groupes au plus : les plus petits secteurs vont dans « Autres » ;
+- une « ligne » est un titre, quel que soit le nombre de comptes qui le détiennent ;
+- la comparaison des noms ignore aussi la ponctuation ;
+- une société connue par les seuls ETF garde le nom de Yahoo, sans « Class A/B/C » ; ses classes d'actions sont additionnées.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
 - Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).
+- « Vue de l'intérieur » : montrer les 11 secteurs sans en regrouper dans « Autres » (il faudrait plus de couleurs).

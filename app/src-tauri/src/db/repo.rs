@@ -352,6 +352,19 @@ pub fn tags_replace(
     Ok(())
 }
 
+/// Identifier of the tag whose name `tag_name` gives.
+pub fn tag_id(conn: &Connection, isin: &str, kind: &str) -> Result<Option<String>, AppError> {
+    let id = conn
+        .query_row(
+            "SELECT tag_id FROM instrument_tags WHERE isin = ?1 AND type = ?2
+             ORDER BY tag_id LIMIT 1",
+            params![isin, kind],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(id)
+}
+
 /// Name of the first tag of a type (`sector`, `country`...), when there is one.
 pub fn tag_name(conn: &Connection, isin: &str, kind: &str) -> Result<Option<String>, AppError> {
     let name = conn

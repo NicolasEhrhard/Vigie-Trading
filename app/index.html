@@ -142,8 +142,17 @@
         <section>
           <div class="ligne-titres"><h2>Répartition</h2>
             <div class="segments droite" id="bilanAxe"><button type="button" aria-pressed="true" data-a="account">Par compte</button><button type="button" aria-pressed="false" data-a="kind">Par type</button><button type="button" aria-pressed="false" data-a="sector">Par secteur</button><button type="button" aria-pressed="false" data-a="country">Par pays</button></div></div>
+          <div class="segments interieur" id="bilanInterieur" hidden><button type="button" aria-pressed="true" data-i="non">Telle quelle</button><button type="button" aria-pressed="false" data-i="oui">Vue de l'intérieur</button></div>
           <div class="repartition" id="bilanRepartition"></div>
           <div class="rep-liste" id="bilanListeRepartition"></div>
+          <div class="exposition" id="bilanExposition" hidden>
+            <h3>Exposition réelle par société</h3>
+            <p class="aide">D'après les 10 premières lignes de chaque ETF.</p>
+            <table class="donnees">
+              <thead><tr><th>Société</th><th>En direct</th><th>Via les ETF</th><th>Total</th><th>Poids</th><th class="g">Recouvrement</th></tr></thead>
+              <tbody id="bilanSocietes"></tbody>
+            </table>
+          </div>
         </section>
 
         <section>

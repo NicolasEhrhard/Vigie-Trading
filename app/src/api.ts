@@ -159,6 +159,23 @@ export interface ExpectedDividends {
   months: { month: number; amount: number }[];
 }
 
+export interface Exposure {
+  name: string;
+  direct: number;
+  viaFunds: number;
+  total: number;
+  /** Weight in the portfolio, in %. */
+  pct: number;
+  /** Lines of the portfolio holding the company, when there are at least two. */
+  lines?: number;
+}
+
+/** The portfolio seen through its funds. */
+export interface Inside {
+  sectors: Group[];
+  companies: Exposure[];
+}
+
 export type CalendarKind = "EARNINGS" | "DIVIDEND_EX" | "DIVIDEND_PAY" | "AGM";
 
 export interface AgendaLine {
@@ -191,6 +208,8 @@ export interface Bilan {
   days: { day: string; gain: number; pct?: number }[];
   months: { month: number; gain: number; pct?: number }[];
   allocation: { account: Group[]; kind: Group[]; sector: Group[]; country: Group[] };
+  /** Absent when no fund is held. */
+  inside?: Inside;
   positions: BilanPosition[];
 }
 
