@@ -24,6 +24,7 @@ use crate::tr::auth::AuthStatus;
 use crate::tr::models::{self, PriceHistory, SearchAnswer};
 use crate::tr::topics;
 use crate::tray;
+use crate::views::evenements;
 
 const ERRORS_SHOWN: u32 = 20;
 const SEARCH_LIMIT: usize = 20;
@@ -945,6 +946,7 @@ pub struct InstrumentView {
 
 #[tauri::command]
 pub async fn instrument_get(
+    app: AppHandle,
     state: State<'_, AppState>,
     isin: String,
 ) -> Result<InstrumentView, AppError> {
@@ -971,6 +973,7 @@ pub async fn instrument_get(
     // A failure is recorded by the call; the instrument then shows without a chart.
     let _ = state.market.resolve(std::slice::from_ref(&isin)).await;
     state.request_sync(Request::Display(isin.clone()));
+    evenements::update_in_background(&app, isin.clone(), false);
     instrument_view(&state, isin).await
 }
 

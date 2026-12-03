@@ -2,12 +2,13 @@
 
 pub mod binance;
 pub mod candles;
+pub mod fundamentals;
 pub mod google_news;
 pub mod openfigi;
 pub mod resolver;
 pub mod yahoo;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use reqwest::RequestBuilder;
@@ -28,6 +29,13 @@ pub struct Market {
     http: reqwest::Client,
     db: Db,
     errors: ErrorLog,
+    /// For the results and funds of Yahoo, which need its cookies; apart from every
+    /// other client.
+    yahoo_http: reqwest::Client,
+    /// The token of Yahoo that goes with those cookies.
+    yahoo_crumb: tokio::sync::Mutex<Option<String>>,
+    /// When each instrument was last asked about, by topic.
+    fundamentals_tried: tokio::sync::Mutex<HashMap<(String, &'static str), i64>>,
     /// Time of the last Yahoo call, to pace them.
     yahoo_last: tokio::sync::Mutex<Option<Instant>>,
     /// Times of the recent OpenFIGI calls, to respect its limit.
@@ -40,6 +48,12 @@ impl Market {
     pub fn new(db: Db, errors: ErrorLog) -> Result<Self, AppError> {
         Ok(Self {
             http: reqwest::Client::builder().timeout(HTTP_TIMEOUT).build()?,
+            yahoo_http: reqwest::Client::builder()
+                .cookie_store(true)
+                .timeout(HTTP_TIMEOUT)
+                .build()?,
+            yahoo_crumb: Default::default(),
+            fundamentals_tried: Default::default(),
             db,
             errors,
             yahoo_last: Default::default(),

@@ -413,6 +413,25 @@ Décisions prises seul :
 - règle du symbole : le premier qui a des BPA (action) ou des lignes, à défaut des secteurs (ETF) ; sans aucun, la réponse du premier est gardée 24 heures ;
 - au lot 34, un client réseau réservé à Yahoo, avec ses propres cookies : celui des cours n'en garde pas, contrairement à ce que dit le plan.
 
+## Lot 34
+
+Fait : migration de la base en version 4, résultats et fonds demandés à Yahoo (au plus une fois par jour et par titre, et le lendemain des résultats), dates passées de Trade Republic, commande `chart_events` et évènement `events-updated`. Rien ne se voit encore à l'écran (lot 35).
+
+Vérifié par les tests : migration d'une base en version 3 avec deux alertes ; résultats datés, attendus et surprises à partir des relevés. Un appel réel à Yahoo, sur des symboles publics, a obtenu le jeton et retenu le bon symbole.
+
+À voir (non vérifié) :
+- dans la vraie application : aucune version avec cette migration n'a été lancée sur la vraie base. Copier `%APPDATA%mon-suivi` avant le premier lancement : la table des alertes est remplacée, et une Vigie 0.3.9 réinstallée ne saurait plus les lire ;
+- le secours sans jeton face à un vrai refus de Yahoo.
+
+Décisions prises seul :
+- trois champs de plus que le § 5.3 : la fin du trimestre (pour « trimestre clos fin … ») et les deux surprises ;
+- un résultat sans date de publication (secours seulement) est placé sur la première date de Trade Republic dans les 90 jours après la fin du trimestre, sinon laissé de côté ;
+- les attendus de la prochaine publication ne sont rattachés à une date de Trade Republic qu'à 7 jours au plus ;
+- `chart_events` relit aussi la fiche détaillée de Trade Republic d'une action quand elle a plus d'un jour : sans elle, ni dates ni dividendes pour un titre dont la fiche n'a jamais été ouverte ;
+- une réponse de Yahoo moins complète ne remplace jamais celle gardée ;
+- un appel raté n'est pas retenté avant 24 heures, tant que Vigie reste ouverte ;
+- les alertes de prix passent déjà par la nouvelle table, sans changement visible ; son journal reste vide jusqu'au lot 36.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

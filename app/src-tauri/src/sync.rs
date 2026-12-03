@@ -60,6 +60,8 @@ pub enum Event {
     Done(Done),
     Prices(Vec<PriceUpdate>),
     Alert(Triggered),
+    /// The results of an instrument changed.
+    EventsUpdated(String),
 }
 
 pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
@@ -174,6 +176,7 @@ pub async fn run(
     sync.watchlist().await;
     sync.sheets(&[]).await;
     sync.exchanges().await;
+    sync.fundamentals();
     sync.transactions().await;
     sync.closes().await;
     sync.follow_prices().await;
@@ -192,6 +195,7 @@ pub async fn run(
                 sync.transactions().await;
                 sync.sheets(&[]).await;
                 sync.exchanges().await;
+                sync.fundamentals();
                 sync.follow_prices().await;
             }
             _ = closes.tick() => sync.closes().await,
@@ -201,6 +205,7 @@ pub async fn run(
                     sync.sheets(&[]).await;
                     sync.follow_prices().await;
                     sync.exchanges().await;
+                    sync.fundamentals();
                 }
                 Some(Request::Display(isin)) => {
                     sync.displayed = Some(isin);
@@ -402,6 +407,31 @@ impl Synchroniser {
         if self.report("mapping", result).await {
             (self.context.emit)(Event::Done(Done::Watchlist));
         }
+    }
+
+    /// Asks Yahoo about the held and followed instruments, in the background: each at
+    /// most once a day.
+    fn fundamentals(&mut self) {
+        let db = self.context.db.clone();
+        let errors = self.context.errors.clone();
+        let market = Arc::clone(&self.context.market);
+        let emit = Arc::clone(&self.context.emit);
+        self.tasks.spawn(async move {
+            let result = async {
+                for isin in db.call(|conn| repo::tracked_isins(conn)).await? {
+                    if market.update_fundamentals(&isin).await? {
+                        emit(Event::EventsUpdated(isin));
+                    }
+                }
+                Ok::<_, AppError>(())
+            }
+            .await;
+            if let Err(error) = result {
+                errors
+                    .record_error("APP", "fundamentals", &error.to_string())
+                    .await;
+            }
+        });
     }
 
     async fn transactions(&self) {

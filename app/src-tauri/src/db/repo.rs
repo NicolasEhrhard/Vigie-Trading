@@ -190,6 +190,44 @@ pub fn document_save(
     Ok(())
 }
 
+/// Saves the answer of a market service other than Trade Republic.
+pub fn market_document_save(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    topic: &str,
+    json: &str,
+    fetched_at: i64,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO market_documents(source, symbol, topic, json, fetched_at)
+         VALUES(?1, ?2, ?3, ?4, ?5)",
+        params![source, symbol, topic, json, fetched_at],
+    )?;
+    Ok(())
+}
+
+/// The answer kept for an instrument: `(symbol, json, fetched_at)`, the most recent one
+/// among its symbols of `source`.
+pub fn market_document(
+    conn: &Connection,
+    isin: &str,
+    source: &str,
+    topic: &str,
+) -> Result<Option<(String, String, i64)>, AppError> {
+    let document = conn
+        .query_row(
+            "SELECT d.symbol, d.json, d.fetched_at FROM market_documents d
+             JOIN chart_sources s ON s.source = d.source AND s.symbol = d.symbol
+             WHERE s.isin = ?1 AND d.source = ?2 AND d.topic = ?3
+             ORDER BY d.fetched_at DESC, s.rank LIMIT 1",
+            params![isin, source, topic],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    Ok(document)
+}
+
 /// The raw answer of a topic and when it was read.
 pub fn document_get(
     conn: &Connection,
@@ -722,12 +760,18 @@ pub struct AlertRow {
     pub price: f64,
 }
 
-/// The alerts of an instrument that have not triggered yet.
+/// The price alerts as `(id, isin, direction, price, armed)`.
+const PRICE_ALERTS: &str = "(SELECT id, isin,
+        CASE kind WHEN 'PRICE_ABOVE' THEN 'ABOVE' ELSE 'BELOW' END AS direction,
+        json_extract(params, '$.price') AS price, armed
+   FROM alerts WHERE kind IN ('PRICE_ABOVE', 'PRICE_BELOW'))";
+
+/// The price alerts of an instrument that have not triggered yet.
 pub fn alerts_active(conn: &Connection, isin: &str) -> Result<Vec<AlertRow>, AppError> {
-    let mut statement = conn.prepare(
-        "SELECT id, direction, price FROM alerts
-         WHERE isin = ?1 AND triggered_at IS NULL ORDER BY price DESC, id",
-    )?;
+    let mut statement = conn.prepare(&format!(
+        "SELECT id, direction, price FROM {PRICE_ALERTS}
+         WHERE isin = ?1 AND armed = 1 ORDER BY price DESC, id"
+    ))?;
     let rows = statement
         .query_map(params![isin], alert_row)?
         .collect::<Result<Vec<_>, _>>()?;
@@ -738,7 +782,8 @@ pub fn alerts_active(conn: &Connection, isin: &str) -> Result<Vec<AlertRow>, App
 pub fn alert_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
     strings(
         conn,
-        "SELECT DISTINCT isin FROM alerts WHERE triggered_at IS NULL ORDER BY isin",
+        "SELECT DISTINCT isin FROM alerts
+         WHERE armed = 1 AND isin IS NOT NULL ORDER BY isin",
         [],
     )
 }
@@ -750,8 +795,11 @@ pub fn alert_insert(
     price: f64,
     created_at: i64,
 ) -> Result<(), AppError> {
+    // A price alert triggers once.
     conn.execute(
-        "INSERT INTO alerts(isin, direction, price, created_at) VALUES(?1, ?2, ?3, ?4)",
+        "INSERT INTO alerts(isin, kind, params, rearm, armed, created_at)
+         VALUES(?1, CASE ?2 WHEN 'ABOVE' THEN 'PRICE_ABOVE' ELSE 'PRICE_BELOW' END,
+                json_object('price', ?3), 0, 1, ?4)",
         params![isin, direction, price, created_at],
     )?;
     Ok(())
@@ -771,13 +819,13 @@ pub fn alerts_trigger(
 ) -> Result<Vec<AlertRow>, AppError> {
     let tx = conn.transaction()?;
     let reached = {
-        let mut statement = tx.prepare(
-            "SELECT id, direction, price FROM alerts
-             WHERE isin = ?1 AND triggered_at IS NULL
+        let mut statement = tx.prepare(&format!(
+            "SELECT id, direction, price FROM {PRICE_ALERTS}
+             WHERE isin = ?1 AND armed = 1
                AND ((direction = 'ABOVE' AND ?2 >= price)
                  OR (direction = 'BELOW' AND ?2 <= price))
-             ORDER BY id",
-        )?;
+             ORDER BY id"
+        ))?;
         let rows = statement
             .query_map(params![isin, price], alert_row)?
             .collect::<Result<Vec<_>, _>>()?;
@@ -785,7 +833,7 @@ pub fn alerts_trigger(
     };
     for alert in &reached {
         tx.execute(
-            "UPDATE alerts SET triggered_at = ?2 WHERE id = ?1",
+            "UPDATE alerts SET armed = 0, last_triggered_at = ?2 WHERE id = ?1",
             params![alert.id, now],
         )?;
     }

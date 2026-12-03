@@ -235,6 +235,8 @@ pub struct StockDetails {
     pub aggregated_dividends: Vec<AggregatedDividend>,
     #[serde(deserialize_with = "lenient_default")]
     pub events: Vec<StockEvent>,
+    #[serde(deserialize_with = "lenient_default")]
+    pub past_events: Vec<StockEvent>,
 }
 
 #[derive(Debug, Default, Deserialize)]

@@ -78,6 +78,7 @@ pub fn run() {
             views::actualites::news_feed,
             views::bilan::bilan_get,
             views::bilan::benchmark_curve,
+            views::evenements::chart_events,
             views::fiche::instrument_sheet,
             views::fiche::technical_sheet,
             views::fiche::news_list,

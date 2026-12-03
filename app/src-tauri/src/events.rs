@@ -15,6 +15,7 @@ pub const ALERT_TRIGGERED: &str = "alert-triggered";
 pub const CANDLES_UPDATED: &str = "candles-updated";
 pub const DISCREET_CHANGED: &str = "discret-changed";
 pub const ERRORS_CHANGED: &str = "errors-changed";
+pub const EVENTS_UPDATED: &str = "events-updated";
 pub const NEWS_UPDATED: &str = "news-updated";
 pub const PRICES: &str = "prices";
 pub const SHEET_UPDATED: &str = "sheet-updated";
@@ -43,6 +44,11 @@ struct CandlesUpdated {
 #[derive(Clone, Serialize)]
 struct DiscreetChanged {
     on: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct EventsUpdated {
+    isin: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -92,6 +98,11 @@ pub fn errors_changed(app: &AppHandle) {
     emit(app, ERRORS_CHANGED, ());
 }
 
+/// What is known of the results and dividends of an instrument changed.
+pub fn events_updated(app: &AppHandle, isin: String) {
+    emit(app, EVENTS_UPDATED, EventsUpdated { isin });
+}
+
 /// A search of headlines ended.
 pub fn news_updated(app: &AppHandle, key: String) {
     emit(app, NEWS_UPDATED, NewsUpdated { key });
@@ -113,6 +124,7 @@ pub fn synchronisation(app: &AppHandle, event: Event) {
         }
         Event::Prices(prices) => emit(app, PRICES, prices),
         Event::Alert(alert) => alert_triggered(app, alert),
+        Event::EventsUpdated(isin) => events_updated(app, isin),
     }
 }
 

@@ -28,9 +28,9 @@ use crate::tr::models::{self, Instrument, StockDetails};
 use crate::tr::topics;
 use crate::views::actualites;
 
-const STOCK_DETAILS: &str = "stockDetails";
+pub(crate) const STOCK_DETAILS: &str = "stockDetails";
 const NEON_NEWS: &str = "neonNews";
-const DETAILS_MAX_AGE: i64 = 24 * 3600;
+pub(crate) const DETAILS_MAX_AGE: i64 = 24 * 3600;
 const NEWS_MAX_AGE: i64 = 3600;
 const NEWS_SHOWN: usize = 10;
 const YEAR_DAYS: u64 = 365;
@@ -675,7 +675,7 @@ fn refresh_in_background(
 }
 
 /// Keeps an answer that has the expected shape; reports the others.
-async fn save_answer(
+pub(crate) async fn save_answer(
     state: &AppState,
     isin: &str,
     topic: &'static str,

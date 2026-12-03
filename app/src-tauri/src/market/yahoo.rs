@@ -1,4 +1,5 @@
-//! Exchange prices (§ 4.3). Always `period1`/`period2`, never `range`.
+//! Exchange prices (§ 4.3), always with `period1`/`period2`, never `range`; results and
+//! funds (PLAN-4 § 4.1), which need a cookie and a token.
 
 use std::time::Duration;
 
@@ -11,6 +12,14 @@ use crate::market::{Market, YAHOO};
 use crate::tr::USER_AGENT;
 
 const BASE: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
+/// Answers 404, and gives the cookie that goes with the token.
+const CONSENT: &str = "https://fc.yahoo.com";
+const CRUMB: &str = "https://query1.finance.yahoo.com/v1/test/getcrumb";
+const SUMMARY: &str = "https://query2.finance.yahoo.com/v10/finance/quoteSummary";
+const SERIES: &str =
+    "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries";
+const SERIES_TYPES: &str = "quarterlyDilutedEPS,quarterlyTotalRevenue";
+const SERIES_YEARS: i64 = 5;
 const TOPIC: &str = "chart";
 const PAUSE: Duration = Duration::from_millis(300);
 const DAY: i64 = 86_400;
@@ -86,6 +95,22 @@ impl From<Failure> for AppError {
             message,
         }
     }
+}
+
+/// Why results or a fund could not be read.
+#[derive(Debug, PartialEq)]
+pub enum Denied {
+    /// No token can be had, or it is refused.
+    Access,
+    /// Yahoo has nothing for this symbol.
+    Symbol,
+    /// Network or server trouble, unreadable answer.
+    Unavailable,
+}
+
+/// A token is short plain text; anything else is a page saying no.
+fn is_token(body: &str) -> bool {
+    !body.is_empty() && body.len() < 64 && !body.contains(['<', ' ', '{'])
 }
 
 fn parse(body: &str) -> Result<History, Failure> {
@@ -169,6 +194,111 @@ impl Market {
         Ok(history)
     }
 
+    /// Waits for the pause between two calls to Yahoo.
+    async fn yahoo_pace(&self) {
+        let mut last = self.yahoo_last.lock().await;
+        if let Some(at) = *last {
+            sleep(PAUSE.saturating_sub(at.elapsed())).await;
+        }
+        *last = Some(Instant::now());
+    }
+
+    /// A call with the client that keeps the cookies of Yahoo. Only a call without answer
+    /// is recorded; the address, which may hold the token, never is.
+    async fn yahoo_call(&self, topic: &str, url: &str) -> Result<(u16, String), Denied> {
+        self.yahoo_pace().await;
+        let request = self
+            .yahoo_http
+            .get(url)
+            .header(reqwest::header::USER_AGENT, USER_AGENT);
+        let response = self
+            .fetch(YAHOO, topic, request)
+            .await
+            .map_err(|_| Denied::Unavailable)?;
+        Ok((response.status, response.body))
+    }
+
+    /// The token, kept in memory only.
+    async fn yahoo_token(&self, topic: &str) -> Result<String, Denied> {
+        let mut token = self.yahoo_crumb.lock().await;
+        if let Some(token) = token.as_ref() {
+            return Ok(token.clone());
+        }
+        // Without the cookie the token is refused, and that is what counts.
+        let _ = self.yahoo_call(topic, CONSENT).await;
+        let (status, body) = self.yahoo_call(topic, CRUMB).await?;
+        if status != 200 || !is_token(&body) {
+            let message = format!("Jeton refusé (HTTP {status})");
+            self.errors.record_error(YAHOO, topic, &message).await;
+            return Err(if status == 429 || status >= 500 {
+                Denied::Unavailable
+            } else {
+                Denied::Access
+            });
+        }
+        *token = Some(body.clone());
+        Ok(body)
+    }
+
+    /// Judges the status of an answer about `symbol` and keeps only what is JSON.
+    async fn yahoo_answer(
+        &self,
+        topic: &str,
+        symbol: &str,
+        status: u16,
+        body: String,
+    ) -> Result<String, Denied> {
+        let denied = match status {
+            200 if serde_json::from_str::<serde_json::Value>(&body).is_ok() => return Ok(body),
+            401 | 403 => Denied::Access,
+            429 | 500.. => Denied::Unavailable,
+            400..=499 => Denied::Symbol,
+            _ => Denied::Unavailable,
+        };
+        let message = format!("{symbol} : réponse inutilisable (HTTP {status})");
+        self.errors.record_error(YAHOO, topic, &message).await;
+        Err(denied)
+    }
+
+    /// The raw answer of `quoteSummary`. A refused token is asked again once.
+    pub async fn yahoo_summary(
+        &self,
+        symbol: &str,
+        modules: &str,
+        topic: &str,
+    ) -> Result<String, Denied> {
+        let mut again = true;
+        loop {
+            let token = self.yahoo_token(topic).await?;
+            let url = format!(
+                "{SUMMARY}/{}?modules={modules}&crumb={}",
+                urlencoding::encode(symbol),
+                urlencoding::encode(&token)
+            );
+            let (status, body) = self.yahoo_call(topic, &url).await?;
+            if matches!(status, 401 | 403) {
+                *self.yahoo_crumb.lock().await = None;
+                if again {
+                    again = false;
+                    continue;
+                }
+            }
+            return self.yahoo_answer(topic, symbol, status, body).await;
+        }
+    }
+
+    /// The series of results that need no token: what was published only.
+    pub async fn yahoo_series(&self, symbol: &str, topic: &str) -> Result<String, Denied> {
+        let now = chrono::Utc::now().timestamp();
+        let symbol_in_url = urlencoding::encode(symbol);
+        let url = format!(
+            "{SERIES}/{symbol_in_url}?symbol={symbol_in_url}&type={SERIES_TYPES}&period1={}&period2={now}",
+            now - SERIES_YEARS * 366 * DAY
+        );
+        let (status, body) = self.yahoo_call(topic, &url).await?;
+        self.yahoo_answer(topic, symbol, status, body).await
+    }
+
     async fn yahoo_slice(
         &self,
         symbol: &str,
@@ -176,13 +306,7 @@ impl Market {
         from: i64,
         to: i64,
     ) -> Result<History, Failure> {
-        {
-            let mut last = self.yahoo_last.lock().await;
-            if let Some(at) = *last {
-                sleep(PAUSE.saturating_sub(at.elapsed())).await;
-            }
-            *last = Some(Instant::now());
-        }
+        self.yahoo_pace().await;
         let url = format!(
             "{BASE}/{}?period1={from}&period2={to}&interval={}",
             urlencoding::encode(symbol),
@@ -237,6 +361,15 @@ mod tests {
         let body = r#"{"chart":{"result":null,"error":{"code":"Not Found"}}}"#;
         assert!(matches!(parse(body), Err(Failure::Refused(_))));
         assert!(matches!(parse("<html>"), Err(Failure::Unavailable(_))));
+    }
+
+    #[test]
+    fn takes_only_plain_text_for_a_token() {
+        assert!(is_token("aB3/x.Zk9q"));
+        assert!(!is_token(""));
+        assert!(!is_token("Too Many Requests"));
+        assert!(!is_token("<html></html>"));
+        assert!(!is_token(r#"{"finance":null}"#));
     }
 
     #[test]

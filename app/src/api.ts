@@ -530,6 +530,39 @@ export interface AiRunningEvent {
 
 export type SyncDone = "portfolio" | "transactions" | "closes" | "watchlist";
 
+/** A publication of results, past or announced (§ 5.3 of PLAN-4). */
+export interface EarningsEvent {
+  /** `YYYY-MM-DD`, Paris calendar. */
+  day: string;
+  upcoming: boolean;
+  /** « T3 2026 ». */
+  period?: string;
+  periodEnd?: string;
+  eps?: number;
+  epsEstimate?: number;
+  epsSurprisePct?: number;
+  revenue?: number;
+  revenueEstimate?: number;
+  revenueSurprisePct?: number;
+  /** Currency of the accounts of the company. */
+  currency?: string;
+  /** From the close of the day before to the close of the day after. */
+  reactionPct?: number;
+}
+
+export interface DividendEvent {
+  day: string;
+  upcoming: boolean;
+  /** Per share. */
+  amount?: number;
+  currency?: string;
+}
+
+export interface ChartEvents {
+  earnings: EarningsEvent[];
+  dividends: DividendEvent[];
+}
+
 export const authStatus = () => invoke<AuthStatus>("auth_status");
 export const authLogin = (phone: string, pin: string) =>
   invoke<void>("auth_login", { phone, pin });
@@ -548,6 +581,8 @@ export const chartRefreshSources = (isin: string) =>
   invoke<Instrument>("chart_refresh_sources", { isin });
 export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
   invoke<ChartData>("chart_data", { isin, unit, indicators });
+
+export const chartEvents = (isin: string) => invoke<ChartEvents>("chart_events", { isin });
 
 export const portfolioSummary = (scope: Scope) =>
   invoke<PortfolioSummary>("portfolio_summary", { scope });
@@ -616,6 +651,8 @@ export const onSyncDone = (handler: (done: { what: SyncDone }) => void) =>
   on("sync-done", handler);
 export const onCandlesUpdated = (handler: (series: { isin: string; unit: Unit }) => void) =>
   on("candles-updated", handler);
+export const onEventsUpdated = (handler: (event: { isin: string }) => void) =>
+  on("events-updated", handler);
 /** The box « Mode discret » of the menu of the tray was clicked. */
 export const onDiscretChanged = (handler: (event: { on: boolean }) => void) =>
   on("discret-changed", handler);
