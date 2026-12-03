@@ -420,7 +420,7 @@ Fait : migration de la base en version 4, résultats et fonds demandés à Yahoo
 Vérifié par les tests : migration d'une base en version 3 avec deux alertes ; résultats datés, attendus et surprises à partir des relevés. Un appel réel à Yahoo, sur des symboles publics, a obtenu le jeton et retenu le bon symbole.
 
 À voir (non vérifié) :
-- dans la vraie application : aucune version avec cette migration n'a été lancée sur la vraie base. Copier `%APPDATA%mon-suivi` avant le premier lancement : la table des alertes est remplacée, et une Vigie 0.3.9 réinstallée ne saurait plus les lire ;
+- dans la vraie application : aucune version avec cette migration n'a été lancée sur la vraie base. Copier `%APPDATA%\mon-suivi` avant le premier lancement : la table des alertes est remplacée, et une Vigie 0.3.9 réinstallée ne saurait plus les lire ;
 - le secours sans jeton face à un vrai refus de Yahoo.
 
 Décisions prises seul :
@@ -431,6 +431,27 @@ Décisions prises seul :
 - une réponse de Yahoo moins complète ne remplace jamais celle gardée ;
 - un appel raté n'est pas retenté avant 24 heures, tant que Vigie reste ouverte ;
 - les alertes de prix passent déjà par la nouvelle table, sans changement visible ; son journal reste vide jusqu'au lot 36.
+
+## Lot 35
+
+Fait : élément « Résultats et dividendes » du graphique central, bulles « E » et « D » et leurs infobulles, réglages « Résultats » et « Dividendes ».
+
+Vérifié dans un navigateur avec des données inventées : alignement en Jour et en Semaine, défilement et zoom, publication à venir visible en 6M et absente en 1 h, couleurs, textes des infobulles (y compris près du bord gauche), clic puis Échap ou clic ailleurs, retrait et ajout, aucune bulle sur un ETF ni sur une crypto, mode discret, arrivée de nouvelles données.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- les bulles sur une action suivie, avec les vraies dates de Trade Republic et de Yahoo ; leur arrivée quand rien n'est encore gardé pour ce titre ;
+- l'alignement sur un titre d'une autre place (jours fériés différents, décalage avec la date de Paris) ;
+- le séparateur des volets glissé à la souris : les bulles doivent suivre le bas des prix ;
+- le plein écran, le thème sombre et une fenêtre étroite.
+
+Décisions prises seul :
+- l'élément est ajouté une fois aux listes d'indicateurs déjà enregistrées ; retiré ensuite, il ne revient pas seul ;
+- sur un ETF ou une crypto, ni pastille ni proposition dans le menu d'ajout ;
+- un dividende à venir dit « détachement le … » au lieu de « détaché le … » ;
+- le pointillé ne marque que les résultats à venir ; un « D » reste plein ; un BPA égal à l'attendu donne une bulle grise ;
+- un jour sans bougie va sur la bougie d'avant en Jour et Semaine, sur la suivante aux unités plus courtes ;
+- la marge de droite n'est ajoutée qu'aux périodes jusqu'à 6M, en Jour et Semaine, quand les résultats sont cochés ; après un retrait, elle reste jusqu'au prochain choix de période ;
+- la molette au-dessus d'une bulle ne zoome pas.
 
 ## Idées
 

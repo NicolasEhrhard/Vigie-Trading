@@ -8,6 +8,7 @@ import "./styles/theme.css";
 import "./styles/app.css";
 import "./styles/etape2.css";
 import "./styles/etape3.css";
+import "./styles/etape4.css";
 import "./styles/etroit.css";
 import {
   authStatus,
@@ -15,6 +16,7 @@ import {
   onCandlesUpdated,
   onDiscretChanged,
   onErrorsChanged,
+  onEventsUpdated,
   onNewsUpdated,
   onAiRunning,
   onAssistantStep,
@@ -430,6 +432,7 @@ async function start(): Promise<void> {
   });
   await onAlertTriggered(() => panelAfterSync());
   await onCandlesUpdated(({ isin, unit }) => chart.candlesUpdated(isin, unit));
+  await onEventsUpdated(({ isin }) => chart.eventsUpdated(isin));
 
   // Everything shows at once from the cache.
   views.render();

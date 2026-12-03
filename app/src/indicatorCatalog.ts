@@ -29,7 +29,7 @@ export interface Kind {
 const PERIOD: Field = { label: "Période", min: 2, max: 400, step: 1, default: 20 };
 const period = (value: number): Field => ({ ...PERIOD, default: value });
 
-export type Computed = Exclude<Indicator["kind"], "VOLUME" | "TRADES">;
+export type Computed = Exclude<Indicator["kind"], "VOLUME" | "TRADES" | "EVENTS">;
 
 export const KINDS: Record<Computed, Kind> = {
   SMA: {
@@ -150,6 +150,8 @@ export function indicatorLabel(indicator: Indicator): string {
       return "Volume";
     case "TRADES":
       return "Mes achats et ventes";
+    case "EVENTS":
+      return "Résultats et dividendes";
     case "SMA":
       return `MM ${setting(indicator, 0)}`;
     case "EMA":

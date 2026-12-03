@@ -6,11 +6,14 @@ const ADDABLE: Indicator[] = [
   // Offered again once removed.
   { id: "volume", kind: "VOLUME" },
   { id: "trades", kind: "TRADES" },
+  { id: "events", kind: "EVENTS" },
 ];
 
 export function createIndicatorMenu(
   current: () => Indicator[],
   add: (indicator: Indicator) => void,
+  /** Whether it makes sense for the instrument on screen. */
+  fits: (indicator: Indicator) => boolean,
 ) {
   const menu = document.createElement("div");
   menu.className = "menu-indicateurs";
@@ -60,7 +63,7 @@ export function createIndicatorMenu(
     menu.replaceChildren(
       averageRow("SMA", "MM"),
       averageRow("EMA", "MME"),
-      ...ADDABLE.filter((indicator) => !present.has(indicator.id)).map((indicator) =>
+      ...ADDABLE.filter((indicator) => !present.has(indicator.id) && fits(indicator)).map((indicator) =>
         entry(indicatorLabel(indicator), () => choose(indicator)),
       ),
     );

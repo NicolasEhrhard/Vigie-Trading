@@ -53,16 +53,22 @@ export interface CandleStyle {
   line?: string;
 }
 
-/** Volume and trades are drawn from the candles; the others are computed by the core. */
+/**
+ * Volume and trades are drawn from the candles, results and dividends over them; the others are
+ * computed by the core.
+ */
 export interface Indicator {
   id: string;
-  kind: IndicatorSpec["kind"] | "VOLUME" | "TRADES";
+  kind: IndicatorSpec["kind"] | "VOLUME" | "TRADES" | "EVENTS";
   period?: number;
   /** The other settings, see `indicatorCatalog`. */
   params?: number[];
   /** One colour per line (#rrggbb); missing means the colour of the theme. */
   colors?: (string | null)[];
   width?: 1 | 2 | 3;
+  /** The two boxes of « Résultats et dividendes »; missing means ticked. */
+  results?: boolean;
+  dividends?: boolean;
 }
 
 /** Unit chosen by a click on each period. */
@@ -89,7 +95,10 @@ const KNOWN_INDICATORS: Indicator["kind"][] = [
   "ATR",
   "VOLUME",
   "TRADES",
+  "EVENTS",
 ];
+
+const EVENTS: Indicator = { id: "events", kind: "EVENTS" };
 
 const FIRST_INDICATORS: Indicator[] = [
   { id: "sma20", kind: "SMA", period: 20 },
@@ -97,6 +106,7 @@ const FIRST_INDICATORS: Indicator[] = [
   { id: "rsi", kind: "RSI", period: 14 },
   { id: "volume", kind: "VOLUME" },
   { id: "trades", kind: "TRADES" },
+  EVENTS,
 ];
 
 interface State {
@@ -220,6 +230,14 @@ export async function loadState(): Promise<void> {
       }
     }),
   ]);
+  // Results and dividends join, once, the indicators chosen before them.
+  if ((await settingsGet("ui.evenements")) === null) {
+    if (!state.indicators.some((indicator) => indicator.kind === "EVENTS")) {
+      remember("indicators", [...state.indicators, EVENTS]);
+    }
+    await writing;
+    await settingsSet("ui.evenements", "1");
+  }
   // A sheet needs an instrument.
   if (state.view === "fiche" && !state.ficheIsin) (state as State).view = "marches";
 }

@@ -20,12 +20,14 @@ import {
 import {
   chartChooseSource,
   chartData,
+  chartEvents,
   chartRefreshSources,
   instrumentGet,
   watchlistAdd,
   watchlistRemove,
   type Candle,
   type ChartData,
+  type ChartEvents,
   type IndicatorSpec,
   type Instrument,
   type PriceUpdate,
@@ -36,6 +38,7 @@ import { indicatorLabel, isComputed, KINDS, safeColour, safeWidth, specOf } from
 import { PERIOD_UNIT, remember, state, type CandleStyle, type CandleType, type Indicator, type Period } from "../state";
 import { chartColours } from "../theme";
 import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
+import { createEvenements, eventsMargin } from "./evenements";
 import { createIndicatorEditor } from "./indicatorEditor";
 import { createIndicatorMenu } from "./indicatorMenu";
 
@@ -64,6 +67,8 @@ function heikinAshi(candles: Candle[]): Candle[] {
 }
 const SECONDARY_PANE = 0.2;
 const DAY = 86_400;
+/** Periods at which the margin on the right keeps the next results in sight. */
+const SHORT_PERIODS: Period[] = ["1J", "5J", "1M", "3M", "6M"];
 /** Room for weekends and holidays before calling a history too short. */
 const HISTORY_TOLERANCE = 4 * DAY;
 const NO_CHART_TEXT =
@@ -268,12 +273,59 @@ export function createChartView() {
   let drawn: Drawn | null = null;
   let drawnKey = "";
   let shown: Shown | null = null;
+  /** Results and dividends of the instrument on screen, once read. */
+  let events: ChartEvents | null = null;
+  const bubbles = createEvenements(host, () => {
+    tip.style.display = "none";
+  });
+
+  /** « Résultats et dividendes », which only companies have. */
+  const eventsIndicator = () =>
+    instrument?.kind === "STOCK"
+      ? state.indicators.find((indicator) => indicator.kind === "EVENTS")
+      : undefined;
+  const fits = (indicator: Indicator) => indicator.kind !== "EVENTS" || instrument?.kind === "STOCK";
+
+  function eventsScene() {
+    const indicator = eventsIndicator();
+    if (!indicator || !events || !shown) return null;
+    return {
+      unit: state.unit,
+      candles: shown.candles,
+      times: shown.times,
+      events,
+      results: indicator.results !== false,
+      dividends: indicator.dividends !== false,
+    };
+  }
+
+  function drawEvents(): void {
+    const scene = eventsScene();
+    if (scene && drawn) bubbles.set({ ...scene, chart: drawn.chart });
+    else bubbles.clear();
+  }
+
+  async function loadEvents(): Promise<void> {
+    const current = instrument;
+    if (!current || !eventsIndicator()) return;
+    const found = await chartEvents(current.isin);
+    if (instrument?.isin !== current.isin) return;
+    const first = events === null;
+    events = found;
+    // Arrived after the chart: the period is shown again, unless the user moved away from it.
+    const range = drawn?.chart.timeScale().getVisibleLogicalRange();
+    if (first && shown && range && Math.abs(range.to - (shown.candles.length - 0.5)) < 1) {
+      showPeriod();
+    }
+    drawEvents();
+  }
   // Only the answer to the latest request is drawn.
   let request = 0;
 
   const menu = createIndicatorMenu(
     () => state.indicators,
     (indicator) => changeIndicators([...state.indicators, indicator]),
+    fits,
   );
   const editor = createIndicatorEditor({
     current: () => state.indicators,
@@ -343,7 +395,7 @@ export function createChartView() {
       button.setAttribute("aria-pressed", String(button.dataset.u === state.unit));
     });
     const colours = indicatorColours(state.indicators);
-    const list = state.indicators.map((indicator) => {
+    const list = state.indicators.filter(fits).map((indicator) => {
       const pill = node("button", "pastille");
       pill.type = "button";
       pill.dataset.id = indicator.id;
@@ -351,8 +403,10 @@ export function createChartView() {
       const colour = colours.get(indicator.id)?.[0];
       if (colour) pill.appendChild(dot(colour));
       pill.append(indicatorLabel(indicator));
-      if (isComputed(indicator)) {
-        pill.title = "Modifier les réglages et les couleurs";
+      if (isComputed(indicator) || indicator.kind === "EVENTS") {
+        pill.title = isComputed(indicator)
+          ? "Modifier les réglages et les couleurs"
+          : "Choisir ce qui est affiché";
         pill.setAttribute("aria-haspopup", "dialog");
         pill.addEventListener("click", (event) => {
           event.stopPropagation();
@@ -424,9 +478,11 @@ export function createChartView() {
     renderTools();
     editor.refresh();
     void load(false);
+    void loadEvents().catch(console.error);
   }
 
   function destroy(): void {
+    bubbles.clear();
     drawn?.chart.remove();
     drawn = null;
     drawnKey = "";
@@ -533,6 +589,7 @@ export function createChartView() {
     chart.subscribeCrosshairMove((event) => {
       showTip(event.time, event.point);
     });
+    bubbles.watch(chart);
     const markers = createSeriesMarkers(candles, []);
     return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null };
   }
@@ -679,12 +736,15 @@ export function createChartView() {
     if (!drawn || !data || !data.candles.length) return;
     const start = periodStart(state.period, data.candles);
     const first = data.candles.findIndex((candle) => candle.t >= start - (isDaily(state.unit) ? DAY : 0));
+    const scene = SHORT_PERIODS.includes(state.period) ? eventsScene() : null;
+    const margin = scene ? eventsMargin(scene) : 0;
+    drawn.chart.timeScale().applyOptions({ rightOffset: margin });
     if (state.period === "Max") {
       drawn.chart.timeScale().fitContent();
     } else {
       drawn.chart.timeScale().setVisibleLogicalRange({
         from: Math.max(first, 0) - 0.5,
-        to: data.candles.length - 0.5,
+        to: data.candles.length - 0.5 + margin,
       });
     }
   }
@@ -735,6 +795,7 @@ export function createChartView() {
     fill(data, drawn);
     if (rebuilt && keptRange) drawn.chart.timeScale().setVisibleLogicalRange(keptRange);
     else if (reset || rebuilt || wasEmpty) showPeriod();
+    drawEvents();
     showAvailability(data);
   }
 
@@ -744,8 +805,16 @@ export function createChartView() {
     if (wanted !== isin) return;
     const changed = instrument?.isin !== isin;
     instrument = found;
-    if (changed) destroy();
+    if (changed) {
+      destroy();
+      events = null;
+      // The pill of results and dividends depends on the kind of instrument.
+      editor.close();
+      menu.close();
+      renderTools();
+    }
     renderHeader();
+    void loadEvents().catch(console.error);
     await load(changed);
   }
 
@@ -832,6 +901,9 @@ export function createChartView() {
     /** Reads the instrument and its chart again, keeping the zoom. */
     async refresh(): Promise<void> {
       if (wanted) await open(wanted);
+    },
+    eventsUpdated(isin: string): void {
+      if (instrument?.isin === isin) void loadEvents().catch(console.error);
     },
     candlesUpdated(isin: string, unit: Unit): void {
       if (instrument?.isin === isin && state.unit === unit) void load(false);

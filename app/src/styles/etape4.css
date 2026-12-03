@@ -1,0 +1,17 @@
+/* Étape 4 (PLAN-4.md). */
+
+/* Results and dividends: bubbles over the chart, at the bottom of the prices. */
+#graph .bulles { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.bulle-evt { position: absolute; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; transform: translateX(-50%); border: 1px solid transparent; border-radius: 50%; color: #fff; font: 700 11px/1 "Barlow", sans-serif; pointer-events: auto; cursor: pointer; }
+.bulle-evt.dessus { background: var(--hausse); }
+.bulle-evt.dessous { background: var(--baisse); }
+.bulle-evt.neutre { background: var(--texte-3); }
+.bulle-evt.a-venir { border: 1px dashed var(--texte-3); background: transparent; color: var(--texte-2); }
+.bulle-evt.dividende { background: var(--laiton); }
+.tip.tip-evenement { z-index: 6; }
+.tip-evenement .titre.fort { color: var(--texte); font-weight: 600; }
+.tip-evenement .chiffres { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 2px 12px; margin-top: 4px; }
+.tip-evenement .large { grid-column: 2 / -1; }
+
+/* The two boxes of the settings of the indicator. */
+.editeur-indicateur .rangee input[type="checkbox"] { width: auto; margin: 0; }

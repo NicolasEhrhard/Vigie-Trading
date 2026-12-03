@@ -103,8 +103,44 @@ export function createIndicatorEditor(hooks: Hooks) {
     return row;
   }
 
+  /** « Résultats et dividendes » has no setting but what to show. */
+  function renderEvents(indicator: Indicator): void {
+    const boxes = (
+      [
+        ["results", "Résultats"],
+        ["dividends", "Dividendes"],
+      ] as const
+    ).map(([name, label]) => {
+      const row = element("label", "rangee");
+      const input = element("input");
+      input.type = "checkbox";
+      input.checked = indicator[name] !== false;
+      input.addEventListener("change", () => commit({ ...indicator, [name]: input.checked }));
+      row.append(element("span", "discret", label), input);
+      return row;
+    });
+    const actions = element("div", "rangee actions");
+    actions.append(removeButton(indicator.id));
+    panel.replaceChildren(element("div", "titre", indicatorLabel(indicator)), ...boxes, actions);
+    place();
+  }
+
+  function removeButton(id: string): HTMLButtonElement {
+    const remove = element("button", "retirer", "Retirer");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      close();
+      hooks.remove(id);
+    });
+    return remove;
+  }
+
   function render(): void {
     const indicator = target();
+    if (indicator?.kind === "EVENTS") {
+      renderEvents(indicator);
+      return;
+    }
     if (!indicator || !(indicator.kind in KINDS)) {
       close();
       return;
@@ -165,14 +201,7 @@ export function createIndicatorEditor(hooks: Hooks) {
     reset.type = "button";
     reset.hidden = !customised;
     reset.addEventListener("click", () => commit({ ...computed, colors: undefined, width: undefined }));
-    const remove = element("button", "retirer", "Retirer");
-    remove.type = "button";
-    remove.addEventListener("click", () => {
-      const id = computed.id;
-      close();
-      hooks.remove(id);
-    });
-    actions.append(reset, remove);
+    actions.append(reset, removeButton(computed.id));
     children.push(actions);
     panel.replaceChildren(...children);
     place();
