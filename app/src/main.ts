@@ -13,6 +13,7 @@ import {
   authStatus,
   onAlertTriggered,
   onCandlesUpdated,
+  onDiscretChanged,
   onErrorsChanged,
   onNewsUpdated,
   onAiRunning,
@@ -101,6 +102,7 @@ async function start(): Promise<void> {
   // Before anything is drawn, so that no amount shows for an instant.
   const discret = createDiscret(() => refreshAll());
   await discret.load();
+  await onDiscretChanged(({ on }) => discret.apply(on));
   const chart = createChartView();
   const watchlist = createWatchlist(open);
   const gains = createGainsPanel(open, () => void showGains().catch(report));

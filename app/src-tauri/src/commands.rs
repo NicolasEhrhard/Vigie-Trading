@@ -23,6 +23,7 @@ use crate::sync::{self, LivePrice, PriceBoard, Request};
 use crate::tr::auth::AuthStatus;
 use crate::tr::models::{self, PriceHistory, SearchAnswer};
 use crate::tr::topics;
+use crate::tray;
 
 const ERRORS_SHOWN: u32 = 20;
 const SEARCH_LIMIT: usize = 20;
@@ -93,9 +94,9 @@ pub struct ChartData {
 
 #[derive(Serialize)]
 pub struct TodayGain {
-    gain: f64,
+    pub(crate) gain: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pct: Option<f64>,
+    pub(crate) pct: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -131,7 +132,7 @@ pub struct DayLine {
 pub struct PortfolioSummary {
     total: f64,
     total_is_close: bool,
-    today: TodayGain,
+    pub(crate) today: TodayGain,
     /// The gain of the day line by line; the lines add up to `today`.
     today_lines: Vec<DayLine>,
     periods: Vec<PeriodGain>,
@@ -223,7 +224,7 @@ pub(crate) fn read_entries(conn: &mut Connection) -> Result<Vec<Entry>, AppError
     Ok(entries)
 }
 
-fn today() -> NaiveDate {
+pub(crate) fn today() -> NaiveDate {
     Utc::now().with_timezone(&Paris).date_naive()
 }
 
@@ -502,7 +503,7 @@ pub async fn portfolio_summary(
     ))
 }
 
-fn summarise(
+pub(crate) fn summarise(
     entries: &[Entry],
     prices: &PriceBoard,
     today: NaiveDate,
@@ -1249,14 +1250,18 @@ pub async fn settings_get(
 
 #[tauri::command]
 pub async fn settings_set(
+    app: AppHandle,
     state: State<'_, AppState>,
     key: String,
     value: String,
 ) -> Result<(), AppError> {
+    let (written_key, written) = (key.clone(), value.clone());
     state
         .db
         .call(move |conn| repo::setting_set(conn, &key, &value))
-        .await
+        .await?;
+    tray::setting_changed(&app, &written_key, &written);
+    Ok(())
 }
 
 #[tauri::command]

@@ -373,6 +373,32 @@ Objectifs de l'étape 2 encore non atteints : lancement (661 ms pour 590 ms), m�
 
 Avant le lot 31 : `cargo fmt --check` échouait sur `commands.rs` ; corrigé dans un commit à part.
 
+## Lot 32
+
+Fait : icône dans la zone de notification (infobulle, menu, clic gauche), réglage « Garder Vigie dans la zone de notification quand je ferme la fenêtre » (décoché au départ), mode discret partagé.
+
+Vu dans la vraie application, sous Windows :
+- l'infobulle suit le carré du gain du jour (au plus quelques secondes de retard) ;
+- la touche D la fait passer à « Mode discret » en moins de 6 secondes, et inversement ;
+- le clic gauche fait revenir la fenêtre, réduite ou cachée ;
+- réglage coché : la croix cache la fenêtre, Vigie et l'icône restent ; une alerte de prix créée fenêtre cachée s'est déclenchée ;
+- réglage décoché : la croix quitte Vigie et l'icône disparaît.
+
+L'alerte d'essai et les deux réglages créés pendant ces essais ont été retirés de la base ensuite.
+
+À voir (non vérifié) :
+- le menu du clic droit : « Ouvrir Vigie », la case « Mode discret » (et son effet dans la fenêtre), « Quitter Vigie », réglage coché puis décoché ;
+- la notification « Vigie continue de veiller dans la zone de notification. » à l'écran (son envoi a été enregistré, la bulle n'a pas été vue) ;
+- « Hors ligne » et « En attente des cours » (couverts par les tests seulement) ;
+- une alerte de prix franchie par un cours reçu fenêtre cachée (seule la vérification à la création a été essayée) ;
+- sur Mac : le texte à côté de l'icône, le clic, et le retour de la fenêtre cachée depuis le Dock.
+
+Décisions prises seul :
+- un réglage de plus, `tray.notice_shown`, pour ne dire la notification qu'une fois ;
+- le réglage est dans une nouvelle section « Fenêtre » du panneau d'état ;
+- « Hors ligne » pour tout état autre que connecté, reconnexion comprise ; le mode discret l'emporte sur le reste.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
+- Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).

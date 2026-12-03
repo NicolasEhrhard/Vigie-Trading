@@ -7,11 +7,13 @@ use tauri_plugin_notification::NotificationExt;
 use crate::alerts::Triggered;
 use crate::sync::{Done, Event};
 use crate::tr::auth::AuthStatus;
+use crate::tray;
 
 pub const AI_RUNNING: &str = "ai-running";
 pub const ASSISTANT_STEP: &str = "assistant-step";
 pub const ALERT_TRIGGERED: &str = "alert-triggered";
 pub const CANDLES_UPDATED: &str = "candles-updated";
+pub const DISCREET_CHANGED: &str = "discret-changed";
 pub const ERRORS_CHANGED: &str = "errors-changed";
 pub const NEWS_UPDATED: &str = "news-updated";
 pub const PRICES: &str = "prices";
@@ -36,6 +38,11 @@ struct AssistantStep {
 struct CandlesUpdated {
     isin: String,
     unit: String,
+}
+
+#[derive(Clone, Serialize)]
+struct DiscreetChanged {
+    on: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -76,6 +83,11 @@ pub fn candles_updated(app: &AppHandle, isin: String, unit: String) {
     emit(app, CANDLES_UPDATED, CandlesUpdated { isin, unit });
 }
 
+/// The box of the menu of the tray was clicked.
+pub fn discreet_changed(app: &AppHandle, on: bool) {
+    emit(app, DISCREET_CHANGED, DiscreetChanged { on });
+}
+
 pub fn errors_changed(app: &AppHandle) {
     emit(app, ERRORS_CHANGED, ());
 }
@@ -95,7 +107,10 @@ pub fn status(app: &AppHandle, status: AuthStatus) {
 
 pub fn synchronisation(app: &AppHandle, event: Event) {
     match event {
-        Event::Done(what) => emit(app, SYNC_DONE, SyncDone { what }),
+        Event::Done(what) => {
+            tray::portfolio_changed(app);
+            emit(app, SYNC_DONE, SyncDone { what });
+        }
         Event::Prices(prices) => emit(app, PRICES, prices),
         Event::Alert(alert) => alert_triggered(app, alert),
     }

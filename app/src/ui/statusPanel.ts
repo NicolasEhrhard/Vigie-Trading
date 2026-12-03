@@ -1,4 +1,11 @@
-import { authLogout, errorsRecent, type AuthStatus, type ErrorRow } from "../api";
+import {
+  authLogout,
+  errorsRecent,
+  settingsGet,
+  settingsSet,
+  type AuthStatus,
+  type ErrorRow,
+} from "../api";
 import { dateFr, parisDay, parisParts } from "../format";
 
 /** An error this recent turns the indicator red. */
@@ -33,6 +40,28 @@ function time(ts: number): string {
   return day === parisDay(Date.now() / 1000) ? clock : `${dateFr(day)} ${clock}`;
 }
 
+/** Section « Fenêtre »: whether closing the window leaves Vigie in the notification area. */
+function windowSection(): HTMLElement {
+  const key = "tray.keep";
+  // The same look as the section « Version » above it.
+  const section = node("div", "version-app");
+  const label = node("label");
+  const box = node("input");
+  box.type = "checkbox";
+  label.append(box, " Garder Vigie dans la zone de notification quand je ferme la fenêtre");
+  section.append(node("h3", "", "Fenêtre"), label);
+  const report = (error: unknown) => console.error(error);
+  settingsGet(key)
+    .then((value) => {
+      box.checked = value === "1";
+    })
+    .catch(report);
+  box.addEventListener("change", () => {
+    settingsSet(key, box.checked ? "1" : "0").catch(report);
+  });
+  return section;
+}
+
 /** State of the connections, shown in the top bar and in the full screen ribbon. */
 export function createStatusPanel(extra?: HTMLElement) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
@@ -48,7 +77,7 @@ export function createStatusPanel(extra?: HTMLElement) {
   foot.append(logout, close);
   panel.append(list);
   if (extra) panel.append(extra);
-  panel.append(foot);
+  panel.append(windowSection(), foot);
   document.body.appendChild(panel);
 
   let status: AuthStatus = { state: "reconnecting" };

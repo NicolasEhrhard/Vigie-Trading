@@ -43,10 +43,15 @@ export function createDiscret(refreshAll: () => void) {
     button.replaceChildren(eye(on));
   }
 
+  /** The core reads this copy for the tooltip and the menu of the tray. */
+  function save(): void {
+    settingsSet(KEY, estDiscret() ? "1" : "0").catch((error: unknown) => console.error(error));
+  }
+
   function toggle(): void {
     setDiscret(!estDiscret());
     show();
-    settingsSet(KEY, estDiscret() ? "1" : "0").catch((error: unknown) => console.error(error));
+    save();
     refreshAll();
   }
 
@@ -56,7 +61,12 @@ export function createDiscret(refreshAll: () => void) {
     async load(): Promise<void> {
       setDiscret((await settingsGet(KEY)) === "1");
       show();
+      save();
     },
     toggle,
+    /** Chosen from the menu of the tray: applied as a press on D. */
+    apply(on: boolean): void {
+      if (on !== estDiscret()) toggle();
+    },
   };
 }

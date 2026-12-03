@@ -616,6 +616,10 @@ export const onSyncDone = (handler: (done: { what: SyncDone }) => void) =>
   on("sync-done", handler);
 export const onCandlesUpdated = (handler: (series: { isin: string; unit: Unit }) => void) =>
   on("candles-updated", handler);
+/** The box « Mode discret » of the menu of the tray was clicked. */
+export const onDiscretChanged = (handler: (event: { on: boolean }) => void) =>
+  on("discret-changed", handler);
+
 export const onAlertTriggered = (
   handler: (alert: { isin: string; name: string; direction: Direction; price: number }) => void,
 ) => on("alert-triggered", handler);

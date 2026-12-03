@@ -11,6 +11,7 @@ pub mod secrets;
 pub mod state;
 pub mod sync;
 pub mod tr;
+pub mod tray;
 pub mod update;
 pub mod views;
 
@@ -31,6 +32,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::PendingUpdate::default())
+        .manage(tray::Tray::default())
+        .on_window_event(tray::window_event)
         .setup(|app| {
             let data_dir = app.path().data_dir()?.join(state::APP_DIR_NAME);
             std::fs::create_dir_all(&data_dir)?;
@@ -43,6 +46,7 @@ pub fn run() {
                 Arc::new(move |event| events::synchronisation(&for_sync, event)),
             )?;
             app.manage(app_state);
+            tray::start(app.handle());
             start_connection(app.handle().clone());
             start_chart_updates(app.handle().clone());
             tracing::info!("application started");
