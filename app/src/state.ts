@@ -3,7 +3,7 @@ import { settingsGet, settingsSet, type IndicatorSpec, type Scope, type Unit } f
 export const PERIODS = ["1J", "5J", "1M", "3M", "6M", "YTD", "1A", "2A", "5A", "Max"] as const;
 export type Period = (typeof PERIODS)[number];
 export type Mode = "desk" | "focus";
-export type View = "marches" | "bilan" | "fiche" | "fiscalite";
+export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -139,7 +139,7 @@ export async function loadState(): Promise<void> {
     read("period", oneOf(...PERIODS)),
     read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w")),
     read("scope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites")),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("bilanRange", oneOf(...BILAN_RANGES)),

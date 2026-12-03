@@ -5,9 +5,10 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   bilan: "#vueBilan",
   fiche: "#vueFiche",
   fiscalite: "#vueFiscalite",
+  actualites: "#vueActualites",
 };
 
-/** Switches between the four views. Only Marchés keeps the layout of step 1. */
+/** Switches between the five views. Only Marchés keeps the layout of step 1. */
 export function createViews(onShown: (view: View) => void) {
   const app = document.querySelector<HTMLElement>("#app")!;
   const tabs = createTabs((view) => show(view));

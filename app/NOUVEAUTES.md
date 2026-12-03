@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.8
+
+- Nouvel onglet « Actualités » (Ctrl 4) : d'un côté les titres de presse qui citent les actions et les cryptos que tu détiens, de l'autre ceux des marchés (Paris, Wall Street, banques centrales, crypto). Un clic ouvre l'article dans ton navigateur.
+- La fiche d'une action ou d'une crypto affiche aussi ses actualités.
+- C'est à activer dans l'onglet : les articles viennent de Google Actualités, qui reçoit alors le nom des titres recherchés, sans quantité ni montant.
+
 ## 0.3.7
 
 - Clique sur le gain du jour, en haut à droite, pour voir son détail : une ligne par titre et par compte, avec le gain en euros et en %, de la plus forte hausse à la plus forte baisse, et le total de chaque compte. Les titres vendus dans la journée et les dividendes reçus sont comptés.

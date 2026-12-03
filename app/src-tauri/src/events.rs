@@ -13,6 +13,7 @@ pub const ASSISTANT_STEP: &str = "assistant-step";
 pub const ALERT_TRIGGERED: &str = "alert-triggered";
 pub const CANDLES_UPDATED: &str = "candles-updated";
 pub const ERRORS_CHANGED: &str = "errors-changed";
+pub const NEWS_UPDATED: &str = "news-updated";
 pub const PRICES: &str = "prices";
 pub const SHEET_UPDATED: &str = "sheet-updated";
 pub const STATUS: &str = "status";
@@ -35,6 +36,12 @@ struct AssistantStep {
 struct CandlesUpdated {
     isin: String,
     unit: String,
+}
+
+#[derive(Clone, Serialize)]
+struct NewsUpdated {
+    /// ISIN of the instrument, or key of the market theme.
+    key: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -71,6 +78,11 @@ pub fn candles_updated(app: &AppHandle, isin: String, unit: String) {
 
 pub fn errors_changed(app: &AppHandle) {
     emit(app, ERRORS_CHANGED, ());
+}
+
+/// A search of headlines ended.
+pub fn news_updated(app: &AppHandle, key: String) {
+    emit(app, NEWS_UPDATED, NewsUpdated { key });
 }
 
 pub fn sheet_updated(app: &AppHandle, isin: String) {

@@ -2,7 +2,7 @@
 
 *Elle veille, sans agir.*
 
-Vigie est une application de bureau pour Windows qui suit et analyse un compte Trade Republic (PEA, compte-titres, crypto-monnaies) : liste des titres et graphiques des cours, bilan du portefeuille, fiche détaillée d'un titre, estimation fiscale, et analyses par Claude.
+Vigie est une application de bureau pour Windows qui suit et analyse un compte Trade Republic (PEA, compte-titres, crypto-monnaies) : liste des titres et graphiques des cours, bilan du portefeuille, fiche détaillée d'un titre, estimation fiscale, actualités, et analyses par Claude.
 
 **Vigie ne passe aucun ordre de bourse.** Elle ne contient aucune fonction d'achat, de vente, de plan d'épargne ou de virement.
 
@@ -10,6 +10,7 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 
 - Projet personnel, sans lien avec Trade Republic. Il utilise un accès non officiel qui peut cesser de fonctionner à tout moment.
 - Toutes les données restent sur l'ordinateur. Le téléphone, le code PIN et les clés sont gardés dans le coffre sécurisé de Windows.
+- Les actualités sont désactivées au départ. Une fois activées, Vigie interroge le flux de Google Actualités : Google reçoit le nom des actions et des cryptos détenues (et de celles dont la fiche est ouverte), jamais une quantité ni un montant. Ce flux est prévu par Google pour un usage personnel et non commercial.
 - Les chiffres (gains, fiscalité) sont calculés par l'application et peuvent différer des relevés officiels. L'estimation fiscale est indicative.
 - Claude décrit et explique ; il ne donne pas de conseil d'investissement.
 

@@ -10,7 +10,7 @@
   <header class="barre">
     <span class="nom-app">Vigie<small id="versionApp"></small></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
@@ -207,7 +207,7 @@
           <section id="historique"><h2>Mon historique sur ce titre</h2><p class="lecture">Achats, ventes et dividendes, du plus récent au plus ancien, avec le prix de revient après chaque opération.</p>
             <table class="donnees"><thead><tr><th>Date</th><th class="g">Opération</th><th class="g">Compte</th><th>Quantité</th><th>Prix unitaire</th><th>Montant</th><th>Frais</th><th>Prix de revient après</th></tr></thead><tbody id="ficheHistorique"></tbody></table>
           </section>
-          <section id="actualites" hidden><h2>Actualités</h2><p class="lecture">Fournies par Trade Republic. Un clic ouvre l'article dans ton navigateur.</p><ul class="actus" id="ficheActus"></ul></section>
+          <section id="actualites" hidden><h2>Actualités</h2><p class="lecture">Un clic ouvre l'article dans ton navigateur.</p><ul class="actus" id="ficheActus"></ul></section>
           <p class="avertissement" id="ficheAvertissement" hidden></p>
         </div>
 
@@ -283,6 +283,37 @@
         </section>
       </div>
       <div class="toast" id="fiscToast" role="status"></div>
+    </section>
+    <section id="vueActualites" hidden>
+      <div class="page">
+        <section class="tete-actus">
+          <h1>Actualités</h1>
+          <span class="etat" id="actuEtat" role="status"></span>
+          <button type="button" class="bouton" id="actuActualiser" hidden>Actualiser</button>
+          <button type="button" class="lien" id="actuDesactiver" hidden>Désactiver</button>
+        </section>
+
+        <section class="bandeau intro-actus" id="actuIntro" hidden>
+          <p>Vigie peut chercher des titres de presse sur Google Actualités : ceux qui citent les actions et les cryptos que tu détiens, et ceux des marchés.</p>
+          <p>Pour cela, <strong>Google reçoit le nom de ces titres</strong> depuis ton ordinateur. Aucune quantité, aucun montant ni aucune information sur ton compte n'est envoyé. Tu peux désactiver à tout moment.</p>
+          <p><button type="button" class="bouton principal" id="actuActiver">Activer les actualités</button></p>
+        </section>
+
+        <div class="colonnes-actus" id="actuCorps" hidden>
+          <section>
+            <div class="ligne-titres"><h2>Mes positions</h2><select class="droite" id="actuTitre" aria-label="Titre affiché"></select></div>
+            <p class="aide" id="actuNote"></p>
+            <div id="actuPositions"></div>
+          </section>
+          <section>
+            <div class="ligne-titres"><h2>Marchés</h2></div>
+            <div class="segments" id="actuThemes"></div>
+            <div id="actuMarches"></div>
+          </section>
+        </div>
+
+        <p class="avertissement">Titres de presse trouvés par Google Actualités. Ils appartiennent à leurs éditeurs et ne constituent pas un conseil en investissement.</p>
+      </div>
     </section>
   </main>
 </div>

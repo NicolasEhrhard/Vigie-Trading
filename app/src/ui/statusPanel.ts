@@ -12,6 +12,7 @@ const SERVICES: Record<string, string> = {
   OPENFIGI: "OpenFIGI",
   APP: "Application",
   ANTHROPIC: "Claude",
+  GOOGLE_NEWS: "Google Actualités",
 };
 
 function node<K extends keyof HTMLElementTagNameMap>(

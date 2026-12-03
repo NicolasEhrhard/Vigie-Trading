@@ -299,3 +299,23 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 .barre .theme::before { content: ""; width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
 .barre .theme[data-choix="light"]::before { background: transparent; }
 .barre .theme[data-choix="dark"]::before { background: currentColor; }
+
+/* Actualités */
+.tete-actus { display: flex; align-items: center; gap: 14px; }
+.tete-actus h1 { font-size: 22px; font-weight: 600; }
+.tete-actus .etat { margin-left: auto; color: var(--texte-3); font-size: 12px; }
+.intro-actus { display: grid; gap: 10px; max-width: 720px; }
+.intro-actus[hidden] { display: none; }
+.colonnes-actus { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 36px; align-items: start; }
+.colonnes-actus[hidden] { display: none; }
+.colonnes-actus select { height: 28px; max-width: 240px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau); color: var(--texte); font: inherit; font-size: 13px; }
+.colonnes-actus h3 { margin-top: 16px; font-size: 12px; font-weight: 600; color: var(--texte-3); }
+.colonnes-actus .actus { list-style: none; font-size: 14px; }
+.colonnes-actus .actus li { padding: 10px 0; border-bottom: 1px solid var(--trait); }
+.colonnes-actus .actus a { color: var(--texte); text-decoration: none; }
+.colonnes-actus .actus a:hover { text-decoration: underline; text-decoration-color: var(--texte-3); }
+.colonnes-actus .actus .meta, .colonnes-actus .etiquette { font-size: 12px; color: var(--texte-3); margin-top: 2px; }
+.colonnes-actus .etiquette { display: flex; gap: 8px; margin: 0 0 2px; }
+.colonnes-actus .titre-suivi { font-weight: 600; color: var(--texte-2); }
+.colonnes-actus .titre-suivi:hover { color: var(--texte); text-decoration: underline; }
+.tete-actus [hidden] { display: none; }

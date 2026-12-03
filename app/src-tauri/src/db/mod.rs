@@ -9,7 +9,8 @@ use crate::error::AppError;
 
 const SCHEMA: &str = include_str!("schema.sql");
 const MIGRATION_V2: &str = include_str!("migrate_v2.sql");
-const SCHEMA_VERSION: i64 = 2;
+const MIGRATION_V3: &str = include_str!("migrate_v3.sql");
+const SCHEMA_VERSION: i64 = 3;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -32,7 +33,10 @@ impl Db {
             if version == 0 {
                 tx.execute_batch(SCHEMA)?;
             }
-            tx.execute_batch(MIGRATION_V2)?;
+            if version < 2 {
+                tx.execute_batch(MIGRATION_V2)?;
+            }
+            tx.execute_batch(MIGRATION_V3)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -90,6 +94,7 @@ mod tests {
                 "chart_sources",
                 "instrument_tags",
                 "instruments",
+                "news_feeds",
                 "settings",
                 "tr_daily_close",
                 "tr_documents",
@@ -98,7 +103,33 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
+    }
+
+    #[tokio::test]
+    async fn upgrades_a_version_2_database_without_reading_the_sheets_again() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        conn.execute_batch(MIGRATION_V2).unwrap();
+        conn.pragma_update(None, "user_version", 2).unwrap();
+        conn.execute(
+            "INSERT INTO instruments(isin, name, kind, updated_at) VALUES('FR0000120271', 'Total', 'STOCK', 1790000000)",
+            [],
+        )
+        .unwrap();
+        let db = Db::init(conn).unwrap();
+        let updated_at = db
+            .call(|conn| {
+                repo::app_error_insert(conn, 10, "GOOGLE_NEWS", "rss", "HTTP 429")?;
+                Ok(
+                    conn.query_row("SELECT updated_at FROM instruments", [], |row| {
+                        row.get::<_, i64>(0)
+                    })?,
+                )
+            })
+            .await
+            .unwrap();
+        assert_eq!(updated_at, 1_790_000_000);
     }
 
     #[tokio::test]
@@ -132,10 +163,10 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 17);
+        assert_eq!(tables, 18);
     }
 }

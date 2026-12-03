@@ -70,6 +70,7 @@ pub fn run() {
             commands::settings_get,
             commands::settings_set,
             commands::errors_recent,
+            views::actualites::news_feed,
             views::bilan::bilan_get,
             views::bilan::benchmark_curve,
             views::fiche::instrument_sheet,

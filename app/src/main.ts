@@ -14,6 +14,7 @@ import {
   onAlertTriggered,
   onCandlesUpdated,
   onErrorsChanged,
+  onNewsUpdated,
   onAiRunning,
   onAssistantStep,
   onPrices,
@@ -27,6 +28,7 @@ import {
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
 import { loadState, remember, state, type Mode, type View } from "./state";
+import { createActualitesView } from "./ui/actualitesView";
 import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createChartView } from "./ui/chartView";
@@ -52,8 +54,13 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
-/** Ctrl 1, 2 and 3 (Cmd on a Mac). */
-const VIEW_KEYS: Record<string, View> = { "1": "marches", "2": "bilan", "3": "fiscalite" };
+/** Ctrl 1 to 4 (Cmd on a Mac). */
+const VIEW_KEYS: Record<string, View> = {
+  "1": "marches",
+  "2": "bilan",
+  "3": "fiscalite",
+  "4": "actualites",
+};
 
 const report = (error: unknown) => console.error(error);
 
@@ -106,6 +113,7 @@ async function start(): Promise<void> {
   const assistant = createAssistantPanel(dialogs);
   const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
   const fiscalite = createFiscaliteView();
+  const actualites = createActualitesView((isin) => views.openSheet(isin));
   const fiche = createFicheView({
     onOpenChart: (isin) => {
       open(isin);
@@ -129,6 +137,7 @@ async function start(): Promise<void> {
     }
     if (view === "fiche") fiche.show().catch(report);
     if (view === "fiscalite") fiscalite.refresh().catch(report);
+    if (view === "actualites") actualites.load().catch(report);
   });
 
   // Light, dark or as the system; the charts draw their colours themselves.
@@ -361,7 +370,10 @@ async function start(): Promise<void> {
     if (state.ficheIsin) fiche.updated(state.ficheIsin);
   }, SYNC_REFRESH_MS);
 
+  const actualitesAfterNews = throttled(() => actualites.load(), SYNC_REFRESH_MS);
+
   await onPrices((updates) => {
+    actualites.prices(updates);
     watchlist.prices(updates);
     chart.prices(updates);
     ribbon.prices(updates);
@@ -382,6 +394,11 @@ async function start(): Promise<void> {
     if (state.view === "bilan") bilanAfterSync();
     if (state.view === "fiscalite") fiscaliteAfterSync();
     if (state.view === "fiche") ficheAfterSync();
+    if (state.view === "actualites") actualitesAfterNews();
+  });
+  await onNewsUpdated(({ key }) => {
+    if (state.view === "actualites") actualitesAfterNews();
+    fiche.updated(key);
   });
   await onSheetUpdated(({ isin }) => fiche.updated(isin));
   await onAssistantStep(({ label }) => assistant.step(label));

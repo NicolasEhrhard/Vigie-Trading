@@ -100,6 +100,15 @@ export function dateFr(day: string): string {
   return `${date} ${MOIS[month - 1]} ${year}`;
 }
 
+/** « Il y a 5 min », « Il y a 3 h », « Hier » or the date, from two unix times in seconds. */
+export function ilYa(ts: number, now: number): string {
+  const elapsed = now - ts;
+  if (elapsed < 3600) return `Il y a ${Math.max(1, Math.floor(elapsed / 60))} min`;
+  if (elapsed < 86_400) return `Il y a ${Math.floor(elapsed / 3600)} h`;
+  const day = parisDay(ts);
+  return day === parisDay(now - 86_400) ? "Hier" : dateFr(day);
+}
+
 /** Value of a colour variable of the theme. */
 export function css(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();

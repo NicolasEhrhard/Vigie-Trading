@@ -2499,7 +2499,7 @@ dependencies = [
 
 [[package]]
 name = "mon-suivi"
-version = "0.3.7"
+version = "0.3.8"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2510,6 +2510,7 @@ dependencies = [
  "gethostname",
  "getrandom 0.3.4",
  "keyring",
+ "quick-xml",
  "reqwest",
  "reqwest_cookie_store",
  "rusqlite",

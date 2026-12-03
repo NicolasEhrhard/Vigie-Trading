@@ -26,6 +26,7 @@ use crate::state::AppState;
 use crate::sync::PriceBoard;
 use crate::tr::models::{self, Instrument, StockDetails};
 use crate::tr::topics;
+use crate::views::actualites;
 
 const STOCK_DETAILS: &str = "stockDetails";
 const NEON_NEWS: &str = "neonNews";
@@ -951,10 +952,23 @@ pub(crate) async fn news_items(db: &Db, isin: &str) -> Result<Vec<NewsView>, App
 
 #[tauri::command]
 pub async fn news_list(
+    app: AppHandle,
     state: State<'_, AppState>,
     isin: String,
 ) -> Result<Vec<NewsView>, AppError> {
-    news_items(&state.db, &isin).await
+    // The headlines of the press when they are turned on, else those of Trade Republic.
+    match actualites::instrument_headlines(&app, &state, &isin).await? {
+        Some(headlines) if !headlines.is_empty() => Ok(headlines
+            .into_iter()
+            .map(|headline| NewsView {
+                ts: headline.ts,
+                source: headline.source,
+                title: headline.title,
+                url: Some(headline.url),
+            })
+            .collect()),
+        _ => news_items(&state.db, &isin).await,
+    }
 }
 
 /// Opens an address in the browser. Only `https://` addresses are accepted.

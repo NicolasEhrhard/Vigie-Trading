@@ -207,6 +207,32 @@ pub fn document_get(
 }
 
 /// `(type, name)` of the tags of an instrument.
+/// Saves the headlines of an instrument or of a market theme.
+pub fn news_feed_save(
+    conn: &Connection,
+    key: &str,
+    json: &str,
+    fetched_at: i64,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO news_feeds(key, json, fetched_at) VALUES(?1, ?2, ?3)",
+        params![key, json, fetched_at],
+    )?;
+    Ok(())
+}
+
+/// The headlines kept under a key and when they were read.
+pub fn news_feed_get(conn: &Connection, key: &str) -> Result<Option<(String, i64)>, AppError> {
+    let feed = conn
+        .query_row(
+            "SELECT json, fetched_at FROM news_feeds WHERE key = ?1",
+            params![key],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(feed)
+}
+
 pub fn tags(conn: &Connection, isin: &str) -> Result<Vec<(String, String)>, AppError> {
     let mut statement = conn
         .prepare("SELECT type, name FROM instrument_tags WHERE isin = ?1 ORDER BY type, tag_id")?;

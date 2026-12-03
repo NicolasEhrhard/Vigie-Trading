@@ -21,6 +21,7 @@ import {
   css,
   dateFr,
   eur,
+  ilYa,
   montant,
   montantSigne,
   nomCompte,
@@ -79,8 +80,6 @@ const KINDS: Record<Instrument["kind"], string> = {
   CRYPTO: "Crypto",
   OTHER: "Autre",
 };
-const MINUTE = 60;
-const HOUR = 3600;
 const DAY = 86_400;
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -110,14 +109,6 @@ function figures(host: HTMLElement, lines: Figure[]): void {
 }
 
 /** « Il y a 5 min », « Il y a 3 h », « Hier », or the date. */
-function relative(ts: number, now: number): string {
-  const elapsed = now - ts;
-  if (elapsed < HOUR) return `Il y a ${Math.max(1, Math.floor(elapsed / MINUTE))} min`;
-  if (elapsed < DAY) return `Il y a ${Math.floor(elapsed / HOUR)} h`;
-  const day = parisDay(ts);
-  return day === parisDay(now - DAY) ? "Hier" : dateFr(day);
-}
-
 /** The window of the seasonality, written like the core does. */
 function seasonTitle(): string {
   const today = new Date();
@@ -961,7 +952,7 @@ export function createFicheView(deps: {
         } else {
           title = node("span", "", item.title);
         }
-        const date = relative(item.ts, now);
+        const date = ilYa(item.ts, now);
         line.append(title, node("div", "meta", item.source ? `${item.source} · ${date}` : date));
         return line;
       }),

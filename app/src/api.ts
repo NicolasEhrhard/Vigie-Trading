@@ -296,6 +296,27 @@ export interface NewsItem {
   url?: string;
 }
 
+export interface PositionNews extends NewsItem {
+  isin: string;
+  name: string;
+  dayChangePct?: number;
+}
+
+export interface MarketNews extends NewsItem {
+  theme: string;
+}
+
+export interface NewsFeed {
+  /** False until the user turns the headlines on: nothing is then asked to Google. */
+  enabled: boolean;
+  refreshing: boolean;
+  updatedAt?: number;
+  positions: PositionNews[];
+  market: MarketNews[];
+  followed: number;
+  leftOut: number;
+}
+
 export interface CtoSale {
   day: string;
   name: string;
@@ -544,6 +565,7 @@ export const benchmarkCurve = (scope: Scope, key: BenchmarkKey) =>
 export const instrumentSheet = (isin: string) => invoke<Sheet>("instrument_sheet", { isin });
 export const technicalSheet = (isin: string) => invoke<Technical>("technical_sheet", { isin });
 export const newsList = (isin: string) => invoke<NewsItem[]>("news_list", { isin });
+export const newsFeed = (force: boolean) => invoke<NewsFeed>("news_feed", { force });
 export const openLink = (url: string) => invoke<void>("open_link", { url });
 
 export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
@@ -598,6 +620,8 @@ export const onAlertTriggered = (
 ) => on("alert-triggered", handler);
 export const onSheetUpdated = (handler: (sheet: { isin: string }) => void) =>
   on("sheet-updated", handler);
+export const onNewsUpdated = (handler: (news: { key: string }) => void) =>
+  on("news-updated", handler);
 export const onAiRunning = (handler: (event: AiRunningEvent) => void) => on("ai-running", handler);
 export const onAssistantStep = (handler: (step: { label: string }) => void) =>
   on("assistant-step", handler);

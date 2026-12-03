@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -35,6 +35,13 @@ pub enum ConnectionState {
     Reconnecting,
 }
 
+/// The searches of headlines: those in progress, and when each was last tried.
+#[derive(Default)]
+pub struct NewsRequests {
+    pub running: HashSet<String>,
+    pub tried: HashMap<String, i64>,
+}
+
 /// What exists only while the account is connected.
 struct Live {
     channel: Channel,
@@ -56,6 +63,7 @@ pub struct AppState {
     pub displayed: watch::Sender<Option<Displayed>>,
     /// Instruments whose detailed sheet and news are being asked again.
     pub sheet_refreshing: Mutex<HashSet<String>>,
+    pub news: Mutex<NewsRequests>,
     /// The client that talks to Anthropic with the API key.
     pub claude: Claude,
     /// Claude Code, for the requests made with the subscription.
@@ -100,6 +108,7 @@ impl AppState {
             market,
             displayed: watch::channel(None).0,
             sheet_refreshing: Mutex::default(),
+            news: Mutex::default(),
             claude,
             code,
             ai_running: Mutex::default(),
