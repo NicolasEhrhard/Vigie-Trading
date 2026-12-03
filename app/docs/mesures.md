@@ -121,3 +121,18 @@ La console n'affiche **plus** `IPC custom protocol failed`.
 **Fiche :** l'ouverture est sous 300 ms en médiane, l'allègement conditionnel du § 5.1 n'est donc **pas** fait.
 
 Limites : les mêmes que pour la référence. En particulier, une seule mesure de mémoire dans chaque cas : l'écart avec la référence n'est pas forcément dû en entier au canal rapide.
+
+## Étape 4, risque (lot 40)
+
+2026-12-03. `bilan_get` avec le calcul du risque. Même méthode qu'à l'étape 2 : programme de test temporaire (non commité), compilé comme la version publiée, sur une **copie** de la base réelle, supprimée ensuite. Chaque temps comprend la lecture de la base, le calcul et la mise en JSON.
+
+| Périmètre | Mesures | Médiane | Plus long | JSON |
+|---|---|---|---|---|
+| Tous les comptes | 11 | 12,0 à 13,3 ms | 16,8 ms | 31 Ko |
+| PEA | 11 | 7,4 à 9,0 ms | 11,3 ms | 14 Ko |
+| CTO | 11 | 10,5 à 11,7 ms | 13,0 ms | 23 Ko |
+| Crypto | 11 | 7,0 à 7,9 ms | 11,5 ms | 17 Ko |
+
+Médianes de deux passages. Limite du lot : 50 ms. **Respectée** : le risque reste dans `bilan_get`, sans commande `risk_get`.
+
+Limites : aucun cours en direct n'était chargé ; les temps ne comprennent ni le passage à l'écran ni le dessin.

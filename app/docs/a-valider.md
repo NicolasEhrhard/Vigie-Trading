@@ -548,6 +548,31 @@ Décisions prises seul :
 - la comparaison des noms ignore aussi la ponctuation ;
 - une société connue par les seuls ETF garde le nom de Yahoo, sans « Class A/B/C » ; ses classes d'actions sont additionnées.
 
+## Lot 40
+
+Fait : section « Risque » du Bilan, après « Répartition » (`domain/risk.rs`) : indicateurs sur 1 an et depuis l'origine, concentration, exposition par devise, tableau par ligne et grille des corrélations.
+
+Vérifié par les tests Rust : volatilité, pire baisse, bêta et corrélation sur des séries calculables à la main, un apport ou un retrait ne compte pas comme un rendement, seuil de 60 jours, ligne à l'historique trop court, et la lecture de la base jusqu'à la vue.
+Vérifié dans un navigateur avec des données inventées : la section, l'infobulle de la grille, mode discret (seuls les montants par devise sont masqués), thèmes sombre et clair, message « Il faut au moins 60 jours d'historique. ».
+Temps de `bilan_get` noté dans `mesures.md` : sous la limite de 50 ms, le risque reste dans cette commande.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : les valeurs, et le bêta qui n'apparaît qu'une fois les cours de l'indice reçus ;
+- tant que l'historique fait moins d'un an, « Sur 1 an » et « Depuis l'origine » donnent la même chose.
+
+Décisions prises seul :
+- seuls les jours clos comptent, pas aujourd'hui ;
+- hors du périmètre Crypto, seuls les jours de semaine comptent : ce qui bouge le week-end compte le lundi, un jour férié compte comme un jour sans mouvement ;
+- l'écart type est celui d'un échantillon (diviseur n − 1) ; les lignes de crypto-monnaies sont ramenées à l'année avec √365 ;
+- les cours de l'indice sont demandés en tâche de fond, au plus une fois par heure : l'écran n'attend jamais le réseau ;
+- une ligne demande 60 rendements à elle pour sa volatilité, 60 jours communs pour son bêta et ses corrélations (case grise sinon) ;
+- la contribution au risque utilise le bêta du portefeuille sur 1 an ;
+- devise d'une ligne : celle du fonds pour un ETF, sinon celle de la première source, « Inconnue » à défaut ; 7 groupes au plus ;
+- les chiffres par ligne sont dans la devise de la bourse choisie, sans conversion ;
+- l'aide du bêta reprend la valeur réelle ; la phrase sur le nombre de lignes n'apparaît pas avec une seule ligne.
+
+Limite de la formule du § 5.7 : un gros achat sur un très petit portefeuille peut donner un rendement du jour extrême, le mouvement des titres achetés étant rapporté à la valeur de la veille.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

@@ -20,6 +20,7 @@ import {
   type BilanPosition,
   type Group,
   type Inside,
+  type RiskStats,
   type Scope,
 } from "../api";
 import {
@@ -34,6 +35,7 @@ import {
   nombre,
   onDiscret,
   parisDay,
+  pct,
   pctPerso,
   qte,
   sensPerso,
@@ -62,6 +64,10 @@ const NEUTRAL = "var(--neutre)";
 const CELL_STEP = 16;
 const IRR_TIP =
   "Taux de rendement interne annuel, calculé avec les dates de chaque achat, vente et dividende.";
+const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+/** The two ends of the scale of the correlations; white is 0. */
+const OPPOSITE = [59, 130, 246];
+const TOGETHER = [217, 72, 65];
 const KEEP_GREY = new Set(["Autres", "Non classé", "ETF (sans détail)", "Autres actifs"]);
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -164,6 +170,15 @@ export function createBilanView(
   const insideChoice = find("#bilanInterieur");
   const exposure = find("#bilanExposition");
   const companies = find("#bilanSocietes");
+  const riskBody = find("#bilanRisque");
+  const riskMissing = find("#bilanRisqueAbsent");
+  const indicators = find("#bilanIndicateurs");
+  const concentration = find("#bilanConcentration");
+  const currencies = find("#bilanDevises");
+  const riskLines = find("#bilanRisqueLignes");
+  const correlations = find("#bilanCorr");
+  const correlationsZone = find("#bilanZoneCorr");
+  const correlationsTip = find("#bilanTipCorr");
   const positionsHelp = find("#bilanAidePositions");
   const positionsHead = find("#bilanEnteteTable");
   const positions = find("#bilanPositions");
@@ -600,6 +615,155 @@ export function createBilanView(
     );
   }
 
+  /** One value of an indicator, with the dates under it when it has some. */
+  function figure(text: string, detail = ""): HTMLElement {
+    const cell = node("td", "num", text);
+    if (detail) cell.appendChild(node("div", "tres-discret", detail));
+    return cell;
+  }
+
+  function renderIndicators(year: RiskStats, all: RiskStats): void {
+    const share = (value: number | undefined) =>
+      value === undefined ? "—" : `${nombre(value)} %`;
+    const plain = (value: number | undefined) => (value === undefined ? "—" : nombre(value));
+    const fall = ({ drawdown }: RiskStats) =>
+      drawdown
+        ? figure(
+            pct(drawdown.pct),
+            `du ${dateFr(drawdown.peak)} au ${dateFr(drawdown.trough)}, ${
+              drawdown.recovered ? `revenu le ${dateFr(drawdown.recovered)}` : "pas encore revenu"
+            }`,
+          )
+        : figure("—");
+    const day = (found: RiskStats["worst"]) =>
+      found ? figure(pct(found.pct), dateFr(found.day)) : figure("—");
+    const beta = year.beta === undefined ? "" : nombre(year.beta);
+    const rows: [string, string, (stats: RiskStats) => HTMLElement][] = [
+      [
+        "Volatilité annuelle",
+        "De combien ton portefeuille varie, en moyenne, sur un an.",
+        (stats) => figure(share(stats.volatility)),
+      ],
+      ["Pire baisse", "La plus forte chute que tu as traversée.", fall],
+      [
+        "Bêta face au MSCI World",
+        beta && `${beta} : quand le marché mondial fait 1 %, ton portefeuille fait ${beta} % en moyenne.`,
+        (stats) => figure(plain(stats.beta)),
+      ],
+      ["Corrélation au MSCI World", "", (stats) => figure(plain(stats.correlation))],
+      ["Pire journée", "", (stats) => day(stats.worst)],
+      ["Meilleure journée", "", (stats) => day(stats.best)],
+    ];
+    indicators.replaceChildren(
+      ...rows.map(([label, help, value]) => {
+        const name = node("td", "", label);
+        if (help) name.appendChild(node("div", "tres-discret", help));
+        const line = node("tr");
+        line.append(name, value(year), value(all));
+        return line;
+      }),
+    );
+  }
+
+  function renderCorrelations(names: string[], values: (number | null)[][]): void {
+    correlationsTip.style.display = "none";
+    const head = node("tr");
+    head.append(node("th"), ...names.map((_, index) => node("th", "num", String(index + 1))));
+    correlations.replaceChildren(
+      head,
+      ...names.map((name, row_) => {
+        const line = node("tr");
+        const title = node("th", "nom", `${row_ + 1}. ${name}`);
+        title.title = name;
+        line.append(
+          title,
+          ...names.map((other, column) => {
+            const value = values[row_][column];
+            const cell = node("td", value === null ? "inconnue" : "");
+            if (value !== null) {
+              const end = value < 0 ? OPPOSITE : TOGETHER;
+              const share = Math.min(1, Math.abs(value));
+              cell.style.background = `rgb(${end.map((part) => Math.round(255 + (part - 255) * share)).join(",")})`;
+            }
+            cell.addEventListener("mouseenter", () => {
+              correlationsTip.replaceChildren(
+                node("div", "titre", name === other ? name : `${name} · ${other}`),
+                value === null
+                  ? node("div", "", "Moins de 60 jours communs")
+                  : row("Corrélation", nombre(value)),
+              );
+              const box = cell.getBoundingClientRect();
+              const zone = correlationsZone.getBoundingClientRect();
+              placeTip(correlationsTip, correlationsZone, box.left - zone.left + box.width / 2, box.top - zone.top + box.height / 2);
+            });
+            cell.addEventListener("mouseleave", () => {
+              correlationsTip.style.display = "none";
+            });
+            return cell;
+          }),
+        );
+        return line;
+      }),
+    );
+  }
+
+  /** Percentages stay visible in discreet mode; the amounts by currency do not. */
+  function renderRisk(bilan: Bilan): void {
+    const risk = bilan.risk;
+    riskMissing.hidden = !!risk;
+    riskBody.hidden = !risk;
+    if (!risk) return;
+    renderIndicators(risk.year, risk.all);
+
+    const effective =
+      risk.effectiveLines === undefined ? "—" : ONE_DECIMAL.format(risk.effectiveLines);
+    const count = node("div");
+    count.append(node("span", "", "Nombre effectif de lignes"), node("b", "num", effective));
+    if (risk.linesHeld > 1) {
+      count.appendChild(
+        node("p", "tres-discret", `Tes ${risk.linesHeld} lignes pèsent comme ${effective} lignes de même taille.`),
+      );
+    }
+    const top = node("div");
+    top.append(
+      node("span", "", "Poids des 5 premières lignes"),
+      node("b", "num", `${nombre(risk.top5Pct)} %`),
+    );
+    concentration.replaceChildren(count, top);
+
+    currencies.replaceChildren(
+      ...risk.currencies.map((group) => {
+        const line = node("div");
+        line.append(
+          node("span", "", group.label),
+          node("span", "num", montant(group.value, 0)),
+          node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
+        );
+        return line;
+      }),
+    );
+
+    riskLines.replaceChildren(
+      ...risk.lines.map((line) => {
+        const tr = node("tr", "clic");
+        tr.append(
+          node("td", "", line.name),
+          node("td", "num", `${nombre(line.weightPct)} %`),
+          node("td", "num", line.volatility === undefined ? "—" : `${nombre(line.volatility)} %`),
+          node("td", "num", line.beta === undefined ? "—" : nombre(line.beta)),
+          node("td", "num", line.contributionPct === undefined ? "—" : `${nombre(line.contributionPct)} %`),
+        );
+        tr.tabIndex = 0;
+        tr.addEventListener("click", () => onOpenSheet(line.isin));
+        tr.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") onOpenSheet(line.isin);
+        });
+        return tr;
+      }),
+    );
+    renderCorrelations(risk.correlations.names, risk.correlations.values);
+  }
+
   function renderPositions(bilan: Bilan): void {
     const heads: [string, string][] = [
       ["Titre", ""],
@@ -690,6 +854,7 @@ export function createBilanView(
     renderDays(bilan);
     renderMonths(bilan);
     renderAllocation(bilan);
+    renderRisk(bilan);
     renderPositions(bilan);
   }
 

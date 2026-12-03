@@ -81,3 +81,19 @@
 #vueBilan .exposition h3 { font-size: 14px; }
 #vueBilan .exposition td:first-child { white-space: normal; }
 #vueBilan .exposition td.recouvrement { color: var(--laiton); }
+
+/* Bilan: the risk. */
+#vueBilan #bilanRisque[hidden], #vueBilan #bilanRisqueAbsent[hidden] { display: none; }
+#vueBilan .risque h3 { margin-top: 18px; font-size: 14px; }
+#vueBilan .risque td { vertical-align: top; }
+#vueBilan .risque td:first-child { white-space: normal; }
+#vueBilan .risque td div { font-size: 12px; }
+#vueBilan .concentration { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 12px; font-size: 13px; }
+#vueBilan .concentration span { margin-right: 10px; }
+#vueBilan .concentration p { margin-top: 2px; font-size: 12px; }
+#vueBilan #bilanZoneCorr { overflow-x: auto; }
+#vueBilan .matrice { width: auto; margin: 0; border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+#vueBilan .matrice th { font-weight: 500; color: var(--texte-3); }
+#vueBilan .matrice th.nom { max-width: 200px; padding-right: 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vueBilan .matrice td { width: 30px; height: 22px; border-radius: 3px; }
+#vueBilan .matrice td.inconnue { background: var(--neutre); }

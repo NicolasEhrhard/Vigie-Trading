@@ -176,6 +176,37 @@ export interface Inside {
   companies: Exposure[];
 }
 
+export interface RiskStats {
+  /** In percent, over a year. */
+  volatility?: number;
+  /** Absent `recovered`: the summit has not been reached again. */
+  drawdown?: { pct: number; peak: string; trough: string; recovered?: string };
+  beta?: number;
+  correlation?: number;
+  worst?: { day: string; pct: number };
+  best?: { day: string; pct: number };
+}
+
+export interface LineRisk {
+  isin: string;
+  name: string;
+  weightPct: number;
+  volatility?: number;
+  beta?: number;
+  contributionPct?: number;
+}
+
+export interface Risk {
+  year: RiskStats;
+  all: RiskStats;
+  linesHeld: number;
+  effectiveLines?: number;
+  top5Pct: number;
+  currencies: Group[];
+  lines: LineRisk[];
+  correlations: { names: string[]; values: (number | null)[][] };
+}
+
 export type CalendarKind = "EARNINGS" | "DIVIDEND_EX" | "DIVIDEND_PAY" | "AGM";
 
 export interface AgendaLine {
@@ -210,6 +241,8 @@ export interface Bilan {
   allocation: { account: Group[]; kind: Group[]; sector: Group[]; country: Group[] };
   /** Absent when no fund is held. */
   inside?: Inside;
+  /** Absent below sixty days of history. */
+  risk?: Risk;
   positions: BilanPosition[];
 }
 

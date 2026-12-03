@@ -5,5 +5,6 @@ pub mod indicators;
 pub mod lookthrough;
 pub mod perf;
 pub mod positions;
+pub mod risk;
 pub mod tax;
 pub mod technique;

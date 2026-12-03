@@ -155,6 +155,30 @@
           </div>
         </section>
 
+        <section class="risque">
+          <h2>Risque</h2>
+          <p class="discret" id="bilanRisqueAbsent" hidden>Il faut au moins 60 jours d'historique.</p>
+          <div id="bilanRisque">
+            <table class="donnees">
+              <thead><tr><th>Indicateur</th><th>Sur 1 an</th><th>Depuis l'origine</th></tr></thead>
+              <tbody id="bilanIndicateurs"></tbody>
+            </table>
+            <div class="concentration" id="bilanConcentration"></div>
+            <h3>Exposition par devise</h3>
+            <p class="aide">Un ETF coté en euros peut contenir des actions en dollars.</p>
+            <div class="rep-liste" id="bilanDevises"></div>
+            <h3>Par ligne</h3>
+            <p class="aide">Sur 1 an, avec les cours par jour de la bourse choisie. Contribution au risque : poids × bêta de la ligne ÷ bêta du portefeuille.</p>
+            <table class="donnees">
+              <thead><tr><th>Titre</th><th>Poids</th><th>Volatilité</th><th>Bêta</th><th>Contribution au risque</th></tr></thead>
+              <tbody id="bilanRisqueLignes"></tbody>
+            </table>
+            <h3>Corrélations des 10 plus grosses lignes</h3>
+            <p class="aide">Rendements par jour sur 1 an : bleu pour −1, blanc pour 0, rouge pour +1.</p>
+            <div class="zone" id="bilanZoneCorr"><table class="matrice"><tbody id="bilanCorr"></tbody></table><div class="tip" id="bilanTipCorr"></div></div>
+          </div>
+        </section>
+
         <section>
           <h2>Mes positions</h2>
           <p class="aide" id="bilanAidePositions"></p>

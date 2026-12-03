@@ -687,6 +687,26 @@ pub fn candles(
     Ok(rows)
 }
 
+/// `(opening time, close)` of the candles of one series from `from`, oldest first.
+pub fn candle_closes(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+    from: i64,
+) -> Result<Vec<(i64, f64)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT ts, c FROM candles
+         WHERE source = ?1 AND symbol = ?2 AND interval = ?3 AND ts >= ?4 ORDER BY ts",
+    )?;
+    let rows = statement
+        .query_map(params![source, symbol, interval, from], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 pub fn candle_last_ts(
     conn: &Connection,
     source: &str,

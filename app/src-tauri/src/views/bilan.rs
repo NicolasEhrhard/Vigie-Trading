@@ -1,6 +1,8 @@
 //! Calls of the Bilan view (§ 7.10): `bilan_get` and `benchmark_curve`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
 
 use chrono::{Datelike, Months, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
@@ -14,17 +16,26 @@ use crate::domain::classify::Kind;
 use crate::domain::lookthrough::{self, Held, Inside};
 use crate::domain::perf::{self, Holding, PeriodGain};
 use crate::domain::positions::{position, Movement};
+use crate::domain::risk::{self, Risk};
 use crate::error::AppError;
 use crate::market::candles::Interval;
-use crate::market::{fundamentals, YAHOO};
+use crate::market::{fundamentals, BINANCE, YAHOO};
 use crate::state::AppState;
 use crate::sync::PriceBoard;
+use crate::tr::models::Instrument;
+use crate::views::fiche::series_of;
 
 const ALL_ACCOUNTS: &str = "ALL";
 const SCOPES: [&str; 4] = [ALL_ACCOUNTS, "PEA", "CTO", "CRYPTO"];
 const NOT_IN_EUROS: &str = "Cet indice n'est pas coté en euros.";
 const UNCLASSIFIED: &str = "Non classé";
 const CRYPTO_LABEL: &str = "Crypto-monnaies";
+const CRYPTO_SCOPE: &str = "CRYPTO";
+/// The index of the world the portfolio is compared with (PLAN-4 § 5.7).
+const WORLD: &str = "EUNL.DE";
+/// The daily closes of the index are asked again this long after the last try.
+const WORLD_RETRY: i64 = 3600;
+static WORLD_TRIED: AtomicI64 = AtomicI64::new(0);
 
 /// Key, label and Yahoo symbol of each index of comparison (§ 4.2).
 const BENCHMARKS: [(&str, &str, &str); 3] = [
@@ -105,6 +116,9 @@ pub struct BilanView {
     #[serde(skip_serializing_if = "Option::is_none")]
     inside: Option<Inside>,
     positions: Vec<PositionRow>,
+    /// Absent below sixty days of history (PLAN-4 § 5.7).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    risk: Option<Risk>,
 }
 
 #[derive(Serialize)]
@@ -368,10 +382,156 @@ fn read_metas(
     Ok(metas)
 }
 
+/// The daily closes the risk is measured with.
+#[derive(Default)]
+struct Quotes {
+    index: BTreeMap<NaiveDate, f64>,
+    /// By ISIN: the currency of the main quotation and the closes of the chosen exchange.
+    lines: HashMap<String, (Option<String>, BTreeMap<NaiveDate, f64>)>,
+}
+
+/// What the view reads besides the operations.
+struct Known {
+    metas: HashMap<String, Meta>,
+    quotes: Quotes,
+}
+
+fn read_known(
+    conn: &rusqlite::Connection,
+    entries: &[Entry],
+    today: NaiveDate,
+) -> Result<Known, AppError> {
+    let metas = read_metas(conn, entries)?;
+    let quotes = read_quotes(conn, &metas, today)?;
+    Ok(Known { metas, quotes })
+}
+
+/// The close of each Paris day of a series from `from`.
+fn daily_closes(
+    conn: &rusqlite::Connection,
+    source: &str,
+    symbol: &str,
+    from: i64,
+) -> Result<BTreeMap<NaiveDate, f64>, AppError> {
+    Ok(
+        repo::candle_closes(conn, source, symbol, Interval::D1.as_str(), from)?
+            .into_iter()
+            .filter_map(|(ts, close)| Some((bilan::paris_day(ts)?, close)))
+            .collect(),
+    )
+}
+
+/// Currency a line is quoted in: the one of the issuer for a fund, else the main exchange.
+fn quote_currency(
+    conn: &rusqlite::Connection,
+    isin: &str,
+    kind: &str,
+) -> Result<Option<String>, AppError> {
+    let fund = if kind == "ETF" {
+        repo::document_get(conn, isin, "instrument")?
+            .and_then(|(json, _)| serde_json::from_str::<Instrument>(&json).ok())
+            .and_then(|instrument| instrument.fund_info?.currency)
+    } else {
+        None
+    };
+    let main = repo::sources(conn, isin)?.into_iter().next();
+    Ok(fund.or_else(|| {
+        let main = main?;
+        // The pairs of Binance asked are the ones in euros.
+        main.currency
+            .or_else(|| (main.source == BINANCE).then(|| "EUR".to_owned()))
+    }))
+}
+
+fn read_quotes(
+    conn: &rusqlite::Connection,
+    metas: &HashMap<String, Meta>,
+    today: NaiveDate,
+) -> Result<Quotes, AppError> {
+    // A few days more than a year, for the first return.
+    let since = today.checked_sub_months(Months::new(12)).unwrap_or(today);
+    let from = perf::end_of_day(since) - 86_400;
+    let mut quotes = Quotes {
+        index: daily_closes(conn, YAHOO, WORLD, i64::MIN)?,
+        lines: HashMap::new(),
+    };
+    for (isin, meta) in metas {
+        let closes = match series_of(conn, isin)? {
+            Some(series) => daily_closes(conn, &series.source, &series.symbol, from)?,
+            None => BTreeMap::new(),
+        };
+        let currency = quote_currency(conn, isin, &meta.kind)?;
+        quotes.lines.insert(isin.clone(), (currency, closes));
+    }
+    Ok(quotes)
+}
+
+/// The risk of the scope, from the closed days of its curve.
+fn measure_risk(
+    entries: &[Entry],
+    known: &Known,
+    curve: &[CurvePoint],
+    scope: &str,
+    prices: &PriceBoard,
+    today: NaiveDate,
+) -> Option<Risk> {
+    let crypto = scope == CRYPTO_SCOPE;
+    // Away from the crypto account a year has its trading days only: what moved over a
+    // week-end counts with the Monday.
+    let points: Vec<(NaiveDate, f64)> = curve
+        .iter()
+        .filter(|point| point.day < today)
+        .filter(|point| crypto || point.day.weekday().number_from_monday() <= 5)
+        .map(|point| (point.day, point.value))
+        .collect();
+    let flows: Vec<(i64, f64)> = entries
+        .iter()
+        .flat_map(|entry| &entry.holding.movements)
+        .filter_map(|movement| match movement.kind {
+            Kind::Buy => Some((movement.ts, movement.amount)),
+            Kind::Sell | Kind::Dividend => Some((movement.ts, -movement.amount)),
+            Kind::Ignore => None,
+        })
+        .collect();
+    let mut lines: BTreeMap<&str, risk::LineInput> = BTreeMap::new();
+    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+        lines
+            .entry(&entry.isin)
+            .or_insert_with(|| {
+                let quotes = known.quotes.lines.get(&entry.isin);
+                let (currency, closes) = quotes.cloned().unwrap_or_default();
+                risk::LineInput {
+                    isin: entry.isin.clone(),
+                    name: entry.name.clone(),
+                    value: 0.0,
+                    currency,
+                    crypto: known
+                        .metas
+                        .get(&entry.isin)
+                        .is_some_and(|meta| meta.kind == "CRYPTO"),
+                    closes,
+                }
+            })
+            .value += entry.value(prices);
+    }
+    risk::measure(risk::Input {
+        points: &points,
+        flows: &flows,
+        index: &known.quotes.index,
+        lines: lines.into_values().collect(),
+        days_per_year: if crypto {
+            risk::CRYPTO_YEAR
+        } else {
+            risk::MARKET_YEAR
+        },
+        today,
+    })
+}
+
 /// Everything the view shows for one scope and one calendar year.
 fn build(
     mut entries: Vec<Entry>,
-    metas: &HashMap<String, Meta>,
+    known: &Known,
     scope: &str,
     year: i32,
     prices: &PriceBoard,
@@ -402,7 +562,12 @@ fn build(
         .into_iter()
         .collect();
 
+    let curve = bilan::curve(&holdings, today, total);
+    let risk = measure_risk(&entries, known, &curve, scope, prices, today);
+    let metas = &known.metas;
+
     BilanView {
+        risk,
         expected_dividends: expected_dividends(&entries, today),
         total,
         total_is_close,
@@ -410,7 +575,7 @@ fn build(
         periods,
         irr: annual.rate,
         irr_note: annual.note,
-        curve: bilan::curve(&holdings, today, total),
+        curve,
         years,
         days: bilan::day_gains(&holdings, year, today, now, total),
         months: bilan::month_gains(&holdings, year, today, now, total),
@@ -427,17 +592,26 @@ pub async fn bilan_get(
     year: i32,
 ) -> Result<BilanView, AppError> {
     check_scope(&scope)?;
-    let (entries, metas) = state
+    let now = Utc::now().timestamp();
+    // For the next time: the view never waits for the network. A failure is recorded.
+    if now - WORLD_TRIED.load(Ordering::Relaxed) >= WORLD_RETRY {
+        WORLD_TRIED.store(now, Ordering::Relaxed);
+        let market = Arc::clone(&state.market);
+        tauri::async_runtime::spawn(async move {
+            let _ = market.refresh(YAHOO, WORLD, Interval::D1, false).await;
+        });
+    }
+    let (entries, known) = state
         .db
         .call(|conn| {
             let entries = read_entries(conn)?;
-            let metas = read_metas(conn, &entries)?;
-            Ok((entries, metas))
+            let known = read_known(conn, &entries, today())?;
+            Ok((entries, known))
         })
         .await?;
     Ok(build(
         entries,
-        &metas,
+        &known,
         &scope,
         year,
         &state.prices,
@@ -585,18 +759,18 @@ mod tests {
     }
 
     async fn views(db: &Db, scope: &str) -> BilanView {
-        let (entries, metas) = db
+        let (entries, known) = db
             .call(|conn| {
                 let entries = read_entries(conn)?;
-                let metas = read_metas(conn, &entries)?;
-                Ok((entries, metas))
+                let known = read_known(conn, &entries, today())?;
+                Ok((entries, known))
             })
             .await
             .unwrap();
         let prices = PriceBoard::default();
         build(
             entries,
-            &metas,
+            &known,
             scope,
             2026,
             &prices,
@@ -650,10 +824,9 @@ mod tests {
     }
 
     /// Two funds that follow the world, and a share both hold.
-    async fn with_funds() -> Db {
+    async fn with_funds(day: NaiveDate) -> Db {
         let db = Db::open_in_memory().unwrap();
-        db.call(|conn| {
-            let day = NaiveDate::from_ymd_opt(2026, 1, 12).unwrap();
+        db.call(move |conn| {
             let bought = perf::end_of_day(day) - 3600;
             repo::account_upsert(conn, "PEA1", "PEA", "PEA")?;
             let lines = [
@@ -710,7 +883,7 @@ mod tests {
 
     #[tokio::test]
     async fn opens_the_funds_held() {
-        let db = with_funds().await;
+        let db = with_funds(NaiveDate::from_ymd_opt(2026, 1, 12).unwrap()).await;
         let view = views(&db, ALL_ACCOUNTS).await;
         let inside = view.inside.as_ref().unwrap();
         let apple = &inside.companies[0];
@@ -722,6 +895,67 @@ mod tests {
         assert!(inside.sectors.iter().any(|group| group.label == "Énergie"));
         let sum: f64 = inside.sectors.iter().map(|group| group.value).sum();
         assert!((sum - view.total).abs() < 1e-6, "{sum} {}", view.total);
+    }
+
+    #[tokio::test]
+    async fn measures_the_risk_of_what_is_held() {
+        let first = NaiveDate::from_ymd_opt(2025, 3, 3).unwrap();
+        let db = with_funds(first).await;
+        db.call(move |conn| {
+            let days: Vec<NaiveDate> = first
+                .iter_days()
+                .take_while(|day| *day < today())
+                .filter(|day| day.weekday().number_from_monday() <= 5)
+                .collect();
+            // The market, and how much each line follows it.
+            let market = |k: usize| 0.009 * (k as f64 * 2.3).sin() + 0.0004;
+            let lines = [
+                (Some("US0378331005"), "AAPL", 200.0, 1.4),
+                (Some("FR0000120271"), "TTE.PA", 60.0, -0.2),
+                (Some("IE00B4L5Y983"), "EUNL.DE", 300.0, 1.0),
+                (Some("IE00B5BMR087"), "SXR8.DE", 200.0, 1.1),
+            ];
+            for (j, (isin, symbol, base, follows)) in lines.into_iter().enumerate() {
+                let mut close = base;
+                let mut candles = Vec::new();
+                let mut closes = Vec::new();
+                for (k, day) in days.iter().enumerate() {
+                    let own = if symbol == WORLD {
+                        0.0
+                    } else {
+                        0.006 * (k as f64 * (1.1 + j as f64)).sin()
+                    };
+                    close *= 1.0 + follows * market(k) + own;
+                    let t = perf::end_of_day(*day) - 6 * 3600;
+                    candles.push(crate::market::candles::Candle {
+                        t,
+                        o: close,
+                        h: close,
+                        l: close,
+                        c: close,
+                        v: 1.0,
+                    });
+                    closes.push((day.to_string(), close));
+                }
+                repo::candles_store(conn, YAHOO, symbol, "1d", None, &candles, None, 1)?;
+                if let Some(isin) = isin {
+                    repo::closes_upsert(conn, isin, &closes)?;
+                }
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let view = views(&db, ALL_ACCOUNTS).await;
+        let risk = view.risk.as_ref().unwrap();
+        assert_eq!(risk.lines_held, 4);
+        assert!(risk.year.volatility.unwrap() > 0.0);
+        assert!(risk.year.beta.is_some() && risk.year.drawdown.is_some());
+        assert!(risk.lines.iter().all(|line| line.beta.is_some()));
+        assert_eq!(risk.correlations.names.len(), 4);
+        // Too short a history: nothing is measured.
+        let short = with_funds(NaiveDate::from_ymd_opt(2026, 1, 12).unwrap()).await;
+        assert!(views(&short, ALL_ACCOUNTS).await.risk.is_none());
     }
 
     #[test]

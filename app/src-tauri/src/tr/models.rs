@@ -107,6 +107,9 @@ pub struct FundInfo {
     /// `YYYY-MM-DD`.
     #[serde(default)]
     pub launch_date: Option<String>,
+    /// Currency the fund is quoted in by its issuer.
+    #[serde(default)]
+    pub currency: Option<String>,
 }
 
 /// A classification of the instrument: `sector`, `country`, `index`...
