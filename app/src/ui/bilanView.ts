@@ -10,8 +10,10 @@ import {
   type Time,
 } from "lightweight-charts";
 import {
+  agenda,
   benchmarkCurve,
   bilanGet,
+  type CalendarKind,
   type AccountKind,
   type BenchmarkCurve,
   type Bilan,
@@ -37,6 +39,7 @@ import {
 } from "../format";
 import { chartColours } from "../theme";
 import { createBriefCard } from "./claudeCard";
+import { money } from "./evenements";
 import { imprimerBilan } from "./rapport";
 import {
   BILAN_AXES,
@@ -117,6 +120,13 @@ interface Drawn {
   benchmark: ISeriesApi<"Line">;
 }
 
+const AGENDA_KINDS: Record<CalendarKind, string> = {
+  EARNINGS: "Résultats",
+  DIVIDEND_EX: "Dividende détaché",
+  DIVIDEND_PAY: "Paiement du dividende",
+  AGM: "Assemblée générale",
+};
+
 /** The Bilan view: value of the portfolio, gains by day and month, allocation, positions. */
 export function createBilanView(
   onOpenSheet: (isin: string) => void,
@@ -131,6 +141,12 @@ export function createBilanView(
   const legend = find("#bilanLegende");
   const host = find("#bilanCourbe");
   const band = find("#bilanBande");
+  const coming = find("#bilanAgenda");
+  const dividends = find("#bilanDividendes");
+  const dividendsTotal = find("#bilanDividendesTotal");
+  const dividendsZone = find("#bilanZoneDividendes");
+  const dividendsBars = find("#bilanDividendesMois");
+  const dividendsTip = find("#bilanTipDividendes");
   const years = find("#bilanAnnee");
   const daysZone = find("#bilanZoneJours");
   const monthLabels = find("#bilanMoisJours");
@@ -349,6 +365,69 @@ export function createBilanView(
       node("div", "p discret", bilan.irrNote ?? "par an depuis l'origine"),
     );
     band.replaceChildren(...cells, rate);
+  }
+
+  // Only the answer to the latest request of the agenda is drawn.
+  let agendaTicket = 0;
+
+  async function loadAgenda(): Promise<void> {
+    const mine = ++agendaTicket;
+    const lines = await agenda(state.bilanScope);
+    if (mine !== agendaTicket) return;
+    if (!lines.length) {
+      coming.replaceChildren(node("li", "discret", "Rien d'annoncé dans les 30 prochains jours."));
+      return;
+    }
+    coming.replaceChildren(
+      ...lines.map((line) => {
+        const name = node("button", "nom", line.name);
+        name.type = "button";
+        name.addEventListener("click", () => onOpenSheet(line.isin));
+        const amount =
+          line.amount === undefined ? "" : `${money(line.amount, line.currency)} par action`;
+        const item = node("li");
+        item.append(
+          node("span", "num discret", dateFr(line.day)),
+          name,
+          node("span", "", AGENDA_KINDS[line.kind]),
+          node("span", "num", amount),
+        );
+        return item;
+      }),
+    );
+  }
+
+  /** The dividends expected over twelve months, hidden whole in discreet mode. */
+  function renderDividends(bilan: Bilan): void {
+    const { total, months } = bilan.expectedDividends;
+    dividends.hidden = total <= 0;
+    dividendsTip.style.display = "none";
+    dividendsTotal.textContent = `Dividendes attendus sur 12 mois : ${montant(total, 0)} (estimation)`;
+    dividendsZone.hidden = estDiscret();
+    const biggest = Math.max(...months.map((month) => month.amount), 0);
+    dividendsBars.replaceChildren(
+      ...months.map((month) => {
+        const column = node("div", "col");
+        const plot = node("div", "h");
+        const fill = document.createElement("i");
+        fill.style.height = `${biggest > 0 ? (month.amount / biggest) * 100 : 0}%`;
+        plot.appendChild(fill);
+        column.append(plot, node("span", "", MOIS[month.month - 1]));
+        column.addEventListener("mouseenter", () => {
+          dividendsTip.replaceChildren(
+            node("div", "titre", MOIS[month.month - 1]),
+            row("Attendu", montant(month.amount)),
+          );
+          const box = column.getBoundingClientRect();
+          const zone = dividendsZone.getBoundingClientRect();
+          placeTip(dividendsTip, dividendsZone, box.left - zone.left + box.width / 2, 0);
+        });
+        column.addEventListener("mouseleave", () => {
+          dividendsTip.style.display = "none";
+        });
+        return column;
+      }),
+    );
   }
 
   function renderYears(bilan: Bilan): void {
@@ -572,6 +651,7 @@ export function createBilanView(
     renderHeader(bilan);
     renderCurve(bilan);
     renderBand(bilan);
+    renderDividends(bilan);
     renderYears(bilan);
     renderDays(bilan);
     renderMonths(bilan);
@@ -597,6 +677,8 @@ export function createBilanView(
       if (mine !== ticket) return;
     }
     data = result;
+    // The prices do not change the dates.
+    if (full) loadAgenda().catch(report);
     const key = `${scope}|${state.bilanBenchmark}`;
     if (state.bilanBenchmark === "NONE" || benchmarkKey !== key) {
       benchmark = null;
@@ -652,6 +734,8 @@ export function createBilanView(
 
   return {
     refresh,
+    /** Dates of an instrument arrived. */
+    agendaUpdated: () => loadAgenda().catch(report),
     /** The theme changed: the curve is built again with its colours. */
     retheme(): void {
       drawn?.chart.remove();

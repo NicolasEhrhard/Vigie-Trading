@@ -485,6 +485,32 @@ Décisions prises seul, écran :
 - en mode discret, les seuils de gain, de perte et de portefeuille sont masqués, et leurs lignes du journal disent « Une alerte de ton portefeuille s'est déclenchée. » ;
 - après suppression de l'alerte du portefeuille, son champ garde le dernier pourcentage saisi.
 
+## Lot 37
+
+Fait : « Pourquoi ? » dans le détail du gain du jour, clic sur une notification de variation du jour, section « À venir » du Bilan, dividendes attendus sur 12 mois.
+
+Vérifié par les tests Rust : agenda trié par date sur les relevés (rien pour une crypto), évènements de la veille au lendemain, dividendes par action rapportés à une quantité doublée, titre désigné par le clic sur une notification.
+Vérifié dans un navigateur avec des données inventées : bouton au-delà de ±3 % seulement, bloc déplié, ouverture d'un article, question préremplie et non envoyée, message quand les actualités sont désactivées, ouverture par l'évènement du clic, agenda, barres et infobulle, mode discret, fenêtre de 1000 de large.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- le clic sur une vraie notification Windows de variation du jour, fenêtre ouverte, réduite et dans la zone de notification ;
+- l'agenda et les dividendes attendus avec le compte réel : remplissage après la première ouverture du Bilan, montants cohérents ;
+- les titres de presse d'une vraie action qui a bougé de plus de 3 %.
+
+Limites :
+- le clic n'ouvre le détail que sur la notification encore affichée : une fois rangée dans le centre de notifications, Windows ne le signale plus à l'application (greffon utilisé, aucune dépendance ajoutée) ;
+- une alerte de variation de moins de 3 % ouvre sa ligne dépliée, sans que la ligne ait son bouton le reste du temps.
+
+Décisions prises seul :
+- « variation du jour » = celle du cours, pas le gain de la ligne : un chiffre de marché, visible en mode discret ;
+- la notification d'un titre non détenu (donc sans ligne) ouvre le titre ;
+- l'agenda « Tous » montre les titres détenus puis suivis ; PEA, CTO et Crypto, seulement les titres détenus dans ce compte ;
+- à l'ouverture du Bilan, les fiches Trade Republic des actions détenues et suivies vieilles de plus d'un jour sont redemandées, l'une après l'autre ;
+- les barres commencent au mois en cours ; chaque dividende est rangé à son mois ;
+- en mode discret, le montant attendu est masqué et les barres disparaissent ; sans dividende reçu depuis un an, la partie n'est pas affichée ;
+- textes ajoutés : « Recherche… » et « Aucun titre de presse ces 48 dernières heures. » ;
+- la liste de l'agenda défile au-delà d'une dizaine de lignes.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

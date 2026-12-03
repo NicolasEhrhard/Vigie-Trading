@@ -50,3 +50,26 @@
 .saisie-alerte.nouvelle .chaque { display: flex; align-items: center; gap: 6px; }
 .saisie-alerte.nouvelle .chaque input { flex: none; margin: 0; padding: 0; }
 .saisie-alerte.nouvelle .bascule { align-self: flex-start; }
+
+/* « Pourquoi ça bouge ? » under a line of the gain of the day. */
+.detail-lignes button.pourquoi { display: block; width: auto; margin: 0 14px 6px; padding: 2px 8px; border: 1px solid var(--trait); border-radius: 6px; font-size: 12px; text-align: left; color: var(--texte-2); }
+.detail-lignes button.pourquoi[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
+.detail-pourquoi { display: grid; gap: 6px; padding: 4px 14px 10px; border-bottom: 1px solid var(--trait); }
+.detail-pourquoi .evenement { color: var(--laiton); font-weight: 600; }
+.detail-lignes .detail-pourquoi button.actu { display: grid; grid-template-columns: 1fr; gap: 1px; padding: 4px 0; text-align: left; }
+.detail-lignes .detail-pourquoi button.bouton { display: inline-flex; width: auto; justify-self: start; margin-top: 2px; padding: 4px 10px; }
+
+/* Bilan: « À venir ». */
+#vueBilan .a-venir { margin-top: 10px; display: grid; grid-template-columns: 3fr 2fr; gap: 28px; align-items: start; }
+#vueBilan .agenda { list-style: none; max-height: 260px; overflow: auto; font-size: 13px; }
+#vueBilan .agenda li { display: grid; grid-template-columns: 96px minmax(0, 1fr) 150px 120px; gap: 10px; padding: 6px 0; border-top: 1px solid var(--trait); }
+#vueBilan .agenda li.discret { display: block; }
+#vueBilan .agenda li > :last-child { text-align: right; }
+#vueBilan .agenda .nom { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vueBilan .agenda .nom:hover { text-decoration: underline; }
+#vueBilan .attendus { margin-bottom: 8px; font-size: 13px; }
+#vueBilan .barres-dividendes { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+#vueBilan .barres-dividendes .h { display: flex; align-items: flex-end; height: 90px; border-bottom: 1px solid var(--trait); }
+#vueBilan .barres-dividendes i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--laiton); }
+#vueBilan .barres-dividendes span { display: block; margin-top: 3px; text-align: center; font-size: 11px; color: var(--texte-3); }
+@media (max-width: 1100px) { #vueBilan .a-venir { grid-template-columns: 1fr; } }

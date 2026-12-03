@@ -103,8 +103,11 @@ export interface PortfolioSummary {
   total: number;
   totalIsClose: boolean;
   today: Gain;
-  /** The gain of the day by line, the best first; they add up to `today`. */
-  todayLines: (Gain & { isin: string; name: string; account: string })[];
+  /**
+   * The gain of the day by line, the best first; they add up to `today`. `dayChangePct` is
+   * the move of the price itself, a figure of the market.
+   */
+  todayLines: (Gain & { isin: string; name: string; account: string; dayChangePct?: number })[];
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
   positions: { isin: string; name: string; value: number; gainPct?: number }[];
@@ -150,7 +153,33 @@ export interface BilanPosition {
   soldOn?: string;
 }
 
+export interface ExpectedDividends {
+  total: number;
+  /** Twelve months, the current one first; `month` is 1 to 12. */
+  months: { month: number; amount: number }[];
+}
+
+export type CalendarKind = "EARNINGS" | "DIVIDEND_EX" | "DIVIDEND_PAY" | "AGM";
+
+export interface AgendaLine {
+  day: string;
+  isin: string;
+  name: string;
+  kind: CalendarKind;
+  /** Per share, for a dividend. */
+  amount?: number;
+  currency?: string;
+}
+
+export interface WhyMoving {
+  newsEnabled: boolean;
+  news: { ts: number; source?: string; title: string; url: string }[];
+  /** `offset`: -1 the day before, 0 today, 1 the day after. */
+  events: { kind: CalendarKind; offset: number }[];
+}
+
 export interface Bilan {
+  expectedDividends: ExpectedDividends;
   total: number;
   totalIsClose: boolean;
   today: Gain;
@@ -633,6 +662,8 @@ export const technicalSheet = (isin: string) => invoke<Technical>("technical_she
 export const newsList = (isin: string) => invoke<NewsItem[]>("news_list", { isin });
 export const newsFeed = (force: boolean) => invoke<NewsFeed>("news_feed", { force });
 export const openLink = (url: string) => invoke<void>("open_link", { url });
+export const agenda = (scope: Scope) => invoke<AgendaLine[]>("agenda", { scope });
+export const whyMoving = (isin: string) => invoke<WhyMoving>("why_moving", { isin });
 
 export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
 export const taxExport = (year: number) => invoke<string>("tax_export", { year });
@@ -724,3 +755,6 @@ export const AI_BUSY = "AI_BUSY";
 /** The text of an error returned by a call of the core. */
 export const errorText = (error: unknown): string =>
   typeof error === "string" ? error : error instanceof Error ? error.message : String(error);
+
+/** A « the price moved today » notification was clicked. */
+export const onOpenDay = (handler: (event: { isin: string }) => void) => on("open-day", handler);

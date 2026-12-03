@@ -127,6 +127,9 @@ pub struct DayLine {
     gain: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pct: Option<f64>,
+    /// How much the price itself moved today, for « Pourquoi ? ».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    day_change_pct: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -599,6 +602,9 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
                 account: entry.account_kind.clone(),
                 gain: found.gain,
                 pct: found.pct,
+                day_change_pct: prices
+                    .get(&entry.isin)
+                    .and_then(|live| live.day_change_pct()),
             }
         })
         .collect();

@@ -18,6 +18,7 @@ import {
   onErrorsChanged,
   onEventsUpdated,
   onNewsUpdated,
+  onOpenDay,
   onAiRunning,
   onAssistantStep,
   onPrices,
@@ -111,12 +112,15 @@ async function start(): Promise<void> {
   const gains = createGainsPanel(open, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
   const focus = createFocusPanel();
-  const dayPanel = createDayPanel((isin) => {
-    if (state.view === "marches") open(isin);
-    else views.openSheet(isin);
-  });
   const dialogs = createClaudeDialogs();
   const assistant = createAssistantPanel(dialogs);
+  const dayPanel = createDayPanel(
+    (isin) => {
+      if (state.view === "marches") open(isin);
+      else views.openSheet(isin);
+    },
+    (question) => assistant.prefill(question),
+  );
   const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
   const fiscalite = createFiscaliteView();
   const actualites = createActualitesView((isin) => views.openSheet(isin));
@@ -428,6 +432,7 @@ async function start(): Promise<void> {
   await onNewsUpdated(({ key }) => {
     if (state.view === "actualites") actualitesAfterNews();
     fiche.updated(key);
+    dayPanel.updated(key);
   });
   await onSheetUpdated(({ isin }) => fiche.updated(isin));
   await onAssistantStep(({ label }) => assistant.step(label));
@@ -441,7 +446,18 @@ async function start(): Promise<void> {
   });
   alertes.refresh().catch(report);
   await onCandlesUpdated(({ isin, unit }) => chart.candlesUpdated(isin, unit));
-  await onEventsUpdated(({ isin }) => chart.eventsUpdated(isin));
+  const agendaAfterEvents = throttled(async () => void bilan.agendaUpdated(), SYNC_REFRESH_MS);
+  await onEventsUpdated(({ isin }) => {
+    chart.eventsUpdated(isin);
+    dayPanel.updated(isin);
+    if (state.view === "bilan") agendaAfterEvents();
+  });
+  await onOpenDay(({ isin }) => {
+    // The day panel hangs from the top bar, which full screen does not have.
+    if (state.view === "marches" && state.mode === "focus") toggleMode();
+    // A title that is not held has no line there: it is opened instead.
+    if (!dayPanel.reveal(isin)) showInstrument(isin);
+  });
 
   // Everything shows at once from the cache.
   views.render();

@@ -12,6 +12,7 @@ use crate::tr::models::{StockDetails, StockEvent};
 
 const RELEASE: &str = "EARNINGS_RELEASE";
 const DIVIDEND: &str = "DIVIDEND";
+const MEETING: &str = "ANNUAL_GENERAL_MEETING";
 /// A result of Yahoo and a date of Trade Republic this close are the same publication.
 const MATCH_DAYS: i64 = 7;
 /// Without a date of publication, it is sought this long after the end of the quarter.
@@ -377,6 +378,89 @@ fn dividend_events(details: &StockDetails, today: NaiveDate) -> Vec<DividendEven
     // The same one may be listed both as past and as to come.
     events.dedup();
     events
+}
+
+/// What a line of the calendar of an instrument is about (§ 5.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CalendarKind {
+    Earnings,
+    DividendEx,
+    DividendPay,
+    Agm,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalendarEntry {
+    pub day: NaiveDate,
+    pub kind: CalendarKind,
+    /// Per share, for a dividend.
+    pub amount: Option<f64>,
+    pub currency: Option<String>,
+}
+
+/// Every dated event known of an instrument, past and to come, oldest first.
+pub fn calendar(
+    details: &StockDetails,
+    yahoo: Option<&str>,
+    today: NaiveDate,
+) -> Vec<CalendarEntry> {
+    let plain = |day, kind| CalendarEntry {
+        day,
+        kind,
+        amount: None,
+        currency: None,
+    };
+    let published = earnings_events(
+        details,
+        yahoo.map(figures).unwrap_or_default(),
+        &BTreeMap::new(),
+        today,
+    );
+    let mut entries: Vec<CalendarEntry> = published
+        .iter()
+        .map(|event| plain(event.day, CalendarKind::Earnings))
+        .collect();
+    entries.extend(
+        events_of(details, MEETING)
+            .filter_map(event_day)
+            .map(|day| plain(day, CalendarKind::Agm)),
+    );
+
+    // A dividend is told in the events, in the list of dividends and as the one expected.
+    let in_events = events_of(details, DIVIDEND).filter_map(|event| {
+        event
+            .dividend
+            .as_ref()
+            .map(|dividend| (event_day(event), dividend))
+    });
+    let listed = details
+        .dividends
+        .iter()
+        .chain(&details.expected_dividend)
+        .map(|dividend| (None, dividend));
+    let written = |day: &Option<String>| day.as_deref().and_then(|day| day.parse().ok());
+    for (event_day, dividend) in in_events.chain(listed) {
+        let dated = |day, kind| CalendarEntry {
+            day,
+            kind,
+            amount: dividend.amount,
+            currency: dividend.amount_currency.clone(),
+        };
+        if let Some(day) = written(&dividend.ex_date).or(event_day) {
+            entries.push(dated(day, CalendarKind::DividendEx));
+        }
+        if let Some(day) = written(&dividend.payment_date) {
+            entries.push(dated(day, CalendarKind::DividendPay));
+        }
+    }
+    entries.sort_by(|a, b| {
+        (a.day, a.kind)
+            .cmp(&(b.day, b.kind))
+            .then(a.amount.unwrap_or(0.0).total_cmp(&b.amount.unwrap_or(0.0)))
+    });
+    entries.dedup();
+    entries
 }
 
 /// The events of an instrument. `yahoo` is the answer kept for it; `closes` its closes of

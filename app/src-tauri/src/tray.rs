@@ -102,7 +102,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn open_window(app: &AppHandle) {
+pub(crate) fn open_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window(WINDOW) else {
         return;
     };

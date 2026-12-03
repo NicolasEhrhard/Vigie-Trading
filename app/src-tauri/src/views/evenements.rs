@@ -1,14 +1,16 @@
-//! Results and dividends of an instrument: `chart_events` (PLAN-4 § 5.3).
+//! Results and dividends of an instrument: `chart_events` (PLAN-4 § 5.3); the agenda and
+//! « Pourquoi ça bouge ? » (§ 5.5).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::PoisonError;
 
-use chrono::{NaiveDate, Utc};
+use chrono::{Days, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
+use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::{repo, Db};
-use crate::domain::earnings::{self, ChartEvents};
+use crate::domain::earnings::{self, CalendarEntry, CalendarKind, ChartEvents};
 use crate::error::AppError;
 use crate::events;
 use crate::market::candles::Interval;
@@ -16,7 +18,216 @@ use crate::market::{fundamentals, Market, YAHOO};
 use crate::state::AppState;
 use crate::tr::models::StockDetails;
 use crate::tr::topics;
+use crate::views::actualites;
 use crate::views::fiche::{self, DETAILS_MAX_AGE, STOCK_DETAILS};
+
+/// How far ahead the agenda looks.
+const AGENDA_DAYS: u64 = 30;
+/// The headlines of « Pourquoi ? »: so many, and so recent.
+const WHY_HEADLINES: usize = 5;
+const WHY_SINCE: i64 = 48 * 3600;
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct AgendaLine {
+    day: NaiveDate,
+    isin: String,
+    name: String,
+    kind: CalendarKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    amount: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    currency: Option<String>,
+}
+
+/// An instrument and what is known of its dates.
+struct Dated {
+    isin: String,
+    name: String,
+    company: bool,
+    calendar: Vec<CalendarEntry>,
+}
+
+/// The calendar of one instrument, from the cache only; nothing for a crypto-currency.
+fn read_dated(
+    conn: &rusqlite::Connection,
+    isin: &str,
+    today: NaiveDate,
+) -> Result<Option<Dated>, AppError> {
+    let Some(instrument) = repo::instrument_get(conn, isin)? else {
+        return Ok(None);
+    };
+    if instrument.kind == "CRYPTO" {
+        return Ok(None);
+    }
+    let company = instrument.kind == "STOCK";
+    let details: StockDetails = repo::document_get(conn, isin, STOCK_DETAILS)?
+        .and_then(|(json, _)| serde_json::from_str(&json).ok())
+        .unwrap_or_default();
+    let yahoo = repo::market_document(conn, isin, YAHOO, fundamentals::EARNINGS)?
+        .filter(|_| company)
+        .map(|(_, json, _)| json);
+    Ok(Some(Dated {
+        isin: isin.to_owned(),
+        name: instrument.name,
+        company,
+        calendar: earnings::calendar(&details, yahoo.as_deref(), today),
+    }))
+}
+
+/// The instruments of the agenda: those held in `scope`, then, for all accounts, those
+/// watched.
+fn agenda_isins(conn: &rusqlite::Connection, scope: &str) -> Result<Vec<String>, AppError> {
+    let mut isins: Vec<String> = repo::held(conn)?
+        .into_iter()
+        .filter(|row| scope == "ALL" || row.account_kind == scope)
+        .map(|row| row.isin)
+        .collect();
+    if scope == "ALL" {
+        isins.extend(repo::watchlist(conn)?);
+    }
+    let mut seen = HashSet::new();
+    isins.retain(|isin| seen.insert(isin.clone()));
+    Ok(isins)
+}
+
+/// The lines of the next 30 days, by date; held instruments first within a day.
+fn agenda_lines(instruments: &[Dated], today: NaiveDate) -> Vec<AgendaLine> {
+    let last = today
+        .checked_add_days(Days::new(AGENDA_DAYS))
+        .unwrap_or(today);
+    let mut lines: Vec<AgendaLine> = instruments
+        .iter()
+        .flat_map(|instrument| {
+            instrument
+                .calendar
+                .iter()
+                .filter(|entry| entry.day >= today && entry.day <= last)
+                .map(|entry| AgendaLine {
+                    day: entry.day,
+                    isin: instrument.isin.clone(),
+                    name: instrument.name.clone(),
+                    kind: entry.kind,
+                    amount: entry.amount,
+                    currency: entry.currency.clone(),
+                })
+        })
+        .collect();
+    // The sort keeps the order of the instruments within a day.
+    lines.sort_by_key(|line| line.day);
+    lines
+}
+
+/// What is coming for the instruments held and watched. Old detailed sheets are then asked
+/// again, and the screen is told of those that changed.
+#[tauri::command]
+pub async fn agenda(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    scope: String,
+) -> Result<Vec<AgendaLine>, AppError> {
+    let today = Utc::now().with_timezone(&Paris).date_naive();
+    let instruments = state
+        .db
+        .call(move |conn| {
+            let mut found = Vec::new();
+            for isin in agenda_isins(conn, &scope)? {
+                found.extend(read_dated(conn, &isin, today)?);
+            }
+            Ok(found)
+        })
+        .await?;
+    let lines = agenda_lines(&instruments, today);
+    let companies: Vec<String> = instruments
+        .into_iter()
+        .filter(|instrument| instrument.company)
+        .map(|instrument| instrument.isin)
+        .collect();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        for isin in companies {
+            if update_dates(&state, &isin).await {
+                events::events_updated(&app, isin);
+            }
+        }
+    });
+    Ok(lines)
+}
+
+#[derive(Debug, Serialize)]
+pub struct WhyHeadline {
+    ts: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    title: String,
+    url: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct NearEvent {
+    kind: CalendarKind,
+    /// -1 the day before, 0 today, 1 the day after.
+    offset: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WhyMoving {
+    news_enabled: bool,
+    news: Vec<WhyHeadline>,
+    events: Vec<NearEvent>,
+}
+
+/// Results, detached dividends and meetings of yesterday, today and tomorrow.
+fn near_events(calendar: &[CalendarEntry], today: NaiveDate) -> Vec<NearEvent> {
+    let mut near: Vec<NearEvent> = calendar
+        .iter()
+        .filter(|entry| entry.kind != CalendarKind::DividendPay)
+        .map(|entry| NearEvent {
+            kind: entry.kind,
+            offset: (entry.day - today).num_days(),
+        })
+        .filter(|event| event.offset.abs() <= 1)
+        .collect();
+    near.dedup();
+    near
+}
+
+/// What may explain the move of the day of an instrument.
+#[tauri::command]
+pub async fn why_moving(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    isin: String,
+) -> Result<WhyMoving, AppError> {
+    let now = Utc::now();
+    let today = now.with_timezone(&Paris).date_naive();
+    let key = isin.clone();
+    let (news_enabled, dated) = state
+        .db
+        .call(move |conn| Ok((actualites::enabled(conn)?, read_dated(conn, &key, today)?)))
+        .await?;
+    // The kept headlines; old ones are asked again as for the sheet.
+    let mut headlines = actualites::instrument_headlines(&app, &state, &isin)
+        .await?
+        .unwrap_or_default();
+    headlines.retain(|headline| now.timestamp() - headline.ts <= WHY_SINCE);
+    headlines.sort_by_key(|headline| std::cmp::Reverse(headline.ts));
+    headlines.truncate(WHY_HEADLINES);
+    update_in_background(&app, isin, true);
+    Ok(WhyMoving {
+        news_enabled,
+        news: headlines
+            .into_iter()
+            .map(|headline| WhyHeadline {
+                ts: headline.ts,
+                source: headline.source,
+                title: headline.title,
+                url: headline.url,
+            })
+            .collect(),
+        events: dated.map_or_else(Vec::new, |dated| near_events(&dated.calendar, today)),
+    })
+}
 
 /// The events of an instrument, read from the cache only.
 async fn read_events(
@@ -232,5 +443,87 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(none, ChartEvents::default());
+    }
+
+    #[tokio::test]
+    async fn lists_the_next_thirty_days_by_date() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            repo::instrument_seed(conn, ISIN, "Tesla", "STOCK")?;
+            repo::instrument_seed(conn, "FR0000120271", "TotalEnergies", "STOCK")?;
+            repo::instrument_seed(conn, "XF000BTC0017", "Bitcoin", "CRYPTO")?;
+            repo::document_save(
+                conn,
+                ISIN,
+                STOCK_DETAILS,
+                include_str!("../../../docs/tr-samples/stockDetails-us.json"),
+                1,
+            )?;
+            repo::document_save(
+                conn,
+                "FR0000120271",
+                STOCK_DETAILS,
+                include_str!("../../../docs/tr-samples/stockDetails-fr.json"),
+                1,
+            )?;
+            repo::watchlist_replace(
+                conn,
+                &[
+                    ISIN.to_owned(),
+                    "FR0000120271".to_owned(),
+                    "XF000BTC0017".to_owned(),
+                ],
+            )
+        })
+        .await
+        .unwrap();
+        let today: NaiveDate = "2026-12-03".parse().unwrap();
+        let found = db
+            .call(move |conn| {
+                let mut found = Vec::new();
+                for isin in agenda_isins(conn, "ALL")? {
+                    found.extend(read_dated(conn, &isin, today)?);
+                }
+                assert!(agenda_isins(conn, "PEA")?.is_empty());
+                Ok(found)
+            })
+            .await
+            .unwrap();
+        // Nothing for the crypto-currency.
+        assert_eq!(found.len(), 2);
+
+        let lines = agenda_lines(&found, today);
+        let told: Vec<(String, &str, CalendarKind)> = lines
+            .iter()
+            .map(|line| (line.day.to_string(), line.name.as_str(), line.kind))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("2026-12-03".to_owned(), "Tesla", CalendarKind::Agm),
+                (
+                    "2026-12-31".to_owned(),
+                    "TotalEnergies",
+                    CalendarKind::DividendEx
+                ),
+            ]
+        );
+        assert_eq!(lines[1].amount, Some(0.9));
+
+        // A few days later the payment comes into sight.
+        let later: NaiveDate = "2026-12-10".parse().unwrap();
+        assert!(agenda_lines(&found, later)
+            .iter()
+            .any(|line| line.kind == CalendarKind::DividendPay
+                && line.day.to_string() == "2027-01-05"));
+        // Yesterday, today and tomorrow only.
+        assert_eq!(
+            near_events(&found[0].calendar, "2026-12-04".parse().unwrap()),
+            [NearEvent {
+                kind: CalendarKind::Agm,
+                offset: -1
+            }]
+        );
+        assert!(near_events(&found[0].calendar, "2026-12-05".parse().unwrap()).is_empty());
     }
 }

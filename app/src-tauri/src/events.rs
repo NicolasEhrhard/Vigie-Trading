@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_notification::{ActionPerformed, NotificationExt};
 
 use crate::alerts::Triggered;
 use crate::sync::{Done, Event};
@@ -17,6 +17,8 @@ pub const DISCREET_CHANGED: &str = "discret-changed";
 pub const ERRORS_CHANGED: &str = "errors-changed";
 pub const EVENTS_UPDATED: &str = "events-updated";
 pub const NEWS_UPDATED: &str = "news-updated";
+/// A notification was clicked: the day panel opens on its line.
+pub const OPEN_DAY: &str = "open-day";
 pub const PRICES: &str = "prices";
 pub const SHEET_UPDATED: &str = "sheet-updated";
 pub const STATUS: &str = "status";
@@ -50,6 +52,14 @@ struct DiscreetChanged {
 struct EventsUpdated {
     isin: String,
 }
+
+#[derive(Clone, Serialize)]
+struct OpenDay {
+    isin: String,
+}
+
+/// Name, in a notification, of the instrument whose day moved.
+const DAY_MOVE_KEY: &str = "dayMove";
 
 #[derive(Clone, Serialize)]
 struct NewsUpdated {
@@ -130,20 +140,71 @@ pub fn synchronisation(app: &AppHandle, event: Event) {
 
 /// Shows the Windows notification and tells the screen.
 fn alert_triggered(app: &AppHandle, alert: Triggered) {
-    let shown = app
+    let mut builder = app
         .notification()
         .builder()
         .title(&alert.name)
-        .body(&alert.message)
-        .show();
+        .body(&alert.message);
+    if let Some(isin) = alert.isin.as_ref().filter(|_| alert.kind == "DAY_MOVE") {
+        builder = builder.extra(DAY_MOVE_KEY, isin);
+    }
+    let shown = builder.show();
     if let Err(error) = shown {
         tracing::warn!(%error, "could not show a notification");
     }
     emit(app, ALERT_TRIGGERED, alert);
 }
 
+/// The instrument of a clicked « the price moved today » notification.
+fn day_move_clicked(performed: &ActionPerformed) -> Option<&str> {
+    if performed.action_id() != "tap" {
+        return None;
+    }
+    performed
+        .notification()?
+        .extra()
+        .get(DAY_MOVE_KEY)?
+        .as_str()
+}
+
+/// A click on a notification brings the window back on the day panel (§ 5.5).
+pub fn notification_clicked(app: &AppHandle, performed: &ActionPerformed) {
+    if let Some(isin) = day_move_clicked(performed) {
+        tray::open_window(app);
+        let isin = isin.to_owned();
+        emit(app, OPEN_DAY, OpenDay { isin });
+    }
+}
+
 fn emit<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
     if let Err(error) = app.emit(event, payload) {
         tracing::warn!(%error, event, "could not emit an event");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tauri_plugin_notification::NotificationData;
+
+    #[test]
+    fn a_click_on_a_day_move_notification_names_its_instrument() {
+        // The way the plugin reports it: what was sent, written again with the action.
+        let sent: NotificationData =
+            serde_json::from_value(json!({"id": 1, "extra": {"dayMove": "FR0000120271"}})).unwrap();
+        let report = |action: &str, sent: &NotificationData| -> ActionPerformed {
+            serde_json::from_value(
+                json!({"actionId": action, "inputValue": null, "notification": sent}),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            day_move_clicked(&report("tap", &sent)),
+            Some("FR0000120271")
+        );
+        assert_eq!(day_move_clicked(&report("dismiss", &sent)), None);
+        let other: NotificationData = serde_json::from_value(json!({"id": 2})).unwrap();
+        assert_eq!(day_move_clicked(&report("tap", &other)), None);
     }
 }

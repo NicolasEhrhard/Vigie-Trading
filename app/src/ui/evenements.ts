@@ -88,7 +88,7 @@ export function eventsMargin(scene: Omit<EventsScene, "chart">): number {
 const CURRENCIES: Record<string, string> = { EUR: "€", USD: "$", GBP: "£" };
 
 /** « 0,50 $ », « 25,18 Md$ » or « 3,20 M CHF », in the currency of the company. */
-function money(value: number, currency: string | undefined): string {
+export function money(value: number, currency: string | undefined): string {
   const size = Math.abs(value);
   const [divisor, unit] =
     size >= 1e9 ? [1e9, "Md"] : size >= 1e6 ? [1e6, "M"] : size >= 1e3 ? [1e3, "k"] : [1, ""];

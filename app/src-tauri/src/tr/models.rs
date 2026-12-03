@@ -237,6 +237,11 @@ pub struct StockDetails {
     pub events: Vec<StockEvent>,
     #[serde(deserialize_with = "lenient_default")]
     pub past_events: Vec<StockEvent>,
+    /// The dividends paid or announced, and the next one expected.
+    #[serde(deserialize_with = "lenient_default")]
+    pub dividends: Vec<EventDividend>,
+    #[serde(deserialize_with = "lenient_default")]
+    pub expected_dividend: Option<EventDividend>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -320,6 +325,9 @@ pub struct EventDividend {
     #[serde(deserialize_with = "optional_number")]
     pub amount: Option<f64>,
     pub amount_currency: Option<String>,
+    /// `YYYY-MM-DD`.
+    pub ex_date: Option<String>,
+    pub payment_date: Option<String>,
 }
 
 /// One news item. Only `createdAt` and `headline` are known from `ref/pytr`; the other

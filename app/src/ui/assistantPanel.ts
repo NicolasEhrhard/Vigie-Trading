@@ -201,6 +201,11 @@ export function createAssistantPanel(dialogs: Dialogs) {
       if (isOpen()) close();
       else open();
     },
+    /** Opens with a question written but not sent. */
+    prefill(text: string): void {
+      area.value = text;
+      open();
+    },
     /** The core read something or searched the web for the answer being written. */
     step(label: string): void {
       if (!pending) return;

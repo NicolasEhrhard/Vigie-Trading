@@ -23,6 +23,7 @@ use std::time::Duration;
 use chrono::{Timelike, Utc};
 use chrono_tz::Europe::Paris;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{interval_at, Instant};
 use tracing_subscriber::EnvFilter;
@@ -54,6 +55,10 @@ pub fn run() {
             )?;
             app.manage(app_state);
             tray::start(app.handle());
+            // Registered before the first notification, which would otherwise report nothing.
+            let for_clicks = app.handle().clone();
+            app.notification()
+                .on_action(move |performed| events::notification_clicked(&for_clicks, performed))?;
             // Before the connection, whose first candles must be heard.
             start_alert_checks(app.handle().clone());
             start_connection(app.handle().clone());
@@ -89,6 +94,8 @@ pub fn run() {
             views::bilan::bilan_get,
             views::bilan::benchmark_curve,
             views::evenements::chart_events,
+            views::evenements::agenda,
+            views::evenements::why_moving,
             views::fiche::instrument_sheet,
             views::fiche::technical_sheet,
             views::fiche::news_list,

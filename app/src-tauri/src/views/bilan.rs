@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{Datelike, Months, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use serde::Serialize;
 use tauri::State;
@@ -68,9 +68,25 @@ pub struct PositionRow {
     sold_on: Option<NaiveDate>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct ExpectedMonth {
+    /// 1 to 12.
+    month: u32,
+    amount: f64,
+}
+
+/// Dividends expected over the next twelve months (PLAN-4 § 5.5).
+#[derive(Debug, Serialize)]
+pub struct ExpectedDividends {
+    total: f64,
+    /// Twelve months, the current one first.
+    months: Vec<ExpectedMonth>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BilanView {
+    expected_dividends: ExpectedDividends,
     total: f64,
     total_is_close: bool,
     today: TodayGain,
@@ -247,6 +263,42 @@ fn position_rows(
     rows
 }
 
+/// For each line held: the dividends per share received over the last twelve months, applied
+/// to the quantity held now, each expected in the same month.
+fn expected_dividends(entries: &[Entry], today: NaiveDate) -> ExpectedDividends {
+    let since = today.checked_sub_months(Months::new(12)).unwrap_or(today);
+    let mut by_month = [0.0; 12];
+    for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
+        let movements = &entry.holding.movements;
+        for dividend in movements.iter().filter(|m| m.kind == Kind::Dividend) {
+            let Some(day) = bilan::paris_day(dividend.ts) else {
+                continue;
+            };
+            if day <= since || day > today {
+                continue;
+            }
+            // The quantity held on the day the dividend came.
+            let held = position(movements.iter().take_while(|m| m.ts <= dividend.ts)).qty;
+            if held > 0.0 {
+                by_month[day.month0() as usize] += dividend.amount / held * entry.qty;
+            }
+        }
+    }
+    let months: Vec<ExpectedMonth> = (0..12)
+        .map(|ahead| {
+            let index = (today.month0() + ahead) % 12;
+            ExpectedMonth {
+                month: index + 1,
+                amount: by_month[index as usize],
+            }
+        })
+        .collect();
+    ExpectedDividends {
+        total: by_month.iter().sum(),
+        months,
+    }
+}
+
 /// What the allocation needs to know of the instruments held.
 fn read_metas(
     conn: &rusqlite::Connection,
@@ -306,6 +358,7 @@ fn build(
         .collect();
 
     BilanView {
+        expected_dividends: expected_dividends(&entries, today),
         total,
         total_is_close,
         today: today_gain,
@@ -546,5 +599,62 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 2, 10)
         );
         assert!((view.positions[0].dividends - 1000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn expects_the_dividends_per_share_on_the_quantity_held_now() {
+        let at = |year, month, day| {
+            perf::end_of_day(NaiveDate::from_ymd_opt(year, month, day).unwrap()) - 3600
+        };
+        let movement = |ts, kind, shares, amount| Movement {
+            ts,
+            kind,
+            shares,
+            amount,
+        };
+        let entry = |qty, movements| Entry {
+            account_kind: "PEA".into(),
+            isin: ISIN.into(),
+            name: "Société".into(),
+            qty,
+            holding: Holding {
+                movements,
+                closes: BTreeMap::new(),
+            },
+        };
+        // Two dividends a year; the quantity doubled since.
+        let held = entry(
+            20.0,
+            vec![
+                movement(at(2025, 1, 10), Kind::Buy, 10.0, 1000.0),
+                // More than a year ago: not counted.
+                movement(at(2025, 10, 10), Kind::Dividend, 0.0, 99.0),
+                movement(at(2026, 4, 10), Kind::Dividend, 0.0, 5.0),
+                movement(at(2026, 10, 9), Kind::Dividend, 0.0, 6.0),
+                movement(at(2026, 11, 2), Kind::Buy, 10.0, 1000.0),
+            ],
+        );
+        // Sold since: nothing more is expected.
+        let sold = entry(
+            0.0,
+            vec![
+                movement(at(2026, 1, 10), Kind::Buy, 10.0, 1000.0),
+                movement(at(2026, 5, 4), Kind::Dividend, 0.0, 8.0),
+                movement(at(2026, 6, 4), Kind::Sell, 10.0, 1000.0),
+            ],
+        );
+        let today = NaiveDate::from_ymd_opt(2026, 12, 3).unwrap();
+        let expected = expected_dividends(&[held, sold], today);
+
+        assert!((expected.total - 22.0).abs() < 1e-9, "{}", expected.total);
+        let months: Vec<u32> = expected.months.iter().map(|month| month.month).collect();
+        assert_eq!(months, [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        let paid: Vec<(u32, f64)> = expected
+            .months
+            .iter()
+            .filter(|month| month.amount > 0.0)
+            .map(|month| (month.month, month.amount))
+            .collect();
+        assert_eq!(paid, [(4, 10.0), (10, 12.0)]);
     }
 }

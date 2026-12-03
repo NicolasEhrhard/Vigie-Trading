@@ -105,7 +105,7 @@ fn held_followed(conn: &rusqlite::Connection) -> Result<(Vec<Followed>, usize), 
     Ok((kept, left_out))
 }
 
-fn enabled(conn: &rusqlite::Connection) -> Result<bool, AppError> {
+pub(crate) fn enabled(conn: &rusqlite::Connection) -> Result<bool, AppError> {
     Ok(repo::setting_get(conn, ENABLED)?.as_deref() == Some("1"))
 }
 

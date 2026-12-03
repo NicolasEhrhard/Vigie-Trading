@@ -1,5 +1,14 @@
-import type { PortfolioSummary } from "../api";
-import { estDiscret, montantSigne, nomCompte, pctPerso, sensPerso } from "../format";
+import { openLink, whyMoving, type PortfolioSummary, type WhyMoving } from "../api";
+import {
+  dateFr,
+  estDiscret,
+  montantSigne,
+  nomCompte,
+  parisDay,
+  pct,
+  pctPerso,
+  sensPerso,
+} from "../format";
 import { clock } from "./topbar";
 
 type DayLine = PortfolioSummary["todayLines"][number];
@@ -9,6 +18,17 @@ const SVG = "http://www.w3.org/2000/svg";
 /** Box of the curve; it is stretched to the width of the panel. */
 const WIDTH = 320;
 const HEIGHT = 80;
+/** A move of the price above this, either way, gets « Pourquoi ? ». */
+const WHY_ABOVE_PCT = 3;
+const NO_NEWS = "Active les actualités (onglet Actualités) pour voir les titres de presse.";
+
+/** « Résultats publiés hier », « Assemblée générale demain »… */
+function nearEvent({ kind, offset }: WhyMoving["events"][number]): string {
+  const when = offset < 0 ? "hier" : offset > 0 ? "demain" : "aujourd'hui";
+  if (kind === "EARNINGS") return offset > 0 ? "Résultats attendus demain" : `Résultats publiés ${when}`;
+  if (kind === "AGM") return `Assemblée générale ${when}`;
+  return offset > 0 ? "Détachement du dividende demain" : `Dividende détaché ${when}`;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -28,7 +48,11 @@ function shape(tag: string, attributes: Record<string, string>): SVGElement {
 }
 
 /** The detail of the gain of the day, under the figure of the top bar. */
-export function createDayPanel(onSelect: (isin: string) => void) {
+export function createDayPanel(
+  onSelect: (isin: string) => void,
+  /** Writes a question to Claude, without sending it. */
+  onAsk: (question: string) => void,
+) {
   const trigger = document.querySelector<HTMLElement>("#totalJour")!;
   const panel = node("div", "detail-jour");
   panel.id = "detailJour";
@@ -58,6 +82,66 @@ export function createDayPanel(onSelect: (isin: string) => void) {
   let plotted: { x: number; y: number; t: number; gain: number }[] = [];
   /** Where the mouse is across the curve, from 0 to 1. */
   let hover: number | undefined;
+  /** The line unfolded by « Pourquoi ? », and what is known about its instrument. */
+  let unfolded: { key: string; isin: string; why?: WhyMoving } | undefined;
+
+  const report = (error: unknown) => console.error(error);
+  const keyOf = (found: DayLine) => `${found.isin} ${found.account}`;
+
+  async function load(): Promise<void> {
+    const asked = unfolded;
+    if (!asked) return;
+    const why = await whyMoving(asked.isin);
+    if (unfolded !== asked) return;
+    asked.why = why;
+    draw();
+  }
+
+  function unfold(found: DayLine): void {
+    unfolded = { key: keyOf(found), isin: found.isin };
+    draw();
+    load().catch(report);
+  }
+
+  /** The headlines, the dates around and the question to Claude, under the line. */
+  function why(found: DayLine, known: WhyMoving | undefined): HTMLElement {
+    const block = node("div", "detail-pourquoi");
+    if (!known) {
+      block.appendChild(node("p", "discret", "Recherche…"));
+      return block;
+    }
+    for (const event of known.events) block.appendChild(node("p", "evenement", nearEvent(event)));
+    if (!known.newsEnabled) {
+      block.appendChild(node("p", "discret", NO_NEWS));
+    } else if (!known.news.length) {
+      block.appendChild(node("p", "discret", "Aucun titre de presse ces 48 dernières heures."));
+    }
+    const today = parisDay(Date.now() / 1000);
+    for (const item of known.news) {
+      const day = parisDay(item.ts);
+      const when = day === today ? clock(item.ts) : `${dateFr(day)} à ${clock(item.ts)}`;
+      const link = node("button", "actu");
+      link.type = "button";
+      link.dataset.cle = item.url;
+      link.append(
+        node("span", "", item.title),
+        node("span", "tres-discret", item.source ? `${item.source} · ${when}` : when),
+      );
+      link.addEventListener("click", () => openLink(item.url).catch(report));
+      block.appendChild(link);
+    }
+    const ask = node("button", "bouton", "Demander à Claude");
+    ask.type = "button";
+    ask.dataset.cle = `claude ${keyOf(found)}`;
+    ask.addEventListener("click", () => {
+      const move =
+        found.dayChangePct === undefined ? "" : ` de ${pct(found.dayChangePct)}`;
+      close();
+      onAsk(`Pourquoi ${found.name} bouge-t-il${move} aujourd'hui ?`);
+    });
+    block.appendChild(ask);
+    return block;
+  }
 
   /** The time and the gain of the day at the point of the curve under the mouse. */
   function showTip(): void {
@@ -92,7 +176,7 @@ export function createDayPanel(onSelect: (isin: string) => void) {
   function line(found: DayLine): HTMLLIElement {
     const button = node("button", "");
     button.type = "button";
-    button.dataset.cle = `${found.isin} ${found.account}`;
+    button.dataset.cle = keyOf(found);
     button.append(
       node("span", "nom", found.name),
       node("span", "compte", nomCompte(found.account as (typeof ACCOUNTS)[number])),
@@ -105,6 +189,24 @@ export function createDayPanel(onSelect: (isin: string) => void) {
     });
     const item = node("li", "");
     item.appendChild(button);
+    const open = unfolded?.key === keyOf(found);
+    const moved = Math.abs(found.dayChangePct ?? 0) > WHY_ABOVE_PCT;
+    if (moved || open) {
+      const toggle = node("button", "pourquoi", "Pourquoi ?");
+      toggle.type = "button";
+      toggle.dataset.cle = `pourquoi ${keyOf(found)}`;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.addEventListener("click", () => {
+        if (unfolded?.key !== keyOf(found)) {
+          unfold(found);
+          return;
+        }
+        unfolded = undefined;
+        draw();
+      });
+      item.appendChild(toggle);
+    }
+    if (open) item.appendChild(why(found, unfolded?.why));
     return item;
   }
 
@@ -195,6 +297,7 @@ export function createDayPanel(onSelect: (isin: string) => void) {
     // The keyboard goes back to the figure it came from.
     if (panel.contains(document.activeElement)) trigger.focus();
     panel.hidden = true;
+    unfolded = undefined;
     hover = undefined;
     showTip();
     trigger.setAttribute("aria-expanded", "false");
@@ -226,6 +329,21 @@ export function createDayPanel(onSelect: (isin: string) => void) {
 
   return {
     close,
+    /** News or dates of an instrument arrived: the unfolded line reads them again. */
+    updated(isin: string): void {
+      if (unfolded?.isin === isin) load().catch(report);
+    },
+    /** Opens on the line of an instrument, unfolded; false when it has none. */
+    reveal(isin: string): boolean {
+      const found = summary?.todayLines.find((line) => line.isin === isin);
+      if (!found) return false;
+      open();
+      unfold(found);
+      list
+        .querySelector(`[data-cle="${CSS.escape(keyOf(found))}"]`)
+        ?.scrollIntoView({ block: "start" });
+      return true;
+    },
     show(latest: PortfolioSummary): void {
       summary = latest;
       draw();
