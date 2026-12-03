@@ -1,0 +1,86 @@
+{
+  "timeseries": {
+    "error": null,
+    "result": [
+      {
+        "meta": {
+          "symbol": [
+            "TTE.PA"
+          ],
+          "type": [
+            "quarterlyTotalRevenue"
+          ]
+        },
+        "quarterlyTotalRevenue": [
+          {
+            "asOfDate": "2025-09-30",
+            "currencyCode": "USD",
+            "dataId": 20100,
+            "periodType": "3M",
+            "reportedValue": {
+              "fmt": "43.84B",
+              "raw": 43844000000.0
+            }
+          },
+          {
+            "asOfDate": "2025-12-31",
+            "currencyCode": "USD",
+            "dataId": 20100,
+            "periodType": "3M",
+            "reportedValue": {
+              "fmt": "45.92B",
+              "raw": 45925000000.0
+            }
+          },
+          {
+            "asOfDate": "2026-03-31",
+            "currencyCode": "USD",
+            "dataId": 20100,
+            "periodType": "3M",
+            "reportedValue": {
+              "fmt": "49.52B",
+              "raw": 49516000000.0
+            }
+          },
+          {
+            "asOfDate": "2026-06-30",
+            "currencyCode": "USD",
+            "dataId": 20100,
+            "periodType": "3M",
+            "reportedValue": {
+              "fmt": "57.10B",
+              "raw": 57097000000.0
+            }
+          },
+          {
+            "asOfDate": "2026-09-30",
+            "currencyCode": "USD",
+            "dataId": 20100,
+            "periodType": "3M",
+            "reportedValue": {
+              "fmt": "61.86B",
+              "raw": 61859000000.0
+            }
+          }
+        ],
+        "timestamp": [
+          1759190400,
+          1767139200,
+          1774915200,
+          1782777600,
+          1790726400
+        ]
+      },
+      {
+        "meta": {
+          "symbol": [
+            "TTE.PA"
+          ],
+          "type": [
+            "quarterlyDilutedEPS"
+          ]
+        }
+      }
+    ]
+  }
+}

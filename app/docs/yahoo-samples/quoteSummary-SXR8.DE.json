@@ -1,0 +1,279 @@
+{
+  "quoteSummary": {
+    "error": null,
+    "result": [
+      {
+        "fundProfile": {
+          "brokerages": [],
+          "categoryName": null,
+          "family": "BlackRock Asset Management Ireland - ETF",
+          "feesExpensesInvestment": {
+            "annualHoldingsTurnover": {
+              "fmt": "10.48%",
+              "raw": 0.10479999
+            },
+            "annualReportExpenseRatio": {
+              "fmt": "0.07%",
+              "raw": 0.0007
+            },
+            "deferredSalesLoad": {},
+            "frontEndSalesLoad": {},
+            "grossExpRatio": {},
+            "netExpRatio": {},
+            "projectionValues": {},
+            "totalNetAssets": {
+              "fmt": "504,543.62",
+              "raw": 504543.62
+            },
+            "twelveBOne": {}
+          },
+          "feesExpensesInvestmentCat": {
+            "annualHoldingsTurnover": {},
+            "annualReportExpenseRatio": {},
+            "deferredSalesLoad": {},
+            "frontEndSalesLoad": {},
+            "projectionValuesCat": {},
+            "totalNetAssets": {
+              "fmt": "504,543.62",
+              "raw": 504543.62
+            },
+            "twelveBOne": {}
+          },
+          "initAipInvestment": {},
+          "initInvestment": {},
+          "initIraInvestment": {},
+          "legalType": "Exchange Traded Fund",
+          "managementInfo": {
+            "managerBio": null,
+            "managerName": null,
+            "startdate": {}
+          },
+          "maxAge": 1,
+          "styleBoxUrl": "https://s.yimg.com/lq/i/fi/3_0stylelargeeq2.gif",
+          "subseqAipInvestment": {},
+          "subseqInvestment": {},
+          "subseqIraInvestment": {}
+        },
+        "topHoldings": {
+          "bondHoldings": {
+            "creditQuality": {},
+            "creditQualityCat": {},
+            "duration": {},
+            "durationCat": {},
+            "maturity": {},
+            "maturityCat": {}
+          },
+          "bondPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "bondRatings": [
+            {
+              "us_government": {
+                "fmt": "0.00%",
+                "raw": 0.0
+              }
+            }
+          ],
+          "cashPosition": {
+            "fmt": "0.13%",
+            "raw": 0.0013
+          },
+          "convertiblePosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "equityHoldings": {
+            "medianMarketCap": {},
+            "medianMarketCapCat": {},
+            "priceToBook": {
+              "fmt": "0.2",
+              "raw": 0.19697
+            },
+            "priceToBookCat": {},
+            "priceToCashflow": {
+              "fmt": "0.05",
+              "raw": 0.05485
+            },
+            "priceToCashflowCat": {},
+            "priceToEarnings": {
+              "fmt": "0.04",
+              "raw": 0.0416
+            },
+            "priceToEarningsCat": {},
+            "priceToSales": {
+              "fmt": "0.29",
+              "raw": 0.29056
+            },
+            "priceToSalesCat": {},
+            "threeYearEarningsGrowth": {},
+            "threeYearEarningsGrowthCat": {}
+          },
+          "holdings": [
+            {
+              "holdingName": "Apple Inc",
+              "holdingPercent": {
+                "fmt": "7.70%",
+                "raw": 0.0769593
+              },
+              "symbol": "AAPL"
+            },
+            {
+              "holdingName": "NVIDIA Corp",
+              "holdingPercent": {
+                "fmt": "7.58%",
+                "raw": 0.0757765
+              },
+              "symbol": "NVDA"
+            },
+            {
+              "holdingName": "Microsoft Corp",
+              "holdingPercent": {
+                "fmt": "5.93%",
+                "raw": 0.059299696
+              },
+              "symbol": "MSFT"
+            },
+            {
+              "holdingName": "Amazon.com Inc",
+              "holdingPercent": {
+                "fmt": "3.61%",
+                "raw": 0.0360984
+              },
+              "symbol": "AMZN"
+            },
+            {
+              "holdingName": "Alphabet Inc Class A",
+              "holdingPercent": {
+                "fmt": "2.51%",
+                "raw": 0.0251263
+              },
+              "symbol": "GOOGL"
+            },
+            {
+              "holdingName": "Broadcom Inc",
+              "holdingPercent": {
+                "fmt": "2.37%",
+                "raw": 0.0237377
+              },
+              "symbol": "AVGO"
+            },
+            {
+              "holdingName": "Meta Platforms Inc Class A",
+              "holdingPercent": {
+                "fmt": "2.08%",
+                "raw": 0.020750599
+              },
+              "symbol": "META"
+            },
+            {
+              "holdingName": "Alphabet Inc Class C",
+              "holdingPercent": {
+                "fmt": "2.02%",
+                "raw": 0.020235099
+              },
+              "symbol": "GOOG"
+            },
+            {
+              "holdingName": "Eli Lilly and Co",
+              "holdingPercent": {
+                "fmt": "1.74%",
+                "raw": 0.0173555
+              },
+              "symbol": "LLY"
+            },
+            {
+              "holdingName": "Tesla Inc",
+              "holdingPercent": {
+                "fmt": "1.72%",
+                "raw": 0.017241
+              },
+              "symbol": "TSLA"
+            }
+          ],
+          "maxAge": 1,
+          "otherPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "preferredPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "sectorWeightings": [
+            {
+              "realestate": {
+                "fmt": "1.80%",
+                "raw": 0.018
+              }
+            },
+            {
+              "consumer_cyclical": {
+                "fmt": "9.19%",
+                "raw": 0.0919
+              }
+            },
+            {
+              "basic_materials": {
+                "fmt": "1.59%",
+                "raw": 0.0159
+              }
+            },
+            {
+              "consumer_defensive": {
+                "fmt": "4.88%",
+                "raw": 0.048800003
+              }
+            },
+            {
+              "technology": {
+                "fmt": "38.24%",
+                "raw": 0.3824
+              }
+            },
+            {
+              "communication_services": {
+                "fmt": "8.42%",
+                "raw": 0.0842
+              }
+            },
+            {
+              "financial_services": {
+                "fmt": "12.03%",
+                "raw": 0.120299995
+              }
+            },
+            {
+              "utilities": {
+                "fmt": "2.09%",
+                "raw": 0.0209
+              }
+            },
+            {
+              "industrials": {
+                "fmt": "7.61%",
+                "raw": 0.0761
+              }
+            },
+            {
+              "energy": {
+                "fmt": "3.91%",
+                "raw": 0.039100002
+              }
+            },
+            {
+              "healthcare": {
+                "fmt": "10.25%",
+                "raw": 0.1025
+              }
+            }
+          ],
+          "stockPosition": {
+            "fmt": "99.88%",
+            "raw": 0.9988
+          }
+        }
+      }
+    ]
+  }
+}

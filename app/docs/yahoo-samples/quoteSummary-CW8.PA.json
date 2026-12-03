@@ -1,0 +1,198 @@
+{
+  "quoteSummary": {
+    "error": null,
+    "result": [
+      {
+        "fundProfile": {
+          "brokerages": [],
+          "categoryName": null,
+          "family": "Amundi Luxembourg S.A.",
+          "feesExpensesInvestment": {
+            "annualHoldingsTurnover": {
+              "fmt": "0.00%",
+              "raw": 0.0
+            },
+            "annualReportExpenseRatio": {
+              "fmt": "0.38%",
+              "raw": 0.0038
+            },
+            "deferredSalesLoad": {},
+            "frontEndSalesLoad": {},
+            "grossExpRatio": {},
+            "netExpRatio": {},
+            "projectionValues": {},
+            "totalNetAssets": {
+              "fmt": "260,363.98",
+              "raw": 260363.98
+            },
+            "twelveBOne": {}
+          },
+          "feesExpensesInvestmentCat": {
+            "annualHoldingsTurnover": {},
+            "annualReportExpenseRatio": {},
+            "deferredSalesLoad": {},
+            "frontEndSalesLoad": {},
+            "projectionValuesCat": {},
+            "totalNetAssets": {
+              "fmt": "260,363.98",
+              "raw": 260363.98
+            },
+            "twelveBOne": {}
+          },
+          "initAipInvestment": {},
+          "initInvestment": {},
+          "initIraInvestment": {},
+          "legalType": "Exchange Traded Fund",
+          "managementInfo": {
+            "managerBio": null,
+            "managerName": null,
+            "startdate": {}
+          },
+          "maxAge": 1,
+          "styleBoxUrl": "https://s.yimg.com/lq/i/fi/3_0stylelargeeq2.gif",
+          "subseqAipInvestment": {},
+          "subseqInvestment": {},
+          "subseqIraInvestment": {}
+        },
+        "topHoldings": {
+          "bondHoldings": {
+            "creditQuality": {},
+            "creditQualityCat": {},
+            "duration": {},
+            "durationCat": {},
+            "maturity": {},
+            "maturityCat": {}
+          },
+          "bondPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "bondRatings": [
+            {
+              "us_government": {
+                "fmt": "0.00%",
+                "raw": 0.0
+              }
+            }
+          ],
+          "cashPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "convertiblePosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "equityHoldings": {
+            "medianMarketCap": {},
+            "medianMarketCapCat": {},
+            "priceToBook": {
+              "fmt": "0.26",
+              "raw": 0.26079
+            },
+            "priceToBookCat": {},
+            "priceToCashflow": {
+              "fmt": "0.07",
+              "raw": 0.07017
+            },
+            "priceToCashflowCat": {},
+            "priceToEarnings": {
+              "fmt": "0.05",
+              "raw": 0.04635
+            },
+            "priceToEarningsCat": {},
+            "priceToSales": {
+              "fmt": "0.35",
+              "raw": 0.34757
+            },
+            "priceToSalesCat": {},
+            "threeYearEarningsGrowth": {},
+            "threeYearEarningsGrowthCat": {}
+          },
+          "holdings": [],
+          "maxAge": 1,
+          "otherPosition": {
+            "fmt": "0.04%",
+            "raw": 0.0004
+          },
+          "preferredPosition": {
+            "fmt": "0.00%",
+            "raw": 0.0
+          },
+          "sectorWeightings": [
+            {
+              "realestate": {
+                "fmt": "1.63%",
+                "raw": 0.0163
+              }
+            },
+            {
+              "consumer_cyclical": {
+                "fmt": "8.59%",
+                "raw": 0.0859
+              }
+            },
+            {
+              "basic_materials": {
+                "fmt": "3.01%",
+                "raw": 0.0301
+              }
+            },
+            {
+              "consumer_defensive": {
+                "fmt": "5.27%",
+                "raw": 0.052699998
+              }
+            },
+            {
+              "technology": {
+                "fmt": "30.62%",
+                "raw": 0.3062
+              }
+            },
+            {
+              "communication_services": {
+                "fmt": "7.26%",
+                "raw": 0.0726
+              }
+            },
+            {
+              "financial_services": {
+                "fmt": "15.98%",
+                "raw": 0.1598
+              }
+            },
+            {
+              "utilities": {
+                "fmt": "2.46%",
+                "raw": 0.024600001
+              }
+            },
+            {
+              "industrials": {
+                "fmt": "10.38%",
+                "raw": 0.1038
+              }
+            },
+            {
+              "energy": {
+                "fmt": "4.60%",
+                "raw": 0.046
+              }
+            },
+            {
+              "healthcare": {
+                "fmt": "10.19%",
+                "raw": 0.1019
+              }
+            }
+          ],
+          "stockPosition": {
+            "fmt": "99.96%",
+            "raw": 0.9996
+          }
+        }
+      }
+    ]
+  }
+}

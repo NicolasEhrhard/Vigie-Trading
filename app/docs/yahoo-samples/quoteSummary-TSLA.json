@@ -1,0 +1,428 @@
+{
+  "quoteSummary": {
+    "error": null,
+    "result": [
+      {
+        "calendarEvents": {
+          "dividendDate": {},
+          "earnings": {
+            "earningsAverage": {
+              "fmt": "0.50",
+              "raw": 0.50473
+            },
+            "earningsCallDate": [
+              {
+                "fmt": "2026-10-21",
+                "raw": 1792612800
+              }
+            ],
+            "earningsDate": [
+              {
+                "fmt": "2027-01-27",
+                "raw": 1801083600
+              }
+            ],
+            "earningsHigh": {
+              "fmt": "0.88",
+              "raw": 0.88
+            },
+            "earningsLow": {
+              "fmt": "0.36",
+              "raw": 0.36
+            },
+            "isEarningsDateEstimate": false,
+            "revenueAverage": {
+              "fmt": "29.1B",
+              "longFmt": "29,097,152,960",
+              "raw": 29097152960
+            },
+            "revenueHigh": {
+              "fmt": "32.68B",
+              "longFmt": "32,679,000,000",
+              "raw": 32679000000
+            },
+            "revenueLow": {
+              "fmt": "26.68B",
+              "longFmt": "26,676,000,000",
+              "raw": 26676000000
+            }
+          },
+          "exDividendDate": {},
+          "maxAge": 1
+        },
+        "earnings": {
+          "defaultMethodology": "nongaap",
+          "earningsChart": {
+            "currentCalendarQuarter": "4Q2026",
+            "currentFiscalQuarter": "4Q2026",
+            "currentPeriodEndDate": {
+              "fmt": "2026-12-31",
+              "raw": 1798675200
+            },
+            "currentQuarterEstimate": {
+              "fmt": "0.50",
+              "raw": 0.50473
+            },
+            "currentQuarterEstimateDate": "4Q",
+            "currentQuarterEstimateYear": 2026,
+            "earningsDate": [
+              {
+                "fmt": "2027-01-27",
+                "raw": 1801083600
+              }
+            ],
+            "isEarningsDateEstimate": false,
+            "quarterly": [
+              {
+                "actual": {
+                  "fmt": "0.5",
+                  "raw": 0.5
+                },
+                "calendarQuarter": "4Q2025",
+                "date": "4Q2025",
+                "difference": "0.05",
+                "estimate": {
+                  "fmt": "0.45",
+                  "raw": 0.45061
+                },
+                "fiscalQuarter": "4Q2025",
+                "periodEndDate": {
+                  "fmt": "2025-12-31",
+                  "raw": 1767139200
+                },
+                "reportedDate": {
+                  "fmt": "2026-01-28",
+                  "raw": 1769634664
+                },
+                "surprisePct": "10.96"
+              },
+              {
+                "actual": {
+                  "fmt": "0.41",
+                  "raw": 0.41
+                },
+                "calendarQuarter": "1Q2026",
+                "date": "1Q2026",
+                "difference": "0.06",
+                "estimate": {
+                  "fmt": "0.35",
+                  "raw": 0.34999
+                },
+                "fiscalQuarter": "1Q2026",
+                "periodEndDate": {
+                  "fmt": "2026-03-31",
+                  "raw": 1774915200
+                },
+                "reportedDate": {
+                  "fmt": "2026-04-22",
+                  "raw": 1776888644
+                },
+                "surprisePct": "17.15"
+              },
+              {
+                "actual": {
+                  "fmt": "0.33",
+                  "raw": 0.33
+                },
+                "calendarQuarter": "2Q2026",
+                "date": "2Q2026",
+                "difference": "-0.21",
+                "estimate": {
+                  "fmt": "0.54",
+                  "raw": 0.54236
+                },
+                "fiscalQuarter": "2Q2026",
+                "periodEndDate": {
+                  "fmt": "2026-06-30",
+                  "raw": 1782777600
+                },
+                "reportedDate": {
+                  "fmt": "2026-07-22",
+                  "raw": 1784752552
+                },
+                "surprisePct": "-39.15"
+              },
+              {
+                "actual": {
+                  "fmt": "0.48",
+                  "raw": 0.48
+                },
+                "calendarQuarter": "3Q2026",
+                "date": "3Q2026",
+                "difference": "0.03",
+                "estimate": {
+                  "fmt": "0.45",
+                  "raw": 0.45114
+                },
+                "fiscalQuarter": "3Q2026",
+                "periodEndDate": {
+                  "fmt": "2026-09-30",
+                  "raw": 1790726400
+                },
+                "reportedDate": {
+                  "fmt": "2026-10-21",
+                  "raw": 1792615302
+                },
+                "surprisePct": "6.4"
+              }
+            ]
+          },
+          "financialCurrency": "USD",
+          "financialsChart": {
+            "quarterly": [
+              {
+                "date": "4Q2025",
+                "earnings": {
+                  "fmt": "840M",
+                  "longFmt": "840,000,000",
+                  "raw": 840000000
+                },
+                "fiscalQuarter": "4Q2025",
+                "profitMargin": {
+                  "fmt": "3.37%",
+                  "raw": 0.033733588
+                },
+                "revenue": {
+                  "fmt": "24.9B",
+                  "longFmt": "24,901,000,000",
+                  "raw": 24901000000
+                }
+              },
+              {
+                "date": "1Q2026",
+                "earnings": {
+                  "fmt": "477M",
+                  "longFmt": "477,000,000",
+                  "raw": 477000000
+                },
+                "fiscalQuarter": "1Q2026",
+                "profitMargin": {
+                  "fmt": "2.13%",
+                  "raw": 0.021307008
+                },
+                "revenue": {
+                  "fmt": "22.39B",
+                  "longFmt": "22,387,000,000",
+                  "raw": 22387000000
+                }
+              },
+              {
+                "date": "2Q2026",
+                "earnings": {
+                  "fmt": "1.11B",
+                  "longFmt": "1,114,000,000",
+                  "raw": 1114000000
+                },
+                "fiscalQuarter": "2Q2026",
+                "profitMargin": {
+                  "fmt": "3.95%",
+                  "raw": 0.039453182
+                },
+                "revenue": {
+                  "fmt": "28.24B",
+                  "longFmt": "28,236,000,000",
+                  "raw": 28236000000
+                }
+              },
+              {
+                "date": "3Q2026",
+                "earnings": {
+                  "fmt": "787M",
+                  "longFmt": "787,000,000",
+                  "raw": 787000000
+                },
+                "fiscalQuarter": "3Q2026",
+                "profitMargin": {
+                  "fmt": "2.81%",
+                  "raw": 0.028061042
+                },
+                "revenue": {
+                  "fmt": "28.05B",
+                  "longFmt": "28,046,000,000",
+                  "raw": 28046000000
+                }
+              }
+            ],
+            "yearly": [
+              {
+                "date": 2022,
+                "earnings": {
+                  "fmt": "12.56B",
+                  "longFmt": "12,556,000,000",
+                  "raw": 12556000000
+                },
+                "profitMargin": {
+                  "fmt": "15.41%",
+                  "raw": 0.15413322
+                },
+                "revenue": {
+                  "fmt": "81.46B",
+                  "longFmt": "81,462,000,000",
+                  "raw": 81462000000
+                }
+              },
+              {
+                "date": 2023,
+                "earnings": {
+                  "fmt": "15B",
+                  "longFmt": "14,997,000,000",
+                  "raw": 14997000000
+                },
+                "profitMargin": {
+                  "fmt": "15.50%",
+                  "raw": 0.15497091
+                },
+                "revenue": {
+                  "fmt": "96.77B",
+                  "longFmt": "96,773,000,000",
+                  "raw": 96773000000
+                }
+              },
+              {
+                "date": 2024,
+                "earnings": {
+                  "fmt": "7.09B",
+                  "longFmt": "7,091,000,000",
+                  "raw": 7091000000
+                },
+                "profitMargin": {
+                  "fmt": "7.26%",
+                  "raw": 0.07258675
+                },
+                "revenue": {
+                  "fmt": "97.69B",
+                  "longFmt": "97,690,000,000",
+                  "raw": 97690000000
+                }
+              },
+              {
+                "date": 2025,
+                "earnings": {
+                  "fmt": "3.79B",
+                  "longFmt": "3,794,000,000",
+                  "raw": 3794000000
+                },
+                "profitMargin": {
+                  "fmt": "4.00%",
+                  "raw": 0.0400097
+                },
+                "revenue": {
+                  "fmt": "94.83B",
+                  "longFmt": "94,827,000,000",
+                  "raw": 94827000000
+                }
+              }
+            ]
+          },
+          "maxAge": 86400
+        },
+        "earningsHistory": {
+          "defaultMethodology": "nongaap",
+          "history": [
+            {
+              "currency": "USD",
+              "epsActual": {
+                "fmt": "0.5",
+                "raw": 0.5
+              },
+              "epsDifference": {
+                "fmt": "0.05",
+                "raw": 0.05
+              },
+              "epsEstimate": {
+                "fmt": "0.45",
+                "raw": 0.45061
+              },
+              "maxAge": 1,
+              "period": "-4q",
+              "quarter": {
+                "fmt": "2025-12-31",
+                "raw": 1767139200
+              },
+              "surprisePercent": {
+                "fmt": "10.96%",
+                "raw": 0.1096
+              }
+            },
+            {
+              "currency": "USD",
+              "epsActual": {
+                "fmt": "0.41",
+                "raw": 0.41
+              },
+              "epsDifference": {
+                "fmt": "0.06",
+                "raw": 0.06
+              },
+              "epsEstimate": {
+                "fmt": "0.35",
+                "raw": 0.34999
+              },
+              "maxAge": 1,
+              "period": "-3q",
+              "quarter": {
+                "fmt": "2026-03-31",
+                "raw": 1774915200
+              },
+              "surprisePercent": {
+                "fmt": "17.15%",
+                "raw": 0.1715
+              }
+            },
+            {
+              "currency": "USD",
+              "epsActual": {
+                "fmt": "0.33",
+                "raw": 0.33
+              },
+              "epsDifference": {
+                "fmt": "-0.21",
+                "raw": -0.21
+              },
+              "epsEstimate": {
+                "fmt": "0.54",
+                "raw": 0.54236
+              },
+              "maxAge": 1,
+              "period": "-2q",
+              "quarter": {
+                "fmt": "2026-06-30",
+                "raw": 1782777600
+              },
+              "surprisePercent": {
+                "fmt": "-39.15%",
+                "raw": -0.39150003
+              }
+            },
+            {
+              "currency": "USD",
+              "epsActual": {
+                "fmt": "0.48",
+                "raw": 0.48
+              },
+              "epsDifference": {
+                "fmt": "0.03",
+                "raw": 0.03
+              },
+              "epsEstimate": {
+                "fmt": "0.45",
+                "raw": 0.45114
+              },
+              "maxAge": 1,
+              "period": "-1q",
+              "quarter": {
+                "fmt": "2026-09-30",
+                "raw": 1790726400
+              },
+              "surprisePercent": {
+                "fmt": "6.40%",
+                "raw": 0.064
+              }
+            }
+          ],
+          "maxAge": 86400
+        }
+      }
+    ]
+  }
+}

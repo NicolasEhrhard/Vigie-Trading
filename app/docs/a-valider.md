@@ -398,6 +398,21 @@ Décisions prises seul :
 - le réglage est dans une nouvelle section « Fenêtre » du panneau d'état ;
 - « Hors ligne » pour tout état autre que connecté, reconnexion comprise ; le mode discret l'emporte sur le reste.
 
+## Lot 33
+
+Fait : relevé Yahoo (`yahoo-samples/`, `yahoo-correspondances.md`). Pas d'arrêt : les BPA publiés sont là, et deux des trois ETF donnent leurs 10 premières lignes.
+
+Ce que Yahoo ne donne pas, et qui changera l'écran des lots suivants :
+- le chiffre d'affaires attendu d'un trimestre déjà publié : l'infobulle n'aura « attendu » sur cette ligne que pour la prochaine publication ;
+- les résultats de plus de 4 trimestres : les bulles plus anciennes n'auront que la date ;
+- le secours sans jeton ne donne aucun BPA : si `quoteSummary` est refusé un jour, il ne reste que le chiffre d'affaires ;
+- les lignes d'un ETF synthétique (`CW8.PA`) : seuls ses secteurs sont connus ;
+- la répartition par pays des ETF.
+
+Décisions prises seul :
+- règle du symbole : le premier qui a des BPA (action) ou des lignes, à défaut des secteurs (ETF) ; sans aucun, la réponse du premier est gardée 24 heures ;
+- au lot 34, un client réseau réservé à Yahoo, avec ses propres cookies : celui des cours n'en garde pas, contrairement à ce que dit le plan.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
