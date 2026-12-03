@@ -65,3 +65,37 @@ Limites :
 ### Passage de la base en version 2
 
 La base réelle est **déjà** en version 2 (probablement depuis le relevé du lot 15, dont le programme ouvre la base). La mise à niveau a donc été rejouée sur une base en version 1 reconstituée avec les données de la copie : 5,6 ms, les 13 tables gardent le même nombre de lignes et le même contenu (hors `instruments.updated_at`, remis à 1 volontairement), 17 tables ensuite, aucune clé étrangère cassée.
+
+## Étape 4, référence (0.3.9)
+
+2026-12-03. Version 0.3.9 installée dans `%LOCALAPPDATA%\Vigie`, connectée. Ce sont les premières mesures « dans l'application » depuis l'étape 2 ; les objectifs sont les siens.
+
+| Mesure | Objectif | Résultat | Verdict |
+|---|---|---|---|
+| Lancement → données en cache affichées | < 1,5 s et au plus 0,59 s | 0,67 s (médiane de 5 lancements ; 0,60 à 0,69 s) | **au plus 0,59 s : non atteint** |
+| Changement de titre déjà en cache | médiane au plus 81 à 88 ms ; < 150 ms | médiane 64 à 68 ms ; **3 changements sur 40 au-dessus de 150 ms** (au plus 224 ms) | médiane atteinte ; **non atteint pour tous les titres** |
+| Ouverture de la vue Bilan, données en cache | < 300 ms | 50 ms (médiane de 11 ; 47 à 69 ms) | atteint |
+| Ouverture d'une fiche déjà consultée | < 300 ms | médiane 129 ms (105 ouvertures ; 48 à 337 ms) ; 2 au-dessus de 300 ms | atteint en médiane |
+| Mémoire après 10 minutes, sans analyse | au plus 191 à 206 Mo et < 200 Mo | 258 à 265 Mo (7 processus) | **non atteint** |
+| Mémoire après 10 minutes, dont une analyse Claude | < 250 Mo | 262 à 270 Mo (7 processus) | **non atteint** |
+
+La console affiche **`IPC custom protocol failed`** : l'application passe par le canal de repli.
+
+### Méthode
+
+Programme hors du dépôt (`%USERPROFILE%\Documents\GitHub\mesures-vigie\mesures.mjs`, sans dépendance), qui lance la version installée et s'y attache par le protocole de débogage de Chrome (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`). Il met l'écran sur « Marchés », unité « Jour », période « 6M », et rend les réglages d'écran à la fin.
+
+- **Lancement :** depuis le démarrage du processus jusqu'à la liste, aux totaux, aux gains et au graphique affichés, plus deux rafraîchissements d'écran. Aucun des 5 lancements n'était déjà affiché au moment de l'attachement.
+- **Changement de titre :** deux passages sur 20 autres titres ayant un graphique. Du clic jusqu'à deux rafraîchissements d'écran après la création du nouveau graphique.
+  - 1er passage : médiane 68 ms, de 26 à 224 ms, 2 au-dessus de 150 ms.
+  - 2e passage : médiane 64 ms, de 27 à 217 ms, 1 au-dessus de 150 ms.
+- **Bilan :** du clic sur l'onglet jusqu'au tableau des positions redessiné, plus deux rafraîchissements. La courbe de l'indice de comparaison n'est pas attendue. La première ouverture après le lancement n'est pas comptée.
+- **Fiche :** 21 titres, 5 fois chacun, après une première consultation non comptée, toujours en passant d'un titre à un autre. Du clic sur « Fiche » jusqu'au nom, au tableau des unités de temps, à la position et au graphique principal affichés, plus deux rafraîchissements. Les actualités ne sont pas attendues. Médiane par titre : de 52 à 295 ms.
+- **Mémoire :** même calcul qu'à la version 0.1.0 (plage de travail privée du processus et de ses processus WebView2), 3 relevés entre 609 et 631 s, fenêtre non réduite. En comptant aussi la mémoire partagée : environ 590 Mo. Sans analyse, aucun inspecteur n'était attaché.
+- **Analyse Claude :** une analyse d'un titre (accès par abonnement, 79 s), lancée une quinzaine de secondes après le démarrage.
+
+### Limites
+
+- La mémoire n'a été mesurée qu'**une fois** dans chaque cas (un lancement, 3 relevés). La cause de l'écart avec la 0.1.0 n'a pas été cherchée.
+- La mémoire avec analyse est celle **après** l'analyse, à 10 minutes : le pic pendant l'analyse n'a pas été relevé.
+- Le reste de l'activité de l'ordinateur pendant les mesures n'a pas été contrôlé.
