@@ -510,6 +510,184 @@ pub fn what_if(held: &[HeldLine], rates: Rates) -> WhatIf {
     }
 }
 
+// ---- Simulations of a sale (PLAN-4 § 5.9 a) ----
+
+/// A sale of the CTO that has not been made.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CtoSimulation {
+    pub proceeds: f64,
+    pub pmp: f64,
+    pub cost: f64,
+    pub gain: f64,
+    /// Net result of the sales already made this year.
+    pub realized: f64,
+    /// Part of the gain or of the loss set off against that result.
+    pub against_year: f64,
+    /// Carried losses this sale sets off; below zero when it gives some back.
+    pub against_carry: f64,
+    /// Tax at the flat rate this sale adds; below zero when it takes some away.
+    pub extra_tax: f64,
+    /// What would be left to carry forward.
+    pub left: Vec<Loss>,
+}
+
+/// `results`: net result of the CTO sales of each year, up to `year`.
+pub fn simulate_cto(
+    results: &BTreeMap<i32, f64>,
+    line: &HeldLine,
+    qty: f64,
+    price: f64,
+    year: i32,
+    rates: Rates,
+) -> CtoSimulation {
+    let proceeds = qty * price;
+    let cost = line.pmp * qty;
+    let gain = proceeds - cost;
+    let realized = results.get(&year).copied().unwrap_or(0.0);
+    let mut with_sale = results.clone();
+    with_sale.insert(year, realized + gain);
+    let before = carry(results, year);
+    let after = carry(&with_sale, year);
+    let taxable = |result: f64, used: f64| (result - used).max(0.0);
+    let base =
+        taxable(realized + gain, after.used_in_year) - taxable(realized, before.used_in_year);
+    CtoSimulation {
+        proceeds,
+        pmp: line.pmp,
+        cost,
+        gain,
+        realized,
+        // A gain and a loss of the same year offset each other.
+        against_year: if gain * realized < 0.0 {
+            gain.abs().min(realized.abs())
+        } else {
+            0.0
+        },
+        against_carry: after.used_in_year - before.used_in_year,
+        extra_tax: base * rates.total() / 100.0,
+        left: after
+            .losses
+            .into_iter()
+            .filter(|loss| loss.left > 0.005 && loss.usable_until >= year)
+            .collect(),
+    }
+}
+
+/// Total acquisition price of the crypto portfolio still to be charged to disposals.
+pub fn acquisition_left(ops: &[Op], sales: &[CryptoSale]) -> f64 {
+    let bought: f64 = ops
+        .iter()
+        .filter(|op| op.account == Account::Crypto && op.kind == Kind::Buy && op.isin.is_some())
+        .map(|op| op.amount)
+        .sum();
+    bought - sales.iter().map(|sale| sale.part).sum::<f64>()
+}
+
+/// A disposal of crypto-assets that has not been made.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CryptoSimulation {
+    pub proceeds: f64,
+    /// Value of the whole crypto portfolio now.
+    pub portfolio_value: f64,
+    pub acquisition: f64,
+    pub part: f64,
+    pub gain: f64,
+    /// Disposals already made this year.
+    pub year_proceeds: f64,
+    pub total_proceeds: f64,
+    /// With this sale, the disposals of the year stay at most 305 €.
+    pub exempt: bool,
+    /// This sale takes them over 305 €: all of them become taxable.
+    pub crosses: bool,
+    pub extra_tax: f64,
+}
+
+/// `held`: every crypto-asset held now, the one sold among them.
+pub fn simulate_crypto(
+    done: &CryptoYear,
+    acquisition: f64,
+    held: &[HeldLine],
+    isin: &str,
+    qty: f64,
+    price: f64,
+    rates: Rates,
+) -> CryptoSimulation {
+    let proceeds = qty * price;
+    // The asset sold is valued at the price of the sale, as for a real one.
+    let value: f64 = held
+        .iter()
+        .map(|line| {
+            if line.isin == isin {
+                line.qty * price
+            } else {
+                line.value
+            }
+        })
+        .sum();
+    let part = if value > 0.0 {
+        acquisition * proceeds / value
+    } else {
+        0.0
+    };
+    let gain = proceeds - part;
+    let total = done.proceeds + proceeds;
+    let under = |amount: f64| amount <= CRYPTO_THRESHOLD + EPSILON;
+    let exempt = under(total);
+    let taxed_before = if done.exempt { 0.0 } else { done.gain.max(0.0) };
+    let taxed_after = if exempt {
+        0.0
+    } else {
+        (done.gain + gain).max(0.0)
+    };
+    CryptoSimulation {
+        proceeds,
+        portfolio_value: value,
+        acquisition,
+        part,
+        gain,
+        year_proceeds: done.proceeds,
+        total_proceeds: total,
+        exempt,
+        crosses: under(done.proceeds) && !exempt,
+        extra_tax: (taxed_after - taxed_before) * rates.total() / 100.0,
+    }
+}
+
+/// A withdrawal from the PEA that has not been made.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeaSimulation {
+    pub amount: f64,
+    /// Part of the withdrawal that is gain; below zero when the plan has lost.
+    pub gain_part: f64,
+    /// In percent.
+    pub rate: f64,
+    pub tax: f64,
+    pub closes_plan: bool,
+}
+
+pub fn simulate_pea(plan: &Pea, amount: f64, rates: Rates) -> PeaSimulation {
+    let gain_part = if plan.value > 0.0 {
+        amount * plan.gain / plan.value
+    } else {
+        0.0
+    };
+    let rate = if plan.before_five_years {
+        rates.total()
+    } else {
+        rates.ps
+    };
+    PeaSimulation {
+        amount,
+        gain_part,
+        rate,
+        tax: gain_part.max(0.0) * rate / 100.0,
+        closes_plan: plan.before_five_years,
+    }
+}
+
 // ---- g. Summary ----
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -955,5 +1133,147 @@ mod tests {
             op(Account::Cto, "FR1", Kind::Sell, at(2026, 1, 5), 1.0, 12.0),
         ];
         assert_eq!(years_with_operations(&ops), [2024, 2026]);
+    }
+
+    fn line(isin: &str, qty: f64, value: f64, pmp: f64) -> HeldLine {
+        HeldLine {
+            name: isin.into(),
+            isin: isin.into(),
+            qty,
+            value,
+            pmp,
+        }
+    }
+
+    const RATES: Rates = Rates { ir: 12.8, ps: 18.6 };
+
+    #[test]
+    fn simulates_a_sale_of_the_cto_with_a_partial_set_off() {
+        let held = line("A", 20.0, 500.0, 10.0);
+        // A loss of 100 in 2024, of which this year's sales have used 30.
+        let results = BTreeMap::from([(2024, -100.0), (2026, 30.0)]);
+        // 10 sold at 25: a gain of 150, of which 70 use up the loss.
+        let sale = simulate_cto(&results, &held, 10.0, 25.0, 2026, RATES);
+        assert!(near(sale.proceeds, 250.0) && near(sale.cost, 100.0));
+        assert!(near(sale.gain, 150.0) && near(sale.realized, 30.0));
+        assert!(near(sale.against_carry, 70.0) && near(sale.against_year, 0.0));
+        assert!(near(sale.extra_tax, 80.0 * 0.314), "{sale:?}");
+        assert!(sale.left.is_empty());
+        // 4 sold: the gain of 60 is covered, 10 of the loss remain.
+        let small = simulate_cto(&results, &held, 4.0, 25.0, 2026, RATES);
+        assert!(near(small.extra_tax, 0.0) && near(small.against_carry, 60.0));
+        assert_eq!((small.left.len(), small.left[0].year), (1, 2024));
+        assert!(near(small.left[0].left, 10.0) && small.left[0].usable_until == 2034);
+    }
+
+    #[test]
+    fn a_simulated_sale_offsets_the_result_of_the_year_both_ways() {
+        let held = line("A", 20.0, 100.0, 10.0);
+        // A loss of 50 against a gain of 200 already made.
+        let loss = simulate_cto(
+            &BTreeMap::from([(2026, 200.0)]),
+            &held,
+            10.0,
+            5.0,
+            2026,
+            RATES,
+        );
+        assert!(near(loss.against_year, 50.0));
+        assert!(near(loss.extra_tax, -50.0 * 0.314), "{loss:?}");
+        // A gain of 100 against a loss of 40 already made.
+        let gain = simulate_cto(
+            &BTreeMap::from([(2026, -40.0)]),
+            &held,
+            10.0,
+            20.0,
+            2026,
+            RATES,
+        );
+        assert!(near(gain.against_year, 40.0));
+        assert!(near(gain.extra_tax, 60.0 * 0.314), "{gain:?}");
+        // A loss larger than the gain of the year leaves the rest to carry forward.
+        let more = simulate_cto(
+            &BTreeMap::from([(2026, 20.0)]),
+            &held,
+            10.0,
+            5.0,
+            2026,
+            RATES,
+        );
+        assert!(near(more.extra_tax, -20.0 * 0.314));
+        assert_eq!(more.left[0].year, 2026);
+        assert!(near(more.left[0].left, 30.0));
+    }
+
+    #[test]
+    fn simulates_a_disposal_of_crypto_around_the_threshold() {
+        let held = [line("BTC", 1.0, 1900.0, 0.0), line("ETH", 2.0, 1000.0, 0.0)];
+        let done = |proceeds: f64, gain: f64| CryptoYear {
+            rows: Vec::new(),
+            proceeds,
+            gain,
+            exempt: proceeds > 0.0 && proceeds <= CRYPTO_THRESHOLD,
+        };
+        // Sold at 2000: the portfolio is worth 3000, a tenth of the coin is 200.
+        let small = simulate_crypto(&done(0.0, 0.0), 1500.0, &held, "BTC", 0.1, 2000.0, RATES);
+        assert!(near(small.portfolio_value, 3000.0) && near(small.part, 100.0));
+        assert!(near(small.gain, 100.0) && small.exempt && !small.crosses);
+        assert!(near(small.extra_tax, 0.0));
+        // 200 already sold: the same sale takes the year over 305 €.
+        let over = simulate_crypto(&done(200.0, 50.0), 1500.0, &held, "BTC", 0.1, 2000.0, RATES);
+        assert!(over.crosses && !over.exempt && near(over.total_proceeds, 400.0));
+        assert!(near(over.extra_tax, 150.0 * 0.314), "{over:?}");
+        // Already over: only the new gain is added.
+        let after = simulate_crypto(&done(400.0, 50.0), 1500.0, &held, "BTC", 0.1, 2000.0, RATES);
+        assert!(!after.crosses && near(after.extra_tax, 100.0 * 0.314));
+    }
+
+    #[test]
+    fn keeps_the_acquisition_price_not_yet_charged() {
+        let ops = [
+            op(
+                Account::Crypto,
+                "BTC",
+                Kind::Buy,
+                at(2026, 1, 5),
+                1.0,
+                1000.0,
+            ),
+            op(
+                Account::Crypto,
+                "BTC",
+                Kind::Sell,
+                at(2026, 2, 5),
+                0.5,
+                600.0,
+            ),
+        ];
+        let sales = crypto_sales_all(&ops, &Closes::new());
+        // The portfolio was worth 1200: half of it was sold, and half of the price charged.
+        assert!(near(acquisition_left(&ops, &sales), 500.0));
+    }
+
+    #[test]
+    fn simulates_a_withdrawal_before_and_after_five_years() {
+        let plan = |before_five_years, value: f64, gain: f64| Pea {
+            opened: None,
+            five_years: None,
+            before_five_years,
+            deposits: value - gain,
+            ceiling_left: 0.0,
+            value,
+            gain,
+            withdrawal_tax: 0.0,
+            plan_would_close: before_five_years,
+            prior_deposits: 0.0,
+            open_date_setting: None,
+        };
+        let early = simulate_pea(&plan(true, 1000.0, 200.0), 500.0, RATES);
+        assert!(near(early.gain_part, 100.0) && near(early.tax, 31.4));
+        assert!(early.closes_plan && near(early.rate, 31.4));
+        let late = simulate_pea(&plan(false, 1000.0, 200.0), 500.0, RATES);
+        assert!(near(late.tax, 18.6) && !late.closes_plan);
+        let lost = simulate_pea(&plan(true, 1000.0, -200.0), 500.0, RATES);
+        assert!(near(lost.gain_part, -100.0) && near(lost.tax, 0.0));
     }
 }

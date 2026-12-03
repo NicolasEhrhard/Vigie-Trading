@@ -103,3 +103,14 @@
 #vueBilan .couts td div { font-size: 12px; }
 #vueBilan .couts tr.total td { font-weight: 600; }
 #vueBilan .couts p { margin: 10px 0 0; }
+
+/* Fiscalité: simulate a sale (lot 42). */
+#vueFiscalite .simulateur [hidden] { display: none; }
+#vueFiscalite .simulateur h3 { margin-top: 16px; font-size: 14px; }
+#vueFiscalite .simulateur .segments { margin: 4px 0 12px; }
+#vueFiscalite .simulateur select { height: 32px; max-width: 260px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+#vueFiscalite .simulateur .quantite { display: flex; gap: 10px; align-items: center; }
+#vueFiscalite .simulateur .champ input[type="text"] { width: 120px; }
+#vueFiscalite .simulateur input.masque { -webkit-text-security: disc; }
+#vueFiscalite .simulateur table.donnees { max-width: 620px; margin-top: 12px; }
+#vueFiscalite .simulateur p { margin: 10px 0 0; }

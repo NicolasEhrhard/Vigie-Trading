@@ -597,6 +597,28 @@ Décisions prises seul :
 - « Au rythme actuel » : seuls les ETF au TER connu ; la phrase disparaît s'il n'y en a aucun ;
 - phrase écrite « les frais courants de tes ETF coûtent … sur 12 mois ».
 
+## Lot 42
+
+Fait : section « Simuler une vente » de la Fiscalité (ligne du CTO, crypto, retrait du PEA), avec les fonctions `simulate_cto`, `simulate_crypto`, `simulate_pea` et la commande `tax_simulate`.
+
+Vérifié par les tests Rust : imputation partielle sur les moins-values reportées, compensation avec le résultat de l'année dans les deux sens, seuil de 305 € franchi, prix d'acquisition restant, retrait du PEA avant et après cinq ans, et la commande depuis la base, qui n'écrit rien.
+Vérifié dans un navigateur avec des données inventées (faux calcul) : chaque type de simulation, curseur et champ synchronisés, quantité ramenée à ce qui est détenu, reste de la vue inchangé, mode discret (montants et quantités masqués, simulateur utilisable), messages quand il n'y a rien à vendre, thèmes sombre et clair.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : les trois simulations, et leur cohérence avec « Si je vendais aujourd'hui » et « Mon PEA » ;
+- le masquage des champs en mode discret.
+
+Décisions prises seul :
+- les taux sont ceux de l'année en cours, quelle que soit l'année affichée en haut ;
+- le prix de vente est « quantité × cours », sans frais d'ordre ;
+- l'impôt supplémentaire est le PFU sur la variation du résultat imposable, sans les retenues déjà faites ; pour une moins-value : « Impôt en moins » ;
+- lignes ajoutées pour expliquer le résultat : résultat déjà réalisé, montants imputés, cessions de l'année, et la phrase quand les cessions restent exonérées ;
+- crypto : le titre vendu compte au cours saisi dans la valeur du portefeuille, les autres au cours actuel ;
+- PEA en perte : part de gain négative, aucun impôt ;
+- le reste à reporter comprend les moins-values dont c'est la dernière année ;
+- rien n'est gardé : changer de ligne ou de type remet les valeurs du moment ;
+- en mode discret, les champs de quantité et de montant affichent un point par caractère et la position du curseur reste visible.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

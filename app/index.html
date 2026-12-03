@@ -327,6 +327,29 @@
           <table class="donnees"><thead><tr><th class="g">Titre</th><th>Quantité</th><th>Valeur</th><th>Prix moyen pondéré</th><th>Plus ou moins-value latente</th><th>Impôt estimé</th></tr></thead><tbody id="fiscSimulation"></tbody><tfoot id="fiscSimTotal"></tfoot></table>
         </section>
 
+        <section class="simulateur">
+          <h2>Simuler une vente</h2>
+          <p class="aide">Simulation indicative. Vigie ne passe aucun ordre.</p>
+          <div class="segments" id="simChoix">
+            <button type="button" data-s="CTO" aria-pressed="true">Une ligne du CTO</button>
+            <button type="button" data-s="CRYPTO" aria-pressed="false">Une crypto</button>
+            <button type="button" data-s="PEA" aria-pressed="false">Un retrait du PEA</button>
+          </div>
+          <p class="discret" id="simVide" hidden></p>
+          <div class="taux" id="simSaisie">
+            <div class="champ" data-pour="titres"><label for="simLigne">Ligne</label><select id="simLigne"></select></div>
+            <div class="champ" data-pour="titres"><label for="simQte">Quantité</label><div class="quantite"><input type="range" id="simCurseur" min="0" step="any" aria-label="Quantité"><input type="text" id="simQte" inputmode="decimal" autocomplete="off"><span class="discret num" id="simDetenu"></span></div></div>
+            <div class="champ" data-pour="titres"><label for="simCours">Cours (€)</label><input type="text" id="simCours" inputmode="decimal" autocomplete="off"></div>
+            <div class="champ" data-pour="PEA"><label for="simMontant">Montant du retrait (€)</label><div class="quantite"><input type="text" id="simMontant" inputmode="decimal" autocomplete="off"><span class="discret num" id="simValeur"></span></div></div>
+          </div>
+          <table class="donnees"><tbody id="simResultat"></tbody></table>
+          <div id="simPhrases"></div>
+          <div id="simReport" hidden>
+            <h3>Ce qu'il resterait de moins-values à reporter</h3>
+            <table class="donnees"><thead><tr><th class="g">Année d'origine</th><th>Reste</th><th>Utilisable jusqu'en</th></tr></thead><tbody id="simPertes"></tbody></table>
+          </div>
+        </section>
+
         <section>
           <h2>Taux utilisés</h2>
           <p class="aide">Prélèvement forfaitaire unique = impôt sur le revenu + prélèvements sociaux. Vérifie les taux de l'année avant de t'en servir.</p>

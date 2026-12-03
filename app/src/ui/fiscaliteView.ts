@@ -3,10 +3,14 @@ import {
   openFolder,
   settingsSet,
   taxExport,
+  taxSimulate,
   taxYear,
+  type SimKind,
+  type SimRequest,
+  type Simulator,
   type TaxYear,
 } from "../api";
-import { dateFr, montant, montantSigne, nombre, parisDay, qte, sensPerso } from "../format";
+import { dateFr, estDiscret, montant, montantSigne, nombre, parisDay, qte, sensPerso } from "../format";
 
 const PEA_CEILING = 150_000;
 const SAVE_DELAY_MS = 500;
@@ -74,6 +78,259 @@ function defaultYear(): number {
   return today < `${year}-06-01` ? year - 1 : year;
 }
 
+/** A field that the user is typing in keeps what was typed. */
+function setValue(input: HTMLInputElement, value: string): void {
+  if (document.activeElement !== input) input.value = value;
+}
+
+/** A number as typed in France, without more than eight decimals. */
+const plain = (value: number) =>
+  Number.isFinite(value) ? String(Math.round(value * 1e8) / 1e8).replace(".", ",") : "";
+
+/** What a field holds, with a comma or a point; `NaN` when it is not a number. */
+function typed(input: HTMLInputElement): number {
+  const text = input.value.trim().replace(",", ".");
+  const value = Number(text);
+  return text && value >= 0 ? value : Number.NaN;
+}
+
+/** « Simuler une vente » (PLAN-4 § 5.9 a). It only reads: nothing is kept or changed. */
+function createSimulator() {
+  const choice = find("#simChoix");
+  const nothing = find("#simVide");
+  const form = find("#simSaisie");
+  const lineSelect = find<HTMLSelectElement>("#simLigne");
+  const slider = find<HTMLInputElement>("#simCurseur");
+  const qtyField = find<HTMLInputElement>("#simQte");
+  const qtyHeld = find("#simDetenu");
+  const priceField = find<HTMLInputElement>("#simCours");
+  const amountField = find<HTMLInputElement>("#simMontant");
+  const amountHeld = find("#simValeur");
+  const results = find("#simResultat");
+  const sentences = find("#simPhrases");
+  const lossesZone = find("#simReport");
+  const losses = find("#simPertes");
+
+  let kind: SimKind = "CTO";
+  let isin = "";
+  // `null` until the user changes them: the whole line, at the price of now.
+  let qty: number | null = null;
+  let price: number | null = null;
+  let amount: number | null = null;
+  let choices: Simulator | null = null;
+  let listed = "";
+  let ticket = 0;
+
+  const lines = () => (kind === "CRYPTO" ? choices?.crypto : choices?.cto) ?? [];
+  const selected = () => lines().find((line) => line.isin === isin) ?? lines()[0];
+
+  /** Puts the slider on a quantity: by whole shares only when the quantity is one. */
+  function setSlider(value: number): void {
+    const held = selected()?.qty ?? 0;
+    slider.max = String(held);
+    slider.step = Number.isInteger(held) && Number.isInteger(value) ? "1" : "any";
+    slider.value = String(Math.min(value, held) || 0);
+  }
+
+  /** The sale described by the fields, when they describe one. */
+  function asked(): SimRequest | null {
+    if (!choices) return null;
+    if (kind === "PEA") {
+      const wanted = amount ?? choices.peaValue;
+      return wanted > 0 ? { kind, amount: wanted } : null;
+    }
+    const line = selected();
+    if (!line) return null;
+    const wanted = qty ?? line.qty;
+    const at = price ?? line.price;
+    return wanted > 0 && at >= 0
+      ? { kind, isin: line.isin, qty: Math.min(wanted, line.qty), price: at }
+      : null;
+  }
+
+  function renderForm(): void {
+    if (!choices) return;
+    for (const button of choice.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.s === kind));
+    }
+    const empty =
+      kind === "PEA"
+        ? choices.peaValue > 0
+          ? ""
+          : "Le PEA ne contient rien à retirer."
+        : lines().length
+          ? ""
+          : kind === "CTO"
+            ? "Aucune ligne détenue sur le CTO."
+            : "Aucune crypto-monnaie détenue.";
+    nothing.textContent = empty;
+    nothing.hidden = !empty;
+    form.hidden = !!empty;
+    for (const field of form.querySelectorAll<HTMLElement>(".champ")) {
+      field.hidden = (field.dataset.pour === "PEA") !== (kind === "PEA");
+    }
+    // Quantities and amounts of the user are not readable in discreet mode.
+    for (const field of [qtyField, amountField]) field.classList.toggle("masque", estDiscret());
+    if (kind === "PEA") {
+      setValue(amountField, plain(amount ?? Math.round(choices.peaValue * 100) / 100));
+      amountHeld.textContent = `sur ${montant(choices.peaValue)}`;
+      return;
+    }
+    const line = selected();
+    if (!line) return;
+    // The list is only rebuilt when it changes, so that it stays open under the mouse.
+    const key = lines().map((found) => `${found.isin}${found.name}`).join("|");
+    if (key !== listed) {
+      listed = key;
+      lineSelect.replaceChildren(
+        ...lines().map((found) => Object.assign(node("option", "", found.name), { value: found.isin })),
+      );
+    }
+    lineSelect.value = line.isin;
+    setSlider(qty ?? line.qty);
+    setValue(qtyField, plain(qty ?? line.qty));
+    qtyHeld.textContent = `sur ${qte(line.qty)}`;
+    setValue(priceField, plain(price ?? line.price));
+  }
+
+  type Row = [label: string, value: string, tone?: string, note?: string];
+
+  function renderResult(found: Simulator | null): void {
+    const result = found?.result;
+    const rows: Row[] = [];
+    const notes: string[] = [];
+    lossesZone.hidden = result?.kind !== "CTO";
+    if (found && result) {
+      const rate = RATE.format(found.rates.ir + found.rates.ps);
+      const tax = (extra: number): Row =>
+        extra < -0.005
+          ? [`Impôt en moins au PFU (${rate} %)`, montant(-extra)]
+          : [`Impôt supplémentaire au PFU (${rate} %)`, montant(Math.max(0, extra))];
+      const signed = (label: string, value: number): Row => [label, montantSigne(value), sensPerso(value)];
+      if (result.kind === "CTO") {
+        rows.push(
+          ["Prix de vente", montant(result.proceeds)],
+          ["Prix de revient (PMP)", montant(result.cost), "", `${nombre(result.pmp)} € par titre`],
+          signed("Plus ou moins-value", result.gain),
+          signed(`Résultat déjà réalisé en ${found.year}`, result.realized),
+          ["Imputé sur le résultat de l'année", montant(result.againstYear)],
+          result.againstCarry < -0.005
+            ? ["Moins-values reportées rendues disponibles", montant(-result.againstCarry)]
+            : ["Imputé sur les moins-values reportées", montant(Math.max(0, result.againstCarry))],
+          tax(result.extraTax),
+        );
+        losses.replaceChildren(
+          ...(result.left.length
+            ? result.left.map((loss) =>
+                rowOf(cell(String(loss.year), "g"), cell(montant(loss.left)), cell(String(loss.usableUntil))),
+              )
+            : [emptyRow(3, "Aucune moins-value à reporter.")]),
+        );
+      } else if (result.kind === "CRYPTO") {
+        rows.push(
+          ["Prix de vente", montant(result.proceeds)],
+          ["Valeur actuelle du portefeuille crypto", montant(result.portfolioValue)],
+          ["Prix total d'acquisition actuel", montant(result.acquisition)],
+          ["Part imputée", montant(result.part)],
+          signed("Plus ou moins-value", result.gain),
+          [`Cessions déjà faites en ${found.year}`, montant(result.yearProceeds)],
+          [`Cessions de ${found.year} avec cette vente`, montant(result.totalProceeds)],
+          tax(result.extraTax),
+        );
+        if (result.crosses) {
+          notes.push("Avec cette vente, tes cessions de l'année dépasseraient 305 € : toutes deviendraient imposables.");
+        } else if (result.exempt) {
+          notes.push("Avec cette vente, tes cessions de l'année resteraient à 305 € ou moins : exonérées.");
+        }
+      } else {
+        const label = result.closesPlan ? "Impôt au PFU" : "Prélèvements sociaux";
+        rows.push(
+          ["Montant du retrait", montant(result.amount)],
+          signed("Part de gain", result.gainPart),
+          [`${label} (${RATE.format(result.rate)} %)`, montant(result.tax)],
+        );
+        if (result.closesPlan) notes.push("Ce retrait fermerait le plan.");
+      }
+    }
+    results.replaceChildren(
+      ...rows.map(([label, value, tone, note]) => {
+        const name = cell(label, "g");
+        if (note) name.appendChild(node("div", "tres-discret", note));
+        return rowOf(name, cell(value, `num ${tone ?? ""}`));
+      }),
+    );
+    sentences.replaceChildren(...notes.map((note) => node("p", "", note)));
+  }
+
+  async function compute(): Promise<void> {
+    const mine = ++ticket;
+    const request = asked();
+    const found = request ? await taxSimulate(request) : null;
+    if (mine === ticket) renderResult(found);
+  }
+
+  /** The lines and prices of now, then the simulation again. */
+  async function refresh(): Promise<void> {
+    const mine = ++ticket;
+    const found = await taxSimulate(null);
+    if (mine !== ticket) return;
+    choices = found;
+    renderForm();
+    await compute();
+  }
+
+  function changed(): void {
+    renderForm();
+    compute().catch(report);
+  }
+
+  choice.addEventListener("click", (event) => {
+    const wanted = (event.target as Element).closest("button")?.dataset.s as SimKind | undefined;
+    if (!wanted || wanted === kind) return;
+    kind = wanted;
+    isin = "";
+    qty = price = amount = null;
+    listed = "";
+    changed();
+  });
+  lineSelect.addEventListener("change", () => {
+    isin = lineSelect.value;
+    qty = price = null;
+    changed();
+  });
+  slider.addEventListener("input", () => {
+    // Six decimals are enough when dragging; the end of the slider is all that is held.
+    const held = selected()?.qty ?? 0;
+    const found = Number(slider.value);
+    qty = found >= held ? held : Math.round(found * 1e6) / 1e6;
+    qtyField.value = plain(qty);
+    compute().catch(report);
+  });
+  qtyField.addEventListener("input", () => {
+    qty = typed(qtyField);
+    setSlider(qty);
+    compute().catch(report);
+  });
+  // Once typed, more than held is brought back to what is held.
+  qtyField.addEventListener("change", () => {
+    const held = selected()?.qty;
+    if (qty !== null && held !== undefined && qty > held) {
+      qty = held;
+      qtyField.value = plain(held);
+    }
+  });
+  priceField.addEventListener("input", () => {
+    price = typed(priceField);
+    compute().catch(report);
+  });
+  amountField.addEventListener("input", () => {
+    amount = typed(amountField);
+    compute().catch(report);
+  });
+
+  return { refresh };
+}
+
 /** The Fiscalité view: the tax estimate of one calendar year. */
 export function createFiscaliteView() {
   const years = find("#fiscAnnee");
@@ -96,6 +353,7 @@ export function createFiscaliteView() {
   const incomeTax = find<HTMLInputElement>("#fiscIr");
   const socialLevies = find<HTMLInputElement>("#fiscPs");
   const toast = find("#fiscToast");
+  const simulator = createSimulator();
 
   /** Chosen by the user; until then, the year of the next declaration. */
   let year: number | null = null;
@@ -308,11 +566,6 @@ export function createFiscaliteView() {
     );
   }
 
-  /** A field that the user is typing in keeps what was typed. */
-  function setValue(input: HTMLInputElement, value: string): void {
-    if (document.activeElement !== input) input.value = value;
-  }
-
   function renderFields(result: TaxYear): void {
     setValue(prior, String(result.pea.priorDeposits));
     setValue(opening, result.pea.openDateSetting ?? "");
@@ -346,6 +599,7 @@ export function createFiscaliteView() {
     }
     year = wanted;
     render(result, wanted);
+    await simulator.refresh();
   }
 
   function say(text: string, path?: string): void {

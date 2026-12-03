@@ -101,6 +101,7 @@ pub fn run() {
             views::fiche::news_list,
             views::fiche::open_link,
             views::fiscalite::tax_year,
+            views::fiscalite::tax_simulate,
             views::fiscalite::tax_export,
             views::fiscalite::open_folder,
             print::print_page,

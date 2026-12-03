@@ -493,6 +493,66 @@ export interface WhatIfLine {
   tax: number;
 }
 
+export type SimKind = "CTO" | "CRYPTO" | "PEA";
+
+export type SimRequest =
+  | { kind: "CTO" | "CRYPTO"; isin: string; qty: number; price: number }
+  | { kind: "PEA"; amount: number };
+
+/** A line that can be sold; `price` is zero when none is known. */
+export interface SimLine {
+  isin: string;
+  name: string;
+  qty: number;
+  price: number;
+}
+
+export interface CtoSimulation {
+  kind: "CTO";
+  proceeds: number;
+  pmp: number;
+  cost: number;
+  gain: number;
+  realized: number;
+  againstYear: number;
+  /** Below zero when the sale gives carried losses back. */
+  againstCarry: number;
+  extraTax: number;
+  left: TaxYear["carry"];
+}
+
+export interface CryptoSimulation {
+  kind: "CRYPTO";
+  proceeds: number;
+  portfolioValue: number;
+  acquisition: number;
+  part: number;
+  gain: number;
+  yearProceeds: number;
+  totalProceeds: number;
+  exempt: boolean;
+  crosses: boolean;
+  extraTax: number;
+}
+
+export interface PeaSimulation {
+  kind: "PEA";
+  amount: number;
+  gainPart: number;
+  rate: number;
+  tax: number;
+  closesPlan: boolean;
+}
+
+export interface Simulator {
+  year: number;
+  rates: TaxYear["rates"];
+  cto: SimLine[];
+  crypto: SimLine[];
+  peaValue: number;
+  result?: CtoSimulation | CryptoSimulation | PeaSimulation;
+}
+
 export interface TaxYear {
   years: number[];
   summary: TaxSummary;
@@ -738,6 +798,8 @@ export const agenda = (scope: Scope) => invoke<AgendaLine[]>("agenda", { scope }
 export const whyMoving = (isin: string) => invoke<WhyMoving>("why_moving", { isin });
 
 export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
+export const taxSimulate = (request: SimRequest | null) =>
+  invoke<Simulator>("tax_simulate", { request });
 export const taxExport = (year: number) => invoke<string>("tax_export", { year });
 export const openFolder = (path: string) => invoke<void>("open_folder", { path });
 /** Mac only: under Windows the screen calls `window.print()`. */

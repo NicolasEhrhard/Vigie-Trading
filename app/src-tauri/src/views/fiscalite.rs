@@ -1,4 +1,5 @@
-//! Calls of the Fiscalité view (§ 7.10): `tax_year`, `tax_export` and `open_folder`.
+//! Calls of the Fiscalité view (§ 7.10): `tax_year`, `tax_simulate`, `tax_export` and
+//! `open_folder`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -6,6 +7,7 @@ use std::path::{Path, PathBuf};
 use chrono::{Datelike, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -13,7 +15,10 @@ use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
-use crate::domain::tax::{self, Account, Closes, HeldLine, Inputs, Op, PeaInput, Rates, TaxYear};
+use crate::domain::tax::{
+    self, Account, Closes, CryptoSimulation, CtoSimulation, HeldLine, Inputs, Op, PeaInput,
+    PeaSimulation, Rates, TaxYear,
+};
 use crate::error::AppError;
 use crate::state::AppState;
 use crate::sync::PriceBoard;
@@ -68,12 +73,12 @@ fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
     })
 }
 
-/// The lines of the CTO held now, one per instrument, the biggest first.
-fn held_in_cto(entries: &[Entry], prices: &PriceBoard) -> Vec<HeldLine> {
+/// The lines held now on one type of account, one per instrument, the biggest first.
+fn held_on(account: &str, entries: &[Entry], prices: &PriceBoard) -> Vec<HeldLine> {
     let mut lines: BTreeMap<&str, (String, f64, f64, f64)> = BTreeMap::new();
     for entry in entries
         .iter()
-        .filter(|entry| entry.account_kind == "CTO" && entry.qty > 0.0)
+        .filter(|entry| entry.account_kind == account && entry.qty > 0.0)
     {
         let line = lines
             .entry(&entry.isin)
@@ -162,6 +167,14 @@ fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
     })
 }
 
+fn pea_value(entries: &[Entry], prices: &PriceBoard) -> f64 {
+    entries
+        .iter()
+        .filter(|entry| entry.account_kind == "PEA")
+        .map(|entry| entry.value(prices))
+        .sum()
+}
+
 /// The estimate of a calendar year (§ 6.2), from the operations and the settings.
 pub async fn compute(
     db: &Db,
@@ -171,13 +184,8 @@ pub async fn compute(
 ) -> Result<TaxYear, AppError> {
     check_year(year)?;
     let loaded = db.call(move |conn| load(conn, year)).await?;
-    let pea_value = loaded
-        .entries
-        .iter()
-        .filter(|entry| entry.account_kind == "PEA")
-        .map(|entry| entry.value(prices))
-        .sum();
-    let held = held_in_cto(&loaded.entries, prices);
+    let pea_value = pea_value(&loaded.entries, prices);
+    let held = held_on("CTO", &loaded.entries, prices);
     Ok(tax::estimate(
         &loaded.ops,
         &Inputs {
@@ -198,6 +206,130 @@ pub async fn compute(
 #[tauri::command]
 pub async fn tax_year(state: State<'_, AppState>, year: i32) -> Result<TaxYear, AppError> {
     compute(&state.db, &state.prices, year, today()).await
+}
+
+// ---- Simulations (PLAN-4 § 5.9 a) ----
+
+/// What the user asks to simulate.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SimRequest {
+    Cto { isin: String, qty: f64, price: f64 },
+    Crypto { isin: String, qty: f64, price: f64 },
+    Pea { amount: f64 },
+}
+
+/// A line that can be sold.
+#[derive(Debug, Serialize)]
+pub struct SimLine {
+    pub isin: String,
+    pub name: String,
+    pub qty: f64,
+    /// Price now; zero when none is known.
+    pub price: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SimResult {
+    Cto(CtoSimulation),
+    Crypto(CryptoSimulation),
+    Pea(PeaSimulation),
+}
+
+/// What can be sold now, and what the sale asked for would give.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Simulator {
+    pub year: i32,
+    pub rates: Rates,
+    pub cto: Vec<SimLine>,
+    pub crypto: Vec<SimLine>,
+    pub pea_value: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<SimResult>,
+}
+
+fn choices(held: &[HeldLine]) -> Vec<SimLine> {
+    held.iter()
+        .map(|line| SimLine {
+            isin: line.isin.clone(),
+            name: line.name.clone(),
+            qty: line.qty,
+            price: line.value / line.qty,
+        })
+        .collect()
+}
+
+/// The quantity asked, never more than what is held; `None` when there is nothing to sell.
+fn sold<'a>(held: &'a [HeldLine], isin: &str, qty: f64, price: f64) -> Option<(&'a HeldLine, f64)> {
+    let line = held.iter().find(|line| line.isin == isin)?;
+    let valid = qty > 0.0 && qty.is_finite() && price >= 0.0 && price.is_finite();
+    valid.then(|| (line, qty.min(line.qty)))
+}
+
+/// Nothing is written: a simulation only reads.
+pub async fn simulate(
+    db: &Db,
+    prices: &PriceBoard,
+    request: Option<SimRequest>,
+    today: NaiveDate,
+) -> Result<Simulator, AppError> {
+    let year = today.year();
+    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let rates = loaded.settings.rates;
+    let cto = held_on("CTO", &loaded.entries, prices);
+    let crypto = held_on("CRYPTO", &loaded.entries, prices);
+    let plan = tax::pea(
+        &loaded.ops,
+        &PeaInput {
+            open_date: loaded.settings.open_date,
+            prior_deposits: loaded.settings.prior_deposits,
+            value: pea_value(&loaded.entries, prices),
+        },
+        today,
+        rates,
+    );
+    let result = request.and_then(|request| match request {
+        SimRequest::Cto { isin, qty, price } => {
+            let (line, qty) = sold(&cto, &isin, qty, price)?;
+            let results = tax::results_by_year(&tax::cto_sales_all(&loaded.ops));
+            Some(SimResult::Cto(tax::simulate_cto(
+                &results, line, qty, price, year, rates,
+            )))
+        }
+        SimRequest::Crypto { isin, qty, price } => {
+            let (_, qty) = sold(&crypto, &isin, qty, price)?;
+            let sales = tax::crypto_sales_all(&loaded.ops, &loaded.closes);
+            Some(SimResult::Crypto(tax::simulate_crypto(
+                &tax::crypto_year(&sales, year),
+                tax::acquisition_left(&loaded.ops, &sales),
+                &crypto,
+                &isin,
+                qty,
+                price,
+                rates,
+            )))
+        }
+        SimRequest::Pea { amount } => (amount > 0.0 && amount.is_finite() && plan.value > 0.0)
+            .then(|| SimResult::Pea(tax::simulate_pea(&plan, amount.min(plan.value), rates))),
+    });
+    Ok(Simulator {
+        year,
+        rates,
+        cto: choices(&cto),
+        crypto: choices(&crypto),
+        pea_value: plan.value,
+        result,
+    })
+}
+
+#[tauri::command]
+pub async fn tax_simulate(
+    state: State<'_, AppState>,
+    request: Option<SimRequest>,
+) -> Result<Simulator, AppError> {
+    simulate(&state.db, &state.prices, request, today()).await
 }
 
 // ---- Export ----
@@ -513,6 +645,51 @@ mod tests {
         assert!(compute(&db, &prices, 1900, day(2026, 11, 30))
             .await
             .is_err());
+    }
+
+    #[tokio::test]
+    async fn simulates_without_changing_anything() {
+        let db = database().await;
+        let prices = PriceBoard::default();
+        let at = day(2026, 11, 30);
+        let asked = |request| simulate(&db, &prices, request, at);
+        let empty = asked(None).await.unwrap();
+        assert!(empty.result.is_none() && empty.crypto.is_empty());
+        // 6 shares left, worth 130 each; nothing on the PEA but its cash.
+        assert_eq!(empty.cto.len(), 1);
+        assert!((empty.cto[0].qty - 6.0).abs() < 1e-9);
+        assert!((empty.cto[0].price - 130.0).abs() < 1e-9);
+        assert_eq!(empty.pea_value, 0.0);
+        // More than held is brought back to what is held.
+        let request = SimRequest::Cto {
+            isin: ISIN.to_owned(),
+            qty: 50.0,
+            price: 130.0,
+        };
+        let Some(SimResult::Cto(sale)) = asked(Some(request)).await.unwrap().result else {
+            panic!("a sale of the CTO");
+        };
+        assert!((sale.proceeds - 780.0).abs() < 1e-6);
+        // 119.60 already realised this year, 780 - 600.60 more.
+        assert!((sale.realized - 119.60).abs() < 1e-6);
+        assert!((sale.extra_tax - 179.40 * 0.314).abs() < 1e-6, "{sale:?}");
+        for nothing in [
+            SimRequest::Pea { amount: 100.0 },
+            SimRequest::Cto {
+                isin: ISIN.to_owned(),
+                qty: 0.0,
+                price: 130.0,
+            },
+            SimRequest::Crypto {
+                isin: ISIN.to_owned(),
+                qty: 1.0,
+                price: 1.0,
+            },
+        ] {
+            assert!(asked(Some(nothing)).await.unwrap().result.is_none());
+        }
+        let after = compute(&db, &prices, 2026, at).await.unwrap();
+        assert_eq!(after.cto_sales.len(), 1);
     }
 
     #[tokio::test]
