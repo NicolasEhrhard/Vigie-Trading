@@ -511,6 +511,14 @@ Décisions prises seul :
 - textes ajoutés : « Recherche… » et « Aucun titre de presse ces 48 dernières heures. » ;
 - la liste de l'agenda défile au-delà d'une dizaine de lignes.
 
+## Lot 38
+
+Défauts trouvés dans la vraie fenêtre et corrigés :
+- le panneau d'état se remplissait d'erreurs « HTTP 404 » de Yahoo (résultats et fonds), pour des symboles sur lesquels Yahoo n'a rien : un 404 n'est plus noté comme une erreur ; les autres refus le restent ;
+- quand aucun symbole d'un titre n'avait de données, rien n'était retenu et tout était redemandé à chaque lancement : une réponse vide est gardée 24 heures.
+
+Décision prise seul : le § 4.1 demande une ligne pour toute erreur ; un 404 est compris comme une donnée qui manque, dont le plan ne veut aucun message à l'écran.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

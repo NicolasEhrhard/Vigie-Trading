@@ -255,8 +255,11 @@ impl Market {
             400..=499 => Denied::Symbol,
             _ => Denied::Unavailable,
         };
-        let message = format!("{symbol} : réponse inutilisable (HTTP {status})");
-        self.errors.record_error(YAHOO, topic, &message).await;
+        // A 404 is how Yahoo says it has nothing for a symbol: not a failure.
+        if status != 404 {
+            let message = format!("{symbol} : réponse inutilisable (HTTP {status})");
+            self.errors.record_error(YAHOO, topic, &message).await;
+        }
         Err(denied)
     }
 
@@ -342,6 +345,8 @@ impl Market {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::{repo, Db};
+    use crate::error::ErrorLog;
 
     #[test]
     fn skips_points_without_a_close() {
@@ -361,6 +366,27 @@ mod tests {
         let body = r#"{"chart":{"result":null,"error":{"code":"Not Found"}}}"#;
         assert!(matches!(parse(body), Err(Failure::Refused(_))));
         assert!(matches!(parse("<html>"), Err(Failure::Unavailable(_))));
+    }
+
+    #[tokio::test]
+    async fn records_no_error_for_a_symbol_yahoo_has_nothing_about() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let db = Db::open_in_memory().unwrap();
+        let market = Market::new(db.clone(), ErrorLog::new(db.clone(), || {})).unwrap();
+        let recorded = || async {
+            db.call(|conn| repo::app_errors_recent(conn, 10))
+                .await
+                .unwrap()
+                .len()
+        };
+
+        let nothing = market.yahoo_answer("fund", "ABC", 404, "{}".into()).await;
+        assert_eq!(nothing, Err(Denied::Symbol));
+        assert_eq!(recorded().await, 0);
+
+        let refused = market.yahoo_answer("fund", "ABC", 429, String::new()).await;
+        assert_eq!(refused, Err(Denied::Unavailable));
+        assert_eq!(recorded().await, 1);
     }
 
     #[test]

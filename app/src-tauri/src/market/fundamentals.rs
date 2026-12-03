@@ -27,6 +27,9 @@ pub fn topic_of(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// Kept when Yahoo has nothing for any symbol, so that they wait a day before the next try.
+const NOTHING: &str = "{}";
+
 /// The score of an answer that holds all that is hoped.
 const COMPLETE: u8 = 2;
 
@@ -180,8 +183,8 @@ impl Market {
             .await
     }
 
-    /// The best answer among `symbols`, asked in turn: `(symbol, json, score)`.
-    /// Failures are recorded by the calls.
+    /// The best answer among `symbols`, asked in turn: `(symbol, json, score)`; an empty one
+    /// when Yahoo has nothing for any of them. Failures are recorded by the calls.
     async fn ask(&self, topic: &'static str, symbols: &[String]) -> Option<(String, String, u8)> {
         let modules = if topic == EARNINGS {
             EARNINGS_MODULES
@@ -218,7 +221,11 @@ impl Market {
                 break;
             }
         }
-        best
+        best.or_else(|| {
+            symbols
+                .first()
+                .map(|symbol| (symbol.clone(), NOTHING.to_owned(), 0))
+        })
     }
 }
 
@@ -247,6 +254,9 @@ mod tests {
         // Sectors without holdings.
         assert_eq!(score(FUND, sample("CW8.PA")), 1);
         assert_eq!(score(FUND, "<html>"), 0);
+        assert_eq!(score(FUND, NOTHING), 0);
+        assert_eq!(score(EARNINGS, NOTHING), 0);
+        assert!(earnings::figures(NOTHING).quarters.is_empty());
     }
 
     #[test]
