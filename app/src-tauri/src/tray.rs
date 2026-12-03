@@ -11,6 +11,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Window, WindowEvent, Wry};
 use tauri_plugin_notification::NotificationExt;
 
+use crate::alerts;
 use crate::commands::{read_entries, summarise, today, Entry};
 use crate::db::repo;
 use crate::events;
@@ -246,6 +247,9 @@ async fn follow(app: AppHandle) {
         let day = entries
             .as_deref()
             .and_then(|entries| gain_of_the_day(entries, &state.prices));
+        if connected {
+            check_portfolio(&state, entries.as_deref(), day).await;
+        }
         let texts = texts(discreet, connected, day);
         if written.as_ref() == Some(&texts) {
             continue;
@@ -284,6 +288,25 @@ fn gain_of_the_day(entries: &[Entry], prices: &PriceBoard) -> Option<Day> {
         gain: summary.today.gain,
         pct: summary.today.pct,
     })
+}
+
+/// The alert of the whole portfolio, judged only once a price of today has arrived: before the
+/// opening, the figure still tells the day before.
+async fn check_portfolio(state: &AppState, entries: Option<&[Entry]>, day: Option<Day>) {
+    let (Some(entries), Some(pct)) = (entries, day.and_then(|day| day.pct)) else {
+        return;
+    };
+    let today = today();
+    let current = entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0)
+        .filter_map(|entry| state.prices.get(&entry.isin)?.day)
+        .any(|day| day == today);
+    if !current {
+        return;
+    }
+    let found = alerts::check_portfolio(&state.db, pct, today, Utc::now().timestamp()).await;
+    state.tell_alerts(found).await;
 }
 
 #[derive(Debug, PartialEq, Eq)]

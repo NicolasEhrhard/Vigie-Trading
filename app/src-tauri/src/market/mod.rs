@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use reqwest::RequestBuilder;
+use tokio::sync::broadcast;
 use tokio::time::Instant;
 
 use crate::db::Db;
@@ -42,6 +43,8 @@ pub struct Market {
     openfigi_calls: tokio::sync::Mutex<Vec<Instant>>,
     /// Instruments searched in vain since the application started.
     unresolved: tokio::sync::Mutex<HashSet<String>>,
+    /// Tells which series of daily candles has just been completed, as `(source, symbol)`.
+    daily: broadcast::Sender<(String, String)>,
 }
 
 impl Market {
@@ -59,7 +62,18 @@ impl Market {
             yahoo_last: Default::default(),
             openfigi_calls: Default::default(),
             unresolved: Default::default(),
+            daily: broadcast::channel(64).0,
         })
+    }
+
+    /// The series of daily candles completed from now on.
+    pub fn daily_updates(&self) -> broadcast::Receiver<(String, String)> {
+        self.daily.subscribe()
+    }
+
+    fn daily_updated(&self, source: &str, symbol: &str) {
+        // Nobody listens in the tests.
+        let _ = self.daily.send((source.to_owned(), symbol.to_owned()));
     }
 
     /// Sends a request; any failure is recorded under `source` and `topic`.

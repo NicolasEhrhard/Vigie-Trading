@@ -10,6 +10,7 @@ use tokio::task::JoinHandle;
 
 use crate::ai::claude_code::ClaudeCode;
 use crate::ai::Claude;
+use crate::alerts;
 use crate::db::Db;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Displayed;
@@ -118,11 +119,21 @@ impl AppState {
         })
     }
 
-    /// Checks the alerts of an instrument against its last received price.
+    /// Judges the alerts of an instrument against what is already known of it.
     pub async fn check_alerts_now(&self, isin: &str) {
         if let Some(live) = self.prices.get(isin) {
-            sync::check_alerts(&self.db, &self.errors, &self.emit, isin, live.price).await;
+            sync::check_alerts(&self.db, &self.errors, &self.emit, isin, live).await;
         }
+        let (today, now) = alerts::today_and_now();
+        self.tell_alerts(alerts::check_closes(&self.db, None, today, now).await)
+            .await;
+        self.tell_alerts(alerts::check_earnings(&self.db, isin, today, now).await)
+            .await;
+    }
+
+    /// Tells of the alerts that triggered, or records why they could not be judged.
+    pub async fn tell_alerts(&self, found: Result<Vec<alerts::Triggered>, AppError>) {
+        sync::send_alerts(&self.errors, &self.emit, found).await;
     }
 
     /// The real time channel, when connected.

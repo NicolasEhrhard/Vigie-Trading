@@ -17,7 +17,6 @@ export type AccountKind = "PEA" | "CTO" | "CRYPTO";
 export type Scope = "ALL" | AccountKind;
 export type Unit = "1m" | "5m" | "15m" | "1h" | "1d" | "1w";
 export type Side = "BUY" | "SELL";
-export type Direction = "ABOVE" | "BELOW";
 
 export interface WatchItem {
   isin: string;
@@ -405,10 +404,41 @@ export interface TaxYear {
   rates: { ir: number; ps: number };
 }
 
+export type AlertKind =
+  | "PRICE_ABOVE"
+  | "PRICE_BELOW"
+  | "DAY_MOVE"
+  | "VS_PRU"
+  | "DRAWDOWN"
+  | "RSI"
+  | "MA_CROSS"
+  | "HIGH_52W"
+  | "LOW_52W"
+  | "VOLUME"
+  | "PORTFOLIO_DAY"
+  | "EARNINGS_SOON";
+
+export type AlertParams = Record<string, number | null>;
+
 export interface Alert {
   id: number;
-  direction: Direction;
-  price: number;
+  /** Absent for the alert of the portfolio. */
+  isin?: string;
+  name?: string;
+  kind: AlertKind;
+  params: AlertParams;
+  rearm: boolean;
+  armed: boolean;
+  createdAt: number;
+  lastTriggeredAt?: number;
+}
+
+/** A line of the journal of the alerts that triggered. */
+export interface AlertLine {
+  ts: number;
+  isin?: string;
+  name?: string;
+  message: string;
 }
 
 export interface ErrorRow {
@@ -631,10 +661,13 @@ export const assistantSend = (text: string) =>
   invoke<AssistantReply>("assistant_send", { text });
 export const assistantReset = () => invoke<void>("assistant_reset");
 
-export const alertsList = (isin: string) => invoke<Alert[]>("alerts_list", { isin });
-export const alertAdd = (isin: string, direction: Direction, price: number) =>
-  invoke<void>("alert_add", { isin, direction, price });
+/** Every alert, or those of one instrument. */
+export const alertsList = (isin?: string) =>
+  invoke<Alert[]>("alerts_list", { isin: isin ?? null });
+export const alertAdd = (isin: string | null, kind: AlertKind, params: AlertParams, rearm: boolean) =>
+  invoke<void>("alert_add", { isin, kind, params, rearm });
 export const alertRemove = (id: number) => invoke<void>("alert_remove", { id });
+export const alertLog = () => invoke<AlertLine[]>("alert_log");
 
 export const errorsRecent = () => invoke<ErrorRow[]>("errors_recent");
 export const settingsGet = (key: string) => invoke<string | null>("settings_get", { key });
@@ -658,7 +691,7 @@ export const onDiscretChanged = (handler: (event: { on: boolean }) => void) =>
   on("discret-changed", handler);
 
 export const onAlertTriggered = (
-  handler: (alert: { isin: string; name: string; direction: Direction; price: number }) => void,
+  handler: (alert: { isin: string | null; name: string; kind: AlertKind; message: string }) => void,
 ) => on("alert-triggered", handler);
 export const onSheetUpdated = (handler: (sheet: { isin: string }) => void) =>
   on("sheet-updated", handler);

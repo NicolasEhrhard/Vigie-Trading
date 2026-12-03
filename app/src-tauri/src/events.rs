@@ -134,7 +134,7 @@ fn alert_triggered(app: &AppHandle, alert: Triggered) {
         .notification()
         .builder()
         .title(&alert.name)
-        .body(alert.message())
+        .body(&alert.message)
         .show();
     if let Err(error) = shown {
         tracing::warn!(%error, "could not show a notification");

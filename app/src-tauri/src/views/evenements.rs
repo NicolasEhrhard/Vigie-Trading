@@ -96,7 +96,7 @@ pub(crate) fn update_in_background(app: &AppHandle, isin: String, with_dates: bo
 }
 
 /// Reads the detailed sheet of a company again when it is older than a day.
-async fn update_dates(state: &AppState, isin: &str) -> bool {
+pub(crate) async fn update_dates(state: &AppState, isin: &str) -> bool {
     let key = isin.to_owned();
     let old = state
         .db

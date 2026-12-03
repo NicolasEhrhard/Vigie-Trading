@@ -485,28 +485,33 @@ pub(crate) struct Series {
 /// The chosen exchange, else the main one.
 pub(crate) async fn chart_series(db: &Db, isin: &str) -> Result<Option<Series>, AppError> {
     let isin = isin.to_owned();
-    db.call(move |conn| {
-        let sources = repo::sources(conn, &isin)?;
-        let (source, symbol) = match repo::chart_choice(conn, &isin)? {
-            Some(choice) => choice,
-            None => match sources.first() {
-                Some(main) => (main.source.clone(), main.symbol.clone()),
-                None => return Ok(None),
-            },
-        };
-        let label = sources
-            .iter()
-            .find(|row| row.source == source && row.symbol == symbol)
-            .map_or_else(|| symbol.clone(), |row| row.label.clone());
-        let currency = repo::source_currency(conn, &source, &symbol)?;
-        Ok(Some(Series {
-            source,
-            symbol,
-            label,
-            currency,
-        }))
-    })
-    .await
+    db.call(move |conn| series_of(conn, &isin)).await
+}
+
+/// As `chart_series`, from within a call to the database.
+pub(crate) fn series_of(
+    conn: &rusqlite::Connection,
+    isin: &str,
+) -> Result<Option<Series>, AppError> {
+    let sources = repo::sources(conn, isin)?;
+    let (source, symbol) = match repo::chart_choice(conn, isin)? {
+        Some(choice) => choice,
+        None => match sources.first() {
+            Some(main) => (main.source.clone(), main.symbol.clone()),
+            None => return Ok(None),
+        },
+    };
+    let label = sources
+        .iter()
+        .find(|row| row.source == source && row.symbol == symbol)
+        .map_or_else(|| symbol.clone(), |row| row.label.clone());
+    let currency = repo::source_currency(conn, &source, &symbol)?;
+    Ok(Some(Series {
+        source,
+        symbol,
+        label,
+        currency,
+    }))
 }
 
 /// One candle per Paris day: the last one of the day.

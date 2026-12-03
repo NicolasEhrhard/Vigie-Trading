@@ -165,7 +165,7 @@ fn replaced_from(interval: Interval, first: i64) -> i64 {
         .unwrap_or(first)
 }
 
-fn midnight_paris(day: NaiveDate) -> Option<i64> {
+pub(crate) fn midnight_paris(day: NaiveDate) -> Option<i64> {
     Paris
         .from_local_datetime(&day.and_time(NaiveTime::MIN))
         .earliest()
@@ -210,7 +210,8 @@ impl Market {
         force: bool,
     ) -> Result<bool, AppError> {
         let now = Utc::now().timestamp();
-        let (key_source, key_symbol) = (source.to_owned(), symbol.to_owned());
+        let key = (source.to_owned(), symbol.to_owned());
+        let (key_source, key_symbol) = key.clone();
         let (fetched_at, last) = self
             .db
             .call(move |conn| {
@@ -254,6 +255,9 @@ impl Market {
                 )
             })
             .await?;
+        if interval == Interval::D1 {
+            self.daily_updated(&key.0, &key.1);
+        }
         Ok(true)
     }
 

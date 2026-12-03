@@ -17,7 +17,7 @@ function node<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Search among the instruments Trade Republic offers (Ctrl K). */
-export function createPalette(onOpen: (isin: string) => void) {
+export function createPalette(onOpen: (isin: string) => void, onAlerts: () => void) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
   const results = document.querySelector<HTMLUListElement>("#resultats")!;
@@ -50,8 +50,33 @@ export function createPalette(onOpen: (isin: string) => void) {
     return line;
   }
 
+  /** « Alertes » opens their panel: offered above the instruments when its name is typed. */
+  const offersAlerts = () => {
+    const query = input.value.trim().toLowerCase();
+    return query.length >= 3 && "alertes".startsWith(query);
+  };
+  const rows = () => hits.length + (offersAlerts() ? 1 : 0);
+
+  function alertsEntry(): HTMLLIElement {
+    const button = node("button", choice === 0 ? "actif" : "");
+    button.type = "button";
+    button.append(node("span", "", "Alertes"), node("span", "discret", "Mes alertes"));
+    button.addEventListener("click", (event) => {
+      // The click would otherwise reach the panel just opened and close it.
+      event.stopPropagation();
+      select(0);
+    });
+    const line = node("li");
+    line.appendChild(button);
+    return line;
+  }
+
   function render(): void {
-    results.replaceChildren(...hits.map(entry));
+    const first = offersAlerts() ? 1 : 0;
+    results.replaceChildren(
+      ...(first ? [alertsEntry()] : []),
+      ...hits.map((hit, index) => entry(hit, index + first)),
+    );
     results.querySelector(".actif")?.scrollIntoView({ block: "nearest" });
   }
 
@@ -73,7 +98,7 @@ export function createPalette(onOpen: (isin: string) => void) {
     hits = found;
     choice = 0;
     render();
-    if (answered && !hits.length) results.appendChild(node("li", "discret aucun", NOTHING));
+    if (answered && !rows()) results.appendChild(node("li", "discret aucun", NOTHING));
   }
 
   function close(): void {
@@ -82,15 +107,22 @@ export function createPalette(onOpen: (isin: string) => void) {
     request++;
   }
 
+  const hitAt = (index: number) => hits[index - (offersAlerts() ? 1 : 0)];
+
   function select(index: number): void {
-    const hit = hits[index];
+    if (index === 0 && offersAlerts()) {
+      close();
+      onAlerts();
+      return;
+    }
+    const hit = hitAt(index);
     if (!hit) return;
     close();
     onOpen(hit.isin);
   }
 
   async function follow(index: number): Promise<void> {
-    const hit = hits[index];
+    const hit = hitAt(index);
     if (!hit) return;
     await watchlistAdd(hit.isin);
     close();
@@ -99,6 +131,10 @@ export function createPalette(onOpen: (isin: string) => void) {
   input.addEventListener("input", () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void run(), TYPING_DELAY_MS);
+    // The entry of the alerts does not wait for the search.
+    hits = [];
+    choice = 0;
+    render();
   });
   background.addEventListener("click", (event) => {
     if (event.target === background) close();
@@ -122,7 +158,7 @@ export function createPalette(onOpen: (isin: string) => void) {
       } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const next = choice + (event.key === "ArrowDown" ? 1 : -1);
-        choice = Math.max(0, Math.min(hits.length - 1, next));
+        choice = Math.max(0, Math.min(rows() - 1, next));
         render();
       } else if (event.key === "Enter") {
         event.preventDefault();

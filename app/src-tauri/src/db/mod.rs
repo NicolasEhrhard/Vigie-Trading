@@ -138,7 +138,7 @@ mod tests {
                 let alerts = statement
                     .query_map([], |row| row.get::<_, String>(0))?
                     .collect::<Result<Vec<_>, _>>()?;
-                Ok((version, alerts, repo::alerts_active(conn, "X")?))
+                Ok((version, alerts, repo::alerts_of(conn, Some("X"))?))
             })
             .await
             .unwrap();
@@ -151,8 +151,19 @@ mod tests {
             ]
         );
         assert_eq!(waiting.len(), 1);
-        assert_eq!(waiting[0].direction, "ABOVE");
-        assert_eq!(waiting[0].price, 64.5);
+        assert_eq!(waiting[0].kind, "PRICE_ABOVE");
+        assert!(waiting[0].armed && !waiting[0].rearm);
+        // And it still triggers.
+        let live = crate::sync::LivePrice {
+            price: 65.0,
+            last: 65.0,
+            previous_close: 64.0,
+            day: None,
+        };
+        let triggered = crate::alerts::check_price(&db, "X", live, 40)
+            .await
+            .unwrap();
+        assert_eq!(triggered[0].message, "Le cours a dépassé 64,50 €");
     }
 
     #[tokio::test]

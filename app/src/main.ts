@@ -33,6 +33,7 @@ import {
 import { adaptShortcuts, isMod } from "./platform";
 import { loadState, remember, state, type Mode, type View } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
+import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createChartView } from "./ui/chartView";
@@ -127,12 +128,15 @@ async function start(): Promise<void> {
     onBack: () => views.back(),
     dialogs,
   });
-  const palette = createPalette((isin) => {
+  const showInstrument = (isin: string) => {
     if (state.view === "marches") open(isin);
     else views.openSheet(isin);
-  });
+  };
+  const alertes = createAlertesPanel(showInstrument);
+  const palette = createPalette(showInstrument, () => alertes.open());
   const views = createViews((view) => {
     dayPanel.close();
+    alertes.close();
     // Full screen belongs to Marchés alone; the mode is kept for the way back.
     if (view === "marches") showMode(state.mode);
     else document.querySelector("#app")!.classList.remove("focus");
@@ -173,6 +177,7 @@ async function start(): Promise<void> {
     showList().catch(report);
     chart.refresh().catch(report);
     focus.refresh().catch(report);
+    alertes.refresh().catch(report);
     if (state.view === "bilan") bilan.refresh(false).catch(report);
     if (state.view === "fiscalite") fiscalite.refresh().catch(report);
     if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
@@ -284,7 +289,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || dayPanel.close() || closePanel() || closeGains())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || alertes.close() || dayPanel.close() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
@@ -430,7 +435,11 @@ async function start(): Promise<void> {
     fiche.aiRunning(event);
     bilan.aiRunning(event);
   });
-  await onAlertTriggered(() => panelAfterSync());
+  await onAlertTriggered(() => {
+    panelAfterSync();
+    alertes.refresh().catch(report);
+  });
+  alertes.refresh().catch(report);
   await onCandlesUpdated(({ isin, unit }) => chart.candlesUpdated(isin, unit));
   await onEventsUpdated(({ isin }) => chart.eventsUpdated(isin));
 

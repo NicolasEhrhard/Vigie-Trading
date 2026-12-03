@@ -453,6 +453,38 @@ Décisions prises seul :
 - la marge de droite n'est ajoutée qu'aux périodes jusqu'à 6M, en Jour et Semaine, quand les résultats sont cochés ; après un retrait, elle reste jusqu'au prochain choix de période ;
 - la molette au-dessus d'une bulle ne zoome pas.
 
+## Lot 36
+
+Fait : alertes de toutes les sortes (§ 5.4), liste « Me prévenir quand… » du panneau d'un titre, panneau « Alertes » (cloche, Ctrl K), journal des alertes déclenchées.
+
+Vérifié par les tests Rust : chaque sorte aux bonnes et aux mauvaises valeurs, réarmement, alerte sans réarmement une seule fois, texte en mode discret, reprise d'une ancienne alerte de prix par la migration.
+Vérifié dans un navigateur avec des données inventées : création de chaque sorte, état grisé « Déclenchée le … », suppression, alerte du portefeuille, point de la cloche, « Dernières alertes » et ouverture du titre, palette, Échap et clic ailleurs, mode discret, thème sombre, fenêtre de 1024 de large.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- une alerte de prix créée en 0.3.9 est toujours là après la mise à niveau (sauvegarder la base avant) ;
+- les notifications Windows, avec et sans mode discret, fenêtre ouverte et réduite dans la zone de notification ;
+- les alertes qui lisent les bougies (recul, RSI, moyennes, plus haut et plus bas, volume) après la mise à jour du jour, y compris sur une cotation en devise étrangère ;
+- le contrôle des résultats à 8 h et l'alerte du portefeuille.
+
+Décisions prises seul, calcul :
+- le « jour » d'une alerte est celui de la dernière donnée, pas de l'horloge : un cours de la veille revu le matin ou le week-end ne la redéclenche pas ;
+- RSI et croisement des moyennes : clôtures terminées seulement ; le volume compte la bougie du jour ; des bougies de plus de 7 jours sont ignorées ;
+- le croisement n'est regardé que sur la dernière bougie terminée : il est manqué si l'application reste fermée plusieurs jours ;
+- cotation en devise étrangère : la variation du jour du prix Trade Republic est appliquée à la dernière clôture pour la comparer à l'année ;
+- les résultats sont aussi contrôlés au lancement quand il est plus de 8 h ; l'alerte du portefeuille attend un prix du jour ;
+- une alerte est contrôlée dès sa création, et les bougies par jour de son titre sont complétées ;
+- il n'y a qu'une alerte de portefeuille : une nouvelle remplace l'ancienne ;
+- pour un croisement ou un volume, « Déclenchée le » donne le jour de la bougie.
+
+Décisions prises seul, écran :
+- gain et perte sont deux choix de la liste, proposés seulement sur un titre détenu ; « des résultats approchent » seulement sur une action ;
+- RSI (30 et 70) et moyennes (50 et 200) sans champ ; volume prérempli à 2, résultats à 3 jours ;
+- « nouveau plus haut ou plus bas » crée deux alertes, listées et supprimées séparément ;
+- une valeur refusée (un recul de 100 %, par exemple) reste dans le champ, sans message ;
+- « Alertes » apparaît dans la palette dès trois lettres tapées ;
+- en mode discret, les seuils de gain, de perte et de portefeuille sont masqués, et leurs lignes du journal disent « Une alerte de ton portefeuille s'est déclenchée. » ;
+- après suppression de l'alerte du portefeuille, son champ garde le dernier pourcentage saisi.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

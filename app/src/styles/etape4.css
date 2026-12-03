@@ -15,3 +15,38 @@
 
 /* The two boxes of the settings of the indicator. */
 .editeur-indicateur .rangee input[type="checkbox"] { width: auto; margin: 0; }
+
+/* Alerts: the bell and its dot. */
+.barre .cloche { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin-left: auto; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
+.barre .cloche:hover, .barre .cloche[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
+.barre .cloche + .discret { margin-left: -12px; }
+.barre .maj:not([hidden]) + .cloche { margin-left: 8px; }
+.barre .cloche.nouveau::after { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--laiton); }
+
+.panneau-alertes { position: fixed; top: 54px; right: 16px; z-index: 25; width: min(440px, 94vw); max-height: calc(100vh - 70px); overflow: auto; padding-bottom: 8px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); font-size: 13px; }
+.panneau-alertes[hidden] { display: none; }
+.panneau-alertes h2 { padding: 12px 16px 6px; }
+.panneau-alertes p.aucune, .panneau-alertes li.aucune { padding: 4px 16px; }
+.alerte-portefeuille { padding: 0 16px 8px; line-height: 2.2; }
+.alerte-portefeuille input { width: 56px; margin: 0 2px; padding: 2px 6px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font-size: 13px; text-align: right; }
+.alerte-portefeuille .bascule { display: inline-flex; height: 26px; margin-left: 8px; }
+.titre-alertes { display: block; width: 100%; padding: 8px 16px 2px; text-align: left; font-weight: 600; }
+.titre-alertes:hover { text-decoration: underline; }
+.dernieres { list-style: none; }
+.dernieres .ligne { display: grid; grid-template-columns: 1fr; gap: 1px; width: 100%; padding: 6px 16px; border-top: 1px solid var(--trait); text-align: left; }
+.dernieres button.ligne:hover { background: var(--panneau-2); }
+
+/* One alert, in the panel of the bell and in that of an instrument. */
+.alerte { gap: 8px; align-items: flex-start; }
+.alerte .etat { font-size: 12px; }
+.alerte.eteinte { color: var(--texte-3); }
+
+/* « Me prévenir quand… » */
+.saisie-alerte.nouvelle { flex-direction: column; align-items: stretch; gap: 8px; font-size: 13px; }
+.saisie-alerte.nouvelle select { width: 100%; padding: 4px 6px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+.saisie-alerte.nouvelle .valeur { display: flex; align-items: center; gap: 6px; }
+.saisie-alerte.nouvelle .valeur[hidden] { display: none; }
+.saisie-alerte.nouvelle .valeur input { flex: none; width: 96px; }
+.saisie-alerte.nouvelle .chaque { display: flex; align-items: center; gap: 6px; }
+.saisie-alerte.nouvelle .chaque input { flex: none; margin: 0; padding: 0; }
+.saisie-alerte.nouvelle .bascule { align-self: flex-start; }

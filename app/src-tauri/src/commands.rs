@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
-use crate::alerts;
-use crate::db::repo::{self, AlertRow, AppErrorRow};
+use crate::alerts::Rule;
+use crate::db::repo::{self, AppErrorRow};
 use crate::domain::classify::Kind;
 use crate::domain::indicators;
 use crate::domain::perf::{self, Holding, PeriodGain};
@@ -25,6 +25,7 @@ use crate::tr::models::{self, PriceHistory, SearchAnswer};
 use crate::tr::topics;
 use crate::tray;
 use crate::views::evenements;
+use crate::views::fiche::chart_series;
 
 const ERRORS_SHOWN: u32 = 20;
 const SEARCH_LIMIT: usize = 20;
@@ -1045,40 +1046,136 @@ async fn instrument_view(state: &AppState, isin: String) -> Result<InstrumentVie
         .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertView {
+    id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    isin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    kind: String,
+    params: serde_json::Value,
+    rearm: bool,
+    armed: bool,
+    created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_triggered_at: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct AlertLogView {
+    ts: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    isin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    message: String,
+}
+
+/// Lines of the journal shown by the screen.
+const ALERT_LOG_LINES: u32 = 50;
+
+fn instrument_name(conn: &Connection, isin: Option<&str>) -> Result<Option<String>, AppError> {
+    let Some(isin) = isin else {
+        return Ok(None);
+    };
+    Ok(Some(
+        repo::instrument_get(conn, isin)?.map_or_else(|| isin.to_owned(), |row| row.name),
+    ))
+}
+
+/// Every alert, or those of one instrument.
 #[tauri::command]
 pub async fn alerts_list(
     state: State<'_, AppState>,
-    isin: String,
-) -> Result<Vec<AlertRow>, AppError> {
+    isin: Option<String>,
+) -> Result<Vec<AlertView>, AppError> {
     state
         .db
-        .call(move |conn| repo::alerts_active(conn, &isin))
+        .call(move |conn| {
+            let rows = match &isin {
+                Some(isin) => repo::alerts_of(conn, Some(isin))?,
+                None => repo::alerts_all(conn)?,
+            };
+            rows.into_iter()
+                .map(|row| {
+                    Ok(AlertView {
+                        id: row.id,
+                        name: instrument_name(conn, row.isin.as_deref())?,
+                        isin: row.isin,
+                        kind: row.kind,
+                        params: serde_json::from_str(&row.params).unwrap_or_default(),
+                        rearm: row.rearm,
+                        armed: row.armed,
+                        created_at: row.created_at,
+                        last_triggered_at: row.last_triggered_at,
+                    })
+                })
+                .collect()
+        })
         .await
 }
 
+/// `isin` is absent for the alert of the portfolio, of which there is only one.
 #[tauri::command]
 pub async fn alert_add(
     state: State<'_, AppState>,
-    isin: String,
-    direction: String,
-    price: f64,
+    isin: Option<String>,
+    kind: String,
+    params: serde_json::Value,
+    rearm: bool,
 ) -> Result<(), AppError> {
-    if !(direction == alerts::ABOVE || direction == alerts::BELOW) {
-        return Err(AppError::Invalid(format!("unknown direction: {direction}")));
-    }
-    if !(price.is_finite() && price > 0.0) {
-        return Err(AppError::Invalid(format!("invalid price: {price}")));
+    let rule = Rule::parse(&kind, &params)
+        .ok_or_else(|| AppError::Invalid(format!("invalid alert: {kind} {params}")))?;
+    let portfolio = matches!(rule, Rule::PortfolioDay { .. });
+    if portfolio != isin.is_none() {
+        return Err(AppError::Invalid(format!(
+            "wrong target for an alert: {kind}"
+        )));
     }
     {
         let isin = isin.clone();
         let now = Utc::now().timestamp();
         state
             .db
-            .call(move |conn| repo::alert_insert(conn, &isin, &direction, price, now))
+            .call(move |conn| {
+                if matches!(rule, Rule::VsPru { .. }) {
+                    let held = repo::held(conn)?
+                        .iter()
+                        .any(|row| Some(&row.isin) == isin.as_ref() && row.qty > 0.0);
+                    if !held {
+                        return Err(AppError::Invalid("this instrument is not held".into()));
+                    }
+                }
+                if portfolio {
+                    repo::alert_delete_portfolio(conn)?;
+                }
+                repo::alert_insert(
+                    conn,
+                    isin.as_deref(),
+                    rule.kind(),
+                    &rule.params().to_string(),
+                    rearm,
+                    now,
+                )
+            })
             .await?;
     }
     state.request_sync(Request::AlertsChanged);
-    state.check_alerts_now(&isin).await;
+    if let Some(isin) = isin {
+        state.check_alerts_now(&isin).await;
+        // The candles it reads may be old, or absent: completing them judges it again.
+        let market = Arc::clone(&state.market);
+        if let Some(series) = chart_series(&state.db, &isin).await? {
+            tauri::async_runtime::spawn(async move {
+                // A failure is recorded by the request itself.
+                let _ = market
+                    .refresh(&series.source, &series.symbol, Interval::D1, false)
+                    .await;
+            });
+        }
+    }
     Ok(())
 }
 
@@ -1090,6 +1187,27 @@ pub async fn alert_remove(state: State<'_, AppState>, id: i64) -> Result<(), App
         .await?;
     state.request_sync(Request::AlertsChanged);
     Ok(())
+}
+
+/// The latest alerts that triggered, the newest first.
+#[tauri::command]
+pub async fn alert_log(state: State<'_, AppState>) -> Result<Vec<AlertLogView>, AppError> {
+    state
+        .db
+        .call(|conn| {
+            repo::alert_log_recent(conn, ALERT_LOG_LINES)?
+                .into_iter()
+                .map(|row| {
+                    Ok(AlertLogView {
+                        ts: row.ts,
+                        name: instrument_name(conn, row.isin.as_deref())?,
+                        isin: row.isin,
+                        message: row.message,
+                    })
+                })
+                .collect()
+        })
+        .await
 }
 
 /// Held instruments by account, then the watched ones that are not held.
@@ -1368,6 +1486,7 @@ mod day_curve_tests {
                     price,
                     last: price,
                     previous_close: 100.0,
+                    day: None,
                 },
             );
         }
@@ -1466,6 +1585,7 @@ mod day_curve_tests {
                 price: 102.5,
                 last: 102.0,
                 previous_close: 100.0,
+                day: None,
             },
         );
         let history = HashMap::from([(ISIN.to_owned(), vec![(at(9), 101.0)])]);
@@ -1487,6 +1607,7 @@ mod day_curve_tests {
             price: 102.5,
             last: 102.0,
             previous_close: 100.0,
+            day: None,
         };
         let series = [
             (at(-30), 90.0),

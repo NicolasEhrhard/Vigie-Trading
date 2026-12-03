@@ -1,12 +1,14 @@
 import {
   alertAdd,
-  alertRemove,
   alertsList,
+  instrumentGet,
   positionDetail,
   type Alert,
-  type Direction,
+  type AlertKind,
+  type AlertParams,
   type PositionDetail,
 } from "../api";
+import { alertRow } from "./alertesPanel";
 import { dateFr, eur, montant, montantSigne, nomCompte, parisDay, pctPerso, qte, sensPerso } from "../format";
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -20,11 +22,37 @@ function node<K extends keyof HTMLElementTagNameMap>(
   return created;
 }
 
-const alertText = (alert: Alert) =>
-  alert.direction === "ABOVE" ? "Si le cours dépasse" : "Si le cours passe sous";
+interface Choice {
+  label: string;
+  /** What follows the field, and its first value; absent when there is nothing to type. */
+  field?: { unit: string; value?: string };
+  /** « Me prévenir à chaque fois » ticked at first. */
+  rearm: boolean;
+  /** The alerts created: one, except for the highs and lows. */
+  make: (value: number) => [AlertKind, AlertParams][];
+  held?: boolean;
+  company?: boolean;
+}
+
+const price = { unit: "€" };
+const percent = { unit: "%" };
+
+const CHOICES: Record<string, Choice> = {
+  PRICE_ABOVE: { label: "le cours dépasse", field: price, rearm: false, make: (v) => [["PRICE_ABOVE", { price: v }]] },
+  PRICE_BELOW: { label: "le cours passe sous", field: price, rearm: false, make: (v) => [["PRICE_BELOW", { price: v }]] },
+  DAY_MOVE: { label: "le cours bouge de plus de … % dans la journée", field: percent, rearm: true, make: (v) => [["DAY_MOVE", { pct: v }]] },
+  GAIN: { label: "mon gain dépasse … %", field: percent, rearm: true, held: true, make: (v) => [["VS_PRU", { pct: v }]] },
+  LOSS: { label: "ma perte dépasse … %", field: percent, rearm: true, held: true, make: (v) => [["VS_PRU", { pct: -v }]] },
+  DRAWDOWN: { label: "le cours recule de … % depuis son plus haut d'un an", field: percent, rearm: true, make: (v) => [["DRAWDOWN", { pct: v }]] },
+  RSI: { label: "le RSI passe sous 30 ou au-dessus de 70", rearm: true, make: () => [["RSI", { below: 30, above: 70 }]] },
+  MA_CROSS: { label: "la moyenne 50 jours croise la 200 jours", rearm: true, make: () => [["MA_CROSS", { fast: 50, slow: 200 }]] },
+  HIGH_LOW: { label: "nouveau plus haut ou plus bas sur un an", rearm: true, make: () => [["HIGH_52W", {}], ["LOW_52W", {}]] },
+  VOLUME: { label: "le volume dépasse … fois la moyenne", field: { unit: "fois", value: "2" }, rearm: true, make: (v) => [["VOLUME", { factor: v }]] },
+  EARNINGS_SOON: { label: "des résultats approchent", field: { unit: "jours avant", value: "3" }, rearm: true, company: true, make: (v) => [["EARNINGS_SOON", { days: Math.round(v) }]] },
+};
 
 /** « 64,5 » or « 1 250 » as typed by the user. */
-function typedPrice(text: string): number | null {
+function typedNumber(text: string): number | null {
   const value = Number(text.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(value) && value > 0 ? value : null;
 }
@@ -37,27 +65,64 @@ export function createFocusPanel() {
   const alertsBlock = find("#alertes");
 
   const list = node("div");
-  const form = node("form", "saisie-alerte");
+  const form = node("form", "saisie-alerte nouvelle");
+  const select = node("select");
   const input = node("input", "num");
   input.inputMode = "decimal";
   input.autocomplete = "off";
-  input.setAttribute("aria-label", "Prix de l'alerte");
-  const choices = node("div", "segments");
-  for (const [direction, label] of [
-    ["ABOVE", "Dépasse"],
-    ["BELOW", "Passe sous"],
-  ] as const) {
-    const button = node("button", "", label);
-    button.type = "submit";
-    button.value = direction;
-    choices.appendChild(button);
-  }
-  form.append(input, choices);
+  input.setAttribute("aria-label", "Valeur de l'alerte");
+  const unit = node("span", "discret");
+  const valueLine = node("div", "valeur");
+  valueLine.append(input, unit);
+  const every = node("input");
+  every.type = "checkbox";
+  const everyLine = node("label", "chaque");
+  everyLine.append(every, "Me prévenir à chaque fois");
+  const add = node("button", "bascule", "Ajouter");
+  add.type = "submit";
+  const prompt = node("label", "", "Me prévenir quand…");
+  prompt.appendChild(select);
+  form.append(prompt, valueLine, everyLine, add);
   alertsBlock.replaceChildren(list, form);
 
   let isin: string | null = null;
   // Only the answer to the latest request is shown.
   let request = 0;
+  let company = false;
+  let held = false;
+
+  /** The field and the box of the choice made. */
+  function showChoice(): void {
+    const choice = CHOICES[select.value];
+    valueLine.hidden = !choice.field;
+    unit.textContent = choice.field?.unit ?? "";
+    input.value = choice.field?.value ?? "";
+    every.checked = choice.rearm;
+  }
+
+  /** The sentences that make sense for this instrument; the choice made stays. */
+  function showChoices(): void {
+    const keys = Object.keys(CHOICES).filter(
+      (key) => (held || !CHOICES[key].held) && (company || !CHOICES[key].company),
+    );
+    const shown = [...select.options].map((option) => option.value);
+    if (keys.join() === shown.join()) return;
+    const current = select.value;
+    select.replaceChildren(
+      ...keys.map((key) => {
+        const option = node("option", "", CHOICES[key].label);
+        option.value = key;
+        return option;
+      }),
+    );
+    if (keys.includes(current)) {
+      select.value = current;
+    } else {
+      showChoice();
+    }
+  }
+  showChoices();
+  select.addEventListener("change", showChoice);
 
   function showPosition(detail: PositionDetail | null): void {
     if (!detail?.account) {
@@ -109,22 +174,7 @@ export function createFocusPanel() {
   }
 
   function showAlerts(alerts: Alert[]): void {
-    list.replaceChildren(
-      ...alerts.map((alert) => {
-        const row = node("div", "alerte");
-        const price = node("span", "num", eur(alert.price));
-        const remove = node("button", "croix", "×");
-        remove.type = "button";
-        remove.setAttribute("aria-label", "Supprimer");
-        remove.addEventListener("click", async () => {
-          await alertRemove(alert.id);
-          await refresh();
-        });
-        price.appendChild(remove);
-        row.append(node("span", "", alertText(alert)), price);
-        return row;
-      }),
-    );
+    list.replaceChildren(...alerts.map((alert) => alertRow(alert, refresh)));
   }
 
   async function refresh(): Promise<void> {
@@ -135,26 +185,52 @@ export function createFocusPanel() {
     if (ticket !== request) return;
     showPosition(detail);
     showAlerts(alerts);
+    held = !!detail?.account;
+    showChoices();
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const direction = (event.submitter as HTMLButtonElement | null)?.value as Direction | undefined;
-    const price = typedPrice(input.value);
-    if (!isin || !direction || price === null) {
+    const choice = CHOICES[select.value];
+    const value = choice.field ? typedNumber(input.value) : 0;
+    if (!isin || value === null) {
       input.focus();
       return;
     }
-    input.value = "";
-    await alertAdd(isin, direction, price);
+    const target = isin;
+    const rearm = every.checked;
+    try {
+      for (const [kind, params] of choice.make(value)) {
+        await alertAdd(target, kind, params, rearm);
+      }
+    } catch (error) {
+      // A value the core does not take stays in the field.
+      console.error(error);
+      input.focus();
+      return;
+    }
+    showChoice();
     await refresh();
   });
 
   return {
     refresh,
     async open(next: string): Promise<void> {
-      if (next !== isin) input.value = "";
+      const changed = next !== isin;
       isin = next;
+      if (changed) {
+        company = false;
+        showChoices();
+        showChoice();
+        // Only a company publishes results.
+        instrumentGet(next)
+          .then((instrument) => {
+            if (isin !== next) return;
+            company = instrument.kind === "STOCK";
+            showChoices();
+          })
+          .catch((error) => console.error(error));
+      }
       await refresh();
     },
   };

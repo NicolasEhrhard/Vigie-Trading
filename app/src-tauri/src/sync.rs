@@ -26,6 +26,7 @@ use crate::tr::models::{
 };
 use crate::tr::topics;
 use crate::tr::ws::{Channel, Subscription};
+use crate::views::fiche::series_of;
 
 const PORTFOLIO_EVERY: Duration = Duration::from_secs(30 * 60);
 const CLOSES_EVERY: Duration = Duration::from_secs(6 * 3600);
@@ -73,6 +74,8 @@ pub struct LivePrice {
     /// The last price on the side the price history follows.
     pub last: f64,
     pub previous_close: f64,
+    /// Day of that last price (Paris calendar), when Trade Republic tells it.
+    pub day: Option<NaiveDate>,
 }
 
 impl LivePrice {
@@ -376,29 +379,44 @@ impl Synchroniser {
             let isins = self
                 .context
                 .db
-                .call(|conn| repo::tracked_isins(conn))
+                .call(|conn| {
+                    let mut isins = repo::tracked_isins(conn)?;
+                    isins.extend(repo::alert_isins(conn)?);
+                    isins.sort();
+                    isins.dedup();
+                    Ok(isins)
+                })
                 .await?;
             self.context.market.resolve(&isins).await?;
             let sources = self
                 .context
                 .db
                 .call(move |conn| {
+                    let alerted = repo::alert_isins(conn)?;
                     let mut sources = Vec::new();
                     for isin in isins {
                         if let Some(main) = repo::sources(conn, &isin)?.into_iter().next() {
-                            sources.push(main);
+                            sources.push((main.source, main.symbol));
+                        }
+                        // The alerts read the exchange chosen for the chart.
+                        if alerted.contains(&isin) {
+                            if let Some(series) = series_of(conn, &isin)? {
+                                sources.push((series.source, series.symbol));
+                            }
                         }
                     }
+                    sources.sort();
+                    sources.dedup();
                     Ok(sources)
                 })
                 .await?;
             tracing::info!(instruments = sources.len(), "completing daily candles");
-            for source in sources {
+            for (source, symbol) in sources {
                 // A failure is recorded by the call itself; the others go on.
                 let _ = self
                     .context
                     .market
-                    .refresh(&source.source, &source.symbol, Interval::D1, false)
+                    .refresh(&source, &symbol, Interval::D1, false)
                     .await;
             }
             Ok(())
@@ -720,16 +738,16 @@ async fn follow_ticker(isin: String, mut subscription: Subscription, context: Co
     while let Some(Ok(answer)) = subscription.next().await {
         match models::read::<Ticker>(answer) {
             Ok(ticker) => {
-                let price = ticker.value_price(&isin);
-                context.prices.update(
-                    &isin,
-                    LivePrice {
-                        price,
-                        last: ticker.last.price,
-                        previous_close: ticker.pre.price,
-                    },
-                );
-                check_alerts(&context.db, &context.errors, &context.emit, &isin, price).await;
+                let live = LivePrice {
+                    price: ticker.value_price(&isin),
+                    last: ticker.last.price,
+                    previous_close: ticker.pre.price,
+                    day: (ticker.last.time > 0)
+                        .then(|| paris_day(ticker.last.time.div_euclid(1000)))
+                        .flatten(),
+                };
+                context.prices.update(&isin, live);
+                check_alerts(&context.db, &context.errors, &context.emit, &isin, live).await;
             }
             Err(error) if !reported => {
                 reported = true;
@@ -744,8 +762,15 @@ async fn follow_ticker(isin: String, mut subscription: Subscription, context: Co
 }
 
 /// Triggers the alerts reached by a price just received.
-pub async fn check_alerts(db: &Db, errors: &ErrorLog, emit: &Emit, isin: &str, price: f64) {
-    match alerts::check(db, isin, price).await {
+pub async fn check_alerts(db: &Db, errors: &ErrorLog, emit: &Emit, isin: &str, live: LivePrice) {
+    let now = Utc::now().timestamp();
+    let found = alerts::check_price(db, isin, live, now).await;
+    send_alerts(errors, emit, found).await;
+}
+
+/// Tells of the alerts that triggered, or records why they could not be judged.
+pub async fn send_alerts(errors: &ErrorLog, emit: &Emit, found: Result<Vec<Triggered>, AppError>) {
+    match found {
         Ok(triggered) => {
             for alert in triggered {
                 emit(Event::Alert(alert));
@@ -796,6 +821,7 @@ mod tests {
             price: 110.0,
             last: 110.0,
             previous_close: 100.0,
+            day: None,
         };
         board.update("FR0000120271", price);
         let changes = board.take_changes();

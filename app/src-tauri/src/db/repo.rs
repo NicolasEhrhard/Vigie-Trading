@@ -753,54 +753,91 @@ pub fn candles_store(
     Ok(())
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// An alert as kept; `params` is JSON.
+#[derive(Debug, Clone, PartialEq)]
 pub struct AlertRow {
     pub id: i64,
-    pub direction: String,
-    pub price: f64,
+    /// `None` for the alert of the whole portfolio.
+    pub isin: Option<String>,
+    pub kind: String,
+    pub params: String,
+    pub rearm: bool,
+    pub armed: bool,
+    pub created_at: i64,
+    pub last_triggered_at: Option<i64>,
 }
 
-/// The price alerts as `(id, isin, direction, price, armed)`.
-const PRICE_ALERTS: &str = "(SELECT id, isin,
-        CASE kind WHEN 'PRICE_ABOVE' THEN 'ABOVE' ELSE 'BELOW' END AS direction,
-        json_extract(params, '$.price') AS price, armed
-   FROM alerts WHERE kind IN ('PRICE_ABOVE', 'PRICE_BELOW'))";
+const ALERT_COLUMNS: &str = "id, isin, kind, params, rearm, armed, created_at, last_triggered_at";
 
-/// The price alerts of an instrument that have not triggered yet.
-pub fn alerts_active(conn: &Connection, isin: &str) -> Result<Vec<AlertRow>, AppError> {
+fn alert_rows(
+    conn: &Connection,
+    filter: &str,
+    parameters: impl rusqlite::Params,
+) -> Result<Vec<AlertRow>, AppError> {
     let mut statement = conn.prepare(&format!(
-        "SELECT id, direction, price FROM {PRICE_ALERTS}
-         WHERE isin = ?1 AND armed = 1 ORDER BY price DESC, id"
+        "SELECT {ALERT_COLUMNS} FROM alerts {filter} ORDER BY isin, id"
     ))?;
     let rows = statement
-        .query_map(params![isin], alert_row)?
+        .query_map(parameters, |row| {
+            Ok(AlertRow {
+                id: row.get(0)?,
+                isin: row.get(1)?,
+                kind: row.get(2)?,
+                params: row.get(3)?,
+                rearm: row.get(4)?,
+                armed: row.get(5)?,
+                created_at: row.get(6)?,
+                last_triggered_at: row.get(7)?,
+            })
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
 
-/// Instruments with an alert still waiting.
+pub fn alerts_all(conn: &Connection) -> Result<Vec<AlertRow>, AppError> {
+    alert_rows(conn, "", [])
+}
+
+/// The alerts of an instrument, or those of the portfolio.
+pub fn alerts_of(conn: &Connection, isin: Option<&str>) -> Result<Vec<AlertRow>, AppError> {
+    alert_rows(conn, "WHERE isin IS ?1", params![isin])
+}
+
+/// Instruments with an alert that may still trigger, now or after waiting.
 pub fn alert_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
     strings(
         conn,
         "SELECT DISTINCT isin FROM alerts
-         WHERE armed = 1 AND isin IS NOT NULL ORDER BY isin",
+         WHERE (armed = 1 OR rearm = 1) AND isin IS NOT NULL ORDER BY isin",
         [],
     )
 }
 
 pub fn alert_insert(
     conn: &Connection,
-    isin: &str,
-    direction: &str,
-    price: f64,
+    isin: Option<&str>,
+    kind: &str,
+    params: &str,
+    rearm: bool,
     created_at: i64,
 ) -> Result<(), AppError> {
-    // A price alert triggers once.
     conn.execute(
         "INSERT INTO alerts(isin, kind, params, rearm, armed, created_at)
-         VALUES(?1, CASE ?2 WHEN 'ABOVE' THEN 'PRICE_ABOVE' ELSE 'PRICE_BELOW' END,
-                json_object('price', ?3), 0, 1, ?4)",
-        params![isin, direction, price, created_at],
+         VALUES(?1, ?2, ?3, ?4, 1, ?5)",
+        params![isin, kind, params, rearm, created_at],
+    )?;
+    Ok(())
+}
+
+pub fn alert_set(
+    conn: &Connection,
+    id: i64,
+    armed: bool,
+    last_triggered_at: Option<i64>,
+) -> Result<(), AppError> {
+    conn.execute(
+        "UPDATE alerts SET armed = ?2, last_triggered_at = ?3 WHERE id = ?1",
+        params![id, armed, last_triggered_at],
     )?;
     Ok(())
 }
@@ -810,43 +847,87 @@ pub fn alert_delete(conn: &Connection, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Marks the waiting alerts reached by `price` as triggered and returns them.
-pub fn alerts_trigger(
-    conn: &mut Connection,
-    isin: &str,
-    price: f64,
-    now: i64,
-) -> Result<Vec<AlertRow>, AppError> {
-    let tx = conn.transaction()?;
-    let reached = {
-        let mut statement = tx.prepare(&format!(
-            "SELECT id, direction, price FROM {PRICE_ALERTS}
-             WHERE isin = ?1 AND armed = 1
-               AND ((direction = 'ABOVE' AND ?2 >= price)
-                 OR (direction = 'BELOW' AND ?2 <= price))
-             ORDER BY id"
-        ))?;
-        let rows = statement
-            .query_map(params![isin, price], alert_row)?
-            .collect::<Result<Vec<_>, _>>()?;
-        rows
-    };
-    for alert in &reached {
-        tx.execute(
-            "UPDATE alerts SET armed = 0, last_triggered_at = ?2 WHERE id = ?1",
-            params![alert.id, now],
-        )?;
-    }
-    tx.commit()?;
-    Ok(reached)
+pub fn alert_delete_portfolio(conn: &Connection) -> Result<(), AppError> {
+    conn.execute("DELETE FROM alerts WHERE kind = 'PORTFOLIO_DAY'", [])?;
+    Ok(())
 }
 
-fn alert_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AlertRow> {
-    Ok(AlertRow {
-        id: row.get(0)?,
-        direction: row.get(1)?,
-        price: row.get(2)?,
-    })
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlertLogRow {
+    pub alert_id: i64,
+    pub ts: i64,
+    pub isin: Option<String>,
+    pub message: String,
+}
+
+pub fn alert_log_insert(
+    conn: &Connection,
+    alert_id: i64,
+    ts: i64,
+    isin: Option<&str>,
+    message: &str,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO alert_log(alert_id, ts, isin, message) VALUES(?1, ?2, ?3, ?4)",
+        params![alert_id, ts, isin, message],
+    )?;
+    Ok(())
+}
+
+/// The latest triggers, the newest first.
+pub fn alert_log_recent(conn: &Connection, limit: u32) -> Result<Vec<AlertLogRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT alert_id, ts, isin, message FROM alert_log ORDER BY ts DESC, id DESC LIMIT ?1",
+    )?;
+    let rows = statement
+        .query_map(params![limit], |row| {
+            Ok(AlertLogRow {
+                alert_id: row.get(0)?,
+                ts: row.get(1)?,
+                isin: row.get(2)?,
+                message: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Highest and lowest of the candles from `from` up to `before`, if there are any.
+pub fn candle_extremes(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+    from: i64,
+    before: i64,
+) -> Result<Option<(f64, f64)>, AppError> {
+    let (high, low): (Option<f64>, Option<f64>) = conn.query_row(
+        "SELECT MAX(h), MIN(l) FROM candles
+         WHERE source = ?1 AND symbol = ?2 AND interval = ?3 AND ts >= ?4 AND ts < ?5",
+        params![source, symbol, interval, from, before],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok(high.zip(low))
+}
+
+/// Time and close of the last candle before `before`.
+pub fn candle_before(
+    conn: &Connection,
+    source: &str,
+    symbol: &str,
+    interval: &str,
+    before: i64,
+) -> Result<Option<(i64, f64)>, AppError> {
+    let found = conn
+        .query_row(
+            "SELECT ts, c FROM candles
+             WHERE source = ?1 AND symbol = ?2 AND interval = ?3 AND ts < ?4
+             ORDER BY ts DESC LIMIT 1",
+            params![source, symbol, interval, before],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(found)
 }
 
 fn strings(

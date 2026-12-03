@@ -18,11 +18,18 @@ pub mod views;
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
+use chrono::{Timelike, Utc};
+use chrono_tz::Europe::Paris;
 use tauri::{AppHandle, Manager};
+use tokio::sync::broadcast::error::RecvError;
+use tokio::time::{interval_at, Instant};
 use tracing_subscriber::EnvFilter;
 
 use crate::state::AppState;
+
+const CLOCK_TURN: Duration = Duration::from_secs(60);
 
 pub fn run() {
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -47,6 +54,8 @@ pub fn run() {
             )?;
             app.manage(app_state);
             tray::start(app.handle());
+            // Before the connection, whose first candles must be heard.
+            start_alert_checks(app.handle().clone());
             start_connection(app.handle().clone());
             start_chart_updates(app.handle().clone());
             tracing::info!("application started");
@@ -72,6 +81,7 @@ pub fn run() {
             commands::alerts_list,
             commands::alert_add,
             commands::alert_remove,
+            commands::alert_log,
             commands::settings_get,
             commands::settings_set,
             commands::errors_recent,
@@ -151,6 +161,59 @@ fn start_chart_updates(app: AppHandle) {
         },
         move |series| events::candles_updated(&app, series.isin.clone(), series.unit.clone()),
     ));
+}
+
+/// Judges the alerts that do not follow a price: on the daily candles at launch and after each
+/// completion, and on the dates of the results once a day from 8 in the morning in Paris.
+fn start_alert_checks(app: AppHandle) {
+    let mut daily = app.state::<AppState>().market.daily_updates();
+    let for_closes = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut series = None;
+        loop {
+            let state = for_closes.state::<AppState>();
+            let (today, now) = alerts::today_and_now();
+            let found = alerts::check_closes(&state.db, series, today, now).await;
+            state.tell_alerts(found).await;
+            series = match daily.recv().await {
+                Ok(updated) => Some(updated),
+                // Some were missed: everything is judged again.
+                Err(RecvError::Lagged(_)) => None,
+                Err(RecvError::Closed) => break,
+            };
+        }
+    });
+    tauri::async_runtime::spawn(async move {
+        let mut done = None;
+        // The first turn leaves time to connect, so that the dates can be read again.
+        let mut turns = interval_at(Instant::now() + CLOCK_TURN / 2, CLOCK_TURN);
+        loop {
+            turns.tick().await;
+            let now = Utc::now().with_timezone(&Paris);
+            if !alerts::morning_due(now.hour(), now.date_naive(), done) {
+                continue;
+            }
+            done = Some(now.date_naive());
+            check_results_soon(&app).await;
+        }
+    });
+}
+
+async fn check_results_soon(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let isins = match alerts::earnings_isins(&state.db).await {
+        Ok(isins) => isins,
+        Err(error) => {
+            state.tell_alerts(Err(error)).await;
+            return;
+        }
+    };
+    for isin in isins {
+        views::evenements::update_dates(&state, &isin).await;
+        let (today, now) = alerts::today_and_now();
+        let found = alerts::check_earnings(&state.db, &isin, today, now).await;
+        state.tell_alerts(found).await;
+    }
 }
 
 fn init_logging(directory: &Path) -> Result<(), Box<dyn Error>> {
