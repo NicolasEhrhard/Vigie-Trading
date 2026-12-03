@@ -441,15 +441,12 @@ pub async fn chart_data(
     };
     let qty: f64 = entries.iter().map(|entry| entry.qty).sum();
     let cost: f64 = entries.iter().map(Entry::cost).sum();
-    let price_now = entries.iter().find_map(|entry| entry.price(&state.prices)).map(|(price, _)| price);
+    let price_now = entries
+        .iter()
+        .find_map(|entry| entry.price(&state.prices))
+        .map(|(price, _)| price);
     let last_close = candles.last().map(|candle| candle.c);
-    let (pru, pru_converted) = chart_pru(
-        currency.as_deref(),
-        qty,
-        cost,
-        price_now,
-        last_close,
-    );
+    let (pru, pru_converted) = chart_pru(currency.as_deref(), qty, cost, price_now, last_close);
     Ok(ChartData {
         candles,
         indicators,
@@ -481,9 +478,7 @@ fn chart_pru(
     match currency {
         Some("EUR") => (Some(pru), false),
         Some(_) => match (price_now, last_close) {
-            (Some(now), Some(close)) if now > 0.0 && close > 0.0 => {
-                (Some(pru * close / now), true)
-            }
+            (Some(now), Some(close)) if now > 0.0 && close > 0.0 => (Some(pru * close / now), true),
             _ => (None, false),
         },
         None => (None, false),
@@ -1294,10 +1289,22 @@ mod chart_pru_tests {
 
     #[test]
     fn nothing_is_drawn_without_a_position_or_a_scale() {
-        assert_eq!(chart_pru(Some("USD"), 0.0, 40.0, Some(10.0), Some(11.0)), (None, false));
-        assert_eq!(chart_pru(Some("USD"), 4.0, 40.0, None, Some(11.0)), (None, false));
-        assert_eq!(chart_pru(Some("USD"), 4.0, 40.0, Some(10.0), Some(0.0)), (None, false));
-        assert_eq!(chart_pru(None, 4.0, 40.0, Some(10.0), Some(11.0)), (None, false));
+        assert_eq!(
+            chart_pru(Some("USD"), 0.0, 40.0, Some(10.0), Some(11.0)),
+            (None, false)
+        );
+        assert_eq!(
+            chart_pru(Some("USD"), 4.0, 40.0, None, Some(11.0)),
+            (None, false)
+        );
+        assert_eq!(
+            chart_pru(Some("USD"), 4.0, 40.0, Some(10.0), Some(0.0)),
+            (None, false)
+        );
+        assert_eq!(
+            chart_pru(None, 4.0, 40.0, Some(10.0), Some(11.0)),
+            (None, false)
+        );
     }
 }
 
@@ -1407,7 +1414,11 @@ mod day_curve_tests {
             .collect();
         assert_eq!(
             found,
-            [(ISIN, "PEA", 40.0), (ISIN, "CTO", 27.0), (OTHER, "CTO", 14.0)]
+            [
+                (ISIN, "PEA", 40.0),
+                (ISIN, "CTO", 27.0),
+                (OTHER, "CTO", 14.0)
+            ]
         );
         let sum: f64 = summary.today_lines.iter().map(|line| line.gain).sum();
         assert!((sum - summary.today.gain).abs() < 1e-9);
