@@ -386,12 +386,14 @@ Vu dans la vraie application, sous Windows :
 
 L'alerte d'essai et les deux réglages créés pendant ces essais ont été retirés de la base ensuite.
 
+Vu au lot 38, réglage coché : « Ouvrir Vigie », la case « Mode discret » et son effet dans la fenêtre, « Quitter Vigie ».
+
 À voir (non vérifié) :
-- le menu du clic droit : « Ouvrir Vigie », la case « Mode discret » (et son effet dans la fenêtre), « Quitter Vigie », réglage coché puis décoché ;
-- la notification « Vigie continue de veiller dans la zone de notification. » à l'écran (son envoi a été enregistré, la bulle n'a pas été vue) ;
-- « Hors ligne » et « En attente des cours » (couverts par les tests seulement) ;
-- une alerte de prix franchie par un cours reçu fenêtre cachée (seule la vérification à la création a été essayée) ;
-- sur Mac : le texte à côté de l'icône, le clic, et le retour de la fenêtre cachée depuis le Dock.
+- le menu du clic droit avec le réglage décoché : essayé seulement réglage coché ;
+- la notification « Vigie continue de veiller dans la zone de notification. » à l'écran : elle n'est envoyée qu'une fois, et son affichage n'a pas été confirmé ;
+- « Hors ligne » et « En attente des cours » : il faut une coupure ou des cours qui tardent (couverts par les tests seulement) ;
+- une alerte de prix franchie par un cours reçu fenêtre cachée : il faut que le marché passe le seuil pendant ce temps (seule la vérification à la création a été essayée) ;
+- sur Mac (aucun Mac ici) : le texte à côté de l'icône, le clic, et le retour de la fenêtre cachée depuis le Dock.
 
 Décisions prises seul :
 - un réglage de plus, `tray.notice_shown`, pour ne dire la notification qu'une fois ;
@@ -419,9 +421,10 @@ Fait : migration de la base en version 4, résultats et fonds demandés à Yahoo
 
 Vérifié par les tests : migration d'une base en version 3 avec deux alertes ; résultats datés, attendus et surprises à partir des relevés. Un appel réel à Yahoo, sur des symboles publics, a obtenu le jeton et retenu le bon symbole.
 
+Vu au lot 38 : la vraie base, sauvegardée avant (`%APPDATA%\mon-suivi-avant-v4`), a été migrée et Vigie s'ouvre normalement. Une Vigie 0.3.9 réinstallée ne saurait plus lire les alertes.
+
 À voir (non vérifié) :
-- dans la vraie application : aucune version avec cette migration n'a été lancée sur la vraie base. Copier `%APPDATA%\mon-suivi` avant le premier lancement : la table des alertes est remplacée, et une Vigie 0.3.9 réinstallée ne saurait plus les lire ;
-- le secours sans jeton face à un vrai refus de Yahoo.
+- le secours sans jeton face à un vrai refus de Yahoo : un refus ne se provoque pas.
 
 Décisions prises seul :
 - trois champs de plus que le § 5.3 : la fin du trimestre (pour « trimestre clos fin … ») et les deux surprises ;
@@ -438,11 +441,11 @@ Fait : élément « Résultats et dividendes » du graphique central, bulles « 
 
 Vérifié dans un navigateur avec des données inventées : alignement en Jour et en Semaine, défilement et zoom, publication à venir visible en 6M et absente en 1 h, couleurs, textes des infobulles (y compris près du bord gauche), clic puis Échap ou clic ailleurs, retrait et ajout, aucune bulle sur un ETF ni sur une crypto, mode discret, arrivée de nouvelles données.
 
-À voir dans la vraie fenêtre (non vérifié) :
-- les bulles sur une action suivie, avec les vraies dates de Trade Republic et de Yahoo ; leur arrivée quand rien n'est encore gardé pour ce titre ;
-- l'alignement sur un titre d'une autre place (jours fériés différents, décalage avec la date de Paris) ;
-- le séparateur des volets glissé à la souris : les bulles doivent suivre le bas des prix ;
-- le plein écran, le thème sombre et une fenêtre étroite.
+Vu au lot 38 dans la vraie fenêtre : les bulles d'une vraie action et leurs infobulles, en Jour et en Semaine, en plein écran, sur une action américaine, en thème sombre, en fenêtre étroite et en glissant le séparateur des volets.
+
+À voir (non vérifié) :
+- l'arrivée des bulles quand rien n'est encore gardé pour le titre : cela ne se voit qu'à la toute première ouverture d'une action ;
+- une date tombant près d'un jour férié propre à une autre place : le placement n'a pas été contrôlé jour par jour.
 
 Décisions prises seul :
 - l'élément est ajouté une fois aux listes d'indicateurs déjà enregistrées ; retiré ensuite, il ne revient pas seul ;
@@ -460,11 +463,13 @@ Fait : alertes de toutes les sortes (§ 5.4), liste « Me prévenir quand… » 
 Vérifié par les tests Rust : chaque sorte aux bonnes et aux mauvaises valeurs, réarmement, alerte sans réarmement une seule fois, texte en mode discret, reprise d'une ancienne alerte de prix par la migration.
 Vérifié dans un navigateur avec des données inventées : création de chaque sorte, état grisé « Déclenchée le … », suppression, alerte du portefeuille, point de la cloche, « Dernières alertes » et ouverture du titre, palette, Échap et clic ailleurs, mode discret, thème sombre, fenêtre de 1024 de large.
 
-À voir dans la vraie fenêtre (non vérifié) :
-- une alerte de prix créée en 0.3.9 est toujours là après la mise à niveau (sauvegarder la base avant) ;
-- les notifications Windows, avec et sans mode discret, fenêtre ouverte et réduite dans la zone de notification ;
-- les alertes qui lisent les bougies (recul, RSI, moyennes, plus haut et plus bas, volume) après la mise à jour du jour, y compris sur une cotation en devise étrangère ;
-- le contrôle des résultats à 8 h et l'alerte du portefeuille.
+Vu au lot 38 dans la vraie fenêtre : la notification Windows d'une alerte de prix et son état « Déclenchée le … », « Dernières alertes » sous la cloche, le texte sans chiffre en mode discret, l'alerte du portefeuille.
+
+À voir (non vérifié) :
+- une alerte de prix créée en 0.3.9 toujours là après la mise à niveau : à regarder sous la cloche s'il y en avait (la reprise est couverte par un test) ;
+- une notification envoyée pendant que la fenêtre est cachée dans la zone de notification : il faut qu'un seuil soit franchi à ce moment-là ;
+- les alertes qui lisent les bougies (recul, RSI, moyennes, plus haut et plus bas, volume), y compris sur une cotation en devise étrangère : il faut une nouvelle clôture et un titre qui remplisse la condition ;
+- le contrôle des résultats à 8 h : il faut une publication proche.
 
 Décisions prises seul, calcul :
 - le « jour » d'une alerte est celui de la dernière donnée, pas de l'horloge : un cours de la veille revu le matin ou le week-end ne la redéclenche pas ;
@@ -492,10 +497,10 @@ Fait : « Pourquoi ? » dans le détail du gain du jour, clic sur une notificati
 Vérifié par les tests Rust : agenda trié par date sur les relevés (rien pour une crypto), évènements de la veille au lendemain, dividendes par action rapportés à une quantité doublée, titre désigné par le clic sur une notification.
 Vérifié dans un navigateur avec des données inventées : bouton au-delà de ±3 % seulement, bloc déplié, ouverture d'un article, question préremplie et non envoyée, message quand les actualités sont désactivées, ouverture par l'évènement du clic, agenda, barres et infobulle, mode discret, fenêtre de 1000 de large.
 
-À voir dans la vraie fenêtre (non vérifié) :
-- le clic sur une vraie notification Windows de variation du jour, fenêtre ouverte, réduite et dans la zone de notification ;
-- l'agenda et les dividendes attendus avec le compte réel : remplissage après la première ouverture du Bilan, montants cohérents ;
-- les titres de presse d'une vraie action qui a bougé de plus de 3 %.
+Vu au lot 38 avec le compte réel : le clic sur une notification de variation du jour, fenêtre ouverte puis réduite ; la section « À venir » ; les dividendes attendus, plausibles et masqués en mode discret ; « Pourquoi ? » et « Demander à Claude ».
+
+À voir (non vérifié) :
+- le clic sur la notification quand la fenêtre est cachée dans la zone de notification : il faut qu'une variation la déclenche à ce moment-là.
 
 Limites :
 - le clic n'ouvre le détail que sur la notification encore affichée : une fois rangée dans le centre de notifications, Windows ne le signale plus à l'application (greffon utilisé, aucune dépendance ajoutée) ;
@@ -512,6 +517,8 @@ Décisions prises seul :
 - la liste de l'agenda défile au-delà d'une dizaine de lignes.
 
 ## Lot 38
+
+Version construite, installée et essayée avec le compte réel. Les points restants sont sous les lots 32 à 37, chacun avec sa raison. Après correction, plus aucune nouvelle erreur 404.
 
 Défauts trouvés dans la vraie fenêtre et corrigés :
 - le panneau d'état se remplissait d'erreurs « HTTP 404 » de Yahoo (résultats et fonds), pour des symboles sur lesquels Yahoo n'a rien : un 404 n'est plus noté comme une erreur ; les autres refus le restent ;
