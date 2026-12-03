@@ -37,6 +37,7 @@
     <div class="onglets"><div class="segments" id="filtreListe">
       <button aria-pressed="true" data-f="Tous">Tout</button><button aria-pressed="false" data-f="PEA">PEA</button><button aria-pressed="false" data-f="CTO">CTO</button><button aria-pressed="false" data-f="Crypto">Crypto</button><button aria-pressed="false" data-f="Suivi">Suivis</button>
     </div></div>
+    <div id="triListe" role="group" aria-label="Trier la liste"><button type="button" data-tri="jour">Jour</button></div>
     <ul id="liste"></ul>
   </aside>
 
@@ -75,7 +76,7 @@
     <ul class="periodes" id="periodes"></ul>
     <div id="courbe"></div>
     <h2>Positions</h2>
-    <table><thead><tr><th>Titre</th><th>Valeur</th><th>Gain</th></tr></thead><tbody id="positions"></tbody></table>
+    <table><thead><tr id="triPositions"><th><button type="button" data-tri="titre">Titre</button></th><th><button type="button" data-tri="valeur">Valeur</button></th><th><button type="button" data-tri="gain">Gain</button></th></tr></thead><tbody id="positions"></tbody></table>
   </aside>
 
   <button class="onglet-liste" type="button" data-action="liste" title="Afficher la liste (L)">Mes titres</button>

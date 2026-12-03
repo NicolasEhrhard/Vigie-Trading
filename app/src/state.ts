@@ -13,6 +13,24 @@ export type BilanAxis = (typeof BILAN_AXES)[number];
 export const FICHE_RANGES = ["1M", "3M", "6M", "1A", "Max"] as const;
 export type FicheRange = (typeof FICHE_RANGES)[number];
 
+export const SORT_KEYS = ["titre", "valeur", "gain"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+
+/** Order of the positions of « Mes gains ». */
+export interface PositionSort {
+  key: SortKey;
+  desc: boolean;
+}
+
+export const LIST_SORT_KEYS = ["ordre", "jour"] as const;
+export type ListSortKey = (typeof LIST_SORT_KEYS)[number];
+
+/** Order of « Mes titres », inside each group; « ordre » is the one the list arrives in. */
+export interface ListSort {
+  key: ListSortKey;
+  desc: boolean;
+}
+
 /** Choices of the main chart of the sheet, shared by every instrument. */
 export interface FicheChart {
   type: "aire" | "bougies";
@@ -90,6 +108,8 @@ interface State {
   period: Period;
   unit: Unit;
   scope: Scope;
+  positionSort: PositionSort;
+  listSort: ListSort;
   indicators: Indicator[];
   candleStyle: CandleStyle;
   view: View;
@@ -109,6 +129,8 @@ export const state: Readonly<State> = {
   period: "6M",
   unit: "1d",
   scope: "ALL",
+  positionSort: { key: "valeur", desc: true },
+  listSort: { key: "ordre", desc: false },
   indicators: FIRST_INDICATORS,
   candleStyle: { type: "bougies" },
   view: "marches",
@@ -139,6 +161,24 @@ export async function loadState(): Promise<void> {
     read("period", oneOf(...PERIODS)),
     read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w")),
     read("scope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
+    read("positionSort", (text) => {
+      try {
+        const saved = JSON.parse(text) as Partial<PositionSort>;
+        const key = SORT_KEYS.find((value) => value === saved.key);
+        return key ? { key, desc: saved.desc === true } : null;
+      } catch {
+        return null;
+      }
+    }),
+    read("listSort", (text) => {
+      try {
+        const saved = JSON.parse(text) as Partial<ListSort>;
+        const key = LIST_SORT_KEYS.find((value) => value === saved.key);
+        return key ? { key, desc: saved.desc === true } : null;
+      } catch {
+        return null;
+      }
+    }),
     read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites")),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),

@@ -22,6 +22,7 @@ import {
   onStatus,
   onSyncDone,
   dayCurve,
+  daySparks,
   portfolioSummary,
   watchlistGet,
   type AuthStatus,
@@ -344,6 +345,25 @@ async function start(): Promise<void> {
     }
   }
 
+  /** The curves of the list move slowly too; asked again sooner while there is none. */
+  let daySparksAt = 0;
+  async function showDaySparks(): Promise<void> {
+    if (Date.now() - daySparksAt < DAY_CURVE_MS) return;
+    daySparksAt = Date.now();
+    const sooner = DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
+    try {
+      const days = await daySparks();
+      watchlist.sparks(days);
+      ribbon.sparks(days);
+      // No price has arrived yet.
+      if (!Object.keys(days).length) daySparksAt -= sooner;
+    } catch (error) {
+      // Not connected yet.
+      daySparksAt -= sooner;
+      report(error);
+    }
+  }
+
   async function showList(): Promise<void> {
     const items = await watchlistGet();
     if (state.isin) {
@@ -413,6 +433,9 @@ async function start(): Promise<void> {
   views.render();
   if (state.isin) open(state.isin);
   await Promise.all([showList(), showGains()]);
+  // On a clock: with the market closed, no price change would ask for the curves.
+  void showDaySparks();
+  setInterval(() => void showDaySparks(), DAY_CURVE_RETRY_MS);
 }
 
 // Before anything is drawn, so that the first paint has the right colours.

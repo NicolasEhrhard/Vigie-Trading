@@ -19,13 +19,12 @@ use crate::error::AppError;
 use crate::events;
 use crate::market::candles::{self, Candle, Displayed, Interval};
 use crate::state::AppState;
-use crate::sync::{self, PriceBoard, Request};
+use crate::sync::{self, LivePrice, PriceBoard, Request};
 use crate::tr::auth::AuthStatus;
 use crate::tr::models::{self, PriceHistory, SearchAnswer};
 use crate::tr::topics;
 
 const ERRORS_SHOWN: u32 = 20;
-const SPARK_DAYS: u32 = 22;
 const SEARCH_LIMIT: usize = 20;
 const WATCHED_GROUP: &str = "WATCH";
 const ALL_ACCOUNTS: &str = "ALL";
@@ -758,6 +757,65 @@ pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppE
     ))
 }
 
+/// Price of one instrument through the day, counted as its percentage of the day is: from
+/// the previous close to the price now, with the Trade Republic prices of the day between
+/// them, moved from the selling side to the value of a share.
+fn day_spark_points(series: &[(i64, f64)], live: LivePrice, last_night: i64, now: i64) -> Vec<f64> {
+    let shift = live.price - live.last;
+    let of_the_day = series
+        .iter()
+        .filter(|(t, _)| *t > last_night && *t < now)
+        .map(|(_, price)| price + shift);
+    std::iter::once(live.previous_close)
+        .chain(of_the_day)
+        .chain(std::iter::once(live.price))
+        .collect()
+}
+
+/// Curves of the day of the instruments of the list, by instrument. One without a price now,
+/// or without an answer for its history, has none.
+#[tauri::command]
+pub async fn day_sparks(state: State<'_, AppState>) -> Result<HashMap<String, Vec<f64>>, AppError> {
+    let channel = state.history_channel()?;
+    let wanted = state
+        .db
+        .call(|conn| {
+            let mut wanted = BTreeMap::new();
+            for (isin, _) in watch_lines(conn)? {
+                let exchange = repo::instrument_get(conn, &isin)?
+                    .and_then(|row| row.tr_exchange)
+                    .unwrap_or_else(|| sync::DEFAULT_EXCHANGE.into());
+                wanted.insert(isin, exchange);
+            }
+            Ok(wanted)
+        })
+        .await?;
+    let last_night = perf::end_of_day(today().pred_opt().unwrap_or_else(today));
+
+    let requests = wanted
+        .into_iter()
+        .filter_map(|(isin, exchange)| {
+            let live = state.prices.get(&isin)?;
+            (live.previous_close > 0.0).then_some((isin, exchange, live))
+        })
+        .map(|(isin, exchange, live)| {
+            let channel = channel.clone();
+            async move {
+                let answer = topics::aggregate_history_day(&channel, &isin, &exchange).await?;
+                let history: PriceHistory = models::read(answer)?;
+                let series = day_prices(history);
+                let points = day_spark_points(&series, live, last_night, Utc::now().timestamp());
+                Ok::<_, AppError>((isin, points))
+            }
+        });
+    // Each curve stands alone: one that fails does not take the others away.
+    Ok(futures_util::future::join_all(requests)
+        .await
+        .into_iter()
+        .filter_map(Result::ok)
+        .collect())
+}
+
 /// `None` when the instrument was never held nor traded.
 #[tauri::command]
 pub async fn position_detail(
@@ -832,7 +890,6 @@ pub struct WatchItem {
     group: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     exchange_label: Option<String>,
-    spark: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     price: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1037,22 +1094,26 @@ pub async fn alert_remove(state: State<'_, AppState>, id: i64) -> Result<(), App
 }
 
 /// Held instruments by account, then the watched ones that are not held.
+fn watch_lines(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
+    let held = repo::held(conn)?;
+    let mut lines: Vec<(String, String)> = held
+        .iter()
+        .map(|row| (row.isin.clone(), row.account_kind.clone()))
+        .collect();
+    for isin in repo::watchlist(conn)? {
+        if !held.iter().any(|row| row.isin == isin) {
+            lines.push((isin, WATCHED_GROUP.to_owned()));
+        }
+    }
+    Ok(lines)
+}
+
 #[tauri::command]
 pub async fn watchlist_get(state: State<'_, AppState>) -> Result<Vec<WatchItem>, AppError> {
     let mut items = state
         .db
         .call(|conn| {
-            let held = repo::held(conn)?;
-            let mut lines: Vec<(String, String)> = held
-                .iter()
-                .map(|row| (row.isin.clone(), row.account_kind.clone()))
-                .collect();
-            for isin in repo::watchlist(conn)? {
-                if !held.iter().any(|row| row.isin == isin) {
-                    lines.push((isin, WATCHED_GROUP.to_owned()));
-                }
-            }
-            lines
+            watch_lines(conn)?
                 .into_iter()
                 .map(|(isin, group)| {
                     let instrument = repo::instrument_get(conn, &isin)?;
@@ -1067,7 +1128,6 @@ pub async fn watchlist_get(state: State<'_, AppState>) -> Result<Vec<WatchItem>,
                                 label
                             }
                         }),
-                        spark: repo::spark(conn, &isin, SPARK_DAYS)?,
                         isin,
                         group,
                         price: None,
@@ -1400,6 +1460,25 @@ mod day_curve_tests {
         let entries = [entry(10.0, Vec::new())];
         assert!(gains(&entries, &[(at(-30), 99.0)], 100.0).is_empty());
         assert!(gains(&entries, &[], 100.0).is_empty());
+    }
+
+    #[test]
+    fn a_curve_of_the_list_goes_from_the_previous_close_to_the_price_now() {
+        let live = LivePrice {
+            price: 102.5,
+            last: 102.0,
+            previous_close: 100.0,
+        };
+        let series = [
+            (at(-30), 90.0),
+            (at(9), 99.0),
+            (at(10), 101.0),
+            (at(13), 80.0),
+        ];
+        let found = day_spark_points(&series, live, perf::end_of_day(date(1)), at(12));
+        assert_eq!(found, [100.0, 99.5, 101.5, 102.5]);
+        let closed = day_spark_points(&[], live, perf::end_of_day(date(1)), at(12));
+        assert_eq!(closed, [100.0, 102.5]);
     }
 
     #[test]

@@ -6,8 +6,9 @@ import {
 } from "lightweight-charts";
 import type { PortfolioSummary, Scope } from "../api";
 import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pctPerso, sensPerso } from "../format";
-import { remember, state } from "../state";
+import { remember, state, type SortKey } from "../state";
 import { chartColours, onThemeChange } from "../theme";
+import { sortBy } from "./tri";
 
 const SCOPES: Record<string, Scope> = { Tous: "ALL", PEA: "PEA", CTO: "CTO", Crypto: "CRYPTO" };
 
@@ -21,6 +22,14 @@ function cell<K extends keyof HTMLElementTagNameMap>(
   created.textContent = text;
   return created;
 }
+
+type Position = PortfolioSummary["positions"][number];
+
+const SORTED_ON: Record<SortKey, (position: Position) => string | number | undefined> = {
+  titre: (position) => position.name,
+  valeur: (position) => position.value,
+  gain: (position) => position.gainPct,
+};
 
 export function createGainsPanel(onSelect: (isin: string) => void, onScope: () => void) {
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -108,6 +117,48 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
   });
   showScope();
 
+  const heads = find("#triPositions");
+  let held: Position[] = [];
+
+  function showPositions(): void {
+    heads.querySelectorAll("button").forEach((button) => {
+      const th = button.parentElement!;
+      if (button.dataset.tri !== state.positionSort.key) th.removeAttribute("aria-sort");
+      else th.setAttribute("aria-sort", state.positionSort.desc ? "descending" : "ascending");
+    });
+    // The table is drawn again at every refresh: the row that had the keyboard keeps it.
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.isin;
+    positions.replaceChildren(
+      ...sortBy(held, SORTED_ON[state.positionSort.key], state.positionSort.desc).map((position) => {
+        const row = cell("tr", "clic", "");
+        const gain = position.gainPct;
+        row.append(
+          cell("td", "", position.name),
+          cell("td", "num", montant(position.value, 0)),
+          cell("td", gain === undefined ? "num" : `num ${sensPerso(gain)}`, pctPerso(gain)),
+        );
+        row.tabIndex = 0;
+        row.dataset.isin = position.isin;
+        row.addEventListener("click", () => onSelect(position.isin));
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") onSelect(position.isin);
+        });
+        return row;
+      }),
+    );
+    if (focused) positions.querySelector<HTMLElement>(`tr[data-isin="${CSS.escape(focused)}"]`)?.focus();
+  }
+
+  heads.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    const key = button.dataset.tri as SortKey;
+    const current = state.positionSort;
+    // First click: names from A to Z, figures from the largest. The next one turns it round.
+    remember("positionSort", { key, desc: current.key === key ? !current.desc : key !== "titre" });
+    showPositions();
+  });
+
   return {
     show(summary: PortfolioSummary): void {
       periods.replaceChildren(
@@ -124,23 +175,8 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
       curve = summary.curve;
       area.setData(curve.map((point) => ({ time: point.day, value: point.value })));
       chart.timeScale().fitContent();
-      positions.replaceChildren(
-        ...summary.positions.map((position) => {
-          const row = cell("tr", "clic", "");
-          const gain = position.gainPct;
-          row.append(
-            cell("td", "", position.name),
-            cell("td", "num", montant(position.value, 0)),
-            cell("td", gain === undefined ? "num" : `num ${sensPerso(gain)}`, pctPerso(gain)),
-          );
-          row.tabIndex = 0;
-          row.addEventListener("click", () => onSelect(position.isin));
-          row.addEventListener("keydown", (event) => {
-            if (event.key === "Enter") onSelect(position.isin);
-          });
-          return row;
-        }),
-      );
+      held = summary.positions;
+      showPositions();
     },
   };
 }

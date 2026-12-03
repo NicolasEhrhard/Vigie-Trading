@@ -1,7 +1,12 @@
 import type { PriceUpdate, WatchItem } from "../api";
 import { css, nombre, pct, sens } from "../format";
+import { remember, state } from "../state";
+import { sortBy } from "./tri";
 
 type Group = WatchItem["group"];
+
+/** Live prices move the lines at this pace, not at every message: a line must stay under the mouse. */
+const REORDER_MS = 5000;
 
 const GROUPS: [Group, string][] = [
   ["PEA", "Dans mon PEA"],
@@ -18,8 +23,12 @@ const FILTERS: Record<string, Group | null> = {
   Suivi: "WATCH",
 };
 
-/** Small curve of the last daily closes. */
-export function drawSpark(canvas: HTMLCanvasElement, values: number[]): void {
+/**
+ * Small curve of the day, from the previous close; green or red as the percentage next to it.
+ * The curve is asked less often than the price: its end follows the price.
+ */
+export function drawSpark(canvas: HTMLCanvasElement, day: number[] = [], price?: number): void {
+  const values = day.map((value, i) => (i === day.length - 1 ? (price ?? value) : value));
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const ratio = devicePixelRatio || 1;
@@ -58,13 +67,17 @@ function showQuote(row: Element, price?: number, change?: number): void {
 export function createWatchlist(onSelect: (isin: string) => void) {
   const list = document.querySelector<HTMLUListElement>("#liste")!;
   const filters = document.querySelector<HTMLElement>("#filtreListe")!;
+  const sorts = document.querySelector<HTMLElement>("#triListe")!;
   let items: WatchItem[] = [];
+  let days: Record<string, number[]> = {};
   let selected: string | null = null;
   let filter: Group | null = null;
 
   function row(item: WatchItem): HTMLLIElement {
     const button = element("button", "ligne-titre");
     button.dataset.isin = item.isin;
+    // The whole name, for the one that two lines cannot hold.
+    button.title = item.name;
     button.setAttribute("aria-current", String(item.isin === selected));
     const names = element("span", "noms");
     names.append(element("div", "n", item.name), element("div", "p", item.exchangeLabel ?? ""));
@@ -78,22 +91,61 @@ export function createWatchlist(onSelect: (isin: string) => void) {
     return line;
   }
 
+  /** The groups on screen, each in the chosen order. */
+  function shownGroups(): { title: string; members: WatchItem[] }[] {
+    const { key, desc } = state.listSort;
+    return GROUPS.filter(([group]) => filter === null || filter === group)
+      .map(([group, title]) => {
+        const members = items.filter((item) => item.group === group);
+        return { title, members: key === "ordre" ? members : sortBy(members, (item) => item.dayChangePct, desc) };
+      })
+      .filter(({ members }) => members.length);
+  }
+
+  const order = () => shownGroups().flatMap(({ members }) => members.map((item) => item.isin)).join();
+  let drawn = "";
+  let reorder: number | undefined;
+
   function render(): void {
     const scroll = list.scrollTop;
+    // The line that had the keyboard keeps it.
+    const lines = () => [...list.querySelectorAll<HTMLElement>(".ligne-titre")];
+    const held = lines().find((line) => line === document.activeElement)?.dataset.isin;
     list.replaceChildren();
-    for (const [group, title] of GROUPS) {
-      if (filter !== null && filter !== group) continue;
-      const members = items.filter((item) => item.group === group);
-      if (!members.length) continue;
+    for (const { title, members } of shownGroups()) {
       list.appendChild(element("li", "groupe", title));
       for (const item of members) {
         const line = row(item);
         list.appendChild(line);
-        drawSpark(line.querySelector("canvas")!, item.spark);
+        drawSpark(line.querySelector("canvas")!, days[item.isin], item.price);
       }
     }
+    drawn = order();
     list.scrollTop = scroll;
+    if (held) lines().find((line) => line.dataset.isin === held)?.focus({ preventScroll: true });
   }
+
+  function showSort(): void {
+    const { key, desc } = state.listSort;
+    sorts.querySelectorAll("button").forEach((button) => {
+      const chosen = button.dataset.tri === key;
+      button.setAttribute("aria-pressed", String(chosen));
+      if (chosen) button.dataset.sens = desc ? "descending" : "ascending";
+      else delete button.dataset.sens;
+    });
+  }
+
+  sorts.addEventListener("click", (event) => {
+    if (!(event.target as Element).closest("button")) return;
+    const { key, desc } = state.listSort;
+    // The largest rise first, then the largest fall first, then the list as it was.
+    if (key === "ordre") remember("listSort", { key: "jour", desc: true });
+    else if (desc) remember("listSort", { key, desc: false });
+    else remember("listSort", { key: "ordre", desc: false });
+    showSort();
+    render();
+  });
+  showSort();
 
   filters.addEventListener("click", (event) => {
     const button = (event.target as Element).closest("button");
@@ -110,6 +162,14 @@ export function createWatchlist(onSelect: (isin: string) => void) {
       items = next;
       render();
     },
+    sparks(next: Record<string, number[]>): void {
+      days = next;
+      for (const item of items) {
+        list
+          .querySelectorAll(`.ligne-titre[data-isin="${CSS.escape(item.isin)}"] canvas`)
+          .forEach((canvas) => drawSpark(canvas as HTMLCanvasElement, days[item.isin], item.price));
+      }
+    },
     select(isin: string): void {
       selected = isin;
       list.querySelectorAll<HTMLElement>(".ligne-titre").forEach((button) => {
@@ -125,8 +185,15 @@ export function createWatchlist(onSelect: (isin: string) => void) {
         }
         list
           .querySelectorAll(`.ligne-titre[data-isin="${CSS.escape(update.isin)}"]`)
-          .forEach((line) => showQuote(line, update.price, update.dayChangePct));
+          .forEach((line) => {
+            showQuote(line, update.price, update.dayChangePct);
+            drawSpark(line.querySelector("canvas")!, days[update.isin], update.price);
+          });
       }
+      reorder ??= window.setTimeout(() => {
+        reorder = undefined;
+        if (order() !== drawn) render();
+      }, REORDER_MS);
     },
   };
 }

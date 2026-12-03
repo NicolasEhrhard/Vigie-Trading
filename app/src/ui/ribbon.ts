@@ -20,6 +20,7 @@ function showQuote(block: Element, price?: number, change?: number): void {
 export function createRibbon(onSelect: (isin: string) => void) {
   const ribbon = document.querySelector<HTMLElement>("#ruban")!;
   let items: WatchItem[] = [];
+  let days: Record<string, number[]> = {};
   let selected: string | null = null;
 
   function render(): void {
@@ -40,7 +41,7 @@ export function createRibbon(onSelect: (isin: string) => void) {
       showQuote(block, item.price, item.dayChangePct);
       block.addEventListener("click", () => onSelect(item.isin));
       ribbon.appendChild(block);
-      drawSpark(canvas, item.spark);
+      drawSpark(canvas, days[item.isin], item.price);
     }
     ribbon.scrollLeft = scroll;
   }
@@ -52,6 +53,15 @@ export function createRibbon(onSelect: (isin: string) => void) {
       render();
     },
     render,
+    sparks(next: Record<string, number[]>): void {
+      days = next;
+      for (const item of items) {
+        const canvas = ribbon.querySelector<HTMLCanvasElement>(
+          `.tic[data-isin="${CSS.escape(item.isin)}"] canvas`,
+        );
+        if (canvas) drawSpark(canvas, days[item.isin], item.price);
+      }
+    },
     select(isin: string): void {
       selected = isin;
       ribbon.querySelectorAll<HTMLElement>(".tic").forEach((block) => {
@@ -65,7 +75,9 @@ export function createRibbon(onSelect: (isin: string) => void) {
         item.price = update.price;
         item.dayChangePct = update.dayChangePct;
         const block = ribbon.querySelector(`.tic[data-isin="${CSS.escape(update.isin)}"]`);
-        if (block) showQuote(block, update.price, update.dayChangePct);
+        if (!block) continue;
+        showQuote(block, update.price, update.dayChangePct);
+        drawSpark(block.querySelector("canvas")!, days[update.isin], update.price);
       }
     },
   };

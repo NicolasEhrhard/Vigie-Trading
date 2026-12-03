@@ -444,26 +444,6 @@ pub fn main_source_label(conn: &Connection, isin: &str) -> Result<Option<String>
     Ok(label)
 }
 
-/// The last daily closes, oldest first: from the main exchange, else from Trade Republic.
-pub fn spark(conn: &Connection, isin: &str, count: u32) -> Result<Vec<f64>, AppError> {
-    let from_exchange = floats(
-        conn,
-        "SELECT c.c FROM candles c
-         JOIN (SELECT source, symbol FROM chart_sources WHERE isin = ?1 ORDER BY rank LIMIT 1) s
-           ON s.source = c.source AND s.symbol = c.symbol
-         WHERE c.interval = '1d' ORDER BY c.ts DESC LIMIT ?2",
-        params![isin, count],
-    )?;
-    if !from_exchange.is_empty() {
-        return Ok(from_exchange);
-    }
-    floats(
-        conn,
-        "SELECT close FROM tr_daily_close WHERE isin = ?1 ORDER BY day DESC LIMIT ?2",
-        params![isin, count],
-    )
-}
-
 pub fn sources(conn: &Connection, isin: &str) -> Result<Vec<SourceRow>, AppError> {
     let mut statement = conn.prepare(
         "SELECT source, symbol, exch_code, label, currency, rank
@@ -830,20 +810,6 @@ fn strings(
     let rows = statement
         .query_map(parameters, |row| row.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
-}
-
-/// Reads newest first and returns oldest first.
-fn floats(
-    conn: &Connection,
-    sql: &str,
-    parameters: impl rusqlite::Params,
-) -> Result<Vec<f64>, AppError> {
-    let mut statement = conn.prepare(sql)?;
-    let mut rows = statement
-        .query_map(parameters, |row| row.get(0))?
-        .collect::<Result<Vec<f64>, _>>()?;
-    rows.reverse();
     Ok(rows)
 }
 

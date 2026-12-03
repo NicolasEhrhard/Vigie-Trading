@@ -56,11 +56,18 @@ body.jour-ouvert .tip-jour { display: none !important; }
 .liste { grid-area: liste; display: flex; flex-direction: column; border-right: 1px solid var(--trait); background: var(--panneau); min-height: 0; }
 .liste .onglets { padding: 10px 12px; }
 .liste ul { list-style: none; overflow: auto; }
+/* Sort of the list, above the day change of the lines */
+#triListe { display: flex; justify-content: flex-end; padding: 0 14px 6px 16px; border-bottom: 1px solid var(--trait); font-size: 12px; color: var(--texte-3); }
+#triListe button { padding: 0; font: inherit; color: inherit; }
+#triListe button:hover, #triListe button[aria-pressed="true"] { color: var(--texte); }
+#triListe button::after { content: ""; display: inline-block; width: 10px; text-align: right; font-size: 8px; }
+#triListe button[data-sens="ascending"]::after { content: "▲"; }
+#triListe button[data-sens="descending"]::after { content: "▼"; }
 .groupe { padding: 10px 14px 4px; color: var(--texte-3); font-size: 12px; }
 .ligne-titre { display: grid; grid-template-columns: 1fr 54px auto; align-items: center; gap: 8px; width: 100%; padding: 7px 14px; text-align: left; border-left: 2px solid transparent; }
 .ligne-titre:hover { background: var(--panneau-2); }
 .ligne-titre[aria-current="true"] { background: var(--panneau-2); border-left-color: var(--laiton); }
-.ligne-titre .n { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ligne-titre .n { font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .ligne-titre .p { font-size: 12px; color: var(--texte-3); }
 .ligne-titre canvas { width: 54px; height: 22px; }
 .ligne-titre .droite { text-align: right; font-size: 13px; }
@@ -77,6 +84,12 @@ th { text-align: right; font-weight: 500; color: var(--texte-3); font-size: 12px
 th:first-child, td:first-child { text-align: left; }
 td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--trait); }
 tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
+/* Sortable headings; the arrow of the sorted column does not move the others */
+#triPositions button { padding: 0; font: inherit; color: inherit; }
+#triPositions button:hover, #triPositions th[aria-sort] { color: var(--texte); }
+#triPositions button::after { content: ""; display: inline-block; width: 10px; text-align: right; }
+#triPositions th[aria-sort="ascending"] button::after { content: "▲"; font-size: 8px; }
+#triPositions th[aria-sort="descending"] button::after { content: "▼"; font-size: 8px; }
 
 /* Focus mode */
 .ruban { grid-area: ruban; display: flex; align-items: stretch; border-bottom: 1px solid var(--trait); background: var(--panneau); overflow-x: auto; scrollbar-width: none; }

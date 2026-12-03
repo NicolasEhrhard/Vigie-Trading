@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.9
+
+- Trie tes positions dans « Mes gains » : clique sur Titre, Valeur ou Gain, et clique à nouveau pour inverser l'ordre.
+- Dans « Mes titres », le bouton « Jour » classe chaque groupe par variation du jour : les plus fortes hausses, puis les plus fortes baisses, puis l'ordre d'origine.
+- Les noms longs de la liste passent sur deux lignes au lieu d'être coupés.
+- Les petites courbes de la liste et du bandeau montrent maintenant la journée en cours, depuis la clôture de la veille, en vert ou en rouge comme la variation.
+
 ## 0.3.8
 
 - Nouvel onglet « Actualités » (Ctrl 4) : d'un côté les titres de presse qui citent les actions et les cryptos que tu détiens, de l'autre ceux des marchés (Paris, Wall Street, banques centrales, crypto). Un clic ouvre l'article dans ton navigateur.

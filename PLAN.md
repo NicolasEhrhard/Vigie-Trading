@@ -580,7 +580,7 @@ Polices : `@fontsource/barlow` (400, 500, 600) et `@fontsource/barlow-semi-conde
 **Liste de gauche** (`watchlist.ts`) :
 - Filtres : Tout, PEA, CTO, Crypto, Suivis.
 - Groupes « Dans mon PEA », « Dans mon CTO », « Dans mon Crypto » (titres détenus), « Suivis » (liste à surveiller Trade Republic, sans les titres détenus).
-- Chaque ligne : nom, bourse principale (libellé du § 4.5, ou « Crypto » ; vide si aucun graphique), petite courbe des 22 dernières clôtures journalières, cours Trade Republic en direct, variation du jour (cours / clôture précédente Trade Republic − 1).
+- Chaque ligne : nom, bourse principale (libellé du § 4.5, ou « Crypto » ; vide si aucun graphique), petite courbe de la journée (de la clôture précédente Trade Republic au cours en direct, verte ou rouge comme la variation), cours Trade Republic en direct, variation du jour (cours / clôture précédente Trade Republic − 1).
 - Cours en direct regroupés : l'écran est mis à jour au plus toutes les 250 ms.
 
 **Centre** (`chartView.ts`) :
@@ -650,7 +650,8 @@ Noms et formes imposés (Rust en `snake_case`, champs JSON en `camelCase` via `#
 | `auth_login` | `{ phone, pin }` | — |
 | `auth_submit_code` | `{ code }` | — |
 | `auth_logout` | — | — |
-| `watchlist_get` | — | `WatchItem[]` : `{ isin, name, group: 'PEA'\|'CTO'\|'CRYPTO'\|'WATCH', exchangeLabel?, spark: number[], price?, dayChangePct? }` |
+| `watchlist_get` | — | `WatchItem[]` : `{ isin, name, group: 'PEA'\|'CTO'\|'CRYPTO'\|'WATCH', exchangeLabel?, price?, dayChangePct? }` |
+| `day_sparks` | — | `{ [isin]: number[] }` : clôture précédente, cours de la journée, cours actuel |
 | `watchlist_add` / `watchlist_remove` | `{ isin }` | — |
 | `search` | `{ query }` | `SearchHit[]` : `{ isin, name, exchangeLabel?, peaEligible?, heldIn?, price?, dayChangePct? }` |
 | `instrument_get` | `{ isin }` | `{ isin, name, kind, peaEligible?, heldIn?, watched, price?, dayChangePct?, sources: {source, symbol, label, rank}[], chosen?: {source, symbol} }` |
