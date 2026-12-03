@@ -281,6 +281,8 @@
           <div class="droite"><button type="button" class="bouton" id="fiscExporter">Exporter en CSV</button></div>
         </section>
 
+        <p class="echeance" id="fiscEcheance" hidden></p>
+
         <div class="bandeau">Estimation calculée à partir des opérations Trade Republic synchronisées. Elle ne remplace ni l'imprimé fiscal unique (IFU) envoyé par Trade Republic, ni un conseil fiscal. Les opérations faites chez d'autres courtiers ne sont pas comptées.</div>
 
         <section class="resume" id="fiscResume"></section>
@@ -348,6 +350,16 @@
             <h3>Ce qu'il resterait de moins-values à reporter</h3>
             <table class="donnees"><thead><tr><th class="g">Année d'origine</th><th>Reste</th><th>Utilisable jusqu'en</th></tr></thead><tbody id="simPertes"></tbody></table>
           </div>
+        </section>
+
+        <section class="bareme">
+          <h2>PFU ou barème</h2>
+          <div class="taux">
+            <div class="champ"><label for="fiscTmi">Ton taux marginal d'imposition</label><select id="fiscTmi"><option value="">Choisis</option><option value="0">0 %</option><option value="11">11 %</option><option value="30">30 %</option><option value="41">41 %</option><option value="45">45 %</option></select></div>
+          </div>
+          <table class="donnees"><tbody id="fiscBareme"></tbody></table>
+          <p id="fiscEcart" hidden></p>
+          <p class="aide">L'option pour le barème vaut pour tous tes revenus de capitaux de l'année, pas seulement ceux de Trade Republic. Ne sont pas comptés : la CSG déductible (6,8 %) l'année suivante, l'abattement pour durée de détention des titres achetés avant 2018, et le reste de ton foyer fiscal.</p>
         </section>
 
         <section>

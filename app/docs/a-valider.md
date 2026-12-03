@@ -619,9 +619,30 @@ Décisions prises seul :
 - rien n'est gardé : changer de ligne ou de type remet les valeurs du moment ;
 - en mode discret, les champs de quantité et de montant affichent un point par caractère et la position du curseur reste visible.
 
+## Lot 43
+
+Fait : section « PFU ou barème » de la Fiscalité (taux marginal gardé dans `tax.tmi`), avertissement et mention « Dernière année d'usage » pour les moins-values, compte à rebours des cinq ans du PEA, notification Windows le jour des cinq ans.
+
+Vérifié par les tests Rust : un cas chiffré à la main (taux de 0, 11 et 30 %, avec une moins-value), reste non utilisable après l'année, compte à rebours (dont une fin de mois), comparaison et échéances lues depuis la base, notification donnée une seule fois (en changeant la date d'ouverture dans les réglages de test), ni la veille ni le lendemain.
+Vérifié dans un navigateur avec des données inventées (faux calcul) : comparaison et phrase de l'écart, aucun taux choisi, avertissement et mention en laiton, « dans … » et « depuis le … », mode discret, thèmes clair et sombre.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : la comparaison, et la date des cinq ans avec son compte à rebours ;
+- la notification Windows elle-même (seule la décision de l'envoyer est testée).
+
+Décisions prises seul :
+- aucun taux marginal n'est choisi d'avance : la liste propose « Choisis », et la comparaison n'apparaît qu'ensuite ;
+- les deux impôts sont affichés avant déduction des retenues déjà faites (elles sont les mêmes dans les deux cas) ; ils diffèrent donc de « Impôt restant estimé » ;
+- le « taux IR du PFU » et les prélèvements sociaux sont ceux de « Taux utilisés », pour l'année affichée ;
+- l'avertissement porte sur l'année en cours, quelle que soit l'année affichée ;
+- la notification n'est regardée qu'une fois par jour, à partir de 8 h : si Vigie n'est pas ouverte le jour des cinq ans, elle ne part pas ;
+- une fois partie, elle ne repart plus, même si la date d'ouverture est corrigée ;
+- la comparaison et les échéances ne sont ni dans l'export CSV ni dans ce que Claude lit.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
 - Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).
 - « Vue de l'intérieur » : montrer les 11 secteurs sans en regrouper dans « Autres » (il faudrait plus de couleurs).
 - « Ce que ça coûte » : compter aussi les taxes payées à l'achat (taxe sur les transactions financières) ; le § 5.8 ne retient que les impôts des dividendes et des intérêts.
+- Fiscalité : une somme vide peut s'afficher « −0 € » (par exemple « cessions −0,00 € » sans cession de crypto dans l'année, ou la valeur d'un PEA vide).

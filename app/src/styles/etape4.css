@@ -114,3 +114,11 @@
 #vueFiscalite .simulateur input.masque { -webkit-text-security: disc; }
 #vueFiscalite .simulateur table.donnees { max-width: 620px; margin-top: 12px; }
 #vueFiscalite .simulateur p { margin: 10px 0 0; }
+
+/* PFU ou barème, et échéances (PLAN-4 § 5.9 b et c) */
+#vueFiscalite .echeance { margin: 0; padding: 9px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 14px; }
+#vueFiscalite .echeance[hidden] { display: none; }
+#vueFiscalite .dernier { color: var(--laiton); font-size: 12px; }
+#vueFiscalite .bareme select { height: 32px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+#vueFiscalite .bareme table.donnees { max-width: 420px; margin-top: 12px; }
+#vueFiscalite .bareme p { margin: 10px 0 0; }

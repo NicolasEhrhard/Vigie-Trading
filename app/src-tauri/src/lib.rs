@@ -20,7 +20,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Timelike, Utc};
+use chrono::{NaiveDate, Timelike, Utc};
 use chrono_tz::Europe::Paris;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
@@ -172,7 +172,8 @@ fn start_chart_updates(app: AppHandle) {
 }
 
 /// Judges the alerts that do not follow a price: on the daily candles at launch and after each
-/// completion, and on the dates of the results once a day from 8 in the morning in Paris.
+/// completion, and on the dates of the results once a day from 8 in the morning in Paris. The
+/// five years of the PEA are looked at at the same time.
 fn start_alert_checks(app: AppHandle) {
     let mut daily = app.state::<AppState>().market.daily_updates();
     let for_closes = app.clone();
@@ -202,9 +203,18 @@ fn start_alert_checks(app: AppHandle) {
                 continue;
             }
             done = Some(now.date_naive());
+            check_pea_five_years(&app, now.date_naive()).await;
             check_results_soon(&app).await;
         }
     });
+}
+
+async fn check_pea_five_years(app: &AppHandle, today: NaiveDate) {
+    match views::fiscalite::five_years_due(&app.state::<AppState>().db, today).await {
+        Ok(true) => events::pea_five_years(app),
+        Ok(false) => {}
+        Err(error) => tracing::warn!(%error, "could not read the date of the PEA"),
+    }
 }
 
 async fn check_results_soon(app: &AppHandle) {

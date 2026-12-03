@@ -16,8 +16,8 @@ use crate::db::repo;
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::domain::tax::{
-    self, Account, Closes, CryptoSimulation, CtoSimulation, HeldLine, Inputs, Op, PeaInput,
-    PeaSimulation, Rates, TaxYear,
+    self, Account, Closes, Comparison, Countdown, CryptoSimulation, CtoSimulation, HeldLine,
+    Inputs, Op, PeaInput, PeaSimulation, Rates, TaxYear,
 };
 use crate::error::AppError;
 use crate::state::AppState;
@@ -25,6 +25,10 @@ use crate::sync::PriceBoard;
 
 /// Folder of `Documents` that holds the files written by the application.
 const EXPORT_DIR: &str = "Mon suivi";
+/// The notification of the five years of the PEA has been shown.
+const FIVE_YEARS_KEY: &str = "tax.pea_five_years_notified";
+/// Marginal rates of income tax, in percent.
+const BRACKETS: [f64; 5] = [0.0, 11.0, 30.0, 41.0, 45.0];
 const BOM: &str = "\u{feff}";
 const LINE_END: &str = "\r\n";
 const YEARS: std::ops::RangeInclusive<i32> = 1970..=2200;
@@ -55,6 +59,8 @@ struct Settings {
     rates: Rates,
     prior_deposits: f64,
     open_date: Option<NaiveDate>,
+    /// Marginal rate of income tax, when the user has given it.
+    tmi: Option<f64>,
 }
 
 fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
@@ -70,6 +76,7 @@ fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
         prior_deposits: number("tax.pea_prior_deposits".to_owned())?.unwrap_or(0.0),
         open_date: repo::setting_get(conn, "tax.pea_open_date")?
             .and_then(|text| text.trim().parse::<NaiveDate>().ok()),
+        tmi: number("tax.tmi".to_owned())?.filter(|tmi| BRACKETS.contains(tmi)),
     })
 }
 
@@ -184,9 +191,13 @@ pub async fn compute(
 ) -> Result<TaxYear, AppError> {
     check_year(year)?;
     let loaded = db.call(move |conn| load(conn, year)).await?;
+    Ok(estimate_loaded(&loaded, prices, year, today))
+}
+
+fn estimate_loaded(loaded: &Loaded, prices: &PriceBoard, year: i32, today: NaiveDate) -> TaxYear {
     let pea_value = pea_value(&loaded.entries, prices);
     let held = held_on("CTO", &loaded.entries, prices);
-    Ok(tax::estimate(
+    tax::estimate(
         &loaded.ops,
         &Inputs {
             year,
@@ -200,12 +211,80 @@ pub async fn compute(
             held: &held,
             closes: &loaded.closes,
         },
-    ))
+    )
+}
+
+/// What the screen shows: the estimate of the year, the comparison and the deadlines. The
+/// latter two stay out of the export and of what Claude reads.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaxScreen {
+    #[serde(flatten)]
+    pub tax: TaxYear,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<Comparison>,
+    /// The year of today, whatever the year shown.
+    pub current_year: i32,
+    /// Losses that can no longer be used after the current year.
+    pub expiring: f64,
+    /// Until the five years of the PEA, while they are to come.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pea_countdown: Option<Countdown>,
+}
+
+async fn screen(
+    db: &Db,
+    prices: &PriceBoard,
+    year: i32,
+    today: NaiveDate,
+) -> Result<TaxScreen, AppError> {
+    check_year(year)?;
+    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let tax = estimate_loaded(&loaded, prices, year, today);
+    let results = tax::results_by_year(&tax::cto_sales_all(&loaded.ops));
+    Ok(TaxScreen {
+        comparison: loaded
+            .settings
+            .tmi
+            .map(|tmi| tax::compare(&tax.summary, tmi, tax.rates)),
+        current_year: today.year(),
+        expiring: tax::expiring(&results, today.year()),
+        pea_countdown: tax
+            .pea
+            .five_years
+            .and_then(|day| tax::countdown(today, day)),
+        tax,
+    })
 }
 
 #[tauri::command]
-pub async fn tax_year(state: State<'_, AppState>, year: i32) -> Result<TaxYear, AppError> {
-    compute(&state.db, &state.prices, year, today()).await
+pub async fn tax_year(state: State<'_, AppState>, year: i32) -> Result<TaxScreen, AppError> {
+    screen(&state.db, &state.prices, year, today()).await
+}
+
+// ---- The five years of the PEA (PLAN-4 § 5.9 c) ----
+
+/// `true` on the day the plan turns five, the first time it is asked and never again.
+pub async fn five_years_due(db: &Db, today: NaiveDate) -> Result<bool, AppError> {
+    db.call(move |conn| {
+        if repo::setting_get(conn, FIVE_YEARS_KEY)?.is_some() {
+            return Ok(false);
+        }
+        let ops = repo::tax_operations(conn)?;
+        let settings = read_settings(conn, today.year())?;
+        let input = PeaInput {
+            open_date: settings.open_date,
+            prior_deposits: 0.0,
+            value: 0.0,
+        };
+        let plan = tax::pea(&ops, &input, today, settings.rates);
+        if plan.five_years != Some(today) {
+            return Ok(false);
+        }
+        repo::setting_set(conn, FIVE_YEARS_KEY, "1")?;
+        Ok(true)
+    })
+    .await
 }
 
 // ---- Simulations (PLAN-4 § 5.9 a) ----
@@ -712,6 +791,61 @@ mod tests {
         assert!((result.pea.deposits - 3500.0).abs() < 1e-9);
         assert_eq!(result.pea.opened, Some(day(2019, 6, 1)));
         assert!(!result.pea.before_five_years);
+    }
+
+    #[tokio::test]
+    async fn adds_the_comparison_and_the_deadlines_for_the_screen() {
+        let db = database().await;
+        let prices = PriceBoard::default();
+        let at = day(2026, 11, 30);
+        let shown = screen(&db, &prices, 2026, at).await.unwrap();
+        assert!(shown.comparison.is_none());
+        assert_eq!(shown.current_year, 2026);
+        assert_eq!(shown.expiring, 0.0);
+        // Opened on 2026-01-03: five years on 2031-01-03.
+        let left = shown.pea_countdown.unwrap();
+        assert_eq!((left.years, left.months, left.days), (4, 1, 4));
+        db.call(|conn| repo::setting_set(conn, "tax.tmi", "30"))
+            .await
+            .unwrap();
+        let shown = screen(&db, &prices, 2026, at).await.unwrap();
+        let comparison = shown.comparison.unwrap();
+        assert_eq!(comparison.tmi, 30.0);
+        // 119.60 of gain, 10.20 of dividends and 0.50 of interest.
+        assert!((comparison.pfu - 130.30 * 0.314).abs() < 1e-6);
+        let scale = (119.60 + 6.12 + 0.50) * 0.30 + 130.30 * 0.186;
+        assert!((comparison.scale - scale).abs() < 1e-6);
+        // Not a marginal rate of the scale.
+        db.call(|conn| repo::setting_set(conn, "tax.tmi", "25"))
+            .await
+            .unwrap();
+        assert!(screen(&db, &prices, 2026, at)
+            .await
+            .unwrap()
+            .comparison
+            .is_none());
+    }
+
+    #[tokio::test]
+    async fn tells_of_the_five_years_of_the_pea_once_only() {
+        let db = database().await;
+        let today = day(2026, 11, 30);
+        let opened = |date: &'static str| {
+            db.call(move |conn| repo::setting_set(conn, "tax.pea_open_date", date))
+        };
+        // The plan of the operations is far from five years.
+        assert!(!five_years_due(&db, today).await.unwrap());
+        // The day before, and the day after.
+        opened("2021-12-01").await.unwrap();
+        assert!(!five_years_due(&db, today).await.unwrap());
+        opened("2021-11-29").await.unwrap();
+        assert!(!five_years_due(&db, today).await.unwrap());
+        opened("2021-11-30").await.unwrap();
+        assert!(five_years_due(&db, today).await.unwrap());
+        assert!(!five_years_due(&db, today).await.unwrap());
+        // Not again, even for another date.
+        opened("2021-12-01").await.unwrap();
+        assert!(!five_years_due(&db, day(2026, 12, 1)).await.unwrap());
     }
 
     #[tokio::test]

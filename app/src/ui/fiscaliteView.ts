@@ -8,6 +8,7 @@ import {
   type SimKind,
   type SimRequest,
   type Simulator,
+  type TaxScreen,
   type TaxYear,
 } from "../api";
 import { dateFr, estDiscret, montant, montantSigne, nombre, parisDay, qte, sensPerso } from "../format";
@@ -69,6 +70,17 @@ function age(from: string, to: string): string {
   months = Math.max(0, months);
   const years = Math.floor(months / 12);
   return `${years} an${years > 1 ? "s" : ""} et ${months % 12} mois`;
+}
+
+/** « dans 1 an, 4 mois et 12 jours ». */
+function within(left: NonNullable<TaxScreen["peaCountdown"]>): string {
+  const parts = [
+    left.years && `${left.years} an${left.years > 1 ? "s" : ""}`,
+    left.months && `${left.months} mois`,
+    left.days && `${left.days} jour${left.days > 1 ? "s" : ""}`,
+  ].filter(Boolean) as string[];
+  const last = parts.pop();
+  return `dans ${parts.length ? `${parts.join(", ")} et ` : ""}${last}`;
 }
 
 /** Before 1 June the declaration of the previous year is the one that matters. */
@@ -348,6 +360,10 @@ export function createFiscaliteView() {
   const whatIfBody = find("#fiscSimulation");
   const whatIfTotal = find("#fiscSimTotal");
   const flatRate = find("#fiscPfu");
+  const deadline = find("#fiscEcheance");
+  const bracket = find<HTMLSelectElement>("#fiscTmi");
+  const bracketBody = find("#fiscBareme");
+  const bracketGap = find("#fiscEcart");
   const prior = find<HTMLInputElement>("#fiscAvant");
   const opening = find<HTMLInputElement>("#fiscOuverture");
   const incomeTax = find<HTMLInputElement>("#fiscIr");
@@ -467,7 +483,12 @@ export function createFiscaliteView() {
     );
   }
 
-  function renderLosses(result: TaxYear, shown: number): void {
+  function renderDeadline(result: TaxScreen): void {
+    deadline.hidden = result.expiring <= 0.005;
+    deadline.textContent = `${montant(result.expiring)} de moins-values ne seront plus utilisables après le 31 décembre ${result.currentYear}.`;
+  }
+
+  function renderLosses(result: TaxScreen, shown: number): void {
     lossesBody.replaceChildren(
       ...(result.carry.length
         ? result.carry.map((loss) => {
@@ -478,6 +499,9 @@ export function createFiscaliteView() {
               cell(montant(loss.left)),
               cell(String(loss.usableUntil)),
             );
+            if (loss.usableUntil === result.currentYear) {
+              line.lastElementChild!.appendChild(node("div", "dernier", "Dernière année d'usage"));
+            }
             if (loss.usableUntil < shown) {
               line.className = "vendu";
               line.title = "Cette moins-value n'est plus utilisable.";
@@ -488,20 +512,23 @@ export function createFiscaliteView() {
     );
   }
 
-  function renderPea(result: TaxYear): void {
+  function renderPea(result: TaxScreen): void {
     const { pea } = result;
     const today = parisDay(Date.now() / 1000);
     const given = pea.openDateSetting !== null && pea.openDateSetting === pea.opened;
-    const stats: [string, string][] = [
+    const since = pea.fiveYears ? `depuis le ${dateFr(pea.fiveYears)}` : "";
+    const left = result.peaCountdown ? within(result.peaCountdown) : since;
+    const stats: [label: string, value: string, note?: string][] = [
       [given ? "Ouverture du plan" : "Premier versement", pea.opened ? dateFr(pea.opened) : "—"],
       ["Ancienneté", pea.opened ? age(pea.opened, today) : "—"],
-      ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—"],
+      ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—", left],
       ["Valeur actuelle", montant(pea.value, 0)],
     ];
     peaStats.replaceChildren(
-      ...stats.map(([label, value]) => {
+      ...stats.map(([label, value, note]) => {
         const box = node("div");
         box.append(node("div", "lib", label), node("div", "v num", value));
+        if (note) box.append(node("div", "tres-discret num", note));
         return box;
       }),
     );
@@ -566,6 +593,34 @@ export function createFiscaliteView() {
     );
   }
 
+  /** « PFU ou barème » (PLAN-4 § 5.9 b). */
+  function renderBracket(result: TaxScreen): void {
+    const found = result.comparison;
+    if (document.activeElement !== bracket) bracket.value = found ? String(found.tmi) : "";
+    bracketGap.hidden = !found;
+    if (!found) {
+      bracketBody.replaceChildren();
+      return;
+    }
+    bracketBody.replaceChildren(
+      rowOf(cell("Impôt au PFU", "g"), cell(montant(found.pfu))),
+      rowOf(cell("Impôt au barème", "g"), cell(montant(found.scale))),
+    );
+    const start = `Avec un taux marginal de ${RATE.format(found.tmi)} %, `;
+    bracketGap.replaceChildren(
+      sentence(
+        Math.abs(found.gap) < 0.005
+          ? [start, "le barème et le PFU coûteraient la même chose."]
+          : [
+              start,
+              "le barème coûterait ",
+              { bold: montant(Math.abs(found.gap)) },
+              ` de ${found.gap > 0 ? "plus" : "moins"} que le PFU.`,
+            ],
+      ),
+    );
+  }
+
   function renderFields(result: TaxYear): void {
     setValue(prior, String(result.pea.priorDeposits));
     setValue(opening, result.pea.openDateSetting ?? "");
@@ -574,8 +629,9 @@ export function createFiscaliteView() {
     flatRate.textContent = `Total : ${RATE.format(result.rates.ir + result.rates.ps)} %`;
   }
 
-  function render(result: TaxYear, shown: number): void {
+  function render(result: TaxScreen, shown: number): void {
     renderYears(result, shown);
+    renderDeadline(result);
     renderSummary(result);
     renderCto(result, shown);
     renderCrypto(result, shown);
@@ -583,6 +639,7 @@ export function createFiscaliteView() {
     renderLosses(result, shown);
     renderPea(result);
     renderWhatIf(result);
+    renderBracket(result);
     renderFields(result);
   }
 
@@ -636,6 +693,12 @@ export function createFiscaliteView() {
       .finally(() => {
         exportButton.disabled = false;
       });
+  });
+
+  bracket.addEventListener("change", () => {
+    settingsSet("tax.tmi", bracket.value)
+      .then(refresh)
+      .catch(report);
   });
 
   /** Saves a field 500 ms after the last keystroke, then computes the view again. */

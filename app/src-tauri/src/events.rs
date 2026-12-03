@@ -155,6 +155,22 @@ fn alert_triggered(app: &AppHandle, alert: Triggered) {
     emit(app, ALERT_TRIGGERED, alert);
 }
 
+const PEA_FIVE_YEARS: &str = "Ton PEA a cinq ans aujourd'hui. Ses gains ne supportent plus que \
+                              les prélèvements sociaux.";
+
+/// Shows the Windows notification of the five years of the PEA.
+pub fn pea_five_years(app: &AppHandle) {
+    let shown = app
+        .notification()
+        .builder()
+        .title("Vigie")
+        .body(PEA_FIVE_YEARS)
+        .show();
+    if let Err(error) = shown {
+        tracing::warn!(%error, "could not show a notification");
+    }
+}
+
 /// The instrument of a clicked « the price moved today » notification.
 fn day_move_clicked(performed: &ActionPerformed) -> Option<&str> {
     if performed.action_id() != "tap" {

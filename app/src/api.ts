@@ -565,6 +565,22 @@ export interface TaxYear {
   rates: { ir: number; ps: number };
 }
 
+/** The income of the year under the flat rate and under the progressive scale. */
+export interface TaxComparison {
+  tmi: number;
+  pfu: number;
+  scale: number;
+  gap: number;
+}
+
+/** What the screen receives: the estimate, the comparison and the deadlines. */
+export interface TaxScreen extends TaxYear {
+  comparison?: TaxComparison;
+  currentYear: number;
+  expiring: number;
+  peaCountdown?: { years: number; months: number; days: number };
+}
+
 export type AlertKind =
   | "PRICE_ABOVE"
   | "PRICE_BELOW"
@@ -797,7 +813,7 @@ export const openLink = (url: string) => invoke<void>("open_link", { url });
 export const agenda = (scope: Scope) => invoke<AgendaLine[]>("agenda", { scope });
 export const whyMoving = (isin: string) => invoke<WhyMoving>("why_moving", { isin });
 
-export const taxYear = (year: number) => invoke<TaxYear>("tax_year", { year });
+export const taxYear = (year: number) => invoke<TaxScreen>("tax_year", { year });
 export const taxSimulate = (request: SimRequest | null) =>
   invoke<Simulator>("tax_simulate", { request });
 export const taxExport = (year: number) => invoke<string>("tax_export", { year });

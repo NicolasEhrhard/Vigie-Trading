@@ -748,6 +748,76 @@ pub fn summary(
     }
 }
 
+// ---- PFU or progressive scale (PLAN-4 § 5.9 b) ----
+
+/// Part of the dividends the progressive scale taxes, after its 40 % allowance.
+const DIVIDENDS_ON_SCALE: f64 = 0.6;
+
+/// The income of one year under the flat rate (PFU) and under the progressive scale.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Comparison {
+    /// Marginal rate of income tax, in percent.
+    pub tmi: f64,
+    pub pfu: f64,
+    pub scale: f64,
+    /// What the scale costs more than the PFU; below zero when it costs less.
+    pub gap: f64,
+}
+
+/// Both taxes before what was already withheld, which is the same either way.
+pub fn compare(summary: &Summary, tmi: f64, rates: Rates) -> Comparison {
+    let pfu = summary.base * rates.total() / 100.0;
+    let on_scale = summary.dividends_gross * DIVIDENDS_ON_SCALE
+        + summary.interest_gross
+        + (summary.cto_net - summary.carry_used).max(0.0)
+        + summary.crypto_net.max(0.0);
+    // The social levies stay on the whole base, without the allowance.
+    let scale = on_scale * tmi / 100.0 + summary.base * rates.ps / 100.0;
+    Comparison {
+        tmi,
+        pfu,
+        scale,
+        gap: scale - pfu,
+    }
+}
+
+// ---- Deadlines (PLAN-4 § 5.9 c) ----
+
+/// What is left to carry forward from the losses whose last year of use is `year`.
+pub fn expiring(results: &BTreeMap<i32, f64>, year: i32) -> f64 {
+    carry(results, year)
+        .losses
+        .iter()
+        .filter(|loss| loss.usable_until == year)
+        .map(|loss| loss.left)
+        .sum()
+}
+
+/// Calendar years, months and days from one day to a later one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Countdown {
+    pub years: u32,
+    pub months: u32,
+    pub days: i64,
+}
+
+/// `None` once `target` is reached.
+pub fn countdown(today: NaiveDate, target: NaiveDate) -> Option<Countdown> {
+    if target <= today {
+        return None;
+    }
+    let after = |months: u32| today.checked_add_months(Months::new(months));
+    let months = (1..)
+        .take_while(|months| after(*months).is_some_and(|day| day <= target))
+        .last()
+        .unwrap_or(0);
+    Some(Countdown {
+        years: months / 12,
+        months: months % 12,
+        days: (target - after(months)?).num_days(),
+    })
+}
+
 // ---- Everything for one year ----
 
 /// What `tax_year` answers.
@@ -1226,6 +1296,70 @@ mod tests {
         // Already over: only the new gain is added.
         let after = simulate_crypto(&done(400.0, 50.0), 1500.0, &held, "BTC", 0.1, 2000.0, RATES);
         assert!(!after.crosses && near(after.extra_tax, 100.0 * 0.314));
+    }
+
+    #[test]
+    fn compares_the_flat_rate_with_the_progressive_scale() {
+        let crypto = CryptoYear {
+            rows: Vec::new(),
+            proceeds: 400.0,
+            gain: 80.0,
+            exempt: false,
+        };
+        let lines = [
+            IncomeLine {
+                label: DIVIDENDS_CTO,
+                gross: 100.0,
+                withheld: 30.0,
+                net: 70.0,
+            },
+            IncomeLine {
+                label: INTERESTS,
+                gross: 50.0,
+                withheld: 0.0,
+                net: 50.0,
+            },
+        ];
+        // 200 of gains left, 80 of crypto, 100 of dividends, 50 of interest: a base of 430.
+        let income = summary(300.0, 2, &crypto, &lines, 100.0, RATES);
+        assert!(near(income.base, 430.0));
+        let at_30 = compare(&income, 30.0, RATES);
+        // 430 at 31.4 %.
+        assert!(near(at_30.pfu, 135.02), "{at_30:?}");
+        // 390 at 30 % (60 of the dividends only), and 430 at 18.6 %.
+        assert!(near(at_30.scale, 117.0 + 79.98), "{at_30:?}");
+        assert!(near(at_30.gap, 61.96));
+        let at_11 = compare(&income, 11.0, RATES);
+        assert!(near(at_11.scale, 42.9 + 79.98) && near(at_11.gap, -12.14));
+        assert!(near(compare(&income, 0.0, RATES).scale, 79.98));
+        // A loss of the CTO takes nothing away from the rest.
+        let lost = summary(-300.0, 1, &crypto, &lines, 0.0, RATES);
+        assert!(near(
+            compare(&lost, 30.0, RATES).scale,
+            57.0 + 230.0 * 0.186
+        ));
+    }
+
+    #[test]
+    fn says_what_can_no_longer_be_used_after_this_year() {
+        let results = BTreeMap::from([(2016, -100.0), (2018, -40.0), (2020, 30.0)]);
+        assert!(near(expiring(&results, 2026), 70.0));
+        assert!(near(expiring(&results, 2028), 40.0));
+        assert!(near(expiring(&results, 2027), 0.0));
+        // Used up by a gain of that last year.
+        let used = BTreeMap::from([(2016, -100.0), (2026, 150.0)]);
+        assert!(near(expiring(&used, 2026), 0.0));
+    }
+
+    #[test]
+    fn counts_down_in_calendar_years_months_and_days() {
+        let left = |from, to| countdown(from, to).map(|c| (c.years, c.months, c.days));
+        assert_eq!(left(day(2026, 12, 4), day(2028, 4, 16)), Some((1, 4, 12)));
+        // A month after January 31st ends with February.
+        assert_eq!(left(day(2027, 1, 31), day(2027, 3, 1)), Some((0, 1, 1)));
+        assert_eq!(left(day(2027, 3, 14), day(2027, 3, 15)), Some((0, 0, 1)));
+        assert_eq!(left(day(2027, 3, 15), day(2027, 3, 15)), None);
+        assert_eq!(left(day(2027, 3, 16), day(2027, 3, 15)), None);
     }
 
     #[test]
