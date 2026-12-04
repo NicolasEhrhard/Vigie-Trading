@@ -15,6 +15,7 @@ use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
+use crate::domain::declaration::{self, Declaration};
 use crate::domain::tax::{
     self, Account, Closes, Comparison, Countdown, CryptoSimulation, CtoSimulation, HeldLine,
     Inputs, Op, PeaInput, PeaSimulation, Rates, TaxYear,
@@ -214,8 +215,14 @@ fn estimate_loaded(loaded: &Loaded, prices: &PriceBoard, year: i32, today: Naive
     )
 }
 
-/// What the screen shows: the estimate of the year, the comparison and the deadlines. The
-/// latter two stay out of the export and of what Claude reads.
+/// What the tax return of a year asks, once the year is over.
+fn declared(tax: &TaxYear, year: i32, today: NaiveDate) -> Option<Declaration> {
+    (year < today.year()).then(|| declaration::declare(tax, year))
+}
+
+/// What the screen shows: the estimate of the year, the comparison, the deadlines and, for a
+/// finished year, the tax return. The comparison and the deadlines stay out of the export, and
+/// all but the estimate out of what Claude reads.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaxScreen {
@@ -230,6 +237,8 @@ pub struct TaxScreen {
     /// Until the five years of the PEA, while they are to come.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pea_countdown: Option<Countdown>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declaration: Option<Declaration>,
 }
 
 async fn screen(
@@ -249,6 +258,7 @@ async fn screen(
             .map(|tmi| tax::compare(&tax.summary, tmi, tax.rates)),
         current_year: today.year(),
         expiring: tax::expiring(&results, today.year()),
+        declaration: declared(&tax, year, today),
         pea_countdown: tax
             .pea
             .five_years
@@ -448,8 +458,92 @@ fn texts(fields: &[&str]) -> Vec<String> {
     fields.iter().map(|text| (*text).to_owned()).collect()
 }
 
-/// The four blocks of the file, with the columns of the tables of the screen.
-fn export_text(tax: &TaxYear, year: i32) -> String {
+/// The last block of the file: the tax return of a finished year.
+fn export_declaration(declaration: &Declaration) -> String {
+    let mut text = String::new();
+    let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
+    push(vec![format!("Pour ta déclaration {}", declaration.year)]);
+    push(texts(&[declaration.intro]));
+    if let Some(warning) = declaration.other_year {
+        push(texts(&[warning]));
+    }
+    if declaration.boxes.is_empty() {
+        push(vec![format!(
+            "Aucune case des formulaires 2042 et 2042-C d'après les opérations de {}.",
+            declaration.year
+        )]);
+    } else {
+        push(texts(&[
+            "Case",
+            "Formulaire",
+            "Libellé officiel",
+            "Ce qu'elle contient",
+            "Montant",
+        ]));
+    }
+    for found in &declaration.boxes {
+        let mut fields = texts(&[found.case, found.form, found.label, found.content]);
+        fields.push(found.amount.map(money).unwrap_or_default());
+        push(fields);
+    }
+    if let Some(withheld) = declaration.withheld {
+        push(vec![
+            "Impôts retenus sur tes dividendes du CTO et tes intérêts (nature non précisée par Trade Republic)"
+                .to_owned(),
+            money(withheld),
+        ]);
+    }
+    if let Some(form) = &declaration.form2086 {
+        push(Vec::new());
+        push(texts(&["Formulaire 2086"]));
+        if let Some(note) = form.note {
+            push(texts(&[note]));
+        }
+        let mut head = texts(&["Ligne", "Libellé"]);
+        head.extend(
+            form.sales
+                .iter()
+                .enumerate()
+                .map(|(index, sale)| format!("Cession {} ({})", index + 1, sale.name)),
+        );
+        push(head);
+        let mut dates = texts(&["211", form.date_label]);
+        dates.extend(form.sales.iter().map(|sale| date(sale.day)));
+        push(dates);
+        for found in &form.lines {
+            let mut fields = texts(&[found.number, found.label]);
+            fields.extend(found.values.iter().map(|value| money(*value)));
+            push(fields);
+        }
+        for total in &form.totals {
+            let mut fields = texts(&[total.number, total.label]);
+            fields.push(money(total.amount));
+            push(fields);
+        }
+    }
+    if let Some(form) = &declaration.form2074 {
+        push(Vec::new());
+        push(texts(&["Formulaire 2074"]));
+        push(texts(&["Ligne", "Libellé", "Année d'origine", "Montant"]));
+        for found in &form.lines {
+            let year = found.year.map(|year| year.to_string()).unwrap_or_default();
+            push(vec![
+                found.number.to_owned(),
+                found.label.clone(),
+                year,
+                money(found.amount),
+            ]);
+        }
+        push(texts(&[form.note]));
+    }
+    push(Vec::new());
+    push(texts(&[declaration.reminder]));
+    text
+}
+
+/// The four blocks of the file, with the columns of the tables of the screen, then the tax
+/// return when the year is over.
+fn export_text(tax: &TaxYear, year: i32, declaration: Option<&Declaration>) -> String {
     let mut text = String::from(BOM);
     let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
 
@@ -490,7 +584,7 @@ fn export_text(tax: &TaxYear, year: i32) -> String {
     push(texts(&[
         "Date",
         "Actif",
-        "Prix de cession",
+        "Prix de cession net",
         "Valeur globale du portefeuille",
         "Prix total d'acquisition avant",
         "Part imputée",
@@ -568,15 +662,24 @@ fn export_text(tax: &TaxYear, year: i32) -> String {
     ] {
         push(vec![label.to_owned(), value]);
     }
+    if let Some(declaration) = declaration {
+        text.push_str(LINE_END);
+        text.push_str(&export_declaration(declaration));
+    }
     text
 }
 
 /// Writes `fiscalite-<year>.csv` in `dir`, replacing an older file.
-fn write_export(dir: &Path, year: i32, tax: &TaxYear) -> Result<PathBuf, AppError> {
+fn write_export(
+    dir: &Path,
+    year: i32,
+    tax: &TaxYear,
+    declaration: Option<&Declaration>,
+) -> Result<PathBuf, AppError> {
     let write = || -> std::io::Result<PathBuf> {
         std::fs::create_dir_all(dir)?;
         let path = dir.join(format!("fiscalite-{year}.csv"));
-        std::fs::write(&path, export_text(tax, year))?;
+        std::fs::write(&path, export_text(tax, year, declaration))?;
         Ok(path)
     };
     write().map_err(|error| {
@@ -597,8 +700,10 @@ pub async fn tax_export(
     state: State<'_, AppState>,
     year: i32,
 ) -> Result<String, AppError> {
-    let tax = compute(&state.db, &state.prices, year, today()).await?;
-    let path = write_export(&export_dir(&app)?, year, &tax)?;
+    let today = today();
+    let tax = compute(&state.db, &state.prices, year, today).await?;
+    let declaration = declared(&tax, year, today);
+    let path = write_export(&export_dir(&app)?, year, &tax, declaration.as_ref())?;
     Ok(path.display().to_string())
 }
 
@@ -855,7 +960,7 @@ mod tests {
             .await
             .unwrap();
         let dir = std::env::temp_dir().join(format!("mon-suivi-export-{}", std::process::id()));
-        let path = write_export(&dir, 2026, &result).unwrap();
+        let path = write_export(&dir, 2026, &result, None).unwrap();
         assert_eq!(path.file_name().unwrap(), "fiscalite-2026.csv");
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(bytes[..3], [0xEF, 0xBB, 0xBF]);
@@ -875,7 +980,7 @@ mod tests {
         assert!(text.contains("Dividendes du CTO;10,20;3,77;6,43\r\n"));
         assert!(text.contains("Aucune cession de crypto-monnaie en 2026.\r\n"));
         // A second export replaces the file.
-        write_export(&dir, 2026, &result).unwrap();
+        write_export(&dir, 2026, &result, None).unwrap();
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
 
         // Only what is inside the folder may be shown.
@@ -885,6 +990,29 @@ mod tests {
         assert!(inside_export_dir(&dir, &std::env::temp_dir()).is_err());
         assert!(inside_export_dir(&dir, &dir.join("..")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn adds_the_tax_return_of_a_finished_year_only() {
+        let db = database().await;
+        let prices = PriceBoard::default();
+        let during = screen(&db, &prices, 2026, day(2026, 12, 31)).await.unwrap();
+        assert!(during.declaration.is_none());
+        assert!(!export_text(&during.tax, 2026, None).contains("déclaration"));
+        let after = screen(&db, &prices, 2026, day(2027, 1, 1)).await.unwrap();
+        let declaration = after.declaration.unwrap();
+        let text = export_text(&after.tax, 2026, Some(&declaration));
+        // Last block of the file.
+        let block = &text[text.find("Pour ta déclaration 2026\r\n").unwrap()..];
+        assert!(text.find("Résumé\r\n").unwrap() < text.len() - block.len());
+        assert!(block.contains(
+            "2DC;2042;Revenus des actions et parts (abattement de 40 % si option barème);Dividendes bruts du CTO, jamais ceux du PEA;10,20\r\n"
+        ));
+        assert!(block.contains(";À reprendre de l'IFU;\r\n"));
+        assert!(block.contains("3VG;2042-C;"));
+        assert!(block.contains(";119,60\r\n"));
+        assert!(block.contains("case 8UU"));
+        assert!(!block.contains("Formulaire 2086") && !block.contains("Formulaire 2074"));
     }
 
     #[test]

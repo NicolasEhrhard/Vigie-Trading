@@ -1,14 +1,29 @@
 // Printable reports (§ 5.2 of PLAN-3): built in `#rapport` just before printing, then emptied.
 // Every text goes through `textContent`. The amounts are never hidden: the report is for the user.
-import { bilanGet, printPage, type Bilan, type BilanPoint, type CostColumn, type Costs, type Group, type Scope } from "../api";
+import {
+  bilanGet,
+  printPage,
+  taxYear,
+  type Bilan,
+  type BilanPoint,
+  type CostColumn,
+  type Costs,
+  type Declaration,
+  type Group,
+  type Scope,
+  type TaxScreen,
+} from "../api";
 import { dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
 import { isMac } from "../platform";
 
 const SVG = "http://www.w3.org/2000/svg";
 const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const RATE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+/** Disposals side by side in the table of the 2086: more would not fit on a page. */
+const DISPOSALS_PER_TABLE = 5;
 const SCOPE_LABELS: Record<Scope, string> = { ALL: "Tous les comptes", PEA: "PEA", CTO: "CTO", CRYPTO: "Crypto" };
 
-type Cell = string | { text: string; className?: string; note?: string };
+type Cell = string | { text: string; className?: string; note?: string; span?: number };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
   const created = document.createElement(tag);
@@ -29,6 +44,7 @@ function table(head: string[], rows: Cell[][], className = ""): HTMLTableElement
       if (typeof cell === "string") line.appendChild(el("td", "", cell));
       else {
         const added = line.appendChild(el("td", cell.className ?? "", cell.text));
+        if (cell.span) added.colSpan = cell.span;
         if (cell.note) added.appendChild(el("small", "", cell.note));
       }
     }
@@ -273,4 +289,197 @@ function bilanReport(bilan: Bilan, scope: Scope, year: number): HTMLElement[] {
 export async function imprimerBilan(scope: Scope, year: number): Promise<void> {
   const bilan = await bilanGet(scope, year);
   await print(bilanReport(bilan, scope, year), `Vigie - Bilan ${year} - ${SCOPE_LABELS[scope]}`);
+}
+
+// ---------- Fiscalité ----------
+
+/** One of the six figures at the top of the Fiscalité; `signed` is the amount whose sign colours it. */
+export interface TaxFigure {
+  label: string;
+  value: string;
+  note: string;
+  signed?: number;
+}
+
+/** The figures at the top of the Fiscalité, shared by the screen and the report. */
+export function taxFigures(result: TaxScreen, money: (value: number) => string, signed: (value: number) => string): TaxFigure[] {
+  const { summary, rates } = result;
+  const sales = summary.ctoSales;
+  const proceeds = money(summary.cryptoProceeds);
+  return [
+    { label: "Plus-values nettes du CTO", value: signed(summary.ctoNet), note: `${sales} vente${sales > 1 ? "s" : ""}`, signed: summary.ctoNet },
+    summary.cryptoExempt
+      ? { label: "Plus-values crypto", value: "Exonérées", note: `cessions ${proceeds} ≤ 305 €` }
+      : { label: "Plus-values crypto", value: signed(summary.cryptoNet), note: `cessions ${proceeds}`, signed: summary.cryptoNet },
+    { label: "Dividendes bruts imposables", value: money(summary.dividendsGross), note: "hors PEA" },
+    { label: "Intérêts", value: money(summary.interestGross), note: "compte espèces" },
+    { label: "Impôts déjà retenus", value: money(summary.withheld), note: "par Trade Republic" },
+    { label: "Impôt restant estimé", value: money(summary.taxLeft), note: `au taux de ${RATE.format(rates.ir + rates.ps)} %` },
+  ];
+}
+
+/** « Pour ta déclaration » (PLAN-4 § 5.9 d) without its title, the same on screen and on paper. */
+export function declarationNodes(declaration: Declaration, money: (value: number) => string, tableClass: string): HTMLElement[] {
+  const grid = (head: string[], rows: Cell[][], kind: string) => table(head, rows, `${tableClass} ${kind}`.trim());
+  const parts: HTMLElement[] = [el("p", "aide", declaration.intro)];
+  if (declaration.otherYear) parts.push(el("p", "aide", declaration.otherYear));
+
+  parts.push(
+    declaration.boxes.length
+      ? grid(
+          ["Case", "Ce qu'elle contient", "Montant"],
+          declaration.boxes.map((box) => [
+            { text: box.case, note: box.form },
+            { text: box.label, note: box.content },
+            box.amount === null ? "—" : money(box.amount),
+          ]),
+          "cases",
+        )
+      : el("p", "", `Aucune case des formulaires 2042 et 2042-C d'après les opérations de ${declaration.year}.`),
+  );
+  if (declaration.withheld !== null) {
+    parts.push(
+      el("p", "", `Impôts retenus sur tes dividendes du CTO et tes intérêts : ${money(declaration.withheld)} (nature non précisée par Trade Republic).`),
+    );
+  }
+
+  const form = declaration.form2086;
+  if (form) {
+    parts.push(el("h3", "", "Formulaire 2086"));
+    if (form.note) parts.push(el("p", "", form.note));
+    for (let start = 0; start < form.sales.length; start += DISPOSALS_PER_TABLE) {
+      const sales = form.sales.slice(start, start + DISPOSALS_PER_TABLE);
+      const head = ["Ligne", "Libellé", ...sales.map((sale, index) => `Cession ${start + index + 1} (${sale.name})`)];
+      const dates: Cell[] = ["211", form.dateLabel, ...sales.map((sale) => dateFr(sale.day))];
+      const lines = form.lines.map((line): Cell[] => [
+        line.number,
+        line.label,
+        ...line.values.slice(start, start + DISPOSALS_PER_TABLE).map((value) => money(value)),
+      ]);
+      parts.push(grid(head, [dates, ...lines], "lignes"));
+    }
+    parts.push(grid(["Ligne", "Libellé", "Montant"], form.totals.map((total) => [total.number, total.label, money(total.amount)]), "lignes"));
+  }
+
+  if (declaration.form2074) {
+    parts.push(el("h3", "", "Formulaire 2074"));
+    const rows = declaration.form2074.lines.map((line): Cell[] => [
+      line.number,
+      line.label,
+      line.year === null ? "" : String(line.year),
+      money(line.amount),
+    ]);
+    parts.push(grid(["Ligne", "Libellé", "Année d'origine", "Montant"], rows, "lignes"), el("p", "", declaration.form2074.note));
+  }
+
+  parts.push(el("p", "rappel", declaration.reminder));
+  return parts;
+}
+
+function taxReport(result: TaxScreen, year: number): HTMLElement[] {
+  const { summary, rates, pea } = result;
+  const parts: HTMLElement[] = header(`Fiscalité ${year}`, SCOPE_LABELS.ALL);
+  const section = (title: string, head: string[], rows: Cell[][], total?: Cell[], kind = "") => {
+    parts.push(el("h2", "", title));
+    parts.push(
+      rows.length ? table(head, total ? [...rows, total] : rows, `fisc ${kind}`.trim()) : el("p", "", "Aucune ligne cette année."),
+    );
+  };
+  /** The last line of a table: its label over every column but the last. */
+  const totalOf = (columns: number, label: string, value: number): Cell[] => [
+    { text: label, className: "total", span: columns - 1 },
+    { text: eurSigne(value), className: `total ${sens(value)}` },
+  ];
+
+  parts.push(el("h2", "", "Résumé"));
+  const figures = el("div", "chiffres");
+  for (const figure of taxFigures(result, eur, eurSigne)) {
+    const box = figures.appendChild(el("div"));
+    const tone = figure.signed === undefined ? "" : sens(figure.signed);
+    box.append(el("span", "", figure.label), el("b", tone, figure.value), el("small", "", figure.note));
+  }
+  parts.push(
+    figures,
+    el("p", "", `Taux utilisés : impôt sur le revenu ${RATE.format(rates.ir)} %, prélèvements sociaux ${RATE.format(rates.ps)} %.`),
+  );
+
+  section(
+    "Ventes du CTO",
+    ["Date", "Titre", "Quantité", "Prix de cession net", "Prix moyen pondéré", "Prix de revient des titres vendus", "Plus ou moins-value"],
+    result.ctoSales.map((sale) => [
+      dateFr(sale.day),
+      sale.name,
+      quantite(sale.qty),
+      eur(sale.proceeds),
+      nombre(sale.pmp),
+      eur(sale.cost),
+      gainCell(sale.gain),
+    ]),
+    totalOf(7, `Total ${year}`, summary.ctoNet),
+    "titres",
+  );
+
+  const exempt = summary.cryptoExempt ? " · cessions de l'année ≤ 305 € : exonéré" : "";
+  section(
+    "Cessions de crypto-monnaies",
+    ["Date", "Actif", "Prix de cession net", "Valeur globale du portefeuille", "Prix total d'acquisition avant", "Part imputée", "Plus ou moins-value"],
+    result.cryptoSales.map((sale) => [
+      dateFr(sale.day),
+      sale.name,
+      eur(sale.proceeds),
+      eur(sale.portfolioValue),
+      eur(sale.acquisitionBefore),
+      eur(sale.part),
+      gainCell(sale.gain),
+    ]),
+    totalOf(7, `Total ${year}${exempt}`, summary.cryptoGain),
+    "titres",
+  );
+
+  section(
+    "Dividendes et intérêts",
+    ["Origine", "Brut", "Impôts retenus", "Net reçu"],
+    result.income.map((line) => [line.label, eur(line.gross), eur(line.withheld), eur(line.net)]),
+  );
+
+  section(
+    "Moins-values reportées",
+    ["Année d'origine", "Moins-value", "Déjà imputée", "Reste", "Utilisable jusqu'en"],
+    result.carry.map((loss) => [String(loss.year), eur(loss.amount), eur(loss.used), eur(loss.left), String(loss.usableUntil)]),
+  );
+
+  parts.push(el("h2", "", "PEA"));
+  const given = pea.openDateSetting !== null && pea.openDateSetting === pea.opened;
+  const rate = pea.beforeFiveYears ? rates.ir + rates.ps : rates.ps;
+  parts.push(
+    table(
+      ["Élément", "Valeur"],
+      [
+        [given ? "Date d'ouverture" : "Premier versement", pea.opened ? dateFr(pea.opened) : "—"],
+        ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—"],
+        ["Versements", eur(pea.deposits)],
+        ["Plafond restant sur 150 000 €", eur(pea.ceilingLeft)],
+        ["Valeur actuelle", eur(pea.value)],
+        ["Gain", gainCell(pea.gain)],
+        [`Impôt en cas de retrait aujourd'hui (${RATE.format(rate)} %)`, eur(pea.withdrawalTax)],
+      ],
+      "fisc pea",
+    ),
+  );
+
+  const declaration = result.declaration;
+  if (declaration) {
+    parts.push(el("h2", "", `Pour ta déclaration ${year}`), ...declarationNodes(declaration, eur, ""));
+  }
+
+  parts.push(
+    el("p", "pied", "Estimation indicative pour un résident fiscal français, calculée à partir des seules opérations Trade Republic. Elle ne remplace ni l'IFU ni la déclaration de revenus."),
+  );
+  return parts;
+}
+
+/** The Fiscalité of `year`, through the print dialog. */
+export async function imprimerFiscalite(year: number): Promise<void> {
+  const result = await taxYear(year);
+  await print(taxReport(result, year), `Vigie - Fiscalité ${year}`);
 }

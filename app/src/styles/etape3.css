@@ -53,6 +53,19 @@ body.discret #bilanPositions td.contrib { visibility: hidden; }
   #rapport .cote-a-cote { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; break-inside: avoid; }
   #rapport .positions { font-size: 9pt; }
   #rapport .couts small { display: block; font-size: 8pt; color: #555; }
+  /* Fiscalité: without the margin that the app gives to its tables, which pushes them off the page. */
+  #rapport .fisc, #rapport .cases, #rapport .lignes { margin: 0; }
+  #rapport .lignes + .lignes { margin-top: 3mm; }
+  #rapport .titres td:first-child { white-space: nowrap; }
+  #rapport .titres th:nth-child(2), #rapport .titres td:nth-child(2):not(.total) { text-align: left; }
+  #rapport .chiffres + p, #rapport h3 + p, #rapport .cases + p, #rapport .lignes + p { margin: 2mm 0 0; }
+  #rapport > h3, #rapport .rappel { margin-top: 4mm; }
+  #rapport .cases td, #rapport .lignes td { vertical-align: top; }
+  #rapport .cases small { display: block; font-size: 8pt; color: #555; }
+  #rapport .cases th:nth-child(2), #rapport .cases td:nth-child(2),
+  #rapport .lignes th:nth-child(2), #rapport .lignes td:nth-child(2) { text-align: left; }
+  #rapport .lignes { font-size: 8.5pt; }
+  #rapport .pea { width: 60%; }
   #rapport .pied { margin-top: 8mm; font-size: 8pt; color: #555; }
 }
 

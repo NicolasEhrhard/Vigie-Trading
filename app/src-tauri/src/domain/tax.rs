@@ -57,6 +57,8 @@ pub struct Op {
     pub shares: f64,
     /// In euros, as stored: net of fees for a sale, net of tax for a dividend.
     pub amount: f64,
+    /// Fees of the order, positive.
+    pub fee: f64,
     /// Tax withheld, positive.
     pub tax: f64,
 }
@@ -170,12 +172,16 @@ pub struct CryptoSale {
     pub day: NaiveDate,
     pub name: String,
     pub isin: String,
-    /// Price of the disposal (C).
+    /// Price of the disposal, net of fees (line 218 of form 2086).
     pub proceeds: f64,
+    /// Fees of the disposal (line 214).
+    pub fee: f64,
     /// Overall value of the crypto portfolio just before the sale (V).
     pub portfolio_value: f64,
     /// Total acquisition price before the sale (PTA).
     pub acquisition_before: f64,
+    /// Parts of the acquisition price charged to earlier disposals (line 221).
+    pub charged_before: f64,
     /// Part of the acquisition price charged to this sale.
     pub part: f64,
     pub gain: f64,
@@ -186,8 +192,12 @@ pub type Closes = HashMap<String, BTreeMap<NaiveDate, f64>>;
 
 /// Disposals against euros since the beginning, by the method of article 150 VH bis of the
 /// French tax code. `closes` values the other assets held on the day of a sale.
+///
+/// As in the notice of form 2086, the share of the portfolio that is sold is measured with the
+/// price before fees; the fees only lower the price the part is taken from.
 pub fn crypto_sales_all(ops: &[Op], closes: &Closes) -> Vec<CryptoSale> {
     let mut acquisition = 0.0_f64;
+    let mut charged = 0.0_f64;
     let mut held: BTreeMap<&str, f64> = BTreeMap::new();
     let mut sales = Vec::new();
     for op in ops {
@@ -206,7 +216,8 @@ pub fn crypto_sales_all(ops: &[Op], closes: &Closes) -> Vec<CryptoSale> {
                     continue;
                 }
                 let proceeds = op.amount;
-                let sold_price = proceeds / op.shares;
+                let price = proceeds + op.fee;
+                let sold_price = price / op.shares;
                 let value: f64 = held
                     .iter()
                     .filter(|(_, qty)| **qty > EPSILON)
@@ -222,7 +233,7 @@ pub fn crypto_sales_all(ops: &[Op], closes: &Closes) -> Vec<CryptoSale> {
                     })
                     .sum();
                 let part = if value > 0.0 {
-                    acquisition * proceeds / value
+                    acquisition * price / value
                 } else {
                     0.0
                 };
@@ -232,12 +243,15 @@ pub fn crypto_sales_all(ops: &[Op], closes: &Closes) -> Vec<CryptoSale> {
                     name: op.name.clone(),
                     isin: isin.to_owned(),
                     proceeds,
+                    fee: op.fee,
                     portfolio_value: value,
                     acquisition_before: acquisition,
+                    charged_before: charged,
                     part,
                     gain: proceeds - part,
                 });
                 acquisition -= part;
+                charged += part;
                 let qty = held.entry(isin).or_insert(0.0);
                 *qty -= op.shares;
                 if *qty < EPSILON {
@@ -334,6 +348,8 @@ pub struct Loss {
     pub amount: f64,
     /// Set off until the end of the year asked for.
     pub used: f64,
+    /// Set off during that year.
+    pub used_in_year: f64,
     pub left: f64,
     pub usable_until: i32,
 }
@@ -363,6 +379,7 @@ pub fn carry(results: &BTreeMap<i32, f64>, year: i32) -> Carry {
                 year: current,
                 amount: -result,
                 used: 0.0,
+                used_in_year: 0.0,
                 left: -result,
                 usable_until: current + CARRY_YEARS,
             });
@@ -377,6 +394,7 @@ pub fn carry(results: &BTreeMap<i32, f64>, year: i32) -> Carry {
                 loss.used += taken;
                 to_set_off -= taken;
                 if current == year {
+                    loss.used_in_year += taken;
                     used_in_year += taken;
                 }
             }
@@ -888,24 +906,31 @@ pub fn estimate(ops: &[Op], inputs: &Inputs<'_>) -> TaxYear {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::domain::perf::end_of_day;
 
-    fn day(year: i32, month: u32, number: u32) -> NaiveDate {
+    pub(crate) fn day(year: i32, month: u32, number: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, number).unwrap()
     }
 
     /// Midday of a Paris day.
-    fn at(year: i32, month: u32, number: u32) -> i64 {
+    pub(crate) fn at(year: i32, month: u32, number: u32) -> i64 {
         end_of_day(day(year, month, number)) - 12 * 3600
     }
 
-    fn near(left: f64, right: f64) -> bool {
+    pub(crate) fn near(left: f64, right: f64) -> bool {
         (left - right).abs() < 1e-6
     }
 
-    fn op(account: Account, isin: &str, kind: Kind, ts: i64, shares: f64, amount: f64) -> Op {
+    pub(crate) fn op(
+        account: Account,
+        isin: &str,
+        kind: Kind,
+        ts: i64,
+        shares: f64,
+        amount: f64,
+    ) -> Op {
         Op {
             ts,
             account,
@@ -921,6 +946,7 @@ mod tests {
             .to_owned(),
             shares,
             amount,
+            fee: 0.0,
             tax: 0.0,
         }
     }
@@ -947,14 +973,14 @@ mod tests {
     const BTC: &str = "XF000BTC0001";
     const ETH: &str = "XF000ETH0001";
 
-    fn crypto_closes() -> Closes {
+    pub(crate) fn crypto_closes() -> Closes {
         HashMap::from([(
             ETH.to_owned(),
             BTreeMap::from([(day(2026, 3, 1), 1000.0), (day(2026, 4, 1), 1200.0)]),
         )])
     }
 
-    fn crypto_ops() -> Vec<Op> {
+    pub(crate) fn crypto_ops() -> Vec<Op> {
         vec![
             op(
                 Account::Crypto,
@@ -996,6 +1022,23 @@ mod tests {
     }
 
     #[test]
+    fn the_fees_of_a_disposal_do_not_change_the_share_sold() {
+        let mut ops = crypto_ops();
+        // 0.5 BTC sold 750, of which 1 of fees: 749 received.
+        ops[2].amount = 749.0;
+        ops[2].fee = 1.0;
+        let sales = crypto_sales_all(&ops, &crypto_closes());
+        assert!(near(sales[0].proceeds, 749.0) && near(sales[0].fee, 1.0));
+        // The price before fees values the portfolio and gives the share of 600.
+        assert!(near(sales[0].portfolio_value, 2500.0));
+        assert!(near(sales[0].part, 600.0));
+        assert!(near(sales[0].gain, 149.0));
+        assert!(near(sales[0].charged_before, 0.0));
+        assert!(near(sales[1].charged_before, 600.0));
+        assert!(near(sales[1].acquisition_before, 1400.0));
+    }
+
+    #[test]
     fn crypto_disposals_up_to_305_euros_are_exempt() {
         let ops = vec![
             op(Account::Crypto, BTC, Kind::Buy, at(2026, 1, 10), 2.0, 100.0),
@@ -1025,6 +1068,7 @@ mod tests {
         assert_eq!((second.year, second.usable_until), (2024, 2034));
         assert!(near(second.left, 50.0) && near(second.used, 50.0));
         assert!(near(result.used_in_year, 350.0));
+        assert!(near(first.used_in_year, 300.0) && near(second.used_in_year, 50.0));
         // At the end of 2023 only 200 had been set off.
         let before = carry(&results, 2023);
         assert!(near(before.losses[0].left, 300.0));

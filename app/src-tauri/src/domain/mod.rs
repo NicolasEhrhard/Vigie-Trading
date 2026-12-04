@@ -1,6 +1,7 @@
 pub mod bilan;
 pub mod classify;
 pub mod costs;
+pub mod declaration;
 pub mod earnings;
 pub mod indicators;
 pub mod lookthrough;

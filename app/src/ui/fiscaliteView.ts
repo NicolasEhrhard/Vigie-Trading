@@ -11,7 +11,8 @@ import {
   type TaxScreen,
   type TaxYear,
 } from "../api";
-import { dateFr, estDiscret, montant, montantSigne, nombre, parisDay, qte, sensPerso } from "../format";
+import { dateFr, estDiscret, montant, montantSigne, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
+import { declarationNodes, imprimerFiscalite, taxFigures } from "./rapport";
 
 const PEA_CEILING = 150_000;
 const SAVE_DELAY_MS = 500;
@@ -347,6 +348,8 @@ function createSimulator() {
 export function createFiscaliteView() {
   const years = find("#fiscAnnee");
   const exportButton = find<HTMLButtonElement>("#fiscExporter");
+  const pdfButton = find<HTMLButtonElement>("#fiscPdf");
+  const declarationZone = find("#fiscDeclaration");
   const summary = find("#fiscResume");
   const ctoBody = find("#fiscCto");
   const ctoTotal = find("#fiscCtoTotal");
@@ -393,27 +396,24 @@ export function createFiscaliteView() {
     );
   }
 
-  function renderSummary(result: TaxYear): void {
-    const { summary: figures, rates } = result;
-    const sales = figures.ctoSales;
-    const total = rates.ir + rates.ps;
-    const crypto = figures.cryptoExempt
-      ? ["Exonérées", `cessions ${montant(figures.cryptoProceeds)} ≤ 305 €`]
-      : [montantSigne(figures.cryptoNet), `cessions ${montant(figures.cryptoProceeds)}`];
-    const cases: [string, string, string, string][] = [
-      ["Plus-values nettes du CTO", montantSigne(figures.ctoNet), `${sales} vente${sales > 1 ? "s" : ""}`, sensPerso(figures.ctoNet)],
-      ["Plus-values crypto", crypto[0], crypto[1], figures.cryptoExempt ? "" : sensPerso(figures.cryptoNet)],
-      ["Dividendes bruts imposables", montant(figures.dividendsGross), "hors PEA", ""],
-      ["Intérêts", montant(figures.interestGross), "compte espèces", ""],
-      ["Impôts déjà retenus", montant(figures.withheld), "par Trade Republic", ""],
-      ["Impôt restant estimé", montant(figures.taxLeft), `au taux de ${RATE.format(total)} %`, ""],
-    ];
+  function renderSummary(result: TaxScreen): void {
     summary.replaceChildren(
-      ...cases.map(([label, value, note, tone]) => {
+      ...taxFigures(result, montant, montantSigne).map((figure) => {
+        const tone = figure.signed === undefined ? "" : sensPerso(figure.signed);
         const box = node("div");
-        box.append(node("div", "lib", label), node("div", `g num ${tone}`, value), node("div", "p num", note));
+        box.append(node("div", "lib", figure.label), node("div", `g num ${tone}`, figure.value), node("div", "p num", figure.note));
         return box;
       }),
+    );
+  }
+
+  function renderDeclaration(result: TaxScreen): void {
+    const found = result.declaration;
+    declarationZone.hidden = !found;
+    declarationZone.replaceChildren(
+      ...(found
+        ? [node("h2", "", `Pour ta déclaration ${found.year}`), ...declarationNodes(found, montant, "donnees")]
+        : []),
     );
   }
 
@@ -640,6 +640,7 @@ export function createFiscaliteView() {
     renderPea(result);
     renderWhatIf(result);
     renderBracket(result);
+    renderDeclaration(result);
     renderFields(result);
   }
 
@@ -693,6 +694,21 @@ export function createFiscaliteView() {
       .finally(() => {
         exportButton.disabled = false;
       });
+  });
+
+  // The printable report of the year shown; not in discreet mode (§ 5.2 of PLAN-3).
+  function showPdfButton(): void {
+    pdfButton.disabled = estDiscret();
+    pdfButton.title = estDiscret() ? "Affiche les montants pour exporter (D)" : "Imprimer ou enregistrer la fiscalité de l'année en PDF";
+  }
+  showPdfButton();
+  onDiscret(showPdfButton);
+  pdfButton.addEventListener("click", () => {
+    if (estDiscret()) return;
+    pdfButton.disabled = true;
+    imprimerFiscalite(year ?? defaultYear())
+      .catch((error) => say(errorText(error)))
+      .finally(showPdfButton);
   });
 
   bracket.addEventListener("change", () => {

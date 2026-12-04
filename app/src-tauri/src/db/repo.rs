@@ -1419,7 +1419,7 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
                       WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
                     0)
                 ELSE t.amount END,
-                t.tax
+                t.tax, t.fee
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
@@ -1444,6 +1444,7 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
                 shares: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
                 amount: row.get(7)?,
                 tax: row.get(8)?,
+                fee: row.get(9)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

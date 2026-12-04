@@ -281,7 +281,7 @@
         <section class="tete">
           <h1>Fiscalité</h1>
           <div class="segments" id="fiscAnnee"></div>
-          <div class="droite"><button type="button" class="bouton" id="fiscExporter">Exporter en CSV</button></div>
+          <div class="droite"><button type="button" class="bouton" id="fiscPdf">Exporter en PDF</button><button type="button" class="bouton" id="fiscExporter">Exporter en CSV</button></div>
         </section>
 
         <p class="echeance" id="fiscEcheance" hidden></p>
@@ -298,8 +298,8 @@
 
         <section>
           <h2>Cessions de crypto-monnaies</h2>
-          <p class="aide">Méthode de l'article 150 VH bis : plus-value = prix de cession − prix total d'acquisition × prix de cession ÷ valeur globale du portefeuille crypto au moment de la vente.</p>
-          <table class="donnees cession"><thead><tr><th>Date</th><th class="g">Actif</th><th>Prix de cession</th><th>Valeur globale du portefeuille</th><th>Prix total d'acquisition avant</th><th>Part imputée</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCrypto"></tbody><tfoot id="fiscCryptoTotal"></tfoot></table>
+          <p class="aide">Méthode de l'article 150 VH bis : plus-value = prix de cession net des frais − prix total d'acquisition × prix de cession avant frais ÷ valeur globale du portefeuille crypto au moment de la vente.</p>
+          <table class="donnees cession"><thead><tr><th>Date</th><th class="g">Actif</th><th>Prix de cession net</th><th>Valeur globale du portefeuille</th><th>Prix total d'acquisition avant</th><th>Part imputée</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCrypto"></tbody><tfoot id="fiscCryptoTotal"></tfoot></table>
         </section>
 
         <section class="deux">
@@ -364,6 +364,8 @@
           <p id="fiscEcart" hidden></p>
           <p class="aide">L'option pour le barème vaut pour tous tes revenus de capitaux de l'année, pas seulement ceux de Trade Republic. Ne sont pas comptés : la CSG déductible (6,8 %) l'année suivante, l'abattement pour durée de détention des titres achetés avant 2018, et le reste de ton foyer fiscal.</p>
         </section>
+
+        <section class="declaration" id="fiscDeclaration" hidden></section>
 
         <section>
           <h2>Taux utilisés</h2>

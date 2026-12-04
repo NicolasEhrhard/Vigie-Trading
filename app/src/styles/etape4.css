@@ -149,3 +149,13 @@
 #vueMiroir .commentaire p { margin: 8px 0 0; }
 #vueMiroir .commentaire button:disabled { opacity: 0.5; cursor: default; }
 .bulle-moi.en-lignes { white-space: pre-line; }
+
+/* Fiscalité: help with the tax return (lot 44). */
+#vueFiscalite .declaration h3 { margin-top: 20px; font-size: 14px; }
+#vueFiscalite .declaration p { margin: 8px 0 0; font-size: 13px; }
+#vueFiscalite .declaration p.aide { margin: 0 0 4px; }
+#vueFiscalite .declaration table.donnees { margin-top: 10px; }
+#vueFiscalite .declaration td { vertical-align: top; }
+#vueFiscalite .declaration td small { display: block; font-size: 12px; color: var(--texte-3); }
+/* Their second column is a text, which may take several lines. */
+#vueFiscalite .declaration th:nth-child(2), #vueFiscalite .declaration td:nth-child(2) { text-align: left; white-space: normal; }

@@ -712,9 +712,112 @@ Décisions prises seul :
 - la rotation et les frais sont ceux de l'année civile en cours ;
 - `assistant_send` reçoit un paramètre `alone`, pour que seuls les chiffres du miroir partent.
 
+## Lot 44
+
+Relevé **validé** par toi (« Je valide tout »), avec les cinq points de « Ce qui a été décidé ». Tu as aussi demandé de faire le **lot 26** (rapport PDF de la Fiscalité), écarté jusque-là.
+
+Fait :
+- section « Pour ta déclaration <année> » dans la Fiscalité (année terminée seulement) : cases 2042 et 2042-C, impôts retenus à part, 2086, 2074 si des moins-values antérieures sont imputées, rappel 3916 ;
+- la même chose en dernier bloc de l'export CSV ;
+- lot 26 : bouton « Exporter en PDF » (désactivé en mode discret), rapport « Fiscalité <année> » avec la déclaration en dernière section ;
+- frais des ventes de crypto corrigés comme la notice 2086 : **la plus-value d'une vente de crypto avec frais peut changer d'un peu** par rapport aux versions précédentes, à l'écran comme dans le CSV.
+
+Vérifié par les tests Rust (opérations inventées) : les cases et leurs montants, les lignes de la 2086 avec et sans frais, année exonérée, année en perte, 2074 avec une perte imputée en entier ou en partie, rien pour une année non terminée, le bloc du CSV.
+Vérifié dans un navigateur avec des données inventées (calculées par le code Rust) : la section, 7 cessions en deux tableaux, mode discret, section cachée sans déclaration, et le rapport PDF (contenu, puis mise en page avec les styles d'impression appliqués à l'écran).
+
+À voir dans la vraie fenêtre (non vérifié) :
+- « Exporter en PDF » : la fenêtre d'impression, le nom de fichier proposé, les sauts de page ;
+- avec le compte réel : les montants des cases face à l'IFU, et les noms des cryptos dans la 2086.
+
+Décisions prises seul :
+- « Moins-value 2025 » (3VH) est écrit « Moins-value de l'année », pour que le libellé reste juste les autres années ;
+- une case sans rien à y mettre n'est pas affichée ; 2AB, 2CK et 2BH ne le sont que s'il y a des dividendes du CTO ou des intérêts ;
+- la 2086 est coupée en tableaux de 5 cessions, les totaux à part ;
+- le PDF ajoute une ligne « Taux utilisés » sous le résumé.
+
+Pour le lot 46 : les nouveautés de la 0.4.0 peuvent citer la déclaration et le PDF de la Fiscalité.
+
+Relevé fait dans les formulaires et notices des **revenus 2025** (déclarés en 2026), les derniers publiés sur impots.gouv.fr. « Brochure » = Brochure pratique 2026 (page imprimée) ; pour les formulaires, page du PDF.
+
+### Cases à valider
+
+| Case | Libellé officiel | Ce que Vigie y met | Source (notice, année, page) |
+|---|---|---|---|
+| **2DC** (2042) | Revenus des actions et parts (abattement de 40 % si option barème) | Dividendes bruts du CTO. Jamais ceux du PEA | 2042 (2025), p. 3 ; brochure p. 125 |
+| **2TR** (2042) | Intérêts et autres produits de placement à revenu fixe | Intérêts des espèces, avant impôt | 2042 (2025), p. 3 ; brochure p. 127 |
+| **2AB** (2042) | Crédits d'impôt sur valeurs étrangères | **Pas de montant** : « à reprendre de l'IFU » | 2042 (2025), p. 3 ; brochure p. 134 |
+| **2CK** (2042) | Prélèvement forfaitaire non libératoire déjà versé | **Pas de montant** : « à reprendre de l'IFU » | 2042 (2025), p. 3 ; brochure p. 123 et 134 |
+| **2BH** (2042) | Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option barème | **Pas de montant** : « à reprendre de l'IFU » | 2042 (2025), p. 3 ; brochure p. 132 |
+| **3VG** (2042-C) | Gains de cession de valeurs mobilières : plus-value avant abattement | Résultat des ventes du CTO moins les moins-values antérieures imputées, s'il est positif | 2042-C (2025), p. 2 ; brochure p. 138 |
+| **3VH** (2042-C) | Moins-value 2025 | Perte nette des ventes de l'année seule, sans les moins-values des années d'avant | 2042-C (2025), p. 2 ; brochure p. 142 |
+| **3AN** (2042-C) | Cession d'actifs numériques, report de la 2086 : plus-value | Résultat des cessions de crypto de l'année, s'il est positif et si les cessions dépassent 305 € | 2042-C (2025), p. 3 ; 2086 (2025), p. 5 et 7 ; brochure p. 148 |
+| **3BN** (2042-C) | Cession d'actifs numériques, report de la 2086 : moins-value | La perte, dans les mêmes conditions | idem |
+
+**2086**, une colonne par cession, au nom du déclarant 1 (formulaire N° 16043*07, 2025) :
+
+| Ligne | Libellé officiel | Ce que Vigie y met | Source (page) |
+|---|---|---|---|
+| 211 | Date de la cession | Date de la vente | p. 1 |
+| 212 | Valeur globale du portefeuille au moment de la cession | Valeur de toutes les cryptos Trade Republic juste avant la vente | p. 1 et 6 |
+| 213 | Prix de cession | Prix de vente avant frais | p. 1 et 6 |
+| 214 | Frais de cession | Frais de la vente | p. 1 et 6 |
+| 215 | Prix de cession net des frais | 213 − 214 | p. 1 |
+| 216 | Soulte reçue ou versée lors de la cession | 0 | p. 1 |
+| 217 | Prix de cession net des soultes | = 213 | p. 1 |
+| 218 | Prix de cession net des frais et soultes | = 215 | p. 1 |
+| 220 | Prix total d'acquisition | Tous les achats de crypto avant la vente | p. 2 et 7 |
+| 221 | Fractions de capital initial contenues dans le prix total d'acquisition | Parts déjà imputées par les ventes précédentes (toutes années) | p. 2 et 7 |
+| 222 | Soultes reçues en cas d'échanges antérieurs | 0 | p. 2 |
+| 223 | Prix total d'acquisition net | 220 − 221 − 222 | p. 2 |
+| (sans numéro) | Plus-values et moins-values : l. 218 − [l. 223 × (l. 217 / l. 212)] | Résultat de la cession | p. 2 |
+| 224 | Plus-value ou moins-value globale du déclarant 1 | Somme des résultats | p. 2 |
+| 51 | Total des prix de cession au niveau du foyer fiscal | Somme des lignes 218 | p. 5 et 7 |
+| 52 | Total des plus-values et moins-values du foyer | = 224, à reporter en 3AN ou 3BN | p. 5 et 7 |
+
+Cessions de 305 € au plus : la 2086 reste à joindre (brochure p. 148) ; Vigie montre alors les lignes 211 à 218 et 51 seulement.
+
+**2074** (N° 11905*26, 2025), affiché seulement si des moins-values antérieures sont imputées :
+
+| Ligne | Libellé officiel | Ce que Vigie y met | Source (page) |
+|---|---|---|---|
+| Cadre 10 | Montant de vos moins-values antérieures reportables sur 10 ans : situation au 31.12.2024 | Reste de chaque année d'origine à la fin de l'année précédente | 2074 p. 5 ; notice 2074-NOT p. 15 |
+| 1164 | Total des moins-values antérieures imputées | Moins-values antérieures imputées dans l'année | 2074 p. 14 ; notice p. 16 |
+| Cadre 12 | Suivi de vos moins-values antérieures reportables : situation au 31.12.2025 | Reste de chaque année d'origine à la fin de l'année | 2074 p. 6 ; notice p. 16 |
+
+La notice dit qu'on peut être dispensé de la 2074 quand les banques ont calculé toutes les plus-values ; le détail va alors sur papier libre ou sur la fiche 2074-CMV (notice p. 4 et 5). Phrase proposée sous le tableau : « Si tu es dispensé de la 2074, ces montants se reportent sur la fiche 2074-CMV. »
+
+**3916 / 3916-bis** (N° 11916, formulaire 2026) : cadre 3 pour un compte bancaire, cadre 4 pour un compte d'actifs numériques (p. 2) ; sont concernés les comptes ouverts, détenus, utilisés ou clos à l'étranger dans l'année (p. 5). Vigie n'affiche que le rappel du § 5.9 d, sans montant. La 2042 (p. 4) demande aussi de cocher la case **8UU** « Comptes ouverts, détenus, utilisés ou clos à l'étranger ».
+
+### Retenues : ce que disent les opérations (2AB, 2CK, 2BH)
+
+- Dans la base de test, seuls `DIVIDEND` et `INTEREST_PAYMENT` ont un impôt (colonne `tax`). `BUY` et `SELL`, crypto comprise, n'en ont pas, et aucun type d'opération ne représente un acompte ou des prélèvements sociaux.
+- `tax` est **un seul montant** : le fichier ne dit ni sa nature (retenue étrangère, acompte de 12,8 %, prélèvements sociaux) ni qui l'a prélevé. Les montants de test sont fictifs et ne prouvent rien sur les taux.
+- L'aide de Trade Republic (vue seulement dans les résumés d'un moteur de recherche, ses pages n'ont pas pu être ouvertes) indique que, pour un résident français, elle retient l'impôt sur les dividendes et les intérêts, et fournit un IFU pour les comptes de sa succursale française. Non vérifié.
+- D'où la proposition : aucun montant en 2AB, 2CK, 2BH. Vigie affiche à part « Impôts retenus sur tes dividendes du CTO et tes intérêts : X (nature non précisée par Trade Republic) ».
+- 2BH attend le montant des **revenus** déjà soumis aux prélèvements sociaux, et non les prélèvements payés comme le § 5.9 d le laisse entendre.
+
+### Ce qui a été décidé
+
+1. Les cases et lignes ci-dessus sont validées.
+2. 2AB, 2CK, 2BH sans montant.
+3. **Frais d'une vente de crypto.** La notice 2086 (p. 6 et 7) calcule le quotient avec le prix **avant** frais, et ne retire les frais que du premier terme. `tax.rs` utilisait partout le prix net (§ 6.2 de `PLAN-2.md`) : corrigé selon la notice. La simulation reste sans frais.
+4. **Autres années que 2025.** Le tableau est affiché pour toute année terminée, avec « Cases relevées dans les notices des revenus 2025 : vérifie-les pour une autre année. »
+5. « et coche la case 8UU de la 2042 » est ajouté au rappel sur le 3916.
+
+### Limites à connaître
+
+- Dividendes étrangers : la brochure (p. 125) demande le brut « majoré du crédit d'impôt conventionnel ». Vigie additionne le net et tout l'impôt retenu, ce qui peut être différent. La brochure renvoie à la 2047 quand l'établissement payeur est à l'étranger (p. 121 et 134) : formulaire hors du plan, non relevé.
+- Des distributions de fonds peuvent relever de 2TS et non de 2DC : Vigie ne sait pas les distinguer.
+- Un retrait d'un PEA de moins de 5 ans (case 3VT) n'est pas couvert : Vigie ne suit pas les retraits.
+- La 2086 demande la valeur de **toutes** tes cryptos, où qu'elles soient, au moment de la vente : Vigie n'a que celles de Trade Republic, au cours de clôture du jour pour les autres titres que celui vendu.
+- Les montants sont affichés au centime, comme le reste de la Fiscalité.
+
+Formulaires et notices lus : [2042](https://www.impots.gouv.fr/sites/default/files/formulaires/2042/2026/2042_5535.pdf), [2042-C](https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/2042-C.pdf), [2074](https://www.impots.gouv.fr/sites/default/files/formulaires/2074/2026/2074_5497.pdf), [2074-NOT](https://www.impots.gouv.fr/sites/default/files/formulaires/2074/2026/2074_5500.pdf), [2086](https://www.impots.gouv.fr/sites/default/files/formulaires/2086/2026/2086_5515.pdf), [3916](https://www.impots.gouv.fr/sites/default/files/formulaires/3916/2026/3916_5454.pdf), brochure [capitaux mobiliers](https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/08-RCM_121a136.pdf) et [plus-values](https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/09-plus_values_137a156.pdf).
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
 - Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).
 - « Ce que ça coûte » : compter aussi les taxes payées à l'achat (taxe sur les transactions financières) ; le § 5.8 ne retient que les impôts des dividendes et des intérêts.
 - Fiscalité : une somme vide peut s'afficher « −0 € » (par exemple « cessions −0,00 € » sans cession de crypto dans l'année, ou la valeur d'un PEA vide).
+- Rapport PDF du Bilan : ses tableaux gardent la marge que l'application donne aux tableaux et dépassent sans doute de 16 px à droite (corrigé pour le rapport de la Fiscalité seulement).

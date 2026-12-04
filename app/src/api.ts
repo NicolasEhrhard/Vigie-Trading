@@ -584,12 +584,44 @@ export interface TaxComparison {
   gap: number;
 }
 
+/** One box of the 2042 or of the 2042-C; `amount` is null when it is to be read on the IFU. */
+export interface BoxLine {
+  case: string;
+  form: string;
+  label: string;
+  content: string;
+  amount: number | null;
+}
+
+/** What a finished year puts in the tax return. */
+export interface Declaration {
+  year: number;
+  intro: string;
+  otherYear: string | null;
+  boxes: BoxLine[];
+  withheld: number | null;
+  form2086: {
+    sales: { day: string; name: string }[];
+    dateLabel: string;
+    lines: { number: string; label: string; values: number[] }[];
+    totals: { number: string; label: string; amount: number }[];
+    note: string | null;
+  } | null;
+  form2074: {
+    lines: { number: string; label: string; year: number | null; amount: number }[];
+    note: string;
+  } | null;
+  reminder: string;
+}
+
 /** What the screen receives: the estimate, the comparison and the deadlines. */
 export interface TaxScreen extends TaxYear {
   comparison?: TaxComparison;
   currentYear: number;
   expiring: number;
   peaCountdown?: { years: number; months: number; days: number };
+  /** Only for a finished year. */
+  declaration?: Declaration;
 }
 
 export type AlertKind =
