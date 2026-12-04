@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.4.1
+
+- Dans le Bilan et la Fiscalité, un sommaire mène à chaque section et montre où tu es.
+- Les textes gris sont plus lisibles, en thème sombre comme en clair.
+- Dans le détail du gain du jour, un cadre réunit ce qui appartient au « Pourquoi ? » que tu as ouvert.
+- Dans les réglages de Claude, installer et connecter Claude Code est guidé pas à pas, avec un bouton « Copier » pour chaque commande.
+
 ## 0.4.0
 
 - Nouvel onglet « Miroir » (Ctrl 5) : ce que tes opérations disent de ta façon d’investir (ventes en gain ou en perte, ce que le cours a fait après tes ventes, achats après une hausse, renforcements, durée de détention, rythme). Tout est calculé sur ton ordinateur ; Claude ne les commente que si tu le demandes, sans montant, nom de titre ni date.
