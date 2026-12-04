@@ -50,6 +50,7 @@ import { createMiroirView } from "./ui/miroirView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
+import { createSommaire } from "./ui/sommaire";
 import { createStatusPanel } from "./ui/statusPanel";
 import { showDayCurve as drawDayCurve, showTotals } from "./ui/topbar";
 import { createViews } from "./ui/views";
@@ -125,6 +126,9 @@ async function start(): Promise<void> {
   );
   const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
   const fiscalite = createFiscaliteView();
+  for (const id of ["#vueBilan", "#vueFiscalite"]) {
+    createSommaire(document.querySelector<HTMLElement>(id)!);
+  }
   const actualites = createActualitesView((isin) => views.openSheet(isin));
   const fiche = createFicheView({
     onOpenChart: (isin) => {

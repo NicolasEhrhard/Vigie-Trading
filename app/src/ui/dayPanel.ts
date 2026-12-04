@@ -187,9 +187,10 @@ export function createDayPanel(
       close();
       onSelect(found.isin);
     });
-    const item = node("li", "");
-    item.appendChild(button);
     const open = unfolded?.key === keyOf(found);
+    // The frame holds the line, its « Pourquoi ? » and what it unfolded together.
+    const item = node("li", open ? "ouverte" : "");
+    item.appendChild(button);
     const moved = Math.abs(found.dayChangePct ?? 0) > WHY_ABOVE_PCT;
     if (moved || open) {
       const toggle = node("button", "pourquoi", "Pourquoi ?");

@@ -41,6 +41,20 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 
 .bandeau { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); color: var(--texte-2); font-size: 13px; }
 
+/* Contents of the long pages (Bilan, Fiscalité): a column on the left, a bar when narrow. */
+.avec-sommaire { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: start; max-width: 1540px; margin: 0 auto; padding-left: 20px; }
+.avec-sommaire > .page { width: 100%; min-width: 0; }
+.sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 22px; }
+.sommaire button { padding: 6px 10px; border-radius: 6px; color: var(--texte-2); text-align: left; white-space: nowrap; }
+.sommaire button:hover { color: var(--texte); background: var(--panneau); }
+.sommaire button[aria-current="true"] { color: var(--texte); background: var(--panneau-2); box-shadow: inset 2px 0 0 var(--laiton); }
+.sommaire button[hidden] { display: none; }
+@media (max-width: 1350px) {
+  .avec-sommaire { display: block; padding-left: 0; }
+  .sommaire { z-index: 8; flex-direction: row; flex-wrap: wrap; padding: 8px 28px; border-bottom: 1px solid var(--trait); background: var(--fond); }
+  .sommaire button[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--laiton); }
+}
+
 /* Claude: card, markdown text, steps */
 .carte-ia { border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
 .carte-ia > header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--trait); }

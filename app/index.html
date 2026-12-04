@@ -91,8 +91,10 @@
 
   <main class="page-vue">
     <section id="vueBilan" hidden>
+      <div class="avec-sommaire">
+      <nav class="sommaire" aria-label="Sections du Bilan"></nav>
       <div class="page">
-        <section class="haut">
+        <section class="haut" data-sommaire="Vue d’ensemble">
           <div>
             <div class="tete">
               <div><div class="valeur num" id="bilanValeur"></div><div class="sous num" id="bilanSous"></div></div>
@@ -110,7 +112,7 @@
 
         <section class="bande" id="bilanBande"></section>
 
-        <section id="bilanAVenir">
+        <section id="bilanAVenir" data-sommaire="À venir">
           <h2>À venir</h2>
           <div class="a-venir">
             <ul class="agenda" id="bilanAgenda"></ul>
@@ -121,7 +123,7 @@
           </div>
         </section>
 
-        <section class="deux">
+        <section class="deux" data-sommaire="Gains">
           <div>
             <div class="ligne-titres"><h2>Gain de chaque jour</h2><button type="button" class="bouton" id="bilanPdf">Exporter en PDF</button><div class="segments droite" id="bilanAnnee"></div></div>
             <p class="aide">Une case par jour de bourse, hors versements et retraits. Survole une case pour le détail.</p>
@@ -139,7 +141,7 @@
           </div>
         </section>
 
-        <section>
+        <section data-sommaire="Répartition">
           <div class="ligne-titres"><h2>Répartition</h2>
             <div class="segments droite" id="bilanAxe"><button type="button" aria-pressed="true" data-a="account">Par compte</button><button type="button" aria-pressed="false" data-a="kind">Par type</button><button type="button" aria-pressed="false" data-a="sector">Par secteur</button><button type="button" aria-pressed="false" data-a="country">Par pays</button></div></div>
           <div class="rep-bloc">
@@ -157,7 +159,7 @@
           </div>
         </section>
 
-        <section class="risque">
+        <section class="risque" data-sommaire="Risque">
           <h2>Risque</h2>
           <p class="discret" id="bilanRisqueAbsent" hidden>Il faut au moins 60 jours d'historique.</p>
           <div id="bilanRisque">
@@ -182,7 +184,7 @@
           </div>
         </section>
 
-        <section class="couts">
+        <section class="couts" data-sommaire="Ce que ça coûte">
           <h2>Ce que ça coûte</h2>
           <table class="donnees">
             <thead><tr><th>Poste</th><th id="bilanCoutsAnnee"></th><th>Depuis l'origine</th></tr></thead>
@@ -191,7 +193,7 @@
           <div id="bilanCoutsPhrases"></div>
         </section>
 
-        <section>
+        <section data-sommaire="Mes positions">
           <h2>Mes positions</h2>
           <p class="aide" id="bilanAidePositions"></p>
           <table class="donnees">
@@ -199,6 +201,7 @@
             <tbody id="bilanPositions"></tbody>
           </table>
         </section>
+      </div>
       </div>
     </section>
     <section id="vueFiche" hidden>
@@ -277,8 +280,10 @@
       </div>
     </section>
     <section id="vueFiscalite" hidden>
+      <div class="avec-sommaire">
+      <nav class="sommaire" aria-label="Sections de la Fiscalité"></nav>
       <div class="page">
-        <section class="tete">
+        <section class="tete" data-sommaire="Résumé">
           <h1>Fiscalité</h1>
           <div class="segments" id="fiscAnnee"></div>
           <div class="droite"><button type="button" class="bouton" id="fiscPdf">Exporter en PDF</button><button type="button" class="bouton" id="fiscExporter">Exporter en CSV</button></div>
@@ -290,19 +295,19 @@
 
         <section class="resume" id="fiscResume"></section>
 
-        <section>
+        <section data-sommaire="Ventes CTO">
           <h2>Ventes du compte-titres (CTO)</h2>
           <p class="aide">Prix de revient selon le prix moyen pondéré d'acquisition, frais compris. Montants à rapprocher de la déclaration n° 2074 ou de l'IFU.</p>
           <table class="donnees"><thead><tr><th>Date</th><th class="g">Titre</th><th>Quantité</th><th>Prix de cession net</th><th>Prix moyen pondéré</th><th>Prix de revient des titres vendus</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCto"></tbody><tfoot id="fiscCtoTotal"></tfoot></table>
         </section>
 
-        <section>
+        <section data-sommaire="Ventes crypto">
           <h2>Cessions de crypto-monnaies</h2>
           <p class="aide">Méthode de l'article 150 VH bis : plus-value = prix de cession net des frais − prix total d'acquisition × prix de cession avant frais ÷ valeur globale du portefeuille crypto au moment de la vente.</p>
           <table class="donnees cession"><thead><tr><th>Date</th><th class="g">Actif</th><th>Prix de cession net</th><th>Valeur globale du portefeuille</th><th>Prix total d'acquisition avant</th><th>Part imputée</th><th>Plus ou moins-value</th></tr></thead><tbody id="fiscCrypto"></tbody><tfoot id="fiscCryptoTotal"></tfoot></table>
         </section>
 
-        <section class="deux">
+        <section class="deux" data-sommaire="Dividendes et reports">
           <div>
             <h2>Dividendes et intérêts</h2>
             <p class="aide">Brut = net reçu + impôts retenus par Trade Republic. Les dividendes du PEA ne sont pas imposés tant que tu ne retires rien.</p>
@@ -315,7 +320,7 @@
           </div>
         </section>
 
-        <section>
+        <section data-sommaire="Mon PEA">
           <h2>Mon PEA</h2>
           <div class="pea" id="fiscPea"></div>
           <div class="plafond"><i id="fiscPlafond"></i></div>
@@ -326,13 +331,13 @@
           </div>
         </section>
 
-        <section>
+        <section data-sommaire="Si je vendais">
           <h2>Si je vendais aujourd'hui (CTO)</h2>
           <p class="aide">Plus-value latente de chaque ligne du CTO et impôt estimé au prélèvement forfaitaire unique, sans tenir compte des autres revenus de l'année.</p>
           <table class="donnees"><thead><tr><th class="g">Titre</th><th>Quantité</th><th>Valeur</th><th>Prix moyen pondéré</th><th>Plus ou moins-value latente</th><th>Impôt estimé</th></tr></thead><tbody id="fiscSimulation"></tbody><tfoot id="fiscSimTotal"></tfoot></table>
         </section>
 
-        <section class="simulateur">
+        <section class="simulateur" data-sommaire="Simuler une vente">
           <h2>Simuler une vente</h2>
           <p class="aide">Simulation indicative. Vigie ne passe aucun ordre.</p>
           <div class="segments" id="simChoix">
@@ -355,7 +360,7 @@
           </div>
         </section>
 
-        <section class="bareme">
+        <section class="bareme" data-sommaire="PFU ou barème">
           <h2>PFU ou barème</h2>
           <div class="taux">
             <div class="champ"><label for="fiscTmi">Ton taux marginal d'imposition</label><select id="fiscTmi"><option value="">Choisis</option><option value="0">0 %</option><option value="11">11 %</option><option value="30">30 %</option><option value="41">41 %</option><option value="45">45 %</option></select></div>
@@ -365,9 +370,9 @@
           <p class="aide">L'option pour le barème vaut pour tous tes revenus de capitaux de l'année, pas seulement ceux de Trade Republic. Ne sont pas comptés : la CSG déductible (6,8 %) l'année suivante, l'abattement pour durée de détention des titres achetés avant 2018, et le reste de ton foyer fiscal.</p>
         </section>
 
-        <section class="declaration" id="fiscDeclaration" hidden></section>
+        <section class="declaration" id="fiscDeclaration" data-sommaire="Ma déclaration" hidden></section>
 
-        <section>
+        <section data-sommaire="Taux utilisés">
           <h2>Taux utilisés</h2>
           <p class="aide">Prélèvement forfaitaire unique = impôt sur le revenu + prélèvements sociaux. Vérifie les taux de l'année avant de t'en servir.</p>
           <div class="taux">
@@ -376,6 +381,7 @@
             <span class="discret" id="fiscPfu"></span>
           </div>
         </section>
+      </div>
       </div>
       <div class="toast" id="fiscToast" role="status"></div>
     </section>

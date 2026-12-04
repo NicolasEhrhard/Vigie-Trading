@@ -52,9 +52,14 @@
 .saisie-alerte.nouvelle .bascule { align-self: flex-start; }
 
 /* « Pourquoi ça bouge ? » under a line of the gain of the day. */
+/* The frame of the unfolded line: its margin, border and padding add up to the 14 px of the others,
+   so that the columns stay aligned. */
+.detail-lignes li.ouverte { margin: 4px 6px 8px; border: 1px solid color-mix(in srgb, var(--laiton) 55%, transparent); border-radius: 8px; background: var(--fond); }
+.detail-lignes li.ouverte > button:first-child { padding-inline: 7px; border-radius: 7px 7px 0 0; }
+.detail-lignes li.ouverte > button.pourquoi { margin-inline: 7px; }
 .detail-lignes button.pourquoi { display: block; width: auto; margin: 0 14px 6px; padding: 2px 8px; border: 1px solid var(--trait); border-radius: 6px; font-size: 12px; text-align: left; color: var(--texte-2); }
 .detail-lignes button.pourquoi[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
-.detail-pourquoi { display: grid; gap: 6px; padding: 4px 14px 10px; border-bottom: 1px solid var(--trait); }
+.detail-pourquoi { display: grid; gap: 6px; padding: 4px 7px 10px; }
 .detail-pourquoi .evenement { color: var(--laiton); font-weight: 600; }
 .detail-lignes .detail-pourquoi button.actu { display: grid; grid-template-columns: 1fr; gap: 1px; padding: 4px 0; text-align: left; }
 .detail-lignes .detail-pourquoi button.bouton { display: inline-flex; width: auto; justify-self: start; margin-top: 2px; padding: 4px 10px; }
