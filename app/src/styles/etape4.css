@@ -92,6 +92,9 @@
 #vueBilan .concentration span { margin-right: 10px; }
 #vueBilan .concentration p { margin-top: 2px; font-size: 12px; }
 #vueBilan #bilanZoneCorr { overflow-x: auto; }
+#vueBilan .corr-phrases { margin: 0 0 12px; }
+#vueBilan .corr-phrases p { margin: 6px 0 0; }
+#vueBilan .corr-phrases ul { margin: 4px 0 0; padding-left: 18px; }
 #vueBilan .matrice { width: auto; margin: 0; border-collapse: separate; border-spacing: 2px; font-size: 12px; }
 #vueBilan .matrice th { font-weight: 500; color: var(--texte-3); }
 #vueBilan .matrice th.nom { max-width: 200px; padding-right: 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

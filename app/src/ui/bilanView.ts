@@ -43,6 +43,7 @@ import {
 import { chartColours } from "../theme";
 import { drawPie, share } from "./camembert";
 import { createBriefCard } from "./claudeCard";
+import { correlationPhrases } from "./correlations";
 import { money } from "./evenements";
 import { costRows, costSentences, imprimerBilan } from "./rapport";
 import {
@@ -181,6 +182,7 @@ export function createBilanView(
   const currencies = find("#bilanDevises");
   const riskLines = find("#bilanRisqueLignes");
   const correlations = find("#bilanCorr");
+  const correlationsText = find("#bilanCorrPhrases");
   const correlationsZone = find("#bilanZoneCorr");
   const correlationsTip = find("#bilanTipCorr");
   const costsYear = find("#bilanCoutsAnnee");
@@ -693,6 +695,15 @@ export function createBilanView(
 
   function renderCorrelations(names: string[], values: (number | null)[][]): void {
     correlationsTip.style.display = "none";
+    correlationsText.replaceChildren(
+      ...correlationPhrases(names, values).flatMap(({ text, pairs }) => {
+        const sentence = node("p", "", text);
+        if (!pairs.length) return [sentence];
+        const list = node("ul");
+        list.append(...pairs.map((pair) => node("li", "", pair)));
+        return [sentence, list];
+      }),
+    );
     const head = node("tr");
     head.append(node("th"), ...names.map((_, index) => node("th", "num", String(index + 1))));
     correlations.replaceChildren(

@@ -175,8 +175,9 @@
               <thead><tr><th>Titre</th><th>Poids</th><th>Volatilité</th><th>Bêta</th><th>Contribution au risque</th></tr></thead>
               <tbody id="bilanRisqueLignes"></tbody>
             </table>
-            <h3>Corrélations des 10 plus grosses lignes</h3>
-            <p class="aide">Rendements par jour sur 1 an : bleu pour −1, blanc pour 0, rouge pour +1.</p>
+            <h3>Quels titres bougent ensemble ?</h3>
+            <p class="aide">Tes 10 plus grosses lignes, comparées jour par jour sur 1 an. Rouge foncé : elles montent et baissent souvent les mêmes jours. Blanc : aucun lien. Bleu : elles vont à contresens. Passe la souris sur une case pour le chiffre, de −1 à +1 (la corrélation).</p>
+            <div class="corr-phrases" id="bilanCorrPhrases"></div>
             <div class="zone" id="bilanZoneCorr"><table class="matrice"><tbody id="bilanCorr"></tbody></table><div class="tip" id="bilanTipCorr"></div></div>
           </div>
         </section>
