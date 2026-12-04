@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.4.0
+
+- Nouvel onglet « Miroir » (Ctrl 5) : ce que tes opérations disent de ta façon d’investir (ventes en gain ou en perte, ce que le cours a fait après tes ventes, achats après une hausse, renforcements, durée de détention, rythme). Tout est calculé sur ton ordinateur ; Claude ne les commente que si tu le demandes, sans montant, nom de titre ni date.
+- Dans la Fiscalité, « Pour ta déclaration » : pour une année terminée, les cases et les lignes à reporter, avec le même tableau dans l’export CSV. C’est une aide indicative, à comparer avec les documents de Trade Republic.
+- La Fiscalité s’exporte aussi en PDF.
+- La plus-value d’une vente de crypto avec des frais est calculée comme le demande la notice 2086 : elle peut changer un peu.
+
 ## 0.3.11
 
 - « Comparer », sur le grand graphique : ajoute la courbe du MSCI World, le S&P 500, le CAC 40 ou n’importe quel titre trouvé par la recherche. Les deux courbes partent du même point au bord gauche, et la pastille donne la performance de chacune sur la partie affichée.

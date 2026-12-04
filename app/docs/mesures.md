@@ -136,3 +136,12 @@ Limites : les mêmes que pour la référence. En particulier, une seule mesure d
 Médianes de deux passages. Limite du lot : 50 ms. **Respectée** : le risque reste dans `bilan_get`, sans commande `risk_get`.
 
 Limites : aucun cours en direct n'était chargé ; les temps ne comprennent ni le passage à l'écran ni le dessin.
+
+## Étape 4, installeur (0.4.0)
+
+2026-12-04, `npm run tauri build`.
+
+| Fichier (dans `app\src-tauri\target\release\bundle\`) | Taille | 0.2.0 |
+|---|---|---|
+| `nsis\Vigie_0.4.0_x64-setup.exe` | 5 523 916 octets (5,27 Mio) | 5 625 593 octets (−1,8 %) |
+| `msi\Vigie_0.4.0_x64_en-US.msi` | 7 487 488 octets (7,14 Mio) | 9 363 456 octets (−20,0 %) |

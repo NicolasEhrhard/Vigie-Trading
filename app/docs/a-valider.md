@@ -4,6 +4,14 @@ Un point par ligne. Une section par lot.
 
 ## Résumé pour le retour
 
+### 0.4.0 (étape 4)
+
+Les lots 30 à 45 sont faits. Les 301 tests passent (4 ignorés) ; installeur construit.
+À faire après la publication : vérifier que la 0.4.0 s'installe par la mise à jour automatique et que le portefeuille, les alertes existantes et les réglages sont intacts (fin du lot 46).
+À voir dans la vraie fenêtre, en premier : le Miroir et « Pour ta déclaration » avec le compte réel, puis « Exporter en PDF » de la Fiscalité (voir les sections « Lot 44 » et « Lot 45 »).
+
+### Étape 2
+
 L'étape 2 (version 0.2.0) ajoute la vue Bilan, la fiche d'un titre, Claude (analyse, brief du jour, questions) et la vue Fiscalité avec export CSV.
 La version 0.2.1 permet d'utiliser Claude avec un abonnement Pro ou Max, par Claude Code, sans clé API (voir `claude-code.md`).
 Installeur construit : `app\src-tauri\target\release\bundle\nsis\Vigie_0.2.1_x64-setup.exe`.
