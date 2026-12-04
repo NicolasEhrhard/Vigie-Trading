@@ -31,7 +31,6 @@ use crate::views::fiscalite;
 const ALL_ACCOUNTS: &str = "ALL";
 const SCOPES: [&str; 4] = [ALL_ACCOUNTS, "PEA", "CTO", "CRYPTO"];
 const NOT_IN_EUROS: &str = "Cet indice n'est pas coté en euros.";
-const UNCLASSIFIED: &str = "Non classé";
 const CRYPTO_LABEL: &str = "Crypto-monnaies";
 const CRYPTO_SCOPE: &str = "CRYPTO";
 /// The index of the world the portfolio is compared with (PLAN-4 § 5.7).
@@ -118,6 +117,7 @@ pub struct BilanView {
     /// What the funds hold, when at least one is held (PLAN-4 § 5.6).
     #[serde(skip_serializing_if = "Option::is_none")]
     inside: Option<Inside>,
+    countries_estimated: Vec<String>,
     positions: Vec<PositionRow>,
     /// Absent below sixty days of history (PLAN-4 § 5.7).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -141,13 +141,17 @@ pub struct BenchmarkCurve {
 /// What the allocation needs to know about an instrument.
 struct Meta {
     kind: String,
-    sector: Option<String>,
-    sector_id: Option<String>,
+    /// Sector of a company among those common with the funds.
+    common_sector: Option<&'static str>,
     country: Option<String>,
     /// Yahoo symbols, to find a company among the lines of the funds.
     symbols: Vec<String>,
     /// Content of a fund, when Yahoo gave it.
     fund: Option<lookthrough::FundContent>,
+    /// Countries of a fund, when Trade Republic gave them.
+    fund_countries: Option<Vec<(String, f64)>>,
+    /// They are those of another fund of the same index.
+    countries_estimated: bool,
 }
 
 fn today() -> NaiveDate {
@@ -179,15 +183,6 @@ fn kind_label(kind: &str) -> &'static str {
     }
 }
 
-/// Sector or country of an instrument, according to its kind.
-fn classification(meta: &Meta, tag: Option<&String>, funds: &str) -> String {
-    match meta.kind.as_str() {
-        "ETF" => funds.to_owned(),
-        "CRYPTO" => CRYPTO_LABEL.to_owned(),
-        _ => tag.cloned().unwrap_or_else(|| UNCLASSIFIED.to_owned()),
-    }
-}
-
 fn allocation(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBoard) -> Allocation {
     let held: Vec<(&Entry, f64, &Meta)> = entries
         .iter()
@@ -201,18 +196,31 @@ fn allocation(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBo
                 .collect(),
         )
     };
+    let country = held
+        .iter()
+        .map(|(entry, value, meta)| lookthrough::Placed {
+            name: entry.name.clone(),
+            kind: meta.kind.clone(),
+            value: *value,
+            country: meta.country.clone(),
+            fund: meta.fund.clone(),
+            fund_countries: meta.fund_countries.clone(),
+        })
+        .collect::<Vec<_>>();
     Allocation {
         account: by(&|entry, _| account_label(&entry.account_kind).to_owned()),
         kind: by(&|_, meta| kind_label(&meta.kind).to_owned()),
-        sector: by(&|_, meta| {
-            classification(meta, meta.sector.as_ref(), "ETF (plusieurs secteurs)")
-        }),
-        country: by(&|_, meta| classification(meta, meta.country.as_ref(), "ETF (plusieurs pays)")),
+        sector: lookthrough::real_sectors(&by_instrument(entries, metas, prices)),
+        country: lookthrough::countries(&country),
     }
 }
 
-/// What is held, one line per instrument, seen through the funds.
-fn inside(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBoard) -> Option<Inside> {
+/// What is held, one line per instrument whatever the number of accounts.
+fn by_instrument(
+    entries: &[Entry],
+    metas: &HashMap<String, Meta>,
+    prices: &PriceBoard,
+) -> Vec<Held> {
     let mut held: BTreeMap<&str, Held> = BTreeMap::new();
     for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
         let Some(meta) = metas.get(&entry.isin) else {
@@ -224,13 +232,28 @@ fn inside(entries: &[Entry], metas: &HashMap<String, Meta>, prices: &PriceBoard)
                 name: entry.name.clone(),
                 kind: meta.kind.clone(),
                 value: 0.0,
-                sector_id: meta.sector_id.clone(),
+                sector: meta.common_sector,
                 symbols: meta.symbols.clone(),
                 fund: meta.fund.clone(),
             })
             .value += entry.value(prices);
     }
-    lookthrough::inside(&held.into_values().collect::<Vec<_>>())
+    held.into_values().collect()
+}
+
+/// Names of the funds held whose countries are those of another fund of the same index.
+fn estimated_countries(entries: &[Entry], metas: &HashMap<String, Meta>) -> Vec<String> {
+    let names: BTreeSet<&str> = entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0)
+        .filter(|entry| {
+            metas
+                .get(&entry.isin)
+                .is_some_and(|meta| meta.countries_estimated)
+        })
+        .map(|entry| entry.name.as_str())
+        .collect();
+    names.into_iter().map(str::to_owned).collect()
 }
 
 /// One line per instrument and type of account held now or traded during `year` (h).
@@ -372,14 +395,46 @@ fn read_metas(
         } else {
             None
         };
+        // What Yahoo says of the company itself, else what Trade Republic does.
+        let own = if kind == "STOCK" {
+            repo::market_document(conn, &entry.isin, YAHOO, fundamentals::EARNINGS)?
+                .and_then(|(_, json, _)| lookthrough::company_sector(&json))
+        } else {
+            None
+        };
+        let common_sector = match own {
+            Some(label) => Some(label),
+            None => repo::tag_ids(conn, &entry.isin, "sector")?
+                .iter()
+                .find_map(|id| lookthrough::tr_sector(id)),
+        };
+        let details = if kind == "ETF" {
+            repo::fund_details(conn, &entry.isin)?
+        } else {
+            None
+        };
+        let mut fund_countries = details
+            .as_ref()
+            .and_then(|(json, _)| lookthrough::fund_countries(json));
+        let mut countries_estimated = false;
+        if fund_countries.is_none()
+            && details
+                .as_ref()
+                .is_some_and(|(json, _)| lookthrough::follows_msci_world(json))
+        {
+            fund_countries = repo::fund_details(conn, lookthrough::MSCI_WORLD_REFERENCE)?
+                .and_then(|(json, _)| lookthrough::fund_countries(&json));
+            countries_estimated = fund_countries.is_some();
+        }
         metas.insert(
             entry.isin.clone(),
             Meta {
-                sector: repo::tag_name(conn, &entry.isin, "sector")?,
-                sector_id: repo::tag_id(conn, &entry.isin, "sector")?,
+                common_sector,
                 country: repo::tag_name(conn, &entry.isin, "country")?,
                 symbols,
                 fund,
+                fund_countries,
+                countries_estimated,
                 kind,
             },
         );
@@ -684,7 +739,8 @@ fn build(
         days: bilan::day_gains(&holdings, year, today, now, total),
         months: bilan::month_gains(&holdings, year, today, now, total),
         allocation: allocation(&entries, metas, prices),
-        inside: inside(&entries, metas, prices),
+        inside: lookthrough::inside(&by_instrument(&entries, metas, prices)),
+        countries_estimated: estimated_countries(&entries, metas),
         positions: position_rows(&entries, prices, year, today, now, total),
     }
 }
@@ -904,7 +960,7 @@ mod tests {
             let held = scope == ALL_ACCOUNTS || scope == "PEA";
             assert_eq!(view.allocation.account.len(), usize::from(held), "{scope}");
             if held {
-                assert_eq!(view.allocation.sector[0].label, "Pétrole & Gaz");
+                assert_eq!(view.allocation.sector[0].label, "Énergie");
                 assert_eq!(view.allocation.kind[0].label, "Actions");
                 // 10 shares at the last close of 112.
                 assert!((view.total - 1120.0).abs() < 1e-6, "{scope}");
@@ -1001,8 +1057,9 @@ mod tests {
         assert_eq!(apple.lines, Some(3));
         assert!((apple.direct - 2000.0).abs() < 1e-6);
         assert!(apple.via_funds > 0.0);
-        assert!(inside.sectors.iter().any(|group| group.label == "Énergie"));
-        let sum: f64 = inside.sectors.iter().map(|group| group.value).sum();
+        let sectors = &view.allocation.sector;
+        assert!(sectors.iter().any(|group| group.label == "Énergie"));
+        let sum: f64 = sectors.iter().map(|group| group.value).sum();
         assert!((sum - view.total).abs() < 1e-6, "{sum} {}", view.total);
     }
 

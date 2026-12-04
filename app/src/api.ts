@@ -172,7 +172,6 @@ export interface Exposure {
 
 /** The portfolio seen through its funds. */
 export interface Inside {
-  sectors: Group[];
   companies: Exposure[];
 }
 
@@ -260,6 +259,8 @@ export interface Bilan {
   allocation: { account: Group[]; kind: Group[]; sector: Group[]; country: Group[] };
   /** Absent when no fund is held. */
   inside?: Inside;
+  /** Funds whose countries are those of another fund of the same index. */
+  countriesEstimated: string[];
   /** Absent below sixty days of history. */
   risk?: Risk;
   costs: Costs;

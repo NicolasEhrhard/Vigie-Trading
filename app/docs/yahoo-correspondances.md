@@ -94,6 +94,10 @@ La somme des secteurs vaut 1 même quand `stockPosition` est sous 100 % : elle n
 
 **Répartition par pays : absente.** Aucune réponse ne contient de champ sur les pays ou les zones géographiques. Les ETF restent « ETF (plusieurs pays) ».
 
+## Secteur d'une société
+
+Ajouté le 2026-12-04. Module `assetProfile`, demandé avec les résultats. Chemin : `….assetProfile.sector`, texte en anglais, dans le même classement que les secteurs des ETF (`"Consumer Cyclical"` pour `TSLA` et `TL0.DE`, `"Energy"` pour `TTE.PA`, `"Industrials"` pour `AIR.PA`). Les relevés de `yahoo-samples/` datent d'avant et ne le contiennent pas.
+
 ## Choix du symbole
 
 On essaie les symboles de `chart_sources` de source `YAHOO`, par `rank`, avec 300 ms entre deux demandes. Le rang 0 est la place du pays de l'ISIN quand elle est connue (`market/resolver.rs`) : une action américaine est donc demandée sous son symbole américain d'abord.

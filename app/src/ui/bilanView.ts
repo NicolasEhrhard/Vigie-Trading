@@ -41,6 +41,7 @@ import {
   sensPerso,
 } from "../format";
 import { chartColours } from "../theme";
+import { drawPie, share } from "./camembert";
 import { createBriefCard } from "./claudeCard";
 import { money } from "./evenements";
 import { costRows, costSentences, imprimerBilan } from "./rapport";
@@ -68,7 +69,6 @@ const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 })
 /** The two ends of the scale of the correlations; white is 0. */
 const OPPOSITE = [59, 130, 246];
 const TOGETHER = [217, 72, 65];
-const KEEP_GREY = new Set(["Autres", "Non classé", "ETF (sans détail)", "Autres actifs"]);
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
@@ -167,7 +167,11 @@ export function createBilanView(
   const axes = find("#bilanAxe");
   const split = find("#bilanRepartition");
   const splitList = find("#bilanListeRepartition");
-  const insideChoice = find("#bilanInterieur");
+  const splitTip = node("div", "tip");
+  split.addEventListener("mouseleave", () => {
+    splitTip.style.display = "none";
+  });
+  const countryNote = find("#bilanNotePays");
   const exposure = find("#bilanExposition");
   const companies = find("#bilanSocietes");
   const riskBody = find("#bilanRisque");
@@ -187,8 +191,6 @@ export function createBilanView(
   const positions = find("#bilanPositions");
 
   let year: number | null = null;
-  /** The sectors are shown through the funds. */
-  let seenInside = false;
   let data: Bilan | null = null;
   let benchmark: BenchmarkCurve | null = null;
   let benchmarkKey = "";
@@ -553,48 +555,69 @@ export function createBilanView(
 
   function renderAllocation(bilan: Bilan): void {
     const axis: BilanAxis = state.bilanAxis;
-    // Only the sectors can be seen through the funds.
-    const inside = axis === "sector" ? bilan.inside : undefined;
-    insideChoice.hidden = !inside;
-    insideChoice.querySelectorAll("button").forEach((button) => {
-      button.setAttribute("aria-pressed", String((button.dataset.i === "oui") === seenInside));
-    });
-    renderExposure(seenInside ? inside : undefined);
-    const groups: Group[] = inside && seenInside ? inside.sectors : bilan.allocation[axis];
+    renderExposure(axis === "sector" ? bilan.inside : undefined);
+    renderCountryNote(axis === "country" ? bilan : undefined);
+    const groups: Group[] = bilan.allocation[axis];
     const accountColours: Record<string, string> = {
-      PEA: css("--pea"),
-      CTO: css("--cto"),
-      Crypto: css("--crypto"),
+      PEA: "var(--pea)",
+      CTO: "var(--cto)",
+      Crypto: "var(--crypto)",
     };
-    const palette = ["--mm1", "--laiton", "--mm2", "--hausse", "--cto", "--crypto", "--texte-2"].map(css);
-    const colourOf = (group: Group, index: number) => {
-      if (axis === "account") return accountColours[group.label] ?? css("--texte-3");
-      return KEEP_GREY.has(group.label) ? css("--texte-3") : palette[index % palette.length];
+    const pie = share(groups, axis === "account" ? accountColours : null);
+    const { svg, parts } = drawPie(pie.slices);
+    // The slice pointed, in the pie or in the list, stands out.
+    const point = (at: number | null) => {
+      parts.forEach((part, index) => part.classList.toggle("efface", at !== null && index !== at));
+      if (at === null) splitTip.style.display = "none";
     };
-    split.replaceChildren(
-      ...groups.map((group, index) => {
-        const part = document.createElement("i");
-        part.style.flex = String(group.value);
-        part.style.background = colourOf(group, index);
-        part.title = group.label;
-        return part;
-      }),
-    );
+    parts.forEach((part, index) => {
+      const slice = pie.slices[index];
+      part.addEventListener("mousemove", (event) => {
+        point(index);
+        splitTip.replaceChildren(
+          node("div", "titre", slice.label),
+          row(`${nombre(slice.pct, 0)} %`, montant(slice.value, 0)),
+        );
+        const box = split.getBoundingClientRect();
+        const { clientX, clientY } = event as MouseEvent;
+        placeTip(splitTip, split, clientX - box.left, clientY - box.top);
+      });
+      part.addEventListener("mouseleave", () => point(null));
+    });
+    splitTip.style.display = "none";
+    split.replaceChildren(svg, splitTip);
     splitList.replaceChildren(
       ...groups.map((group, index) => {
         const line = node("div");
         const name = node("span");
         const swatch = node("span", "compte");
-        swatch.style.background = colourOf(group, index);
+        swatch.style.background = pie.colours[index];
         name.append(swatch, group.label);
         line.append(
           name,
           node("span", "num", montant(group.value, 0)),
           node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
         );
+        line.addEventListener("mouseenter", () => point(pie.sliceOf[index]));
+        line.addEventListener("mouseleave", () => point(null));
         return line;
       }),
     );
+  }
+
+  /** Says what the split by country rests on. */
+  function renderCountryNote(bilan: Bilan | undefined): void {
+    const lines: string[] = [];
+    if (bilan?.allocation.country.some((group) => group.label === "Autres pays")) {
+      lines.push("« Autres pays » : la part des ETF que Trade Republic ne détaille pas par pays.");
+    }
+    if (bilan?.countriesEstimated.length) {
+      lines.push(
+        `Estimation pour ${bilan.countriesEstimated.join(", ")} : pays d'un autre ETF qui suit le MSCI World.`,
+      );
+    }
+    countryNote.hidden = !lines.length;
+    countryNote.textContent = lines.join(" ");
   }
 
   /** What is held of each company, directly and through the funds. */
@@ -949,12 +972,6 @@ export function createBilanView(
     if (!axis) return;
     remember("bilanAxis", axis);
     renderControls();
-    if (data) renderAllocation(data);
-  });
-  insideChoice.addEventListener("click", (event) => {
-    const button = (event.target as Element).closest("button");
-    if (!button) return;
-    seenInside = button.dataset.i === "oui";
     if (data) renderAllocation(data);
   });
   compare.addEventListener("change", () => {

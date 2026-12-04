@@ -15,6 +15,7 @@ use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use crate::alerts::{self, Triggered};
 use crate::db::{repo, Db};
 use crate::domain::classify::Kind as OperationKind;
+use crate::domain::lookthrough;
 use crate::domain::positions::{position, quantities_differ, Movement};
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Interval;
@@ -178,6 +179,7 @@ pub async fn run(
     sync.portfolio().await;
     sync.watchlist().await;
     sync.sheets(&[]).await;
+    sync.fund_details().await;
     sync.exchanges().await;
     sync.fundamentals();
     sync.transactions().await;
@@ -197,6 +199,7 @@ pub async fn run(
                 sync.portfolio().await;
                 sync.transactions().await;
                 sync.sheets(&[]).await;
+                sync.fund_details().await;
                 sync.exchanges().await;
                 sync.fundamentals();
                 sync.follow_prices().await;
@@ -206,6 +209,7 @@ pub async fn run(
                 Some(Request::WatchlistChanged) => {
                     sync.watchlist().await;
                     sync.sheets(&[]).await;
+                    sync.fund_details().await;
                     sync.follow_prices().await;
                     sync.exchanges().await;
                     sync.fundamentals();
@@ -343,15 +347,7 @@ impl Synchroniser {
                 isins.extend(others);
                 isins.sort();
                 isins.dedup();
-                let mut stale = Vec::new();
-                for isin in isins {
-                    let fresh = repo::instrument_get(conn, &isin)?
-                        .is_some_and(|row| row.updated_at >= limit);
-                    if !fresh {
-                        stale.push(isin);
-                    }
-                }
-                Ok(stale)
+                stale_sheets(conn, isins, limit)
             })
             .await;
         let stale = match stale {
@@ -366,6 +362,61 @@ impl Synchroniser {
         for isin in stale {
             let result = read_sheet(&self.context.channel, &self.context.db, &isin).await;
             read |= self.report("instrument", result).await;
+        }
+        if read {
+            (self.context.emit)(Event::Done(Done::Watchlist));
+        }
+    }
+
+    /// Reads what the tracked funds are made of, when it is too old.
+    async fn fund_details(&self) {
+        let limit = Utc::now().timestamp() - SHEET_MAX_AGE_SECS;
+        let stale = self
+            .context
+            .db
+            .call(move |conn| stale_funds(conn, repo::tracked_isins(conn)?, limit))
+            .await;
+        let mut stale = match stale {
+            Ok(stale) => stale,
+            Err(error) => {
+                self.record("APP", "etfDetails", &error.to_string()).await;
+                return;
+            }
+        };
+        let mut read = false;
+        // The list may grow: a fund without countries can need the one of reference.
+        while let Some(isin) = stale.pop() {
+            let result = async {
+                let answer = topics::etf_details(&self.context.channel, &isin).await?;
+                let json = answer.to_string();
+                let needs_reference = lookthrough::fund_countries(&json).is_none()
+                    && lookthrough::follows_msci_world(&json);
+                let isin = isin.clone();
+                let now = Utc::now().timestamp();
+                self.context
+                    .db
+                    .call(move |conn| {
+                        repo::market_document_save(conn, "TR", &isin, "etfDetails", &json, now)?;
+                        let reference = lookthrough::MSCI_WORLD_REFERENCE;
+                        Ok(needs_reference
+                            && repo::fund_details(conn, reference)?
+                                .is_none_or(|(_, at)| at < limit))
+                    })
+                    .await
+            }
+            .await;
+            match result {
+                Ok(reference_needed) => {
+                    read = true;
+                    let reference = lookthrough::MSCI_WORLD_REFERENCE.to_owned();
+                    if reference_needed && !stale.contains(&reference) {
+                        stale.insert(0, reference);
+                    }
+                }
+                Err(error) => {
+                    self.report("etfDetails", Err(error)).await;
+                }
+            }
         }
         if read {
             (self.context.emit)(Event::Done(Done::Watchlist));
@@ -674,6 +725,36 @@ impl Synchroniser {
     }
 }
 
+/// The instruments whose sheet is to be read: older than `limit`, or never kept. A sheet
+/// read without being kept (by an older version) carries no sector and no country.
+fn stale_sheets(
+    conn: &Connection,
+    isins: Vec<String>,
+    limit: i64,
+) -> Result<Vec<String>, AppError> {
+    let mut stale = Vec::new();
+    for isin in isins {
+        let fresh = repo::instrument_get(conn, &isin)?.is_some_and(|row| row.updated_at >= limit)
+            && repo::document_get(conn, &isin, "instrument")?.is_some();
+        if !fresh {
+            stale.push(isin);
+        }
+    }
+    Ok(stale)
+}
+
+/// The funds among `isins` whose content was never read, or before `limit`.
+fn stale_funds(conn: &Connection, isins: Vec<String>, limit: i64) -> Result<Vec<String>, AppError> {
+    let mut stale = Vec::new();
+    for isin in isins {
+        let fund = repo::instrument_get(conn, &isin)?.is_some_and(|row| row.kind == "ETF");
+        if fund && repo::fund_details(conn, &isin)?.is_none_or(|(_, at)| at < limit) {
+            stale.push(isin);
+        }
+    }
+    Ok(stale)
+}
+
 /// One message per instrument and account whose quantities disagree.
 fn quantity_gaps(conn: &Connection) -> Result<Vec<String>, AppError> {
     let mut quantities: BTreeMap<(String, String), (Vec<Movement>, f64)> = BTreeMap::new();
@@ -830,5 +911,23 @@ mod tests {
         board.update("FR0000120271", price);
         assert!(board.take_changes().is_empty());
         assert_eq!(board.get("FR0000120271"), Some(price));
+    }
+
+    #[test]
+    fn reads_again_a_sheet_that_was_never_kept() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE instruments(isin TEXT PRIMARY KEY, name TEXT, kind TEXT,
+                 tr_exchange TEXT, tr_symbol TEXT, pea_eligible INTEGER, updated_at INTEGER);
+             CREATE TABLE tr_documents(isin TEXT, topic TEXT, json TEXT, fetched_at INTEGER);
+             INSERT INTO instruments VALUES('KEPT', 'A', 'STOCK', NULL, NULL, NULL, 200),
+                 ('BARE', 'B', 'STOCK', NULL, NULL, NULL, 200),
+                 ('OLD', 'C', 'STOCK', NULL, NULL, NULL, 50);
+             INSERT INTO tr_documents VALUES('KEPT', 'instrument', '{}', 200),
+                 ('OLD', 'instrument', '{}', 50);",
+        )
+        .unwrap();
+        let isins = ["KEPT", "BARE", "OLD"].map(str::to_owned).to_vec();
+        assert_eq!(stale_sheets(&conn, isins, 100).unwrap(), ["BARE", "OLD"]);
     }
 }

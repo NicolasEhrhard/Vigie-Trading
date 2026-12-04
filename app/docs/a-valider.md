@@ -639,10 +639,34 @@ Décisions prises seul :
 - une fois partie, elle ne repart plus, même si la date d'ouverture est corrigée ;
 - la comparaison et les échéances ne sont ni dans l'export CSV ni dans ce que Claude lit.
 
+## Répartition : camembert et secteurs (demande du 2026-12-04)
+
+Fait : la répartition du Bilan est un camembert ; le secteur d'une action vient de Yahoo (`assetProfile`), à défaut de Trade Republic ; l'or et l'argent physiques sont des « Métaux précieux ».
+
+Cause des « Non classé » : des fiches relues par une ancienne version, sans leur secteur, comptaient comme à jour pendant 7 jours. Une fiche qui n'a jamais été gardée est maintenant relue.
+
+Vérifié par les tests Rust, et à l'écran dans un navigateur avec des données inventées (camembert, survol, thèmes sombre et clair).
+
+À voir dans la vraie fenêtre : après une synchronisation, plus de « Non classé » sur les actions détenues (les secteurs de Yahoo arrivent quelques secondes après).
+
+Écarts avec `PLAN-4.md`, à la demande de l'utilisateur : module `assetProfile` ajouté (§ 4.1), secteurs sans regroupement dans « Autres » (§ 5.6), catégorie « Métaux précieux ». Au-delà de huit couleurs, les plus petits secteurs font une seule part grise du camembert, mais restent détaillés dans la liste.
+
+## Répartition : pays des ETF (demande du 2026-12-04)
+
+Fait : chaque ETF est réparti entre ses pays (service `etfDetails` de Trade Republic, relu tous les 7 jours, gardé dans `market_documents` avec la source `TR` et l'ISIN pour symbole). La bascule « Telle quelle / Vue de l'intérieur » est retirée : les secteurs et les pays sont toujours ceux de l'intérieur des ETF.
+
+- « Autres pays » : la part que Trade Republic ne détaille pas (environ 5 % d'un ETF Monde).
+- Un ETF synthétique du MSCI World n'a pas de pays : ceux de l'ETF public `IE00B4L5Y983`, qui réplique le même indice, sont utilisés et l'écran le dit « Estimation ».
+- Un ETF synthétique d'un autre indice resterait « ETF (pays non communiqués) ».
+- Forme de la réponse : `exposure.countryExposure[]`, `name` et `weightage` (de 0 à 1) ; `underlyingIndex`. Relevé par `cargo run --example tr_discovery -- composition`.
+
+Vérifié sur une copie de la base avec les réponses du relevé. À voir dans la vraie fenêtre.
+
+Écarts avec `PLAN-4.md`, à la demande de l'utilisateur : nouvelle demande à Trade Republic (§ 4.2), pays des ETF (§ 1), bascule retirée (§ 5.6).
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.
 - Empêcher une deuxième Vigie : fenêtre cachée, un lancement depuis le raccourci en ouvre une seconde (il faudrait la dépendance « single instance » de Tauri, que le plan exclut).
-- « Vue de l'intérieur » : montrer les 11 secteurs sans en regrouper dans « Autres » (il faudrait plus de couleurs).
 - « Ce que ça coûte » : compter aussi les taxes payées à l'achat (taxe sur les transactions financières) ; le § 5.8 ne retient que les impôts des dividendes et des intérêts.
 - Fiscalité : une somme vide peut s'afficher « −0 € » (par exemple « cessions −0,00 € » sans cession de crypto dans l'année, ou la valeur d'un PEA vide).

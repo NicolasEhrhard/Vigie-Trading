@@ -14,7 +14,7 @@ use crate::tr::models::StockDetails;
 
 pub const EARNINGS: &str = "earnings";
 pub const FUND: &str = "fund";
-const EARNINGS_MODULES: &str = "earningsHistory,earnings,calendarEvents";
+const EARNINGS_MODULES: &str = "earningsHistory,earnings,calendarEvents,assetProfile";
 const FUND_MODULES: &str = "topHoldings,fundProfile";
 const MAX_AGE: i64 = 24 * 3600;
 
@@ -71,6 +71,16 @@ fn score(topic: &str, json: &str) -> u8 {
     }
 }
 
+/// An answer kept before the sector of the company was asked with it.
+fn lacks_profile(topic: &str, json: &str) -> bool {
+    topic == EARNINGS
+        && serde_json::from_str::<Value>(json).is_ok_and(|answer| {
+            answer
+                .pointer("/quoteSummary/result/0")
+                .is_some_and(|result| result.get("assetProfile").is_none())
+        })
+}
+
 /// At most one call a day, and one more the day after results.
 fn is_due(last: Option<i64>, releases: &[NaiveDate], now: i64) -> bool {
     let Some(last) = last else {
@@ -111,6 +121,7 @@ impl Market {
         let last = known
             .cached
             .as_ref()
+            .filter(|(_, json, _)| !lacks_profile(topic, json))
             .map(|(_, _, at)| *at)
             .max(tried.get(&key).copied());
         if !is_due(last, &known.releases, now) {
@@ -257,6 +268,15 @@ mod tests {
         assert_eq!(score(FUND, NOTHING), 0);
         assert_eq!(score(EARNINGS, NOTHING), 0);
         assert!(earnings::figures(NOTHING).quarters.is_empty());
+    }
+
+    #[test]
+    fn asks_again_for_an_answer_without_the_sector() {
+        assert!(lacks_profile(EARNINGS, sample("TSLA")));
+        let with = r#"{"quoteSummary":{"result":[{"assetProfile":{}}]}}"#;
+        assert!(!lacks_profile(EARNINGS, with));
+        assert!(!lacks_profile(EARNINGS, NOTHING));
+        assert!(!lacks_profile(FUND, sample("EUNL.DE")));
     }
 
     #[test]

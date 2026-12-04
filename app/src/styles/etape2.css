@@ -144,10 +144,14 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 #vueBilan .barres .col:hover i { filter: brightness(1.2); }
 #vueBilan .mois-b { display: flex; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--texte-3); }
 #vueBilan .mois-b span { flex: 1; text-align: center; }
-#vueBilan .repartition { display: flex; gap: 2px; height: 16px; margin: 6px 0 12px; }
-#vueBilan .repartition i:first-child { border-radius: 4px 0 0 4px; }
-#vueBilan .repartition i:last-child { border-radius: 0 4px 4px 0; }
-#vueBilan .rep-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 28px; font-size: 13px; }
+#vueBilan .rep-bloc { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 36px; margin: 10px 0 0; }
+#vueBilan .camembert { position: relative; flex: 0 0 220px; margin: 0 auto; }
+#vueBilan .camembert svg { display: block; width: 220px; height: 220px; }
+/* The colour of the background keeps two slices apart. */
+#vueBilan .camembert svg > * { stroke: var(--fond); stroke-width: 2px; vector-effect: non-scaling-stroke; transition: opacity 0.12s; }
+#vueBilan .camembert svg > .efface { opacity: 0.35; }
+#vueBilan .camembert .tip { white-space: nowrap; pointer-events: none; }
+#vueBilan .rep-liste { flex: 1 1 280px; align-content: center; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 28px; font-size: 13px; }
 #vueBilan .rep-liste div { display: grid; grid-template-columns: 1fr auto 48px; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--trait); }
 #vueBilan .rep-liste span:not(:first-child) { text-align: right; }
 #vueBilan .contrib { width: 170px; }

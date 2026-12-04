@@ -369,6 +369,15 @@ pub fn benchmark(
 /// Adds up the values by label, largest first, and keeps the 6 largest groups when there
 /// are more than 7: the others are gathered in « Autres », always last (g).
 pub fn group(values: Vec<(String, f64)>) -> Vec<Group> {
+    shares(values, GROUPS_SHOWN)
+}
+
+/// The same without folding the smallest into « Autres ».
+pub fn group_all(values: Vec<(String, f64)>) -> Vec<Group> {
+    shares(values, usize::MAX)
+}
+
+fn shares(values: Vec<(String, f64)>, shown: usize) -> Vec<Group> {
     let mut totals: BTreeMap<String, f64> = BTreeMap::new();
     for (label, value) in values {
         *totals.entry(label).or_default() += value;
@@ -376,8 +385,8 @@ pub fn group(values: Vec<(String, f64)>) -> Vec<Group> {
     let total: f64 = totals.values().sum();
     let mut groups: Vec<(String, f64)> = totals.into_iter().collect();
     groups.sort_by(|a, b| b.1.total_cmp(&a.1));
-    if groups.len() > GROUPS_SHOWN {
-        let rest: f64 = groups.split_off(GROUPS_SHOWN - 1).iter().map(|g| g.1).sum();
+    if groups.len() > shown {
+        let rest: f64 = groups.split_off(shown - 1).iter().map(|g| g.1).sum();
         match groups.iter_mut().find(|(label, _)| label == OTHERS) {
             Some(others) => others.1 += rest,
             None => groups.push((OTHERS.to_owned(), rest)),

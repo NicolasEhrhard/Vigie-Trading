@@ -12,6 +12,12 @@ const NO_DETAIL: &str = "ETF (sans détail)";
 const OTHER_ASSETS: &str = "Autres actifs";
 const CRYPTO: &str = "Crypto-monnaies";
 const UNCLASSIFIED: &str = "Non classé";
+pub const METALS: &str = "Métaux précieux";
+const OTHER_COUNTRIES: &str = "Autres pays";
+const UNKNOWN_COUNTRIES: &str = "ETF (pays non communiqués)";
+/// A physical fund of the MSCI World: its countries serve for the funds that follow the same
+/// index through a swap, for which Trade Republic gives none.
+pub const MSCI_WORLD_REFERENCE: &str = "IE00B4L5Y983";
 /// Companies listed.
 const SHOWN: usize = 15;
 
@@ -30,8 +36,28 @@ const SECTORS: [(&str, &str); 11] = [
     ("realestate", "Immobilier"),
 ];
 
-/// The common sector of a sector of Trade Republic.
-fn tr_sector(id: &str) -> &'static str {
+/// The sector Yahoo gives to a company itself (`assetProfile`), in French.
+pub fn company_sector(json: &str) -> Option<&'static str> {
+    let answer: Value = serde_json::from_str(json).ok()?;
+    let name = answer
+        .pointer("/quoteSummary/result/0/assetProfile/sector")?
+        .as_str()?;
+    // « Real Estate » here is `realestate` among the sectors of the funds.
+    let letters = |text: &str| -> String {
+        text.chars()
+            .filter(char::is_ascii_alphabetic)
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    };
+    let wanted = letters(name);
+    SECTORS
+        .iter()
+        .find(|(key, _)| letters(key) == wanted)
+        .map(|(_, label)| *label)
+}
+
+/// The common sector of a sector of Trade Republic; `None` for one that names no activity.
+pub fn tr_sector(id: &str) -> Option<&'static str> {
     let key = match id {
         "software" | "computers" | "electronics" => "technology",
         "banking" | "insurance" | "holdings" => "financial_services",
@@ -48,9 +74,18 @@ fn tr_sector(id: &str) -> &'static str {
         // For Trade Republic, « energy » is the suppliers of power.
         "energy" => "utilities",
         "realestate" => "realestate",
-        _ => return UNCLASSIFIED,
+        _ => return None,
     };
-    sector_label(key).unwrap_or(UNCLASSIFIED)
+    sector_label(key)
+}
+
+/// A fund that holds a metal itself: it says so in its name and has no sector of shares.
+pub fn is_metal_fund(name: &str, fund: Option<&FundContent>) -> bool {
+    fund.is_none_or(|fund| fund.sectors.is_empty())
+        && name
+            .split(|c: char| !c.is_alphanumeric())
+            .map(str::to_ascii_lowercase)
+            .any(|word| matches!(word.as_str(), "gold" | "silver" | "platinum" | "palladium"))
 }
 
 fn sector_label(key: &str) -> Option<&'static str> {
@@ -123,6 +158,90 @@ pub fn fund_content(json: &str) -> Option<FundContent> {
     })
 }
 
+/// `(country, weight from 0 to 1)` of the `etfDetails` of a fund; `None` when it gives none.
+pub fn fund_countries(json: &str) -> Option<Vec<(String, f64)>> {
+    let answer: Value = serde_json::from_str(json).ok()?;
+    let countries: Vec<(String, f64)> = answer
+        .pointer("/exposure/countryExposure")?
+        .as_array()?
+        .iter()
+        .filter_map(|country| {
+            Some((
+                country.get("name")?.as_str()?.to_owned(),
+                country.get("weightage")?.as_f64().filter(|w| *w > 0.0)?,
+            ))
+        })
+        .collect();
+    (!countries.is_empty()).then_some(countries)
+}
+
+/// Whether the index of a fund is the MSCI World itself, whatever its return and currency.
+pub fn follows_msci_world(json: &str) -> bool {
+    let Ok(answer) = serde_json::from_str::<Value>(json) else {
+        return false;
+    };
+    let Some(index) = answer.get("underlyingIndex").and_then(Value::as_str) else {
+        return false;
+    };
+    let words: Vec<String> = index
+        .split(|c: char| !c.is_alphanumeric())
+        .map(str::to_ascii_lowercase)
+        .filter(|word| {
+            !matches!(
+                word.as_str(),
+                "" | "index" | "net" | "total" | "return" | "nr" | "tr" | "gr" | "eur" | "usd"
+            )
+        })
+        .collect();
+    words == ["msci", "world"]
+}
+
+/// One instrument held, for the split by country.
+#[derive(Debug, Clone)]
+pub struct Placed {
+    pub name: String,
+    pub kind: String,
+    pub value: f64,
+    /// Country of a company.
+    pub country: Option<String>,
+    pub fund: Option<FundContent>,
+    pub fund_countries: Option<Vec<(String, f64)>>,
+}
+
+/// The countries of what is held, each fund spread over its own.
+pub fn countries(held: &[Placed]) -> Vec<Group> {
+    let mut parts: Vec<(String, f64)> = Vec::new();
+    for line in held {
+        let mut add = |label: &str, value: f64| {
+            if value > 0.0 {
+                parts.push((label.to_owned(), value));
+            }
+        };
+        match line.kind.as_str() {
+            "CRYPTO" => add(CRYPTO, line.value),
+            "ETF" if is_metal_fund(&line.name, line.fund.as_ref()) => add(METALS, line.value),
+            "ETF" => {
+                let Some(countries) = &line.fund_countries else {
+                    add(UNKNOWN_COUNTRIES, line.value);
+                    continue;
+                };
+                // Weights may fall short of the whole: the smaller countries are not told.
+                let sum: f64 = countries.iter().map(|(_, weight)| weight).sum();
+                let whole = sum.max(1.0);
+                for (country, weight) in countries {
+                    add(country, line.value * weight / whole);
+                }
+                let rest = line.value * (1.0 - sum / whole);
+                if rest > line.value * 1e-6 {
+                    add(OTHER_COUNTRIES, rest);
+                }
+            }
+            _ => add(line.country.as_deref().unwrap_or(UNCLASSIFIED), line.value),
+        }
+    }
+    bilan::group_all(parts)
+}
+
 /// One instrument held, whatever the number of accounts.
 #[derive(Debug, Clone)]
 pub struct Held {
@@ -131,8 +250,8 @@ pub struct Held {
     /// `STOCK`, `ETF`, `CRYPTO` or another kind.
     pub kind: String,
     pub value: f64,
-    /// Identifier of the sector of Trade Republic.
-    pub sector_id: Option<String>,
+    /// Common sector of a company, when one is known.
+    pub sector: Option<&'static str>,
     /// Yahoo symbols of the instrument.
     pub symbols: Vec<String>,
     pub fund: Option<FundContent>,
@@ -154,13 +273,12 @@ pub struct Exposure {
 
 #[derive(Debug, Serialize)]
 pub struct Inside {
-    /// The real sectors.
-    pub sectors: Vec<Group>,
     /// The fifteen companies held the most.
     pub companies: Vec<Exposure>,
 }
 
-fn real_sectors(held: &[Held]) -> Vec<Group> {
+/// The sectors of what is held, each fund spread over its own.
+pub fn real_sectors(held: &[Held]) -> Vec<Group> {
     let mut parts: Vec<(String, f64)> = Vec::new();
     for line in held {
         let mut add = |label: &str, value: f64| {
@@ -170,6 +288,7 @@ fn real_sectors(held: &[Held]) -> Vec<Group> {
         };
         match line.kind.as_str() {
             "CRYPTO" => add(CRYPTO, line.value),
+            "ETF" if is_metal_fund(&line.name, line.fund.as_ref()) => add(METALS, line.value),
             "ETF" => {
                 let Some(fund) = &line.fund else {
                     add(NO_DETAIL, line.value);
@@ -190,13 +309,10 @@ fn real_sectors(held: &[Held]) -> Vec<Group> {
                     add(NO_DETAIL, in_shares);
                 }
             }
-            _ => add(
-                line.sector_id.as_deref().map_or(UNCLASSIFIED, tr_sector),
-                line.value,
-            ),
+            _ => add(line.sector.unwrap_or(UNCLASSIFIED), line.value),
         }
     }
-    bilan::group(parts)
+    bilan::group_all(parts)
 }
 
 /// A name without what tells the legal form or the class of the shares.
@@ -335,10 +451,9 @@ fn exposures(held: &[Held]) -> Vec<Exposure> {
     found
 }
 
-/// The inside view of what is held; `None` when no fund is, as it would change nothing.
+/// The companies held through the funds; `None` when no fund is, as it would change nothing.
 pub fn inside(held: &[Held]) -> Option<Inside> {
     held.iter().any(|line| line.kind == "ETF").then(|| Inside {
-        sectors: real_sectors(held),
         companies: exposures(held),
     })
 }
@@ -353,7 +468,7 @@ mod tests {
             name: name.into(),
             kind: kind.into(),
             value,
-            sector_id: None,
+            sector: None,
             symbols: Vec::new(),
             fund: None,
         }
@@ -535,17 +650,107 @@ mod tests {
             ("Matériaux", "chemicals mining materials forestry"),
             ("Services aux collectivités", "energy"),
             ("Immobilier", "realestate"),
-            (UNCLASSIFIED, "largecap multiple nimporte"),
         ];
         for (label, ids) in table {
             for id in ids.split(' ') {
-                assert_eq!(tr_sector(id), label, "{id}");
+                assert_eq!(tr_sector(id), Some(label), "{id}");
             }
         }
+        for id in ["largecap", "multiple", "nimporte"] {
+            assert_eq!(tr_sector(id), None, "{id}");
+        }
         let mut share = held("S1", "Action", "STOCK", 100.0);
-        share.sector_id = Some("oil".into());
+        share.sector = Some("Énergie");
         let sectors = real_sectors(&[share, held("S2", "Sans secteur", "STOCK", 50.0)]);
         assert!(near(value_of(&sectors, "Énergie"), 100.0));
         assert!(near(value_of(&sectors, UNCLASSIFIED), 50.0));
+    }
+
+    #[test]
+    fn reads_the_sector_of_a_company() {
+        let profile = |sector: &str| {
+            company_sector(&format!(
+                r#"{{"quoteSummary":{{"result":[{{"assetProfile":{{"sector":"{sector}"}}}}]}}}}"#
+            ))
+        };
+        assert_eq!(profile("Consumer Cyclical"), Some("Consommation cyclique"));
+        assert_eq!(profile("Real Estate"), Some("Immobilier"));
+        assert_eq!(profile("Financial Services"), Some("Finance"));
+        assert_eq!(profile(""), None);
+        assert_eq!(company_sector("{}"), None);
+    }
+
+    #[test]
+    fn keeps_the_funds_of_metals_apart_and_shows_every_sector() {
+        let sectors = real_sectors(&[
+            held("G1", "Physical Gold", "ETF", 100.0),
+            fund(
+                "M1",
+                50.0,
+                FundContent {
+                    stock_share: Some(0.0),
+                    ..FundContent::default()
+                },
+            ),
+        ]);
+        // The second is named after its ISIN: a fund without shares, not a metal.
+        assert!(near(value_of(&sectors, METALS), 100.0));
+        assert!(near(value_of(&sectors, OTHER_ASSETS), 50.0));
+        let miners = FundContent {
+            sectors: vec![("Matériaux", 1.0)],
+            ..FundContent::default()
+        };
+        assert!(!is_metal_fund("Gold Miners", Some(&miners)));
+        // Nine sectors: none is folded into « Autres ».
+        let shares: Vec<Held> = SECTORS
+            .iter()
+            .take(9)
+            .map(|(key, label)| Held {
+                sector: Some(label),
+                ..held(key, key, "STOCK", 10.0)
+            })
+            .collect();
+        assert_eq!(real_sectors(&shares).len(), 9);
+    }
+
+    #[test]
+    fn spreads_a_fund_over_its_countries() {
+        let details = r#"{"underlyingIndex":"MSCI World NR EUR","exposure":{"countryExposure":[
+            {"id":"US","name":"États-Unis","weightage":0.7},
+            {"id":"JP","name":"Japon","weightage":0.2}]}}"#;
+        let line = |name: &str, kind: &str, value| Placed {
+            name: name.into(),
+            kind: kind.into(),
+            value,
+            country: None,
+            fund: None,
+            fund_countries: None,
+        };
+        let mut world = line("Monde", "ETF", 1000.0);
+        world.fund_countries = fund_countries(details);
+        let mut share = line("Action", "STOCK", 100.0);
+        share.country = Some("États-Unis".into());
+        let found = countries(&[
+            world,
+            share,
+            line("Physical Gold", "ETF", 50.0),
+            line("Inconnu", "ETF", 20.0),
+        ]);
+        assert!(near(value_of(&found, "États-Unis"), 800.0), "{found:?}");
+        assert!(near(value_of(&found, "Japon"), 200.0));
+        assert!(near(value_of(&found, OTHER_COUNTRIES), 100.0));
+        assert!(near(value_of(&found, METALS), 50.0));
+        assert!(near(value_of(&found, UNKNOWN_COUNTRIES), 20.0));
+        assert_eq!(fund_countries(r#"{"exposure":null}"#), None);
+    }
+
+    #[test]
+    fn knows_the_funds_of_the_msci_world() {
+        let index = |name: &str| follows_msci_world(&format!(r#"{{"underlyingIndex":"{name}"}}"#));
+        assert!(index("MSCI World NR EUR"));
+        assert!(index("MSCI World Index (Net)"));
+        assert!(!index("MSCI World Information Technology"));
+        assert!(!index("MSCI ACWI"));
+        assert!(!follows_msci_world("{}"));
     }
 }

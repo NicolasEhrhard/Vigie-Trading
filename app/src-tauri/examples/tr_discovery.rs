@@ -99,6 +99,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
     {
         return step_two(&db, &session, &errors).await;
     }
+    if std::env::args()
+        .skip(1)
+        .any(|argument| argument == "composition")
+    {
+        return compositions(&db, &session, &errors).await;
+    }
 
     let main_channel = Channel::open(Kind::Main, Arc::clone(&session), errors.clone());
     let history = Channel::open(Kind::History, Arc::clone(&session), errors.clone());
@@ -361,6 +367,54 @@ async fn step_two(
         anonymizer.json(&mut value, false);
         let text = serde_json::to_string_pretty(&value)?;
         std::fs::write(directory.join(format!("{name}.json")), text + "\n")?;
+        println!("written: {name}.json");
+    }
+    Ok(())
+}
+
+/// What the funds held are made of, and a world fund as a reference. Market data only: the
+/// answers are written as received, into the folder that is never committed.
+async fn compositions(
+    db: &Db,
+    session: &Arc<TrSession>,
+    errors: &ErrorLog,
+) -> Result<(), Box<dyn Error>> {
+    let mut isins = db
+        .call(|conn| {
+            let mut funds = Vec::new();
+            for row in repo::held(conn)? {
+                let kind = repo::instrument_get(conn, &row.isin)?.map(|found| found.kind);
+                if kind.as_deref() == Some("ETF") {
+                    push_unique(&mut funds, &row.isin);
+                }
+            }
+            Ok(funds)
+        })
+        .await?;
+    push_unique(&mut isins, FALLBACK_ETF);
+    let channel = Channel::open(Kind::Main, Arc::clone(session), errors.clone());
+    let mut samples = Samples::new();
+    for isin in &isins {
+        println!("fund {isin}");
+        for topic in ["etfDetails", "etfComposition"] {
+            ask(
+                &mut samples,
+                &format!("{topic}-{isin}"),
+                channel.request(json!({ "type": topic, "id": isin })),
+            )
+            .await;
+        }
+    }
+    channel.close();
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/tr-releves");
+    std::fs::create_dir_all(&directory)?;
+    for (name, value) in samples {
+        let text = serde_json::to_string_pretty(&value)?;
+        std::fs::write(
+            directory.join(format!("{name}.json")),
+            text + "
+",
+        )?;
         println!("written: {name}.json");
     }
     Ok(())

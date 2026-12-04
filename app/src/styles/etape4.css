@@ -75,8 +75,8 @@
 @media (max-width: 1100px) { #vueBilan .a-venir { grid-template-columns: 1fr; } }
 
 /* Bilan: the portfolio seen through its funds. */
-#vueBilan .interieur { margin: 4px 0 6px; }
-#vueBilan .interieur[hidden], #vueBilan .exposition[hidden] { display: none; }
+#vueBilan #bilanNotePays { margin-top: 10px; }
+#vueBilan #bilanNotePays[hidden], #vueBilan .exposition[hidden] { display: none; }
 #vueBilan .exposition { margin-top: 18px; overflow-x: auto; }
 #vueBilan .exposition h3 { font-size: 14px; }
 #vueBilan .exposition td:first-child { white-space: normal; }

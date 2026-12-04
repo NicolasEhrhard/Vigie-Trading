@@ -35,6 +35,13 @@ pub async fn stock_details(channel: &Channel, isin: &str) -> Result<Value, AppEr
         .await
 }
 
+/// What a fund is made of: its weights by country among others.
+pub async fn etf_details(channel: &Channel, isin: &str) -> Result<Value, AppError> {
+    channel
+        .request(json!({ "type": "etfDetails", "id": isin }))
+        .await
+}
+
 pub async fn neon_news(channel: &Channel, isin: &str) -> Result<Value, AppError> {
     channel
         .request(json!({ "type": "neonNews", "isin": isin }))

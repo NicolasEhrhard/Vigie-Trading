@@ -208,6 +208,19 @@ pub fn market_document_save(
     Ok(())
 }
 
+/// What Trade Republic told of a fund and when: kept under its ISIN.
+pub fn fund_details(conn: &Connection, isin: &str) -> Result<Option<(String, i64)>, AppError> {
+    let details = conn
+        .query_row(
+            "SELECT json, fetched_at FROM market_documents
+             WHERE source = 'TR' AND symbol = ?1 AND topic = 'etfDetails'",
+            params![isin],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(details)
+}
+
 /// The answer kept for an instrument: `(symbol, json, fetched_at)`, the most recent one
 /// among its symbols of `source`.
 pub fn market_document(
@@ -353,17 +366,15 @@ pub fn tags_replace(
     Ok(())
 }
 
-/// Identifier of the tag whose name `tag_name` gives.
-pub fn tag_id(conn: &Connection, isin: &str, kind: &str) -> Result<Option<String>, AppError> {
-    let id = conn
-        .query_row(
-            "SELECT tag_id FROM instrument_tags WHERE isin = ?1 AND type = ?2
-             ORDER BY tag_id LIMIT 1",
-            params![isin, kind],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(id)
+/// Identifiers of the tags of a type, the one `tag_name` names first.
+pub fn tag_ids(conn: &Connection, isin: &str, kind: &str) -> Result<Vec<String>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT tag_id FROM instrument_tags WHERE isin = ?1 AND type = ?2 ORDER BY tag_id",
+    )?;
+    let ids = statement
+        .query_map(params![isin, kind], |row| row.get(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ids)
 }
 
 /// Name of the first tag of a type (`sector`, `country`...), when there is one.
