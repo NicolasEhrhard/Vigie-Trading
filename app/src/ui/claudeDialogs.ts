@@ -14,7 +14,7 @@ import {
   type AiStatus,
 } from "../api";
 import { nombre } from "../format";
-import { isMac, secretStore } from "../platform";
+import { isMac, modLabel, secretStore } from "../platform";
 
 const MODELS: { id: string; name: string; text: Record<AiAccess, string> }[] = [
   {
@@ -51,6 +51,11 @@ const INSTALL_COMMAND = isMac
   ? "curl -fsSL https://claude.ai/install.sh | bash"
   : "irm https://claude.ai/install.ps1 | iex";
 const TERMINAL = isMac ? "le Terminal" : "PowerShell";
+const OPEN_TERMINAL = isMac
+  ? "Ouvre le Terminal : appuie sur Cmd + Espace, tape « Terminal », puis Entrée."
+  : "Ouvre PowerShell : appuie sur la touche Windows, tape « PowerShell », puis Entrée.";
+const PASTE = `colle-la dans ${TERMINAL} (${modLabel} + V), puis appuie sur Entrée`;
+const COPIED_MS = 2000;
 
 /**
  * A command of Claude Code, with the whole path of the program when it is known: the folder
@@ -90,11 +95,61 @@ export function notReady(status: AiStatus | null): { title: string; text: string
       action: "Ajouter une clé API",
     };
   }
+  if (status && !status.code.installed) {
+    return {
+      title: "installe Claude Code",
+      text: "C'est le programme d'Anthropic qui relie l'application à ton abonnement Claude (Pro ou Max). Les réglages te guident pas à pas.",
+      action: "Me guider",
+    };
+  }
+  if (status?.code.paidKey) {
+    return {
+      title: "reconnecte Claude Code avec ton abonnement",
+      text: "Il est connecté avec une clé payante. Les réglages montrent comment changer.",
+      action: "Me guider",
+    };
+  }
   return {
     title: "connecte ton abonnement",
-    text: "L'application passe par Claude Code, le programme d'Anthropic, connecté à ton compte. Les réglages montrent comment l'installer et te connecter.",
-    action: "Réglages de Claude",
+    text: "Claude Code doit être connecté à ton compte Claude. Les réglages te guident pas à pas.",
+    action: "Me guider",
   };
+}
+
+/** A command to paste in the terminal, with the button that copies it. */
+function commandBlock(text: string): HTMLElement {
+  const block = node("span", "bloc-commande");
+  const code = node("code", "commande", text);
+  const copy = button("Copier");
+  let timer: number | undefined;
+  const say = (label: string) => {
+    copy.textContent = label;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => (copy.textContent = "Copier"), COPIED_MS);
+  };
+  copy.addEventListener("click", () => {
+    navigator.clipboard.writeText(text).then(
+      () => say("Copié"),
+      () => {
+        // The command stays selected, ready to be copied with the keyboard.
+        window.getSelection()?.selectAllChildren(code);
+        say(`Fais ${modLabel} + C`);
+      },
+    );
+  });
+  block.append(code, copy);
+  return block;
+}
+
+/** Numbered steps, each a sentence followed by its command when it has one. */
+function stepList(steps: [text: string, command?: string][]): HTMLOListElement {
+  const list = node("ol", "etapes-guide");
+  for (const [text, command] of steps) {
+    const item = node("li", "", text);
+    if (command) item.append(commandBlock(command));
+    list.append(item);
+  }
+  return list;
 }
 
 /** The settings of Claude and the window that asks for the consent (§ 7.6). */
@@ -163,31 +218,42 @@ export function createClaudeDialogs() {
     field.append(node("span", "lib", "Claude Code"));
     const { code } = status;
     const line = (text: string, className = "") => node("span", className, text);
-    const command = (text: string) => node("code", "commande", text);
     const login = claudeCommand(code.program, "auth login");
+    const browser = "Une page s'ouvre dans ton navigateur : connecte-toi avec ton compte Claude.";
+    const verify = "Reviens ici et clique sur « Vérifier à nouveau ».";
     if (code.signedIn) {
       const plan = code.plan ? ` ${code.plan[0].toUpperCase()}${code.plan.slice(1)}` : "";
       field.append(line(`Connecté avec ton abonnement Claude${plan}.`, "ok"));
     } else if (!code.installed) {
       field.append(
-        line(`Ce programme d'Anthropic n'est pas installé sur cet ordinateur. Dans ${TERMINAL}, lance :`),
-        command(INSTALL_COMMAND),
-        line("Puis clique sur « Vérifier à nouveau » : la commande de connexion s'affichera ici."),
+        line("Claude Code, le programme d'Anthropic, n'est pas installé sur cet ordinateur. Il te faut un abonnement Claude Pro ou Max ; sans abonnement, choisis « Une clé API » ci-dessus."),
+        line("Étape 1 sur 2 : l'installer.", "etape-guide"),
+        stepList([
+          [OPEN_TERMINAL],
+          [`Copie cette commande, ${PASTE}.`, INSTALL_COMMAND],
+          [`Attends la fin de l'installation. ${verify} La connexion (étape 2) s'affichera.`],
+        ]),
       );
     } else if (code.paidKey) {
       field.append(
-        line(
-          `Claude Code est connecté avec une clé payante, pas avec ton abonnement. Dans ${TERMINAL}, lance :`,
-          "baisse",
-        ),
-        command(claudeCommand(code.program, "auth logout")),
-        command(login),
+        line("Claude Code est connecté avec une clé payante, pas avec ton abonnement.", "baisse"),
+        stepList([
+          [OPEN_TERMINAL],
+          [`Déconnecte la clé : copie cette commande, ${PASTE}.`, claudeCommand(code.program, "auth logout")],
+          [`Puis fais de même avec celle-ci. ${browser}`, login],
+          [verify],
+        ]),
       );
     } else {
       field.append(
-        line(`Claude Code est installé mais pas connecté. Dans ${TERMINAL}, lance :`),
-        command(login),
-        line("Une page s'ouvre dans ton navigateur : connecte-toi avec ton compte Claude, puis clique sur « Vérifier à nouveau »."),
+        line("Claude Code est installé mais pas connecté."),
+        line("Étape 2 sur 2 : le connecter.", "etape-guide"),
+        stepList([
+          [OPEN_TERMINAL],
+          [`Copie cette commande, ${PASTE}.`, login],
+          [browser],
+          [verify],
+        ]),
       );
     }
     const check = button("Vérifier à nouveau");

@@ -106,6 +106,12 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 .dialogue .corps ul { padding-left: 18px; }
 .dialogue .corps li { margin: 3px 0; }
 .dialogue .commande { display: block; padding: 6px 10px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; user-select: all; }
+.dialogue .etapes-guide { display: grid; gap: 8px; margin: 4px 0; padding-left: 18px; }
+.dialogue .etapes-guide li { margin: 0; }
+.dialogue .etape-guide { color: var(--texte); }
+.dialogue .bloc-commande { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.dialogue .bloc-commande .commande { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dialogue .bloc-commande .bouton { flex: none; }
 .dialogue footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px; }
 .champ { display: grid; gap: 4px; }
 .champ label, .champ .lib { color: var(--texte); font-weight: 500; }
