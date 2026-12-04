@@ -125,3 +125,27 @@
 #vueFiscalite .bareme select { height: 32px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
 #vueFiscalite .bareme table.donnees { max-width: 420px; margin-top: 12px; }
 #vueFiscalite .bareme p { margin: 10px 0 0; }
+
+/* Miroir (lot 45). */
+#vueMiroir .tete-miroir { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#vueMiroir h1 { font-size: 22px; font-weight: 600; }
+#vueMiroir .page > .aide { margin: -18px 0 0; }
+#vueMiroir .mesures { display: grid; gap: 14px; }
+#vueMiroir .mesure { min-width: 0; padding: 14px 16px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); font-size: 13px; }
+#vueMiroir .chiffre { margin: 6px 0 2px; font-size: 20px; font-weight: 600; }
+#vueMiroir .mesure .aide { margin: 2px 0 8px; }
+#vueMiroir summary { width: max-content; color: var(--texte-2); cursor: pointer; }
+#vueMiroir details > * + * { margin-top: 10px; }
+#vueMiroir details table.donnees { max-width: 560px; }
+#vueMiroir .defile { max-height: 340px; overflow: auto; }
+#vueMiroir details .defile table.donnees { max-width: none; }
+#vueMiroir .colonnes { display: flex; gap: 4px; max-width: 720px; }
+#vueMiroir .colonne { flex: 1; min-width: 0; }
+#vueMiroir .pile { display: flex; flex-direction: column-reverse; height: 110px; border-bottom: 1px solid var(--trait); }
+#vueMiroir .pile i { display: block; width: 100%; flex: none; }
+#vueMiroir .colonne span { display: block; height: 16px; margin-top: 3px; text-align: center; white-space: nowrap; font-size: 11px; color: var(--texte-3); }
+#vueMiroir .part-0 { background: var(--laiton); }
+#vueMiroir .part-1 { background: var(--mm1); }
+#vueMiroir .commentaire p { margin: 8px 0 0; }
+#vueMiroir .commentaire button:disabled { opacity: 0.5; cursor: default; }
+.bulle-moi.en-lignes { white-space: pre-line; }

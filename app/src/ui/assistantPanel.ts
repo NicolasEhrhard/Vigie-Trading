@@ -126,7 +126,8 @@ export function createAssistantPanel(dialogs: Dialogs) {
 
   // ---- A question ----
 
-  async function ask(text: string): Promise<void> {
+  /** With `alone`, in a new conversation and with nothing for Claude to read. */
+  async function ask(text: string, alone = false): Promise<void> {
     const question = text.trim();
     if (!question || waiting) return;
     // First the connection, then the consent.
@@ -136,10 +137,17 @@ export function createAssistantPanel(dialogs: Dialogs) {
       return;
     }
     if (!(await dialogs.ensureConsent())) return;
+    if (alone) {
+      // The core starts a new conversation too.
+      epoch += 1;
+      fil.replaceChildren();
+    } else {
+      area.value = "";
+    }
     const mine = epoch;
-    area.value = "";
     suggestions.hidden = true;
-    fil.append(node("div", "bulle-moi", question));
+    // The comment of the mirror keeps its lines: what is sent can be read as it is.
+    fil.append(node("div", alone ? "bulle-moi en-lignes" : "bulle-moi", question));
     const steps = node("div");
     steps.style.display = "grid";
     steps.style.gap = "4px";
@@ -152,7 +160,7 @@ export function createAssistantPanel(dialogs: Dialogs) {
     busy(true);
     scrollDown();
     try {
-      const reply = await assistantSend(question);
+      const reply = await assistantSend(question, alone);
       if (mine === epoch) answer(current, reply);
     } catch (error) {
       if (mine === epoch) failed(current, error);
@@ -200,6 +208,11 @@ export function createAssistantPanel(dialogs: Dialogs) {
     toggle(): void {
       if (isOpen()) close();
       else open();
+    },
+    /** The comment of the mirror: only this text is sent. Waits for an answer being written. */
+    async comment(text: string): Promise<void> {
+      open();
+      await ask(text, true);
     },
     /** Opens with a question written but not sent. */
     prefill(text: string): void {

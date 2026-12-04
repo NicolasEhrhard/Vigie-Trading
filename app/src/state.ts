@@ -3,7 +3,7 @@ import { settingsGet, settingsSet, type IndicatorSpec, type Scope, type Unit } f
 export const PERIODS = ["1J", "5J", "1M", "3M", "6M", "YTD", "1A", "2A", "5A", "Max"] as const;
 export type Period = (typeof PERIODS)[number];
 export type Mode = "desk" | "focus";
-export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites";
+export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -131,6 +131,7 @@ interface State {
   compare: Comparison;
   view: View;
   ficheIsin: string | null;
+  miroirScope: Scope;
   bilanScope: Scope;
   bilanRange: BilanRange;
   bilanBenchmark: BilanBenchmark;
@@ -153,6 +154,7 @@ export const state: Readonly<State> = {
   compare: { target: "", name: "" },
   view: "marches",
   ficheIsin: null,
+  miroirScope: "ALL",
   bilanScope: "ALL",
   bilanRange: "YTD",
   bilanBenchmark: "MSCI_WORLD",
@@ -197,7 +199,8 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "miroir")),
+    read("miroirScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("bilanRange", oneOf(...BILAN_RANGES)),

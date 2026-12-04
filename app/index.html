@@ -10,7 +10,7 @@
   <header class="barre">
     <span class="nom-app">Vigie<small id="versionApp"></small></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
@@ -406,6 +406,23 @@
         </div>
 
         <p class="avertissement">Titres de presse trouvés par Google Actualités. Ils appartiennent à leurs éditeurs et ne constituent pas un conseil en investissement.</p>
+      </div>
+    </section>
+    <section id="vueMiroir" hidden>
+      <div class="page">
+        <section class="tete-miroir">
+          <h1>Miroir</h1>
+          <div class="segments" id="miroirCompte"><button type="button" aria-pressed="true" data-c="ALL">Tous les comptes</button><button type="button" aria-pressed="false" data-c="PEA">PEA</button><button type="button" aria-pressed="false" data-c="CTO">CTO</button><button type="button" aria-pressed="false" data-c="CRYPTO">Crypto</button></div>
+        </section>
+
+        <p class="aide">Ce que tes opérations disent de ta façon d'investir, calculé sur ton ordinateur. Ces mesures décrivent le passé.</p>
+
+        <div class="mesures" id="miroirSections"></div>
+
+        <section class="commentaire">
+          <button type="button" class="bouton" id="miroirClaude" disabled>Demander à Claude de commenter mon miroir</button>
+          <p class="aide" id="miroirClaudeNote"></p>
+        </section>
       </div>
     </section>
   </main>

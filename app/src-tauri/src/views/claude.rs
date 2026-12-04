@@ -897,14 +897,16 @@ async fn ask_through_code(
     services: &Services<'_>,
     conversation: &mut Vec<Value>,
     question: &str,
+    data: bool,
     today: NaiveDate,
     now: i64,
     emit: &(dyn Fn(String) + Sync),
 ) -> Result<AssistantReply, AppError> {
     let options = options_for(services.db, &Access::Subscription).await?;
+    let web_search = data && options.web_search;
     let date = format!("Date du jour : {}.", french_date(today));
     let first = conversation.is_empty();
-    let asked = if first {
+    let asked = if data && first {
         format!("{date}\n\n{question}")
     } else {
         question.to_owned()
@@ -916,7 +918,7 @@ async fn ask_through_code(
     };
     let system = with_search_limit(
         prompts::SYSTEM_ASSISTANT.to_owned(),
-        options.web_search,
+        web_search,
         ASSISTANT_SEARCHES,
     );
     let context = mcp::Context {
@@ -936,9 +938,9 @@ async fn ask_through_code(
         system: &system,
         effort: "medium",
         prompt: &prompt,
-        web_search: options.web_search,
+        web_search,
         schema: None,
-        tools: Some((&config, mcp::SERVER_NAME)),
+        tools: data.then_some((config.as_str(), mcp::SERVER_NAME)),
         max_turns: MAX_CALLS as u32 + ASSISTANT_SEARCHES,
     };
     let on_search = |query: &str| emit(format!("A cherché sur le web : {query}"));
@@ -960,23 +962,30 @@ async fn ask_through_code(
 }
 
 /// One question. The conversation grows only when the question succeeds; a failure leaves
-/// it as it was.
+/// it as it was. Without `data`, the question goes alone: no date, no tool that reads the
+/// portfolio, no web search.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_assistant(
     services: &Services<'_>,
     access: &Access,
     conversation: &mut Vec<Value>,
     question: &str,
+    data: bool,
     today: NaiveDate,
     now: i64,
     emit: &(dyn Fn(String) + Sync),
 ) -> Result<AssistantReply, AppError> {
     let Access::Key(key) = access else {
-        return ask_through_code(services, conversation, question, today, now, emit).await;
+        return ask_through_code(services, conversation, question, data, today, now, emit).await;
     };
     let started_with = conversation.len();
     let options = options_for(services.db, access).await?;
-    let content = if conversation.is_empty() {
+    // The date goes with the first question; a conversation opened without data has none yet.
+    let dated = conversation
+        .first()
+        .and_then(|message| message["content"].as_str())
+        .is_some_and(|content| content.starts_with("Date du jour"));
+    let content = if data && !dated {
         format!("Date du jour : {}.\n\n{question}", french_date(today))
     } else {
         question.to_owned()
@@ -987,7 +996,11 @@ pub(crate) async fn run_assistant(
         market: services.market,
         prices: services.prices,
     };
-    let tools = ai::with_web_search(tools::definitions(), options.web_search, ASSISTANT_SEARCHES);
+    let tools = if data {
+        ai::with_web_search(tools::definitions(), options.web_search, ASSISTANT_SEARCHES)
+    } else {
+        Vec::new()
+    };
     let mut tally = Tally::default();
     let mut responses: Vec<ApiResponse> = Vec::new();
     // The answer starts after the last round of tool calls.
@@ -1051,13 +1064,17 @@ pub(crate) async fn run_assistant(
     }
 }
 
-/// Asks a question to the assistant, which keeps the conversation in memory only.
+/// Asks a question to the assistant, which keeps the conversation in memory only. With
+/// `alone` (the comment of the mirror), only this text is sent: a new conversation, and no
+/// tool to read anything else.
 #[tauri::command]
 pub async fn assistant_send(
     app: AppHandle,
     state: State<'_, AppState>,
     text: String,
+    alone: Option<bool>,
 ) -> Result<AssistantReply, AppError> {
+    let alone = alone.unwrap_or(false);
     if text.trim().is_empty() {
         return Err(AppError::Invalid(EMPTY_QUESTION.to_owned()));
     }
@@ -1070,11 +1087,15 @@ pub async fn assistant_send(
         let for_steps = app.clone();
         let emit = move |label: String| events::assistant_step(&for_steps, label);
         let mut conversation = state.conversation.lock().await;
+        if alone {
+            conversation.clear();
+        }
         let result = run_assistant(
             &services,
             &access,
             &mut conversation,
             text.trim(),
+            !alone,
             today(),
             Utc::now().timestamp(),
             &emit,
@@ -1400,6 +1421,7 @@ mod tests {
             &key(),
             conversation,
             question,
+            true,
             day(2026, 11, 30),
             NOW,
             &emit,
@@ -1407,6 +1429,48 @@ mod tests {
         .await;
         let steps = steps.lock().unwrap().clone();
         (result, steps)
+    }
+
+    #[tokio::test]
+    async fn sends_a_question_alone_with_nothing_to_read_the_portfolio_with() {
+        let (db, market, prices) = database().await;
+        let (claude, mock) = claude(&db, vec![answer_reply(), answer_reply()]).await;
+        let services = Services {
+            db: &db,
+            market: &market,
+            prices: &prices,
+            claude: &claude,
+            code: &unused_code(&db),
+        };
+        let mut conversation = Vec::new();
+        let emit = |_: String| {};
+        run_assistant(
+            &services,
+            &key(),
+            &mut conversation,
+            "Commente ces mesures.",
+            false,
+            day(2026, 11, 30),
+            NOW,
+            &emit,
+        )
+        .await
+        .unwrap();
+        let sent: Value = serde_json::from_str(&mock.requests.lock().unwrap()[0].1).unwrap();
+        assert!(sent.get("tools").is_none(), "{sent}");
+        assert_eq!(
+            sent["messages"],
+            json!([{ "role": "user", "content": "Commente ces mesures." }])
+        );
+        // What follows reads the data again, and knows which day it is.
+        ask(&services, &mut conversation, "Et ce mois-ci ?")
+            .await
+            .0
+            .unwrap();
+        let sent: Value = serde_json::from_str(&mock.requests.lock().unwrap()[1].1).unwrap();
+        assert!(sent["tools"].is_array());
+        let asked = sent["messages"][2]["content"].as_str().unwrap();
+        assert!(asked.starts_with("Date du jour : "), "{asked}");
     }
 
     #[tokio::test]
@@ -1682,6 +1746,7 @@ mod tests {
                 &access,
                 &mut conversation,
                 question,
+                true,
                 day(2026, 11, 3),
                 NOW,
                 &emit,

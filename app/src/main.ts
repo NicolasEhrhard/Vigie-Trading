@@ -46,6 +46,7 @@ import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
 import { createLoginView } from "./ui/loginView";
+import { createMiroirView } from "./ui/miroirView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
@@ -60,12 +61,13 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
-/** Ctrl 1 to 4 (Cmd on a Mac). */
+/** Ctrl 1 to 5 (Cmd on a Mac). */
 const VIEW_KEYS: Record<string, View> = {
   "1": "marches",
   "2": "bilan",
   "3": "fiscalite",
   "4": "actualites",
+  "5": "miroir",
 };
 
 const report = (error: unknown) => console.error(error);
@@ -137,7 +139,15 @@ async function start(): Promise<void> {
     else views.openSheet(isin);
   };
   const alertes = createAlertesPanel(showInstrument);
-  const palette = createPalette(showInstrument, () => alertes.open());
+  const miroir = createMiroirView(
+    (isin) => views.openSheet(isin),
+    (question) => void assistant.comment(question).catch(report),
+  );
+  const palette = createPalette(
+    showInstrument,
+    () => alertes.open(),
+    () => views.show("miroir"),
+  );
   const views = createViews((view) => {
     dayPanel.close();
     alertes.close();
@@ -151,6 +161,7 @@ async function start(): Promise<void> {
     if (view === "fiche") fiche.show().catch(report);
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
+    if (view === "miroir") miroir.refresh().catch(report);
   });
 
   // Light, dark or as the system; the charts draw their colours themselves.
@@ -184,6 +195,7 @@ async function start(): Promise<void> {
     alertes.refresh().catch(report);
     if (state.view === "bilan") bilan.refresh(false).catch(report);
     if (state.view === "fiscalite") fiscalite.refresh().catch(report);
+    if (state.view === "miroir") miroir.refresh().catch(report);
     if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
   }
 
@@ -403,6 +415,7 @@ async function start(): Promise<void> {
     if (state.ficheIsin) fiche.updated(state.ficheIsin);
   }, SYNC_REFRESH_MS);
 
+  const miroirAfterSync = throttled(() => miroir.refresh(), SYNC_REFRESH_MS);
   const actualitesAfterNews = throttled(() => actualites.load(), SYNC_REFRESH_MS);
 
   await onPrices((updates) => {
@@ -428,6 +441,7 @@ async function start(): Promise<void> {
     if (state.view === "fiscalite") fiscaliteAfterSync();
     if (state.view === "fiche") ficheAfterSync();
     if (state.view === "actualites") actualitesAfterNews();
+    if (state.view === "miroir") miroirAfterSync();
   });
   await onNewsUpdated(({ key }) => {
     if (state.view === "actualites") actualitesAfterNews();

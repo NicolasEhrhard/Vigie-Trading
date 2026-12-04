@@ -1,5 +1,5 @@
-//! Calls made by the Bilan, Fiche, Fiscalité and Actualités views, and for the events of
-//! the chart and its comparison line.
+//! Calls made by the Bilan, Fiche, Fiscalité, Actualités and Miroir views, and for the
+//! events of the chart and its comparison line.
 
 pub mod actualites;
 pub mod bilan;
@@ -8,3 +8,4 @@ pub mod comparaison;
 pub mod evenements;
 pub mod fiche;
 pub mod fiscalite;
+pub mod miroir;

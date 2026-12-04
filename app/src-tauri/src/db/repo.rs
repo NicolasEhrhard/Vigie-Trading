@@ -1387,6 +1387,21 @@ pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
     Ok(rows)
 }
 
+/// `(kind of account, isin, ts)` of the shares received without a payment.
+pub fn gifts(conn: &Connection) -> Result<Vec<(String, String, i64)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT a.kind, t.isin, t.ts
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE t.tr_type = ?1 AND t.isin IS NOT NULL",
+    )?;
+    let rows = statement
+        .query_map(params![FREE_RECEIPT], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 // ---- Operations read by the tax estimate (§ 6.2) ----
 
 /// Every operation in date order, cash movements included. Shares received without a payment

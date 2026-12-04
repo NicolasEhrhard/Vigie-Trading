@@ -17,7 +17,11 @@ function node<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Search among the instruments Trade Republic offers (Ctrl K). */
-export function createPalette(onOpen: (isin: string) => void, onAlerts: () => void) {
+export function createPalette(
+  onOpen: (isin: string) => void,
+  onAlerts: () => void,
+  onMirror: () => void,
+) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
   const results = document.querySelector<HTMLUListElement>("#resultats")!;
@@ -50,17 +54,24 @@ export function createPalette(onOpen: (isin: string) => void, onAlerts: () => vo
     return line;
   }
 
-  /** « Alertes » opens their panel: offered above the instruments when its name is typed. */
-  const offersAlerts = () => {
+  const COMMANDS = [
+    { name: "Alertes", hint: "Mes alertes", run: onAlerts },
+    { name: "Miroir", hint: "Ce que disent mes opérations", run: onMirror },
+  ];
+  /** A command is offered above the instruments when the start of its name is typed. */
+  const command = () => {
     const query = input.value.trim().toLowerCase();
-    return query.length >= 3 && "alertes".startsWith(query);
+    if (query.length < 3) return undefined;
+    return COMMANDS.find(({ name }) => name.toLowerCase().startsWith(query));
   };
-  const rows = () => hits.length + (offersAlerts() ? 1 : 0);
+  /** Rows taken by the command, above the instruments. */
+  const above = () => (command() ? 1 : 0);
+  const rows = () => hits.length + above();
 
-  function alertsEntry(): HTMLLIElement {
+  function commandEntry({ name, hint }: (typeof COMMANDS)[number]): HTMLLIElement {
     const button = node("button", choice === 0 ? "actif" : "");
     button.type = "button";
-    button.append(node("span", "", "Alertes"), node("span", "discret", "Mes alertes"));
+    button.append(node("span", "", name), node("span", "discret", hint));
     button.addEventListener("click", (event) => {
       // The click would otherwise reach the panel just opened and close it.
       event.stopPropagation();
@@ -72,9 +83,10 @@ export function createPalette(onOpen: (isin: string) => void, onAlerts: () => vo
   }
 
   function render(): void {
-    const first = offersAlerts() ? 1 : 0;
+    const offered = command();
+    const first = above();
     results.replaceChildren(
-      ...(first ? [alertsEntry()] : []),
+      ...(offered ? [commandEntry(offered)] : []),
       ...hits.map((hit, index) => entry(hit, index + first)),
     );
     results.querySelector(".actif")?.scrollIntoView({ block: "nearest" });
@@ -107,12 +119,13 @@ export function createPalette(onOpen: (isin: string) => void, onAlerts: () => vo
     request++;
   }
 
-  const hitAt = (index: number) => hits[index - (offersAlerts() ? 1 : 0)];
+  const hitAt = (index: number) => hits[index - above()];
 
   function select(index: number): void {
-    if (index === 0 && offersAlerts()) {
+    const offered = command();
+    if (index === 0 && offered) {
       close();
-      onAlerts();
+      offered.run();
       return;
     }
     const hit = hitAt(index);
@@ -131,7 +144,7 @@ export function createPalette(onOpen: (isin: string) => void, onAlerts: () => vo
   input.addEventListener("input", () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void run(), TYPING_DELAY_MS);
-    // The entry of the alerts does not wait for the search.
+    // The entry of a command does not wait for the search.
     hits = [];
     choice = 0;
     render();

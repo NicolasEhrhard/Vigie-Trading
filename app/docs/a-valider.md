@@ -676,6 +676,42 @@ Vérifié par `npm run build`, les tests Rust et un essai dans un navigateur ave
 - un titre jamais ouvert, choisi par la recherche ;
 - une action américaine : en intraday la ligne reste plate hors des heures européennes, et la note du change s’affiche si les devises diffèrent.
 
+## Lot 45
+
+Fait : onglet « Miroir » (Ctrl 5, et « Miroir » dans la recherche Ctrl K), six sections, bouton « Demander à Claude de commenter mon miroir » (commande `mirror_get`, réglage `ui.miroirScope`). Fait à la demande de l'utilisateur **avant le lot 44**, qui reste à faire.
+
+Texte envoyé à Claude (chiffres inventés ici ; une section sans assez d'opérations n'y figure pas) :
+
+```
+Commente ces mesures de comportement d'un investisseur particulier, en français, de façon neutre et pédagogique. N'indique aucun titre à acheter ou vendre et ne donne aucun conseil d'investissement personnalisé.
+
+- Les jours de vente, 42 % des lignes en gain ont été vendues, contre 11 % de celles en perte.
+- Trois mois après une vente, la variation médiane du cours est de +4,2 %.
+- 32 % des achats ont été faits après une hausse de plus de 10 % sur les 20 jours de bourse précédents.
+- Renforcements d'une ligne déjà détenue : 7 sous le prix de revient, 3 au-dessus.
+- Durée médiane de détention des positions entièrement vendues : en gain, 4 mois ; en perte, 11 mois.
+- Rythme sur 12 mois : 3,3 opérations d'achat ou de vente par mois en moyenne.
+```
+
+Ce texte part seul, dans une nouvelle conversation, **sans les outils** qui lisent le portefeuille et sans recherche web : Claude ne peut rien lire d'autre. La date du jour n'y est pas ajoutée. Les questions posées ensuite dans la même conversation redonnent à Claude ses outils, comme d'habitude.
+
+Vérifié par les tests Rust : chaque chiffre principal calculé à la main sur des opérations inventées, position soldée en plusieurs ventes, second achat le jour du premier, seuils « pas assez d'opérations », texte envoyé sans montant, nom ni date, requête sans outil.
+Vérifié dans un navigateur avec des données inventées (faux calcul) : les six sections et leurs détails, « Pas encore assez d'opérations pour le dire. », mode discret, sans accès à Claude, Ctrl 5, recherche, envoi à l'assistant, thèmes sombre et clair, barre du haut à 1200 px.
+
+À voir dans la vraie fenêtre (non vérifié) :
+- avec le compte réel : les six chiffres, et le nombre de jours de vente laissés de côté ;
+- la réponse de Claude, par la clé et par l'abonnement.
+
+Décisions prises seul :
+- seuil des 5 évènements : ventes de lignes (1), ventes avec un cours à 3 mois (2), achats mesurables (3), renforcements (4), positions soldées (5), opérations des 12 derniers mois (6) ;
+- les actions reçues sans paiement comptent dans le prix de revient, mais ne sont pas des achats ;
+- Trade Republic ne donne qu'un an de cours : un jour de vente où une ligne gardée n'a pas de clôture à moins de 7 jours est écarté en entier (1), pour ne pas compter les ventes sans les lignes gardées ; le nombre de jours écartés est affiché dans le détail ;
+- « Après tes ventes » : la variation est mesurée depuis le prix de vente réellement reçu (frais déduits), pour que le pourcentage et « Si tu avais gardé » disent la même chose ; une division d'actions entre-temps fausserait la ligne ;
+- « Acheter après une hausse » : bougies par jour du graphique, à défaut les clôtures Trade Republic ;
+- gain ou perte d'une position soldée sans les dividendes ; « mois » à partir de 60 jours ;
+- la rotation et les frais sont ceux de l'année civile en cours ;
+- `assistant_send` reçoit un paramètre `alone`, pour que seuls les chiffres du miroir partent.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

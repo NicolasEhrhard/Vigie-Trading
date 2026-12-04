@@ -820,6 +820,8 @@ export const bilanGet = (scope: Scope, year: number) =>
 export const benchmarkCurve = (scope: Scope, key: BenchmarkKey) =>
   invoke<BenchmarkCurve>("benchmark_curve", { scope, key });
 
+export const mirrorGet = (scope: Scope) => invoke<Mirror>("mirror_get", { scope });
+
 export const instrumentSheet = (isin: string) => invoke<Sheet>("instrument_sheet", { isin });
 export const technicalSheet = (isin: string) => invoke<Technical>("technical_sheet", { isin });
 export const newsList = (isin: string) => invoke<NewsItem[]>("news_list", { isin });
@@ -853,8 +855,9 @@ export const aiAnalysisGet = (id: number) => invoke<AnalysisView>("ai_analysis_g
 export const aiBriefToday = () => invoke<AnalysisView | null>("ai_brief_today");
 export const aiBriefRun = () => invoke<AnalysisView>("ai_brief_run");
 
-export const assistantSend = (text: string) =>
-  invoke<AssistantReply>("assistant_send", { text });
+/** With `alone`, a new conversation where only `text` is sent: Claude can read nothing else. */
+export const assistantSend = (text: string, alone = false) =>
+  invoke<AssistantReply>("assistant_send", { text, alone });
 export const assistantReset = () => invoke<void>("assistant_reset");
 
 /** Every alert, or those of one instrument. */
@@ -923,3 +926,55 @@ export const errorText = (error: unknown): string =>
 
 /** A « the price moved today » notification was clicked. */
 export const onOpenDay = (handler: (event: { isin: string }) => void) => on("open-day", handler);
+
+// ---- The mirror of behaviours (PLAN-4 § 5.10) ----
+
+export interface MirrorSale {
+  day: string;
+  isin: string;
+  name: string;
+  price: number;
+  /** 1, 3, 6 and 12 months later, in percent. */
+  changes: (number | null)[];
+  kept?: number;
+}
+
+/** From `from` included to `to` excluded; one of the two is missing at the ends. */
+export interface MirrorBin {
+  from?: number;
+  to?: number;
+  count: number;
+}
+
+export interface Mirror {
+  disposition: {
+    enough: boolean;
+    realisedGains: number;
+    paperGains: number;
+    realisedLosses: number;
+    paperLosses: number;
+    gainsPct?: number;
+    lossesPct?: number;
+    skippedDays: number;
+  };
+  afterSales: { enough: boolean; medianPct?: number; rows: MirrorSale[] };
+  afterRise: { enough: boolean; purchases: number; sharePct?: number; bins: MirrorBin[] };
+  averaging: { enough: boolean; below: number; above: number };
+  holdingTime: {
+    enough: boolean;
+    gains: number;
+    losses: number;
+    gainDays?: number;
+    lossDays?: number;
+  };
+  pace: {
+    enough: boolean;
+    perMonth: number;
+    months: { year: number; month: number; buys: number; sells: number }[];
+    year: number;
+    turnoverPct?: number;
+    fees: number;
+  };
+  /** What « Demander à Claude de commenter » sends; absent when there is nothing to say. */
+  question?: string;
+}

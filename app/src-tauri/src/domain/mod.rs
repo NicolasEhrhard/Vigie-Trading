@@ -4,6 +4,7 @@ pub mod costs;
 pub mod earnings;
 pub mod indicators;
 pub mod lookthrough;
+pub mod mirror;
 pub mod perf;
 pub mod positions;
 pub mod risk;

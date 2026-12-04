@@ -105,6 +105,7 @@ pub fn run() {
             views::fiscalite::tax_simulate,
             views::fiscalite::tax_export,
             views::fiscalite::open_folder,
+            views::miroir::mirror_get,
             print::print_page,
             update::update_check,
             update::update_install,
