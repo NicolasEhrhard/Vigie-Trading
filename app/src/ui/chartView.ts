@@ -22,12 +22,14 @@ import {
   chartData,
   chartEvents,
   chartRefreshSources,
+  compareData,
   instrumentGet,
   watchlistAdd,
   watchlistRemove,
   type Candle,
   type ChartData,
   type ChartEvents,
+  type CompareData,
   type IndicatorSpec,
   type Instrument,
   type PriceUpdate,
@@ -35,9 +37,11 @@ import {
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { indicatorLabel, isComputed, KINDS, safeColour, safeWidth, specOf } from "../indicatorCatalog";
-import { PERIOD_UNIT, remember, state, type CandleStyle, type CandleType, type Indicator, type Period } from "../state";
+import { PERIOD_UNIT, remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator, type Period } from "../state";
 import { chartColours } from "../theme";
 import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
+import { closesAt, performances, rescale, type Performances } from "./comparaison";
+import { createCompareMenu } from "./compareMenu";
 import { createEvenements, eventsMargin } from "./evenements";
 import { createIndicatorEditor } from "./indicatorEditor";
 import { createIndicatorMenu } from "./indicatorMenu";
@@ -123,6 +127,8 @@ interface Drawn {
   /** What the tooltip shows under the prices. */
   legend: { key: string; label: string; colour: string; decimals: 0 | 2 }[];
   priceLine: IPriceLine | null;
+  /** The comparison line, once its prices are there. */
+  compare: ISeriesApi<"Line"> | null;
 }
 
 /** Data on screen, aligned: one time per candle kept. */
@@ -267,6 +273,10 @@ export function createChartView() {
   const tip = node("div", "tip");
   host.append(surface, empty, tip);
   empty.hidden = true;
+  // Under the availability of the history: what the comparison cannot tell.
+  const note = node("div", "source");
+  note.hidden = true;
+  availability.after(note);
 
   let instrument: Instrument | null = null;
   let wanted: string | null = null;
@@ -321,6 +331,132 @@ export function createChartView() {
   }
   // Only the answer to the latest request is drawn.
   let request = 0;
+
+  /** Currency of the prices of the instrument on screen. */
+  let currency: string | undefined;
+  /** The last prices read for the comparison; `data` is null when there are none. */
+  let compared: { target: string; unit: Unit; data: CompareData | null } | null = null;
+  let compareRequest = 0;
+  /** The comparison aligned on the candles on screen, and where its line starts. */
+  let closes: (number | null)[] = [];
+  let comparedFrom: number | null = null;
+  let gap: Performances | null = null;
+
+  const compareMenu = createCompareMenu((comparison) => changeComparison(comparison));
+
+  /** The prices of the chosen comparison in the chosen unit, once read. */
+  const comparison = () =>
+    compared?.target === state.compare.target && compared.unit === state.unit ? compared : null;
+
+  /** A chart is not compared with itself. */
+  function itself(data: CompareData): boolean {
+    const source = selectedSource();
+    return (
+      state.compare.target === instrument?.isin ||
+      (data.source === source?.source && data.symbol === source.symbol)
+    );
+  }
+
+  /** Aligns the comparison on the candles, then adds, updates or removes its line. */
+  function drawComparison(): void {
+    const data = comparison()?.data;
+    comparedFrom = null;
+    gap = null;
+    closes = data && shown && !itself(data) ? closesAt(shown.candles, data.candles, state.unit) : [];
+    if (drawn && !closes.length && drawn.compare) {
+      drawn.chart.removeSeries(drawn.compare);
+      drawn.compare = null;
+    }
+    if (drawn && closes.length) {
+      drawn.compare ??= drawn.chart.addSeries(LineSeries, {
+        color: css("--comparaison"),
+        lineWidth: 2,
+        crosshairMarkerVisible: false,
+        // The axis is in the price of the instrument: the scaled value would mislead.
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      scaleComparison();
+    }
+    showComparison();
+  }
+
+  /** Both lines start together at the left edge, wherever the chart is moved. */
+  function scaleComparison(): void {
+    const series = drawn?.compare;
+    const data = shown;
+    const range = drawn?.chart.timeScale().getVisibleLogicalRange();
+    if (!series || !data || !closes.length) return;
+    const scaled = rescale(data.candles, closes, range?.from ?? 0);
+    gap = scaled && performances(data.candles, closes, scaled.base, range?.to ?? Infinity);
+    const base = scaled?.base ?? -1;
+    if (base === comparedFrom) return;
+    comparedFrom = base;
+    series.setData(
+      data.times.map((time, index) => {
+        const value = scaled?.values[index];
+        return value === null || value === undefined ? { time } : { time, value };
+      }),
+    );
+  }
+
+  /** The pill gives both performances over the candles on screen, or why there is no line. */
+  function showComparison(): void {
+    showCurrencies();
+    const text = pills.querySelector<HTMLElement>(".comparaison .ecart");
+    if (!text) return;
+    const read = comparison();
+    if (!read) text.textContent = "…";
+    else if (!read.data) text.textContent = "indisponible";
+    else if (itself(read.data)) text.textContent = "titre affiché";
+    else if (!shown) text.textContent = "…";
+    else if (!gap) text.textContent = "pas de cours sur la période";
+    else {
+      text.replaceChildren(
+        node("span", sens(gap.other), pct(gap.other)),
+        " · titre ",
+        node("span", sens(gap.instrument), pct(gap.instrument)),
+      );
+    }
+  }
+
+  function showCurrencies(): void {
+    const data = comparison()?.data;
+    const other = data?.currency;
+    const differ = !!data && !!other && !!currency && other !== currency && !itself(data);
+    note.hidden = !differ;
+    note.textContent = differ
+      ? `Comparaison : cours en ${other} face à des cours en ${currency}, l'écart ne retire pas l'effet du change.`
+      : "";
+  }
+
+  /** Reads the comparison after the chart, which does not wait for it. */
+  async function loadComparison(): Promise<void> {
+    const { target } = state.compare;
+    const unit = state.unit;
+    const ticket = ++compareRequest;
+    if (!target) return;
+    let data: CompareData | null = null;
+    try {
+      data = await compareData(target, unit);
+    } catch (error) {
+      // Recorded by the core; an older answer stays on screen.
+      console.error(error);
+      if (comparison()?.data) return;
+    }
+    if (ticket !== compareRequest) return;
+    compared = { target, unit, data };
+    drawComparison();
+  }
+
+  function changeComparison(chosen: Comparison): void {
+    remember("compare", chosen);
+    compared = null;
+    compareRequest++;
+    renderTools();
+    drawComparison();
+    void loadComparison();
+  }
 
   const menu = createIndicatorMenu(
     () => state.indicators,
@@ -412,6 +548,7 @@ export function createChartView() {
           event.stopPropagation();
           menu.close();
           candleEditor.close();
+          compareMenu.close();
           editor.toggle(indicator.id, pillOf);
         });
       }
@@ -432,8 +569,40 @@ export function createChartView() {
       event.stopPropagation();
       editor.close();
       candleEditor.close();
+      compareMenu.close();
       menu.toggle(add);
     });
+    // The comparison: its pill once chosen, else the button that offers it.
+    const compare = node("button", state.compare.target ? "pastille comparaison" : "ajout");
+    compare.type = "button";
+    compare.setAttribute("aria-haspopup", "dialog");
+    compare.addEventListener("click", (event) => {
+      event.stopPropagation();
+      editor.close();
+      candleEditor.close();
+      menu.close();
+      compareMenu.toggle(compare);
+    });
+    if (state.compare.target) {
+      compare.setAttribute("aria-pressed", "true");
+      compare.title = "Performances sur la partie affichée. Cliquer pour changer de comparaison.";
+      const cross = node("span", "croix", "×");
+      cross.setAttribute("role", "img");
+      cross.setAttribute("aria-label", "Retirer la comparaison");
+      cross.addEventListener("click", (event) => {
+        event.stopPropagation();
+        compareMenu.close();
+        changeComparison({ target: "", name: "" });
+      });
+      compare.append(
+        dot(css("--comparaison")),
+        node("span", "nom", state.compare.name),
+        node("span", "ecart num"),
+        cross,
+      );
+    } else {
+      compare.textContent = "Comparer";
+    }
     const style = node("button", "ajout style-bougies", `Prix : ${CANDLE_NAMES[state.candleStyle.type]}`);
     style.type = "button";
     style.title = "Type de graphique et couleurs des bougies";
@@ -442,9 +611,11 @@ export function createChartView() {
       event.stopPropagation();
       editor.close();
       menu.close();
+      compareMenu.close();
       candleEditor.toggle(styleButton);
     });
-    pills.replaceChildren(...list, add, style);
+    pills.replaceChildren(...list, add, compare, style);
+    showComparison();
   }
 
   function changeCandleStyle(style: CandleStyle): void {
@@ -487,6 +658,9 @@ export function createChartView() {
     drawn = null;
     drawnKey = "";
     shown = null;
+    closes = [];
+    gap = null;
+    note.hidden = true;
     tip.style.display = "none";
   }
 
@@ -590,8 +764,13 @@ export function createChartView() {
       showTip(event.time, event.point);
     });
     bubbles.watch(chart);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      if (drawn?.chart !== chart || !drawn.compare) return;
+      scaleComparison();
+      showComparison();
+    });
     const markers = createSeriesMarkers(candles, []);
-    return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null };
+    return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null, compare: null };
   }
 
   function showTip(time: Time | undefined, point: { x: number; y: number } | undefined): void {
@@ -627,6 +806,15 @@ export function createChartView() {
       line("Plus bas", nombre(candle.l)),
       line("Clôture", close),
     );
+    const otherClose = closes[index];
+    const base = comparedFrom === null ? null : closes[comparedFrom];
+    if (otherClose && base && comparedFrom !== null && index >= comparedFrom) {
+      // Since the point both lines start from.
+      const since = (otherClose / base - 1) * 100;
+      const label = document.createElement("span");
+      label.append(dot(css("--comparaison")), state.compare.name);
+      tip.appendChild(line(label, node("span", sens(since), pct(since))));
+    }
     for (const entry of drawn.legend) {
       const value = data.values.get(entry.key)?.[index];
       if (value === null || value === undefined) continue;
@@ -728,6 +916,8 @@ export function createChartView() {
             title: data.pruConverted ? "Mon prix de revient (converti)" : "Mon prix de revient",
           })
         : null;
+    // At once, so that its times never differ from those of the candles.
+    drawComparison();
   }
 
   function showPeriod(): void {
@@ -792,11 +982,13 @@ export function createChartView() {
       rebuilt = true;
     }
     const wasEmpty = !shown?.candles.length;
+    currency = data.currency;
     fill(data, drawn);
     if (rebuilt && keptRange) drawn.chart.timeScale().setVisibleLogicalRange(keptRange);
     else if (reset || rebuilt || wasEmpty) showPeriod();
     drawEvents();
     showAvailability(data);
+    void loadComparison();
   }
 
   async function open(isin: string): Promise<void> {
@@ -811,6 +1003,7 @@ export function createChartView() {
       // The pill of results and dividends depends on the kind of instrument.
       editor.close();
       menu.close();
+      compareMenu.close();
       renderTools();
     }
     renderHeader();

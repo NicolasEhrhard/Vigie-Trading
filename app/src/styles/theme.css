@@ -12,6 +12,8 @@
   --baisse: #e5584f;
   --mm1: #3987e5;
   --mm2: #9085e9;
+  /* The comparison line of the main chart. */
+  --comparaison: #ec5fae;
   /* Slices of a pie: validated as a set against the background. */
   --part-1: #338ced;
   --part-2: #e76624;
@@ -54,6 +56,7 @@
   --baisse: #cf3d34;
   --mm1: #2a6fc9;
   --mm2: #6d5fd6;
+  --comparaison: #c4307e;
   --part-1: #257de0;
   --part-2: #f47230;
   --part-3: #00b894;

@@ -173,6 +173,15 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .menu-indicateurs form { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .menu-indicateurs input { width: 72px; padding: 3px 6px; border: 1px solid var(--trait); border-radius: 5px; background: var(--panneau-2); color: var(--texte); font: 13px "Barlow"; }
 
+/* « Comparer » : the indices, then the search of any instrument. */
+.menu-comparer { width: 280px; max-height: calc(100vh - 160px); overflow-y: auto; }
+.menu-comparer input { width: 100%; margin-top: 2px; flex: none; }
+.menu-comparer .resultats { display: flex; flex-direction: column; gap: 2px; }
+.menu-comparer .resultats p { padding: 5px 10px; font-size: 13px; }
+.menu-comparer .meta { display: block; font-size: 11px; color: var(--texte-3); }
+.indic .comparaison .nom { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.indic .comparaison .ecart { margin-left: 8px; }
+
 /* Settings of one indicator, opened from its pill */
 .editeur-indicateur { gap: 10px; width: 292px; padding: 10px; }
 .editeur-indicateur .titre { font-weight: 600; }

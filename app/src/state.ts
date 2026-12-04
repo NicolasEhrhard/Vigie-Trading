@@ -53,6 +53,12 @@ export interface CandleStyle {
   line?: string;
 }
 
+/** What the main chart is compared with: an index or an ISIN; an empty target means nothing. */
+export interface Comparison {
+  target: string;
+  name: string;
+}
+
 /**
  * Volume and trades are drawn from the candles, results and dividends over them; the others are
  * computed by the core.
@@ -122,6 +128,7 @@ interface State {
   listSort: ListSort;
   indicators: Indicator[];
   candleStyle: CandleStyle;
+  compare: Comparison;
   view: View;
   ficheIsin: string | null;
   bilanScope: Scope;
@@ -143,6 +150,7 @@ export const state: Readonly<State> = {
   listSort: { key: "ordre", desc: false },
   indicators: FIRST_INDICATORS,
   candleStyle: { type: "bougies" },
+  compare: { target: "", name: "" },
   view: "marches",
   ficheIsin: null,
   bilanScope: "ALL",
@@ -201,6 +209,14 @@ export async function loadState(): Promise<void> {
         const range = FICHE_RANGES.find((value) => value === saved.range);
         if (!range || (saved.type !== "aire" && saved.type !== "bougies")) return null;
         return { type: saved.type, sma50: saved.sma50 !== false, sma200: saved.sma200 !== false, range };
+      } catch {
+        return null;
+      }
+    }),
+    read("compare", (text) => {
+      try {
+        const { target, name } = JSON.parse(text) as Partial<Comparison>;
+        return typeof target === "string" && typeof name === "string" ? { target, name } : null;
       } catch {
         return null;
       }

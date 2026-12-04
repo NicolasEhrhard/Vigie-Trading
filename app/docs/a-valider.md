@@ -664,6 +664,18 @@ Vérifié sur une copie de la base avec les réponses du relevé. À voir dans l
 
 Écarts avec `PLAN-4.md`, à la demande de l'utilisateur : nouvelle demande à Trade Republic (§ 4.2), pays des ETF (§ 1), bascule retirée (§ 5.6).
 
+## Ligne de comparaison sur le grand graphique (demande du 2026-12-04)
+
+Fait : « Comparer » (MSCI World, S&P 500, CAC 40, ou un titre de la recherche), commande `compare_data`, réglage `ui.compare`. L’axe reste en prix : la comparaison est mise à l’échelle du titre à partir de la première bougie affichée (le mode « pourcentage » de la bibliothèque aurait décalé les moyennes et le prix de revient).
+
+Vérifié par `npm run build`, les tests Rust et un essai dans un navigateur avec des données inventées (faux calcul). Les appels réels (Yahoo, recherche Trade Republic) ne sont pas essayés.
+
+À voir dans la vraie fenêtre :
+
+- le MSCI World sur une action, en jour, en semaine et en intraday ;
+- un titre jamais ouvert, choisi par la recherche ;
+- une action américaine : en intraday la ligne reste plate hors des heures européennes, et la note du change s’affiche si les devises diffèrent.
+
 ## Idées
 
 - Chercher pourquoi la mémoire après 10 minutes est passée de 174 à 187 Mo (0.1.0) à plus de 220 Mo.

@@ -92,6 +92,16 @@ export interface ChartData {
   /** The cost was converted from euros to the currency of the chart. */
   pruConverted?: boolean;
   availableDays: number;
+  /** Currency of the prices, when known. */
+  currency?: string;
+}
+
+/** The series the main chart is compared with. */
+export interface CompareData {
+  source: string;
+  symbol: string;
+  currency?: string;
+  candles: Candle[];
 }
 
 export interface Gain {
@@ -789,6 +799,10 @@ export const chartRefreshSources = (isin: string) =>
   invoke<Instrument>("chart_refresh_sources", { isin });
 export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
   invoke<ChartData>("chart_data", { isin, unit, indicators });
+
+/** `target` is the key of an index, else an ISIN. */
+export const compareData = (target: string, unit: Unit) =>
+  invoke<CompareData>("compare_data", { target, unit });
 
 export const chartEvents = (isin: string) => invoke<ChartEvents>("chart_events", { isin });
 

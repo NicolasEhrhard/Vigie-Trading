@@ -93,6 +93,7 @@ pub fn run() {
             views::actualites::news_feed,
             views::bilan::bilan_get,
             views::bilan::benchmark_curve,
+            views::comparaison::compare_data,
             views::evenements::chart_events,
             views::evenements::agenda,
             views::evenements::why_moving,

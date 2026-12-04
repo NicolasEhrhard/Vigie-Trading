@@ -40,7 +40,7 @@ const WORLD_RETRY: i64 = 3600;
 static WORLD_TRIED: AtomicI64 = AtomicI64::new(0);
 
 /// Key, label and Yahoo symbol of each index of comparison (§ 4.2).
-const BENCHMARKS: [(&str, &str, &str); 3] = [
+pub(crate) const BENCHMARKS: [(&str, &str, &str); 3] = [
     ("MSCI_WORLD", "MSCI World", "EUNL.DE"),
     ("SP500", "S&P 500", "SXR8.DE"),
     ("CAC40", "CAC 40 (sans dividendes)", "^FCHI"),

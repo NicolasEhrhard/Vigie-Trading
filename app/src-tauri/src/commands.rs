@@ -92,6 +92,9 @@ pub struct ChartData {
     /// The cost was brought to the currency of the chart (it is in euros otherwise).
     pru_converted: bool,
     available_days: i64,
+    /// Currency of the prices, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    currency: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -393,6 +396,7 @@ pub async fn chart_data(
             pru: None,
             pru_converted: false,
             available_days: 0,
+            currency: None,
         });
     };
 
@@ -460,6 +464,7 @@ pub async fn chart_data(
         pru,
         pru_converted,
         available_days,
+        currency,
     })
 }
 
