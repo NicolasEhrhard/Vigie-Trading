@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.3.11
+
+- « Comparer », sur le grand graphique : ajoute la courbe du MSCI World, le S&P 500, le CAC 40 ou n’importe quel titre trouvé par la recherche. Les deux courbes partent du même point au bord gauche, et la pastille donne la performance de chacune sur la partie affichée.
+- Dans le Bilan, la répartition devient un camembert. Les secteurs et les pays sont lus titre par titre, y compris à l’intérieur des ETF, et l’or et l’argent physiques comptent en « Métaux précieux ».
+- « Quels titres bougent ensemble ? » : le tableau des corrélations est expliqué, avec les paires les plus liées et les moins liées nommées en clair.
+
 ## 0.3.10
 
 - Vigie est plus rapide pour changer de titre et ouvrir une fiche.
