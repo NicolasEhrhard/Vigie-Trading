@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.4.2
+
+- Quand la Bourse est fermée, comme le samedi, les actions et les ETF n’affichent plus un gain du jour qui venait seulement de l’écart entre le prix de vente et le prix d’achat. Les gains des autres périodes qui vont jusqu’à maintenant sont calculés de la même façon et peuvent changer un peu.
+- Le Bilan, la Fiscalité, les Actualités, le Miroir et les fiches s’ouvrent en haut de page, et non plus là où tu avais laissé la page précédente.
+- Sur Mac, tous tes codes sont réunis dans une seule entrée du trousseau. Au premier lancement, macOS redemande une dernière fois chacun des anciens, puis une seule autorisation après chaque mise à jour.
+
 ## 0.4.1
 
 - Dans le Bilan et la Fiscalité, un sommaire mène à chaque section et montre où tu es.
