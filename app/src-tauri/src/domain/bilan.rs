@@ -145,6 +145,7 @@ fn stretch_gain(
     start: i64,
     end: i64,
     value: f64,
+    to_now: bool,
 ) -> Option<Gain> {
     if held_nothing(holdings, start) {
         // As on the main screen: the percentage must not compare the gain with nothing.
@@ -155,13 +156,12 @@ fn stretch_gain(
     }
     // Something was held, but no close is known before: the starting value is unknown.
     let previous = previous?;
-    Some(perf::gain(
-        holdings,
-        start,
-        perf::value_at(holdings, previous),
-        end,
-        value,
-    ))
+    let before = if to_now {
+        perf::value_before_now(holdings, previous)
+    } else {
+        perf::value_at(holdings, previous)
+    };
+    Some(perf::gain(holdings, start, before, end, value))
 }
 
 fn is_weekday(day: NaiveDate) -> bool {
@@ -195,7 +195,7 @@ pub fn day_gains(
             } else {
                 (end_of_day(day), perf::value_at(holdings, day))
             };
-            let result = stretch_gain(holdings, previous, start, end, value)?;
+            let result = stretch_gain(holdings, previous, start, end, value, day == today)?;
             Some(DayGain {
                 day,
                 gain: result.gain,
@@ -226,7 +226,7 @@ pub fn range_gain(
             None => return NOTHING,
         }
     };
-    stretch_gain(holdings, previous, start, end, value).unwrap_or(NOTHING)
+    stretch_gain(holdings, previous, start, end, value, to >= today).unwrap_or(NOTHING)
 }
 
 /// Gain of each month of `year`, from January to the current month (d).
@@ -439,6 +439,7 @@ mod tests {
                 movement(last, Kind::Dividend, 0.0, 10.0),
             ],
             closes: BTreeMap::from([(day(1, 30), 100.0), (day(2, 2), 110.0), (day(2, 27), 120.0)]),
+            spread: 0.0,
         }]
     }
 

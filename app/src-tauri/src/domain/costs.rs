@@ -201,6 +201,7 @@ mod tests {
             holdings: vec![Holding {
                 movements,
                 closes: BTreeMap::from([(day(2024, 1, 1), 100.0)]),
+                spread: 0.0,
             }],
             value: 0.0,
         }

@@ -286,7 +286,10 @@ fn position_rows(
             let qty: f64 = group.iter().map(|entry| entry.qty).sum();
             let value: f64 = group.iter().map(|entry| entry.value(prices)).sum();
             let cost: f64 = group.iter().map(|entry| entry.cost()).sum();
-            let holdings: Vec<Holding> = group.iter().map(|entry| entry.holding.clone()).collect();
+            let holdings: Vec<Holding> = group
+                .iter()
+                .map(|entry| entry.holding_now(prices))
+                .collect();
             let trading = perf::trading_days(&holdings);
             let first = NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(today);
             let last = NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or(today);
@@ -701,7 +704,10 @@ fn build(
         .iter()
         .filter(|entry| entry.qty > 0.0)
         .any(|entry| entry.price(prices).is_none_or(|(_, is_close)| is_close));
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(prices))
+        .collect();
 
     let periods = perf::periods(&holdings, today, now, total);
     let today_gain = TodayGain {
@@ -1212,6 +1218,7 @@ mod tests {
             holding: Holding {
                 movements,
                 closes: BTreeMap::new(),
+                spread: 0.0,
             },
         };
         // Two dividends a year; the quantity doubled since.

@@ -157,7 +157,10 @@ async fn portfolio_summary(
         entries.retain(|entry| entry.account_kind == scope);
     }
     let total: f64 = entries.iter().map(|entry| entry.value(env.prices)).sum();
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(env.prices))
+        .collect();
     let periods: Vec<Value> = perf::periods(&holdings, today, now, total)
         .iter()
         .map(|period| {
@@ -291,7 +294,10 @@ async fn gains_by_month(
         entries.retain(|entry| entry.account_kind == scope);
     }
     let total: f64 = entries.iter().map(|entry| entry.value(env.prices)).sum();
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(env.prices))
+        .collect();
     let months: Vec<Value> = bilan::month_gains(&holdings, year, today, now, total)
         .iter()
         .map(|month| {

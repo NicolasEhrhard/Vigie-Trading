@@ -353,13 +353,17 @@ pub async fn brief_context(
     let entries = db.call(read_entries).await?;
     let held: Vec<_> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
     let total: f64 = held.iter().map(|entry| entry.value(prices)).sum();
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(prices))
+        .collect();
     let day = &perf::periods(&holdings, today, now, total)[0];
     let mut positions: Vec<(f64, Value)> = held
         .iter()
         .map(|entry| {
             let value = entry.value(prices);
-            let own = perf::periods(std::slice::from_ref(&entry.holding), today, now, value);
+            let holding = entry.holding_now(prices);
+            let own = perf::periods(std::slice::from_ref(&holding), today, now, value);
             let own = &own[0];
             let change = prices
                 .get(&entry.isin)

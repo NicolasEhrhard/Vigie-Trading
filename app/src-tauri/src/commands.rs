@@ -201,6 +201,17 @@ impl Entry {
             .map_or(0.0, |(price, _)| self.qty * price)
     }
 
+    /// The holding as gains up to now need it: with the distance there is now between the
+    /// value of a share and the side its closes follow.
+    pub(crate) fn holding_now(&self, prices: &PriceBoard) -> Holding {
+        Holding {
+            spread: prices
+                .get(&self.isin)
+                .map_or(0.0, |live| live.price - live.last),
+            ..self.holding.clone()
+        }
+    }
+
     /// Cost of the shares held, from the operations.
     pub(crate) fn cost(&self) -> f64 {
         position(&self.holding.movements).pru * self.qty
@@ -524,7 +535,10 @@ pub(crate) fn summarise(
         .iter()
         .filter(|entry| entry.qty > 0.0)
         .any(|entry| entry.price(prices).is_none_or(|(_, is_close)| is_close));
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(prices))
+        .collect();
     let periods = perf::periods(&holdings, today, now, total);
     let today_gain = TodayGain {
         gain: periods[0].gain,
@@ -593,13 +607,14 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
                     .any(|movement| movement.ts > start && movement.ts <= now)
         })
         .map(|entry| {
-            let own = std::slice::from_ref(&entry.holding);
+            let holding = entry.holding_now(prices);
+            let own = std::slice::from_ref(&holding);
             let value = entry.value(prices);
             // As for the periods: a line empty at the close is measured from its first
             // operation, else the percentage would compare the gain with almost nothing.
             let found = match perf::first_operation_if_empty(own, start) {
                 Some(first) => perf::gain(own, first - 1, 0.0, now, value),
-                None => perf::gain(own, start, perf::value_at(own, day), now, value),
+                None => perf::gain(own, start, perf::value_before_now(own, day), now, value),
             };
             DayLine {
                 isin: entry.isin.clone(),
@@ -681,10 +696,13 @@ fn day_points(
     if times.is_empty() {
         return Vec::new();
     }
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let holdings: Vec<Holding> = entries
+        .iter()
+        .map(|entry| entry.holding_now(prices))
+        .collect();
     let day = perf::start_day(&perf::trading_days(&holdings), yesterday);
     let start = perf::end_of_day(day);
-    let value_before = perf::value_at(&holdings, day);
+    let value_before = perf::value_before_now(&holdings, day);
     let point = |t: i64, value: f64| DayPoint {
         t,
         gain: perf::gain(&holdings, start, value_before, t, value).gain,
@@ -696,12 +714,10 @@ fn day_points(
                 .rev()
                 .find(|(at, _)| *at <= t && *at > last_night)
         });
-        let shift = prices
-            .get(&entry.isin)
-            .map_or(0.0, |live| live.price - live.last);
+        let shift = entry.holding_now(prices).spread;
         of_the_day.map(|(_, price)| price + shift).or_else(|| {
             let before = entry.holding.closes.range(..=day).next_back();
-            before.map(|(_, close)| *close)
+            before.map(|(_, close)| close + shift)
         })
     };
     let mut points: Vec<DayPoint> = times
@@ -775,7 +791,7 @@ fn day_spark_points(series: &[(i64, f64)], live: LivePrice, last_night: i64, now
         .iter()
         .filter(|(t, _)| *t > last_night && *t < now)
         .map(|(_, price)| price + shift);
-    std::iter::once(live.previous_close)
+    std::iter::once(live.previous_close + shift)
         .chain(of_the_day)
         .chain(std::iter::once(live.price))
         .collect()
@@ -882,7 +898,13 @@ fn detail(
         value,
         gain: value - cost,
         gain_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
-        gain_today: perf::periods(&holdings, today, now, value)[0].gain,
+        gain_today: {
+            let now_held: Vec<Holding> = entries
+                .iter()
+                .map(|entry| entry.holding_now(prices))
+                .collect();
+            perf::periods(&now_held, today, now, value)[0].gain
+        },
         dividends: holdings
             .iter()
             .map(|holding| position(&holding.movements).dividends)
@@ -1484,6 +1506,7 @@ mod day_curve_tests {
             holding: Holding {
                 movements,
                 closes: BTreeMap::from([(date(1), 100.0), (date(2), 103.0)]),
+                spread: 0.0,
             },
         }
     }
@@ -1601,8 +1624,41 @@ mod day_curve_tests {
         );
         let history = HashMap::from([(ISIN.to_owned(), vec![(at(9), 101.0)])]);
         let points = day_points(&entries, &history, &prices, date(2), at(12));
-        assert!((points[0].gain - 15.0).abs() < 1e-9);
-        assert!((points[1].gain - 25.0).abs() < 1e-9);
+        assert!((points[0].gain - 10.0).abs() < 1e-9);
+        assert!((points[1].gain - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_saturday_gains_nothing_from_the_gap_between_buying_and_selling() {
+        // Closed on Friday the 4th at 100 €, on the selling side. The quote has not moved:
+        // a share is now worth the middle of the two sides.
+        let mut held = entry(10.0, Vec::new());
+        held.holding.closes = BTreeMap::from([(date(4), 100.0)]);
+        let entries = [held];
+        let prices = PriceBoard::default();
+        prices.update(
+            ISIN,
+            LivePrice {
+                price: 100.5,
+                last: 100.0,
+                previous_close: 100.0,
+                day: Some(date(4)),
+            },
+        );
+        let noon = perf::end_of_day(date(4)) + 1 + 12 * 3600;
+
+        let summary = summarise(&entries, &prices, date(5), noon);
+        assert!((summary.total - 1005.0).abs() < 1e-9);
+        assert!(summary.today.gain.abs() < 1e-9, "{}", summary.today.gain);
+        assert!(summary.today_lines[0].gain.abs() < 1e-9);
+        assert_eq!(summary.today_lines[0].day_change_pct, Some(0.0));
+        let line = detail(&entries, &prices, date(5), noon).unwrap();
+        assert!(line.gain_today.abs() < 1e-9, "{}", line.gain_today);
+        // A crypto trades on Saturdays: the curve then has times, where a share stays flat.
+        let history = HashMap::from([(OTHER.to_owned(), vec![(noon - 3600, 50.0)])]);
+        let points = day_points(&entries, &history, &prices, date(5), noon);
+        assert_eq!(points.len(), 2);
+        assert!(points.iter().all(|point| point.gain.abs() < 1e-9));
     }
 
     #[test]
@@ -1627,9 +1683,9 @@ mod day_curve_tests {
             (at(13), 80.0),
         ];
         let found = day_spark_points(&series, live, perf::end_of_day(date(1)), at(12));
-        assert_eq!(found, [100.0, 99.5, 101.5, 102.5]);
+        assert_eq!(found, [100.5, 99.5, 101.5, 102.5]);
         let closed = day_spark_points(&[], live, perf::end_of_day(date(1)), at(12));
-        assert_eq!(closed, [100.0, 102.5]);
+        assert_eq!(closed, [100.5, 102.5]);
     }
 
     #[test]

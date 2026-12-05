@@ -80,9 +80,10 @@ pub struct LivePrice {
 }
 
 impl LivePrice {
-    /// Price against the previous Trade Republic close, in percent.
+    /// Move since the previous Trade Republic close, in percent. Both prices are taken on
+    /// the side the history follows, not on the value of a share.
     pub fn day_change_pct(&self) -> Option<f64> {
-        (self.previous_close > 0.0).then(|| (self.price / self.previous_close - 1.0) * 100.0)
+        (self.previous_close > 0.0).then(|| (self.last / self.previous_close - 1.0) * 100.0)
     }
 }
 
