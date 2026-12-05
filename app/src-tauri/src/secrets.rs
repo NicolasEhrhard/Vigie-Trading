@@ -1,10 +1,13 @@
-//! Secrets live in the Windows Credential Manager and nowhere else.
+//! Secrets live in the Windows Credential Manager, or the keychain of macOS, and nowhere else.
 
 use cookie_store::serde::json;
 use cookie_store::CookieStore;
 use keyring::Entry;
 
 use crate::error::AppError;
+
+#[cfg(any(target_os = "macos", test))]
+mod bundle;
 
 const SERVICE: &str = "mon-suivi";
 const PHONE: &str = "tr.phone";
@@ -130,7 +133,7 @@ fn entry(name: &str) -> Result<Entry, AppError> {
     Entry::new(SERVICE, name).map_err(secret_error)
 }
 
-fn read(name: &str) -> Result<Option<String>, AppError> {
+fn read_item(name: &str) -> Result<Option<String>, AppError> {
     match entry(name)?.get_password() {
         Ok(value) => Ok(Some(value)),
         Err(keyring::Error::NoEntry) => Ok(None),
@@ -138,17 +141,59 @@ fn read(name: &str) -> Result<Option<String>, AppError> {
     }
 }
 
-fn write(name: &str, value: &str) -> Result<(), AppError> {
+fn write_item(name: &str, value: &str) -> Result<(), AppError> {
     entry(name)?.set_password(value).map_err(secret_error)
 }
 
 /// Returns whether the entry existed.
-fn remove(name: &str) -> Result<bool, AppError> {
+fn remove_item(name: &str) -> Result<bool, AppError> {
     match entry(name)?.delete_credential() {
         Ok(()) => Ok(true),
         Err(keyring::Error::NoEntry) => Ok(false),
         Err(error) => Err(secret_error(error)),
     }
+}
+
+// Windows: one entry per secret.
+#[cfg(not(target_os = "macos"))]
+use self::{read_item as read, remove_item as remove, write_item as write};
+
+// macOS: all the secrets in a single entry (see `bundle`).
+#[cfg(target_os = "macos")]
+struct Keychain;
+
+#[cfg(target_os = "macos")]
+impl bundle::Vault for Keychain {
+    fn get(&self, name: &str) -> Result<Option<String>, AppError> {
+        read_item(name)
+    }
+
+    fn set(&self, name: &str, value: &str) -> Result<(), AppError> {
+        write_item(name, value)
+    }
+
+    fn delete(&self, name: &str) -> Result<bool, AppError> {
+        remove_item(name)
+    }
+}
+
+#[cfg(target_os = "macos")]
+static SECRETS: bundle::Bundled<Keychain> = bundle::Bundled::new(Keychain);
+
+#[cfg(target_os = "macos")]
+fn read(name: &str) -> Result<Option<String>, AppError> {
+    SECRETS.read(name)
+}
+
+#[cfg(target_os = "macos")]
+fn write(name: &str, value: &str) -> Result<(), AppError> {
+    SECRETS.write(name, value)
+}
+
+/// Returns whether the secret existed.
+#[cfg(target_os = "macos")]
+fn remove(name: &str) -> Result<bool, AppError> {
+    SECRETS.remove(name)
 }
 
 fn secret_error(error: keyring::Error) -> AppError {

@@ -26,7 +26,7 @@ Mac.** Tout ce qui suit est à vérifier sur un vrai Mac.
 
 - La compilation sur macOS (le trousseau, le chemin des programmes, les dépendances C).
 - L'affichage dans le moteur web de macOS : graphiques, calendrier, fenêtre de 1600 px sur un portable.
-- Le trousseau : macOS peut demander l'autorisation à chaque nouvelle version non signée.
+- Le trousseau : macOS peut demander l’autorisation à chaque nouvelle version non signée. Les codes tiennent dans une seule entrée (`mon-suivi` / `secrets`) : une seule demande attendue. Au premier lancement après le regroupement, chaque ancienne entrée est encore demandée une fois.
 - Le dossier d'export `Documents/Mon suivi` : macOS peut demander l'accès à Documents.
 - Trade Republic : l'application se présente toujours comme un navigateur Windows (`tr/device.rs`, `tr/mod.rs`). Cela ne devrait pas gêner, mais rien ne le garantit.
 - Le workflow GitHub n'a jamais tourné.
@@ -60,7 +60,7 @@ xattr -dr com.apple.quarantine /Applications/Vigie.app
 ## Données
 
 Base et journaux : `~/Library/Application Support/mon-suivi`. Codes : trousseau de session
-(« Trousseau d'accès »).
+(« Trousseau d’accès »), une seule entrée pour tous (`src-tauri/src/secrets/bundle.rs`).
 
 ## Claude Code sur Mac
 
