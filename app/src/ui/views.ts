@@ -23,6 +23,8 @@ export function createViews(onShown: (view: View) => void) {
       document.querySelector<HTMLElement>(selector)!.hidden = name !== view;
     }
     tabs.mark(view);
+    // The pages share one scrolling box: each one opens from its top.
+    document.querySelector<HTMLElement>(".page-vue")!.scrollTop = 0;
     onShown(view);
   }
 
