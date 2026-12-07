@@ -14,10 +14,10 @@ import {
 import { dateFr, estDiscret, montant, montantSigne, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
 import { declarationNodes, imprimerFiscalite, taxFigures } from "./rapport";
 
-const PEA_CEILING = 150_000;
-const SAVE_DELAY_MS = 500;
+export const PEA_CEILING = 150_000;
+export const SAVE_DELAY_MS = 500;
 const TOAST_MS = 6000;
-const RATE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+export const RATE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
@@ -55,7 +55,7 @@ function totalRow(columns: number, label: string, value: HTMLTableCellElement): 
 }
 
 /** Text and bold values in one line, without HTML. */
-function sentence(parts: (string | { bold: string })[]): DocumentFragment {
+export function sentence(parts: (string | { bold: string })[]): DocumentFragment {
   const fragment = document.createDocumentFragment();
   for (const part of parts) {
     fragment.append(typeof part === "string" ? part : node("b", "num", part.bold));
@@ -92,7 +92,7 @@ function defaultYear(): number {
 }
 
 /** A field that the user is typing in keeps what was typed. */
-function setValue(input: HTMLInputElement, value: string): void {
+export function setValue(input: HTMLInputElement, value: string): void {
   if (document.activeElement !== input) input.value = value;
 }
 
@@ -105,6 +105,68 @@ function typed(input: HTMLInputElement): number {
   const text = input.value.trim().replace(",", ".");
   const value = Number(text);
   return text && value >= 0 ? value : Number.NaN;
+}
+
+/** The four figures of the PEA. */
+export function peaStats(result: TaxScreen): [label: string, value: string, note?: string][] {
+  const { pea } = result;
+  const today = parisDay(Date.now() / 1000);
+  const given = pea.openDateSetting !== null && pea.openDateSetting === pea.opened;
+  const since = pea.fiveYears ? `depuis le ${dateFr(pea.fiveYears)}` : "";
+  const left = result.peaCountdown ? within(result.peaCountdown) : since;
+  return [
+    [given ? "Ouverture du plan" : "Premier versement", pea.opened ? dateFr(pea.opened) : "—"],
+    ["Ancienneté", pea.opened ? age(pea.opened, today) : "—"],
+    ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—", left],
+    ["Valeur actuelle", montant(pea.value, 0)],
+  ];
+}
+
+/** The deposits of the PEA against its ceiling, and what a withdrawal would cost. */
+export function peaSentence(result: TaxScreen): DocumentFragment {
+  const { pea } = result;
+  const rate = pea.beforeFiveYears ? result.rates.ir + result.rates.ps : result.rates.ps;
+  const withdrawal: (string | { bold: string })[] =
+    pea.gain > 0
+      ? pea.beforeFiveYears
+        ? [
+            " Si tu retirais aujourd'hui, avant cinq ans, le gain de ",
+            montant(pea.gain, 0),
+            ` serait imposé à ${RATE.format(rate)} %, soit environ `,
+            { bold: montant(pea.withdrawalTax, 0) },
+            ", et le plan serait clos.",
+          ]
+        : [
+            " Si tu retirais aujourd'hui, après cinq ans, le gain de ",
+            montant(pea.gain, 0),
+            ` serait soumis aux seuls prélèvements sociaux (${RATE.format(rate)} %), soit environ `,
+            { bold: montant(pea.withdrawalTax, 0) },
+            ".",
+          ]
+      : [" Si tu retirais aujourd'hui, il n'y aurait pas de gain à imposer."];
+  return sentence([
+    "Versements : ",
+    { bold: montant(pea.deposits, 0) },
+    " sur un plafond de 150 000 €, reste ",
+    montant(pea.ceilingLeft, 0),
+    ".",
+    ...withdrawal,
+  ]);
+}
+
+/** Which of the flat rate and the scale costs less. */
+export function bracketSentence(found: NonNullable<TaxScreen["comparison"]>): DocumentFragment {
+  const start = `Avec un taux marginal de ${RATE.format(found.tmi)} %, `;
+  return sentence(
+    Math.abs(found.gap) < 0.005
+      ? [start, "le barème et le PFU coûteraient la même chose."]
+      : [
+          start,
+          "le barème coûterait ",
+          { bold: montant(Math.abs(found.gap)) },
+          ` de ${found.gap > 0 ? "plus" : "moins"} que le PFU.`,
+        ],
+  );
 }
 
 /** « Simuler une vente » (PLAN-4 § 5.9 a). It only reads: nothing is kept or changed. */
@@ -357,7 +419,7 @@ export function createFiscaliteView() {
   const cryptoTotal = find("#fiscCryptoTotal");
   const incomeBody = find("#fiscRevenus");
   const lossesBody = find("#fiscPertes");
-  const peaStats = find("#fiscPea");
+  const peaStatsBox = find("#fiscPea");
   const ceiling = find("#fiscPlafond");
   const ceilingText = find("#fiscPlafondTexte");
   const whatIfBody = find("#fiscSimulation");
@@ -513,55 +575,16 @@ export function createFiscaliteView() {
   }
 
   function renderPea(result: TaxScreen): void {
-    const { pea } = result;
-    const today = parisDay(Date.now() / 1000);
-    const given = pea.openDateSetting !== null && pea.openDateSetting === pea.opened;
-    const since = pea.fiveYears ? `depuis le ${dateFr(pea.fiveYears)}` : "";
-    const left = result.peaCountdown ? within(result.peaCountdown) : since;
-    const stats: [label: string, value: string, note?: string][] = [
-      [given ? "Ouverture du plan" : "Premier versement", pea.opened ? dateFr(pea.opened) : "—"],
-      ["Ancienneté", pea.opened ? age(pea.opened, today) : "—"],
-      ["Cinq ans le", pea.fiveYears ? dateFr(pea.fiveYears) : "—", left],
-      ["Valeur actuelle", montant(pea.value, 0)],
-    ];
-    peaStats.replaceChildren(
-      ...stats.map(([label, value, note]) => {
+    peaStatsBox.replaceChildren(
+      ...peaStats(result).map(([label, value, note]) => {
         const box = node("div");
         box.append(node("div", "lib", label), node("div", "v num", value));
         if (note) box.append(node("div", "tres-discret num", note));
         return box;
       }),
     );
-    ceiling.style.width = `${Math.min(100, Math.max(0, (pea.deposits / PEA_CEILING) * 100))}%`;
-    const rate = pea.beforeFiveYears ? result.rates.ir + result.rates.ps : result.rates.ps;
-    const withdrawal: (string | { bold: string })[] =
-      pea.gain > 0
-        ? pea.beforeFiveYears
-          ? [
-              " Si tu retirais aujourd'hui, avant cinq ans, le gain de ",
-              montant(pea.gain, 0),
-              ` serait imposé à ${RATE.format(rate)} %, soit environ `,
-              { bold: montant(pea.withdrawalTax, 0) },
-              ", et le plan serait clos.",
-            ]
-          : [
-              " Si tu retirais aujourd'hui, après cinq ans, le gain de ",
-              montant(pea.gain, 0),
-              ` serait soumis aux seuls prélèvements sociaux (${RATE.format(rate)} %), soit environ `,
-              { bold: montant(pea.withdrawalTax, 0) },
-              ".",
-            ]
-        : [" Si tu retirais aujourd'hui, il n'y aurait pas de gain à imposer."];
-    ceilingText.replaceChildren(
-      sentence([
-        "Versements : ",
-        { bold: montant(pea.deposits, 0) },
-        " sur un plafond de 150 000 €, reste ",
-        montant(pea.ceilingLeft, 0),
-        ".",
-        ...withdrawal,
-      ]),
-    );
+    ceiling.style.width = `${Math.min(100, Math.max(0, (result.pea.deposits / PEA_CEILING) * 100))}%`;
+    ceilingText.replaceChildren(peaSentence(result));
   }
 
   function renderWhatIf(result: TaxYear): void {
@@ -606,19 +629,7 @@ export function createFiscaliteView() {
       rowOf(cell("Impôt au PFU", "g"), cell(montant(found.pfu))),
       rowOf(cell("Impôt au barème", "g"), cell(montant(found.scale))),
     );
-    const start = `Avec un taux marginal de ${RATE.format(found.tmi)} %, `;
-    bracketGap.replaceChildren(
-      sentence(
-        Math.abs(found.gap) < 0.005
-          ? [start, "le barème et le PFU coûteraient la même chose."]
-          : [
-              start,
-              "le barème coûterait ",
-              { bold: montant(Math.abs(found.gap)) },
-              ` de ${found.gap > 0 ? "plus" : "moins"} que le PFU.`,
-            ],
-      ),
-    );
+    bracketGap.replaceChildren(bracketSentence(found));
   }
 
   function renderFields(result: TaxYear): void {
@@ -644,19 +655,32 @@ export function createFiscaliteView() {
     renderFields(result);
   }
 
-  async function refresh(): Promise<void> {
+  /** The estimate of the year shown; `null` when a newer request was made meanwhile. */
+  async function load(): Promise<{ result: TaxScreen; year: number } | null> {
     const mine = ++ticket;
     let wanted = year ?? defaultYear();
     let result = await taxYear(wanted);
-    if (mine !== ticket) return;
+    if (mine !== ticket) return null;
     // Nothing happened in the default year: show the latest year that has operations.
     if (!chosen && result.years.length && !result.years.includes(wanted)) {
       wanted = [...result.years].reverse().find((value) => value <= wanted) ?? result.years[result.years.length - 1];
       result = await taxYear(wanted);
-      if (mine !== ticket) return;
+      if (mine !== ticket) return null;
     }
     year = wanted;
-    render(result, wanted);
+    return { result, year: wanted };
+  }
+
+  /** A year chosen by the user. */
+  function choose(value: number): void {
+    year = value;
+    chosen = true;
+  }
+
+  async function refresh(): Promise<void> {
+    const found = await load();
+    if (!found) return;
+    render(found.result, found.year);
     await simulator.refresh();
   }
 
@@ -680,8 +704,7 @@ export function createFiscaliteView() {
   years.addEventListener("click", (event) => {
     const value = Number((event.target as Element).closest("button")?.dataset.a);
     if (!value || value === year) return;
-    year = value;
-    chosen = true;
+    choose(value);
     refresh().catch(report);
   });
 
@@ -736,7 +759,7 @@ export function createFiscaliteView() {
   save(incomeTax, () => `tax.rate_ir.${year ?? defaultYear()}`);
   save(socialLevies, () => `tax.rate_ps.${year ?? defaultYear()}`);
 
-  return { refresh };
+  return { refresh, load, choose, refreshSimulator: simulator.refresh };
 }
 
 function report(error: unknown): void {

@@ -64,7 +64,7 @@ const LOSSES = ["var(--perte-1)", "var(--perte-2)", "var(--perte-3)"];
 const GAINS = ["var(--gain-1)", "var(--gain-2)", "var(--gain-3)"];
 const NEUTRAL = "var(--neutre)";
 const CELL_STEP = 16;
-const IRR_TIP =
+export const IRR_TIP =
   "Taux de rendement interne annuel, calculé avec les dates de chaque achat, vente et dividende.";
 const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 /** The two ends of the scale of the correlations; white is 0. */
@@ -73,7 +73,7 @@ const TOGETHER = [217, 72, 65];
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
-function node<K extends keyof HTMLElementTagNameMap>(
+export function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = "",
   text = "",
@@ -84,14 +84,14 @@ function node<K extends keyof HTMLElementTagNameMap>(
   return created;
 }
 
-function row(label: Node | string, value: string, tone = ""): HTMLElement {
+export function row(label: Node | string, value: string, tone = ""): HTMLElement {
   const line = node("div", "ligne");
   line.append(node("span"), node("span", `num ${tone}`, value));
   line.firstElementChild!.append(label);
   return line;
 }
 
-function dot(colour: string): HTMLElement {
+export function dot(colour: string): HTMLElement {
   const mark = node("span", "puce");
   mark.style.background = colour;
   return mark;
@@ -108,13 +108,13 @@ function placeTip(tip: HTMLElement, host: HTMLElement, x: number, y: number): vo
   tip.style.top = `${top}px`;
 }
 
-const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const dayText = (time: number) => new Date(time).toISOString().slice(0, 10);
+export const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
+export const dayText = (time: number) => new Date(time).toISOString().slice(0, 10);
 /** Monday is 0. */
-const weekdayIndex = (time: number) => (new Date(time).getUTCDay() + 6) % 7;
+export const weekdayIndex = (time: number) => (new Date(time).getUTCDay() + 6) % 7;
 
 /** Colour of a day, by the size of its gain against the biggest of the year. */
-function tint(gain: number, biggest: number): string {
+export function tint(gain: number, biggest: number): string {
   const ratio = biggest > 0 ? Math.abs(gain) / biggest : 0;
   if (!(ratio >= 0.08)) return NEUTRAL;
   const step = ratio < 0.33 ? 0 : ratio < 0.66 ? 1 : 2;
@@ -128,12 +128,19 @@ interface Drawn {
   benchmark: ISeriesApi<"Line">;
 }
 
-const AGENDA_KINDS: Record<CalendarKind, string> = {
+export const AGENDA_KINDS: Record<CalendarKind, string> = {
   EARNINGS: "Résultats",
   DIVIDEND_EX: "Dividende détaché",
   DIVIDEND_PAY: "Paiement du dividende",
   AGM: "Assemblée générale",
 };
+
+/** Colour of a correlation, from blue (-1) through white (0) to red (+1). */
+export function correlationColour(value: number): string {
+  const end = value < 0 ? OPPOSITE : TOGETHER;
+  const share = Math.min(1, Math.abs(value));
+  return `rgb(${end.map((part) => Math.round(255 + (part - 255) * share)).join(",")})`;
+}
 
 /** The Bilan view: value of the portfolio, gains by day and month, allocation, positions. */
 export function createBilanView(
@@ -717,11 +724,7 @@ export function createBilanView(
           ...names.map((other, column) => {
             const value = values[row_][column];
             const cell = node("td", value === null ? "inconnue" : "");
-            if (value !== null) {
-              const end = value < 0 ? OPPOSITE : TOGETHER;
-              const share = Math.min(1, Math.abs(value));
-              cell.style.background = `rgb(${end.map((part) => Math.round(255 + (part - 255) * share)).join(",")})`;
-            }
+            if (value !== null) cell.style.background = correlationColour(value);
             cell.addEventListener("mouseenter", () => {
               correlationsTip.replaceChildren(
                 node("div", "titre", name === other ? name : `${name} · ${other}`),

@@ -91,7 +91,11 @@
 
   <main class="page-vue">
     <section id="vueBilan" hidden>
-      <div class="avec-sommaire">
+      <div class="tb-mode">
+        <div class="segments" id="bilanMode" role="group" aria-label="Affichage du Bilan"><button type="button" aria-pressed="true" data-mode="page">Page</button><button type="button" aria-pressed="false" data-mode="tuiles">Dashboard</button></div>
+      </div>
+      <div id="bilanTableaux" class="tb" hidden></div>
+      <div class="avec-sommaire" id="bilanLongue">
       <nav class="sommaire" aria-label="Sections du Bilan"></nav>
       <div class="page">
         <section class="haut" data-sommaire="Vue d’ensemble">
@@ -280,7 +284,9 @@
       </div>
     </section>
     <section id="vueFiscalite" hidden>
-      <div class="avec-sommaire">
+      <div class="tb-mode"><div class="segments" id="fiscMode" role="group" aria-label="Affichage de la Fiscalité"><button type="button" data-mode="page" aria-pressed="true">Page</button><button type="button" data-mode="tuiles" aria-pressed="false">Dashboard</button></div></div>
+      <div id="fiscTableaux" class="tb" hidden></div>
+      <div class="avec-sommaire" id="fiscLongue">
       <nav class="sommaire" aria-label="Sections de la Fiscalité"></nav>
       <div class="page">
         <section class="tete" data-sommaire="Résumé">

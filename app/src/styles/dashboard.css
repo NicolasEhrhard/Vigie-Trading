@@ -1,0 +1,141 @@
+/* The Bilan and the Fiscalité as dashboards. Every class starts with tb-, so that nothing meets the
+   long pages. */
+.tb-mode { max-width: 1540px; margin: 0 auto; padding: 14px 28px 0; }
+#vueBilan > [hidden], #vueFiscalite > [hidden] { display: none; }
+.tb { max-width: 1540px; margin: 0 auto; padding: 12px 28px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tb [hidden] { display: none !important; }
+.tb-rang { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tb-rang > .lib { width: 104px; color: var(--texte-3); font-size: 12px; }
+.tb-rang > .droite { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.tb-rang .segments { flex-wrap: wrap; }
+.tb .bouton[aria-pressed="true"] { background: var(--laiton); border-color: var(--laiton); color: var(--fond); font-weight: 600; }
+.tb-aide { color: var(--texte-3); font-size: 12px; }
+
+.tb-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 108px; grid-auto-flow: row dense; gap: 12px; margin-top: 4px; }
+.tb-tuile { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
+.tb-tuile > header { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 8px 0 14px; }
+.tb-tuile > header h2 { flex: 1; overflow: hidden; color: var(--texte-2); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.tb-corps { position: relative; display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; padding: 4px 14px 12px; overflow: auto; }
+.tb-corps > * { flex: none; }
+.tb-corps > .tb-zone, .tb-corps > .tb-camembert { flex: 1; min-height: 0; }
+.tb-tuile[data-h="1"] .tb-corps { gap: 2px; padding-top: 0; padding-bottom: 6px; }
+.tb-rond { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--texte-3); line-height: 1; }
+.tb-rond:hover { color: var(--texte); background: var(--panneau-2); }
+.tb-reglages { opacity: 0; }
+.tb-tuile:hover .tb-reglages, .tb-reglages:focus-visible, .edition .tb-reglages { opacity: 1; }
+.tb-poignee, .tb-retirer, .tb-taille { display: none; }
+
+.edition .tb-tuile { border-style: dashed; border-color: var(--texte-3); }
+.edition .tb-tuile > header { cursor: grab; touch-action: none; user-select: none; }
+.edition .tb-poignee { display: inline; color: var(--texte-3); letter-spacing: -2px; }
+.edition .tb-retirer { display: inline-block; }
+.edition .tb-taille { display: block; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 4px; background: linear-gradient(135deg, transparent 50%, var(--laiton) 50%); cursor: nwse-resize; touch-action: none; }
+.edition .tb-corps { pointer-events: none; user-select: none; }
+.tb-grille .tb-tuile.glisse { opacity: 0.4; }
+.tb-grille .tb-tuile.cible { border-style: solid; border-color: var(--laiton); }
+
+.tb-tuile.vide { border-style: dashed; background: transparent; }
+.tb-tuile.vide:hover { border-color: var(--laiton); }
+.tb-tuile.vide .tb-retirer { position: absolute; top: 6px; right: 6px; }
+.tb-ajouter { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; border-radius: 10px; color: var(--texte-3); }
+.tb-ajouter b { font-size: 26px; font-weight: 400; line-height: 1; }
+.tb-ajouter:hover { color: var(--laiton); }
+.tb-sans-tuile { display: flex; grid-column: 1 / -1; grid-row: span 2; border: 1px dashed var(--trait); border-radius: 10px; }
+
+@media (max-width: 1000px) {
+  .tb-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tb-grille .tb-tuile[data-w="3"], .tb-grille .tb-tuile[data-w="4"] { grid-column: span 2 !important; }
+}
+
+/* Contents of the tiles */
+.tb-chiffre { font-size: 28px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.tb-detail { color: var(--texte-3); font-size: 12px; }
+.tb-rien { color: var(--texte-3); font-size: 13px; }
+.tb-zone { position: relative; }
+.tb-corps table.donnees td { padding: 5px 8px; }
+.tb-corps table.donnees th { padding: 4px 8px; }
+.tb-corps table.donnees td:first-child, .tb-corps table.donnees th:first-child { padding-left: 0; white-space: normal; }
+.tb-corps table.donnees td.num:first-child { white-space: nowrap; }
+.tb-corps table.donnees tr:last-child td { border-bottom: 0; }
+.tb-total td { font-weight: 600; }
+.tb-liste { list-style: none; }
+.tb-liste li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--trait); font-size: 13px; }
+.tb-liste li:last-child { border-bottom: 0; }
+.tb-liste li.clic:hover { background: var(--panneau-2); }
+.tb-liste .nom { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-periodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; }
+.tb-periodes .lib { color: var(--texte-3); font-size: 12px; white-space: nowrap; }
+.tb-periodes .g { font-size: 18px; font-weight: 600; line-height: 1.2; }
+.tb-periodes { line-height: 1.3; }
+
+.tb-courbe-tete { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+.tb-courbe-reglages { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+.tb-courbe-reglages select { padding: 3px 6px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font: inherit; font-size: 13px; }
+.tb-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--texte-2); font-size: 12px; }
+
+.tb-corps > .segments { align-self: flex-start; max-width: 100%; flex-wrap: wrap; }
+.tb-corps > .segments button { padding: 2px 8px; font-size: 13px; }
+.tb-camembert { display: flex; gap: 14px; align-items: center; }
+.tb-camembert .tb-zone { flex: 1; align-self: stretch; min-height: 80px; }
+.tb-camembert svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* The colour of the tile keeps two slices apart. */
+.tb-camembert svg > * { stroke: var(--panneau); stroke-width: 2px; vector-effect: non-scaling-stroke; transition: opacity 0.12s; }
+.tb-camembert svg > .efface { opacity: 0.35; }
+.tb-camembert .tb-liste { flex: 1.2; align-self: center; min-width: 0; max-height: 100%; overflow: auto; }
+.tb-camembert.vertical { flex-direction: column; align-items: stretch; }
+.tb-camembert.vertical .tb-liste { flex: 0 1 auto; align-self: stretch; max-height: 55%; }
+
+.tb-barres { position: absolute; inset: 0; display: flex; gap: 4px; }
+.tb-barres .col { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.tb-barres .plus, .tb-barres .moins { display: flex; flex: 1; justify-content: center; min-height: 0; }
+.tb-barres .plus { align-items: flex-end; border-bottom: 1px solid var(--texte-3); }
+.tb-barres .moins { align-items: flex-start; }
+.tb-barres i { width: min(75%, 28px); }
+.tb-barres .plus i { background: var(--hausse); border-radius: 4px 4px 0 0; }
+.tb-barres .moins i { background: var(--baisse); border-radius: 0 0 4px 4px; }
+.tb-barres.calmes .plus i { background: var(--mm1); }
+.tb-barres .col:hover i { filter: brightness(1.2); }
+.tb-barres span { overflow: hidden; color: var(--texte-3); font-size: 11px; text-align: center; white-space: nowrap; }
+
+.tb-mois { position: relative; height: 16px; color: var(--texte-3); font-size: 11px; }
+.tb-mois span { position: absolute; }
+.tb-calendrier { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 13px); gap: 2px; }
+.tb-calendrier span { height: 13px; border-radius: 2px; }
+
+.tb-matrice { width: 100%; height: 100%; margin: 0; border-collapse: separate; border-spacing: 2px; table-layout: fixed; font-size: 11px; }
+.tb-matrice th { width: 38%; padding: 0 6px 0 0; overflow: hidden; color: var(--texte-2); font-weight: 500; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.tb-matrice td { padding: 0; border: 0; border-radius: 2px; }
+.tb-matrice td.inconnue { background: var(--neutre); }
+
+.tb-brief .carte-ia { border: 0; background: none; }
+.tb-brief .carte-ia > header { display: none; }
+.tb-brief .carte-ia .corps { padding: 0; }
+
+.tip.tb-tip { position: fixed; z-index: 50; }
+
+/* Fiscalité: what comes from the page keeps its look, without what the tile already says. */
+.tb-exports { display: flex; gap: 8px; }
+.tb > .bandeau, .tb > .echeance { margin: 0; }
+.tb-corps .simulateur > h2, .tb-corps .simulateur > .aide { display: none; }
+.tb-corps .simulateur > .segments { margin-top: 0; flex-wrap: wrap; }
+.tb-corps .simulateur .quantite span { white-space: nowrap; }
+.tb-corps .plafond { flex: none; margin: 4px 0; }
+.tb-tuile[data-h="1"] .tb-corps .plafond { height: 6px; margin: 2px 0 0; }
+.tb-corps .tb-champs .champ input { width: 100%; }
+.tb-corps .tb-champs .champ { flex: 1; min-width: 150px; }
+.tb-corps .declaration > p:first-child { margin-top: 0; }
+
+/* Menu of a tile and dialogs */
+.tb-menu { position: fixed; z-index: 25; display: grid; gap: 8px; width: 240px; padding: 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); box-shadow: 0 10px 28px var(--ombre); }
+.tb-menu .bouton { justify-content: center; }
+.tb-choix-taille { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--texte-3); font-size: 12px; }
+.tb-ordre { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dialogue > header.tb-dialogue-tete { display: flex; align-items: center; justify-content: space-between; }
+.dialogue.tb-large { width: min(720px, 92vw); }
+.dialogue .champ select { height: 32px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+.tb-catalogue { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; padding: 8px 18px 18px; }
+.tb-catalogue button { display: grid; align-content: start; gap: 3px; padding: 9px 12px; border: 1px solid var(--trait); border-radius: 8px; text-align: left; }
+.tb-catalogue button:hover { border-color: var(--laiton); background: var(--panneau-2); }
+.tb-catalogue button[disabled] { opacity: 0.5; cursor: default; }
+.tb-catalogue b { font-weight: 600; font-size: 13px; }
+.tb-catalogue span { color: var(--texte-3); font-size: 12px; }

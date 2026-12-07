@@ -829,3 +829,34 @@ Formulaires et notices lus : [2042](https://www.impots.gouv.fr/sites/default/fil
 - « Ce que ça coûte » : compter aussi les taxes payées à l'achat (taxe sur les transactions financières) ; le § 5.8 ne retient que les impôts des dividendes et des intérêts.
 - Fiscalité : une somme vide peut s'afficher « −0 € » (par exemple « cessions −0,00 € » sans cession de crypto dans l'année, ou la valeur d'un PEA vide).
 - Rapport PDF du Bilan : ses tableaux gardent la marge que l'application donne aux tableaux et dépassent sans doute de 16 px à droite (corrigé pour le rapport de la Fiscalité seulement).
+
+## Bilan en dashboards (demande du 2026-12-07)
+
+Fait : en haut du Bilan, « Page » (l'écran d'avant, inchangé) ou « Dashboard ». Quatre modèles et des dashboards à créer, nommer, renommer et supprimer. Chaque tuile se remplit, se redimensionne, se déplace et se retire. Le choix et les dispositions sont enregistrés (`ui.bilanMode`, `ui.dashboards`).
+
+Vérifié dans un navigateur avec de fausses données, pas dans la fenêtre de Vigie : modèles, création, renommage, suppression, ajout, taille, déplacement, retour après rechargement, mode discret, thème clair, largeur de 1200 px.
+
+À voir dans l'application :
+
+- les chiffres des tuiles face à ceux de la page ;
+- déplacer et redimensionner une tuile à la souris ;
+- la fluidité quand les cours arrivent (marché ouvert).
+
+Limites :
+
+- les tuiles ne reprennent pas tout le détail de la page : phrases sur les corrélations, concentration, dates de la pire baisse, phrases de « Ce que ça coûte », contribution de chaque titre au gain de l'année ;
+- pas d'export PDF d'un dashboard (celui de la page reste).
+
+## Fiscalité en dashboards (demande du 2026-12-07)
+
+Fait : même choix « Page » ou « Dashboard » en haut de la Fiscalité. Trois modèles (L'essentiel, Ma déclaration, Avant de vendre), des dashboards à soi, 22 contenus de tuile. L'année, les exports PDF et CSV, l'alerte des moins-values qui expirent et l'avertissement « estimation » restent au-dessus des tuiles. « Simuler une vente » est le bloc de la page, déplacé dans sa tuile. Enregistré dans `ui.fiscMode` et `ui.fiscDashboards`. La grille est maintenant commune au Bilan et à la Fiscalité (`dashboardGrid.ts`).
+
+Vérifié dans un navigateur avec de fausses données, pas dans la fenêtre de Vigie : les trois modèles, création d'un dashboard, simulateur dans la tuile puis de retour dans la page, taux et PFU ou barème, rechargement, mode discret, thème sombre, largeur de 1100 px ; le dashboard du Bilan après la mise en commun.
+
+À voir dans l'application :
+
+- les chiffres des tuiles face à ceux de la page, surtout « Ma déclaration » avec un formulaire 2086 ou 2074 ;
+- les exports PDF et CSV depuis le dashboard ;
+- changer un réglage (taux, PEA) dans une tuile, puis le retrouver sur la page.
+
+Limites : les tuiles ne reprennent pas les phrases de méthode de la page ; le tableau des ventes ne montre pas le prix moyen pondéré ni le prix de revient (ils restent sur la page et dans les exports).

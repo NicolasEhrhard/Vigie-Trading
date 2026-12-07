@@ -10,6 +10,29 @@ export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as cons
 export type BilanBenchmark = (typeof BILAN_BENCHMARKS)[number];
 export const BILAN_AXES = ["account", "kind", "sector", "country"] as const;
 export type BilanAxis = (typeof BILAN_AXES)[number];
+/** The Bilan or the Fiscalité as one long page, or as dashboards made of tiles. */
+export const PAGE_MODES = ["page", "tuiles"] as const;
+export type PageMode = (typeof PAGE_MODES)[number];
+
+/** One tile of a dashboard; without `widget` it is still empty. */
+export interface Tile {
+  /** Columns and rows of the grid it covers. */
+  w: number;
+  h: number;
+  widget?: string;
+  /** The split of a tile « Répartition ». */
+  axis?: BilanAxis;
+}
+
+export interface Dashboards {
+  /** The one shown: a template, or the id of one of `own`. */
+  current: string;
+  /** The tiles of the dashboards that were changed, by id. */
+  layouts: Record<string, Tile[]>;
+  /** Those the user created and named. */
+  own: { id: string; name: string }[];
+}
+
 export const FICHE_RANGES = ["1M", "3M", "6M", "1A", "Max"] as const;
 export type FicheRange = (typeof FICHE_RANGES)[number];
 
@@ -138,6 +161,10 @@ interface State {
   bilanRange: BilanRange;
   bilanBenchmark: BilanBenchmark;
   bilanAxis: BilanAxis;
+  bilanMode: PageMode;
+  dashboards: Dashboards;
+  fiscMode: PageMode;
+  fiscDashboards: Dashboards;
   ficheChart: FicheChart;
 }
 
@@ -161,6 +188,10 @@ export const state: Readonly<State> = {
   bilanRange: "YTD",
   bilanBenchmark: "MSCI_WORLD",
   bilanAxis: "account",
+  bilanMode: "page",
+  dashboards: { current: "essentiel", layouts: {}, own: [] },
+  fiscMode: "page",
+  fiscDashboards: { current: "essentiel", layouts: {}, own: [] },
   ficheChart: { type: "aire", sma50: true, sma200: true, range: "6M" },
 };
 
@@ -208,6 +239,10 @@ export async function loadState(): Promise<void> {
     read("bilanRange", oneOf(...BILAN_RANGES)),
     read("bilanBenchmark", oneOf(...BILAN_BENCHMARKS)),
     read("bilanAxis", oneOf(...BILAN_AXES)),
+    read("bilanMode", oneOf(...PAGE_MODES)),
+    read("dashboards", parseDashboards),
+    read("fiscMode", oneOf(...PAGE_MODES)),
+    read("fiscDashboards", parseDashboards),
     read("ficheChart", (text) => {
       try {
         const saved = JSON.parse(text) as Partial<FicheChart>;
@@ -261,6 +296,31 @@ export async function loadState(): Promise<void> {
   }
   // A sheet needs an instrument.
   if (state.view === "fiche" && !state.ficheIsin) (state as State).view = "marches";
+}
+
+/** What a damaged setting holds is dropped, not drawn. */
+function parseDashboards(text: string): Dashboards | null {
+  try {
+    const saved = JSON.parse(text) as Partial<Dashboards>;
+    const size = (value: unknown, most: number) =>
+      Number.isInteger(value) ? Math.min(most, Math.max(1, value as number)) : 1;
+    const layouts: Dashboards["layouts"] = {};
+    for (const [id, tiles] of Object.entries(saved.layouts ?? {})) {
+      if (!Array.isArray(tiles)) continue;
+      layouts[id] = tiles.filter(Boolean).map((tile: Tile) => ({
+        w: size(tile.w, 4),
+        h: size(tile.h, 5),
+        widget: typeof tile.widget === "string" ? tile.widget : undefined,
+        axis: BILAN_AXES.find((value) => value === tile.axis),
+      }));
+    }
+    const own = (Array.isArray(saved.own) ? saved.own : []).filter(
+      (item) => typeof item?.id === "string" && typeof item.name === "string",
+    );
+    return { current: typeof saved.current === "string" ? saved.current : "essentiel", layouts, own };
+  } catch {
+    return null;
+  }
 }
 
 // One write at a time, so that the last change is the one kept.

@@ -9,6 +9,7 @@ import "./styles/app.css";
 import "./styles/etape2.css";
 import "./styles/etape3.css";
 import "./styles/etape4.css";
+import "./styles/dashboard.css";
 import "./styles/etroit.css";
 import {
   authStatus,
@@ -39,9 +40,11 @@ import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createChartView } from "./ui/chartView";
 import { createClaudeDialogs } from "./ui/claudeDialogs";
+import { createBilanModes, createDashboardView } from "./ui/dashboardView";
 import { createDayPanel } from "./ui/dayPanel";
 import { createDiscret } from "./ui/discret";
 import { createFicheView } from "./ui/ficheView";
+import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDashboard";
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
@@ -124,11 +127,20 @@ async function start(): Promise<void> {
     },
     (question) => assistant.prefill(question),
   );
-  const bilan = createBilanView((isin) => views.openSheet(isin), dialogs);
-  const fiscalite = createFiscaliteView();
+  // The long page and the dashboards, one at a time.
+  const bilan = createBilanModes(
+    createBilanView((isin) => views.openSheet(isin), dialogs),
+    createDashboardView((isin) => views.openSheet(isin), dialogs),
+  );
+  const fiscalitePage = createFiscaliteView();
   for (const id of ["#vueBilan", "#vueFiscalite"]) {
     createSommaire(document.querySelector<HTMLElement>(id)!);
   }
+  // After the contents of the page: a dashboard may take a section of it away.
+  const fiscalite = createFiscaliteModes(
+    fiscalitePage,
+    createFiscaliteDashboard(fiscalitePage, (isin) => views.openSheet(isin)),
+  );
   const actualites = createActualitesView((isin) => views.openSheet(isin));
   const fiche = createFicheView({
     onOpenChart: (isin) => {
@@ -155,6 +167,8 @@ async function start(): Promise<void> {
   const views = createViews((view) => {
     dayPanel.close();
     alertes.close();
+    bilan.closeTop();
+    fiscalite.closeTop();
     // Full screen belongs to Marchés alone; the mode is kept for the way back.
     if (view === "marches") showMode(state.mode);
     else document.querySelector("#app")!.classList.remove("focus");
@@ -309,7 +323,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || alertes.close() || dayPanel.close() || closePanel() || closeGains())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || dayPanel.close() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
