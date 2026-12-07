@@ -31,7 +31,6 @@ const ERRORS_SHOWN: u32 = 20;
 const SEARCH_LIMIT: usize = 20;
 const WATCHED_GROUP: &str = "WATCH";
 const ALL_ACCOUNTS: &str = "ALL";
-const WEEKLY_UNIT: &str = "1w";
 const PERIOD_RANGE: std::ops::RangeInclusive<usize> = 2..=400;
 /// Smoothing of the stochastic: 1 keeps the raw line.
 const SMOOTHING_RANGE: std::ops::RangeInclusive<usize> = 1..=100;
@@ -91,7 +90,6 @@ pub struct ChartData {
     pru: Option<f64>,
     /// The cost was brought to the currency of the chart (it is in euros otherwise).
     pru_converted: bool,
-    available_days: i64,
     /// Currency of the prices, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     currency: Option<String>,
@@ -357,12 +355,8 @@ pub async fn chart_data(
     unit: String,
     indicators: Vec<IndicatorSpec>,
 ) -> Result<ChartData, AppError> {
-    let weekly = unit == WEEKLY_UNIT;
-    let interval = if weekly {
-        Interval::D1
-    } else {
-        Interval::parse(&unit).ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?
-    };
+    let (interval, group) = candles::chart_unit(&unit)
+        .ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?;
     let key = isin.clone();
     let (series, entries) = state
         .db
@@ -406,7 +400,6 @@ pub async fn chart_data(
             trades,
             pru: None,
             pru_converted: false,
-            available_days: 0,
             currency: None,
         });
     };
@@ -447,19 +440,14 @@ pub async fn chart_data(
         changed
     });
 
-    let candles = if weekly {
-        candles::weekly(&stored)
-    } else {
-        stored
+    let candles = match group {
+        Some(group) => group(&stored),
+        None => stored,
     };
     let indicators = indicators
         .iter()
         .map(|spec| compute(spec, &candles))
         .collect::<Result<Vec<_>, _>>()?;
-    let available_days = match (candles.first(), candles.last()) {
-        (Some(first), Some(last)) => (last.t - first.t) / 86_400 + 1,
-        _ => 0,
-    };
     let qty: f64 = entries.iter().map(|entry| entry.qty).sum();
     let cost: f64 = entries.iter().map(Entry::cost).sum();
     let price_now = entries
@@ -474,7 +462,6 @@ pub async fn chart_data(
         trades,
         pru,
         pru_converted,
-        available_days,
         currency,
     })
 }

@@ -860,3 +860,14 @@ Vérifié dans un navigateur avec de fausses données, pas dans la fenêtre de V
 - changer un réglage (taux, PEA) dans une tuile, puis le retrouver sur la page.
 
 Limites : les tuiles ne reprennent pas les phrases de méthode de la page ; le tableau des ventes ne montre pas le prix moyen pondéré ni le prix de revient (ils restent sur la page et dans les exports).
+
+## Grand graphique : unités seules (demande du 2026-12-07)
+
+Fait : les boutons de période (1J à Max) sont retirés, car chacun changeait aussi l'unité et donc le sens des indicateurs (la « MM 200 » devenait une moyenne à 200 semaines). Restent les unités, avec « Mois » en plus (bougies calculées à partir des bougies jour). Un graphique s'ouvre sur ses 180 dernières bougies ; la molette atteint le reste, et le plein écran garde ce qui était affiché. La ligne « Historique disponible : N jours » est retirée.
+
+Vérifié par les tests et dans un navigateur avec de fausses données, pas dans la fenêtre de Vigie.
+
+À voir dans l'application :
+
+- « Mois » avec un titre réel, ses résultats et une comparaison ;
+- 180 bougies à l'ouverture : trop ou trop peu ?

@@ -24,6 +24,7 @@ import {
   chartRefreshSources,
   compareData,
   instrumentGet,
+  isDaily,
   watchlistAdd,
   watchlistRemove,
   type Candle,
@@ -37,7 +38,7 @@ import {
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { indicatorLabel, isComputed, KINDS, safeColour, safeWidth, specOf } from "../indicatorCatalog";
-import { PERIOD_UNIT, remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator, type Period } from "../state";
+import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
 import { chartColours } from "../theme";
 import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
 import { closesAt, performances, rescale, type Performances } from "./comparaison";
@@ -71,15 +72,10 @@ function heikinAshi(candles: Candle[]): Candle[] {
   return result;
 }
 const SECONDARY_PANE = 0.2;
-const DAY = 86_400;
-/** Periods at which the margin on the right keeps the next results in sight. */
-const SHORT_PERIODS: Period[] = ["1J", "5J", "1M", "3M", "6M"];
-/** Room for weekends and holidays before calling a history too short. */
-const HISTORY_TOLERANCE = 4 * DAY;
+/** Candles on screen when a chart opens; zooming out reaches the rest of the history. */
+const VISIBLE_CANDLES = 180;
 const NO_CHART_TEXT =
   "Aucun cours de bourse trouvé pour ce titre. Les gains restent calculés avec les prix Trade Republic.";
-
-const isDaily = (unit: Unit) => unit === "1d" || unit === "1w";
 
 function addPrices(chart: IChartApi, type: CandleType): ISeriesApi<SeriesType> {
   const [rise, fall] = [up(), down()];
@@ -186,49 +182,6 @@ function candleOf(candles: Candle[], ts: number, unit: Unit): number | null {
   return null;
 }
 
-/** Oldest unix time of a period that ends with the last candle. */
-function periodStart(period: Period, candles: Candle[]): number {
-  const last = candles[candles.length - 1].t;
-  const monthsBack = (months: number) => {
-    const date = new Date(last * 1000);
-    date.setUTCMonth(date.getUTCMonth() - months);
-    return date.getTime() / 1000;
-  };
-  /** First candle of the n-th trading day counted from the end. */
-  const daysBack = (count: number) => {
-    const days = new Set<string>();
-    let start = last;
-    for (let index = candles.length - 1; index >= 0; index--) {
-      days.add(parisDay(candles[index].t));
-      if (days.size > count) break;
-      start = candles[index].t;
-    }
-    return start;
-  };
-  switch (period) {
-    case "1J":
-      return daysBack(1);
-    case "5J":
-      return daysBack(5);
-    case "1M":
-      return monthsBack(1);
-    case "3M":
-      return monthsBack(3);
-    case "6M":
-      return monthsBack(6);
-    case "YTD":
-      return Date.UTC(parisParts(last).year, 0, 1) / 1000;
-    case "1A":
-      return monthsBack(12);
-    case "2A":
-      return monthsBack(24);
-    case "5A":
-      return monthsBack(60);
-    case "Max":
-      return 0;
-  }
-}
-
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -254,12 +207,10 @@ export function createChartView() {
   const priceLine = find("#prix");
   const changeLine = find("#var");
   const places = find<HTMLSelectElement>("#place");
-  const periods = find("#durees");
   const units = find("#unites");
   const pills = find("#indic");
   const sourceLine = find("#source");
   const host = find("#graph");
-  const availability = find("#disponible");
 
   const follow = node("button", "bascule suivre");
   follow.type = "button";
@@ -274,10 +225,8 @@ export function createChartView() {
   const tip = node("div", "tip");
   host.append(surface, empty, tip);
   empty.hidden = true;
-  // Under the availability of the history: what the comparison cannot tell.
-  const note = node("div", "source");
-  note.hidden = true;
-  availability.after(note);
+  /** Under the chart: what the comparison cannot tell. */
+  const note = find("#noteComparaison");
 
   let instrument: Instrument | null = null;
   let wanted: string | null = null;
@@ -326,10 +275,10 @@ export function createChartView() {
     if (instrument?.isin !== current.isin) return;
     const first = events === null;
     events = found;
-    // Arrived after the chart: the period is shown again, unless the user moved away from it.
+    // Arrived after the chart: its end is shown again, unless the user moved away from it.
     const range = drawn?.chart.timeScale().getVisibleLogicalRange();
     if (first && shown && range && Math.abs(range.to - (shown.candles.length - 0.5)) < 1) {
-      showPeriod();
+      showRecent();
     }
     drawEvents();
   }
@@ -532,9 +481,6 @@ export function createChartView() {
   }
 
   function renderTools(): void {
-    periods.querySelectorAll("button").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.p === state.period));
-    });
     units.querySelectorAll("button").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.u === state.unit));
     });
@@ -819,7 +765,8 @@ export function createChartView() {
       row.append(left, right);
       return row;
     };
-    let heading = dateFr(parisDay(candle.t));
+    // A monthly candle is dated the first of its month, which need not be said.
+    let heading = dateFr(parisDay(candle.t)).slice(state.unit === "1mo" ? "1 ".length : 0);
     if (!isDaily(state.unit)) {
       const { hour, minute } = parisParts(candle.t);
       heading += ` ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
@@ -947,33 +894,17 @@ export function createChartView() {
     drawComparison();
   }
 
-  function showPeriod(): void {
+  /** The last candles, and room on the right for the results to come. */
+  function showRecent(): void {
     const data = shown;
-    availability.textContent = "";
     if (!drawn || !data || !data.candles.length) return;
-    const start = periodStart(state.period, data.candles);
-    const first = data.candles.findIndex((candle) => candle.t >= start - (isDaily(state.unit) ? DAY : 0));
-    const scene = SHORT_PERIODS.includes(state.period) ? eventsScene() : null;
+    const scene = eventsScene();
     const margin = scene ? eventsMargin(scene) : 0;
     drawn.chart.timeScale().applyOptions({ rightOffset: margin });
-    if (state.period === "Max") {
-      drawn.chart.timeScale().fitContent();
-    } else {
-      drawn.chart.timeScale().setVisibleLogicalRange({
-        from: Math.max(first, 0) - 0.5,
-        to: data.candles.length - 0.5 + margin,
-      });
-    }
-  }
-
-  /** Only the intraday units keep a limited history. */
-  function showAvailability(data: ChartData): void {
-    availability.textContent = "";
-    if (isDaily(state.unit) || !data.candles.length) return;
-    const start = periodStart(state.period, data.candles);
-    if (data.candles[0].t > start + HISTORY_TOLERANCE) {
-      availability.textContent = `Historique disponible : ${data.availableDays} jours`;
-    }
+    drawn.chart.timeScale().setVisibleLogicalRange({
+      from: Math.max(data.candles.length - VISIBLE_CANDLES, 0) - 0.5,
+      to: data.candles.length - 0.5 + margin,
+    });
   }
 
   function showEmpty(visible: boolean): void {
@@ -981,7 +912,7 @@ export function createChartView() {
     surface.hidden = visible;
   }
 
-  /** `reset` shows the chosen period again; otherwise the zoom is kept. */
+  /** `reset` goes back to the last candles; otherwise the zoom is kept. */
   async function load(reset: boolean): Promise<void> {
     const current = instrument;
     if (!current) return;
@@ -994,7 +925,6 @@ export function createChartView() {
     if (ticket !== request) return;
     if (!selectedSource()) {
       destroy();
-      availability.textContent = "";
       showEmpty(true);
       return;
     }
@@ -1012,9 +942,8 @@ export function createChartView() {
     currency = data.currency;
     fill(data, drawn);
     if (rebuilt && keptRange) drawn.chart.timeScale().setVisibleLogicalRange(keptRange);
-    else if (reset || rebuilt || wasEmpty) showPeriod();
+    else if (reset || rebuilt || wasEmpty) showRecent();
     drawEvents();
-    showAvailability(data);
     void loadComparison();
   }
 
@@ -1047,21 +976,6 @@ export function createChartView() {
     renderHeader();
     await load(true);
   }
-
-  periods.addEventListener("click", (event) => {
-    const period = (event.target as Element).closest("button")?.dataset.p as Period | undefined;
-    if (!period) return;
-    remember("period", period);
-    const sameUnit = state.unit === PERIOD_UNIT[period];
-    remember("unit", PERIOD_UNIT[period]);
-    renderTools();
-    if (sameUnit && drawn && shown) {
-      showPeriod();
-      void load(false);
-    } else {
-      void load(true);
-    }
-  });
 
   units.addEventListener("click", (event) => {
     const unit = (event.target as Element).closest("button")?.dataset.u as Unit | undefined;
@@ -1107,10 +1021,14 @@ export function createChartView() {
 
   return {
     open,
-    /** Shows the chosen period again, after the chart changed size. */
+    /** Keeps the same candles on screen while the chart changes size. */
     fit(): void {
+      const range = drawn?.chart.timeScale().getVisibleLogicalRange();
+      if (!range) return;
       // The chart takes its new size at the next frames.
-      requestAnimationFrame(() => requestAnimationFrame(showPeriod));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => drawn?.chart.timeScale().setVisibleLogicalRange(range)),
+      );
     },
     /** The theme changed: the chart is built again with its colours. */
     retheme(): void {

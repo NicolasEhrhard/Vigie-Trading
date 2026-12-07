@@ -1,7 +1,5 @@
 import { settingsGet, settingsSet, type IndicatorSpec, type Scope, type Unit } from "./api";
 
-export const PERIODS = ["1J", "5J", "1M", "3M", "6M", "YTD", "1A", "2A", "5A", "Max"] as const;
-export type Period = (typeof PERIODS)[number];
 export type Mode = "desk" | "focus";
 export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
@@ -102,20 +100,6 @@ export interface Indicator {
   dividends?: boolean;
 }
 
-/** Unit chosen by a click on each period. */
-export const PERIOD_UNIT: Record<Period, Unit> = {
-  "1J": "1m",
-  "5J": "5m",
-  "1M": "1h",
-  "3M": "1h",
-  "6M": "1d",
-  YTD: "1d",
-  "1A": "1d",
-  "2A": "1d",
-  "5A": "1w",
-  Max: "1w",
-};
-
 const KNOWN_INDICATORS: Indicator["kind"][] = [
   "SMA",
   "EMA",
@@ -146,7 +130,6 @@ interface State {
   /** The side panels folded away by the user: the list on the left, « Mes gains » on the right. */
   sansListe: boolean;
   sansGains: boolean;
-  period: Period;
   unit: Unit;
   scope: Scope;
   positionSort: PositionSort;
@@ -173,7 +156,6 @@ export const state: Readonly<State> = {
   mode: "desk",
   sansListe: false,
   sansGains: false,
-  period: "6M",
   unit: "1d",
   scope: "ALL",
   positionSort: { key: "valeur", desc: true },
@@ -211,8 +193,7 @@ export async function loadState(): Promise<void> {
     read("mode", oneOf<Mode>("desk", "focus")),
     read("sansListe", (text) => (text === "true" ? true : text === "false" ? false : null)),
     read("sansGains", (text) => (text === "true" ? true : text === "false" ? false : null)),
-    read("period", oneOf(...PERIODS)),
-    read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w")),
+    read("unit", oneOf<Unit>("1m", "5m", "15m", "1h", "1d", "1w", "1mo")),
     read("scope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("positionSort", (text) => {
       try {

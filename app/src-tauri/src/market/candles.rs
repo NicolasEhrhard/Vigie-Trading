@@ -1,4 +1,4 @@
-//! Cached candles, completed from the last known one, and weekly candles (§ 6.5).
+//! Cached candles, completed from the last known one, and weekly and monthly candles (§ 6.5).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,7 +28,7 @@ pub struct Candle {
     pub v: f64,
 }
 
-/// The stored units. Weekly candles are computed from the daily ones.
+/// The stored units. Weekly and monthly candles are computed from the daily ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Interval {
     M1,
@@ -86,7 +86,7 @@ impl Interval {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Displayed {
     pub isin: String,
-    /// Unit asked by the screen, weekly included.
+    /// Unit asked by the screen, weekly and monthly included.
     pub unit: String,
     pub source: String,
     pub symbol: String,
@@ -172,31 +172,54 @@ pub(crate) fn midnight_paris(day: NaiveDate) -> Option<i64> {
         .map(|date| date.timestamp())
 }
 
+/// Makes longer candles from the daily ones.
+pub type Grouping = fn(&[Candle]) -> Vec<Candle>;
+
+/// The stored unit behind a unit of the chart, and how its candles are grouped, if they are.
+pub fn chart_unit(unit: &str) -> Option<(Interval, Option<Grouping>)> {
+    match unit {
+        "1w" => Some((Interval::D1, Some(weekly))),
+        "1mo" => Some((Interval::D1, Some(monthly))),
+        _ => Interval::parse(unit).map(|interval| (interval, None)),
+    }
+}
+
 /// Weeks from Monday to Sunday, Paris time. `daily` must be in time order.
 pub fn weekly(daily: &[Candle]) -> Vec<Candle> {
-    let mut weeks: Vec<Candle> = Vec::new();
+    grouped(daily, |day| {
+        let since_monday = u64::from(day.weekday().num_days_from_monday());
+        day.checked_sub_days(Days::new(since_monday))
+    })
+}
+
+/// Calendar months, Paris time. `daily` must be in time order.
+pub fn monthly(daily: &[Candle]) -> Vec<Candle> {
+    grouped(daily, |day| day.with_day(1))
+}
+
+/// One candle for the days that `first_day` brings to the same one.
+fn grouped(daily: &[Candle], first_day: fn(NaiveDate) -> Option<NaiveDate>) -> Vec<Candle> {
+    let mut groups: Vec<Candle> = Vec::new();
     for candle in daily {
-        let Some(monday) = DateTime::from_timestamp(candle.t, 0).and_then(|date| {
-            let day = date.with_timezone(&Paris).date_naive();
-            let since_monday = u64::from(day.weekday().num_days_from_monday());
-            midnight_paris(day.checked_sub_days(Days::new(since_monday))?)
-        }) else {
+        let Some(start) = DateTime::from_timestamp(candle.t, 0)
+            .and_then(|date| midnight_paris(first_day(date.with_timezone(&Paris).date_naive())?))
+        else {
             continue;
         };
-        match weeks.last_mut() {
-            Some(week) if week.t == monday => {
-                week.h = week.h.max(candle.h);
-                week.l = week.l.min(candle.l);
-                week.c = candle.c;
-                week.v += candle.v;
+        match groups.last_mut() {
+            Some(group) if group.t == start => {
+                group.h = group.h.max(candle.h);
+                group.l = group.l.min(candle.l);
+                group.c = candle.c;
+                group.v += candle.v;
             }
-            _ => weeks.push(Candle {
-                t: monday,
+            _ => groups.push(Candle {
+                t: start,
                 ..*candle
             }),
         }
     }
-    weeks
+    groups
 }
 
 impl Market {
@@ -323,6 +346,44 @@ mod tests {
         assert_eq!((weeks[1].o, weeks[1].h, weeks[1].c), (14.0, 22.0, 17.0));
         assert_eq!(weeks[1].v, 40.0);
         assert_eq!((weeks[2].o, weeks[2].c, weeks[2].v), (17.0, 18.0, 10.0));
+    }
+
+    #[test]
+    fn builds_months_from_days() {
+        let days = [
+            day(10, 29, 10.0),
+            day(10, 30, 12.0),
+            day(11, 2, 20.0),
+            day(11, 30, 15.0),
+            day(12, 1, 30.0),
+        ];
+        let months = monthly(&days);
+        assert_eq!(months.len(), 3);
+
+        let first = months[0];
+        // Midnight in Paris on the first of October, still in summer time.
+        let start = Utc.with_ymd_and_hms(2026, 9, 30, 22, 0, 0).unwrap();
+        assert_eq!(first.t, start.timestamp());
+        assert_eq!(
+            (first.o, first.h, first.l, first.c, first.v),
+            (10.0, 14.0, 8.0, 13.0, 20.0)
+        );
+
+        assert_eq!(
+            (months[1].o, months[1].h, months[1].l, months[1].c),
+            (20.0, 22.0, 13.0, 16.0)
+        );
+        assert_eq!((months[2].o, months[2].c, months[2].v), (30.0, 31.0, 10.0));
+    }
+
+    #[test]
+    fn knows_the_units_of_the_chart() {
+        let stored = |unit| chart_unit(unit).map(|(interval, group)| (interval, group.is_some()));
+        assert_eq!(stored("5m"), Some((Interval::M5, false)));
+        assert_eq!(stored("1d"), Some((Interval::D1, false)));
+        assert_eq!(stored("1w"), Some((Interval::D1, true)));
+        assert_eq!(stored("1mo"), Some((Interval::D1, true)));
+        assert_eq!(stored("1y"), None);
     }
 
     #[test]

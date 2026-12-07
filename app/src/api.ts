@@ -15,7 +15,9 @@ export interface AuthStatus {
 
 export type AccountKind = "PEA" | "CTO" | "CRYPTO";
 export type Scope = "ALL" | AccountKind;
-export type Unit = "1m" | "5m" | "15m" | "1h" | "1d" | "1w";
+export type Unit = "1m" | "5m" | "15m" | "1h" | "1d" | "1w" | "1mo";
+/** Units whose candles are days or longer: they are told apart by their day, not their time. */
+export const isDaily = (unit: Unit) => unit === "1d" || unit === "1w" || unit === "1mo";
 export type Side = "BUY" | "SELL";
 
 export interface WatchItem {
@@ -91,7 +93,6 @@ export interface ChartData {
   pru?: number;
   /** The cost was converted from euros to the currency of the chart. */
   pruConverted?: boolean;
-  availableDays: number;
   /** Currency of the prices, when known. */
   currency?: string;
 }

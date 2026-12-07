@@ -2,7 +2,7 @@
 // (§ 5.3 of PLAN-4). They are an HTML layer over the chart, not markers of the series.
 // Figures of companies are not amounts of the user: discreet mode does not hide them.
 import type { IChartApi, Logical, Time } from "lightweight-charts";
-import type { Candle, ChartEvents, DividendEvent, EarningsEvent, Unit } from "../api";
+import { isDaily, type Candle, type ChartEvents, type DividendEvent, type EarningsEvent, type Unit } from "../api";
 import { dateFr, nombre, parisDay, signe } from "../format";
 
 export interface EventsScene {
@@ -38,7 +38,8 @@ const MONTHS = [
 ];
 
 const utc = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const intraday = (unit: Unit) => unit !== "1d" && unit !== "1w";
+/** Months counted from the year zero, to subtract two days. */
+const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
 
 /** Mondays to Fridays after `from`, up to `to`. */
 function weekdays(from: string, to: string): number {
@@ -53,15 +54,17 @@ function weekdays(from: string, to: string): number {
 /** `days` is the Paris day of each candle. Nothing for a day the chart cannot show. */
 function placeOf(day: string, unit: Unit, days: string[], times: Time[]): Place | null {
   if (!days.length || day < days[0]) return null;
-  if (intraday(unit)) {
+  if (!isDaily(unit)) {
     const first = days.findIndex((other) => other >= day);
     return first < 0 ? null : { time: times[first] };
   }
   const last = days.length - 1;
   const after =
-    unit === "1w"
-      ? Math.floor((utc(day) - utc(days[last])) / (7 * DAY_MS))
-      : weekdays(days[last], day);
+    unit === "1mo"
+      ? month(day) - month(days[last])
+      : unit === "1w"
+        ? Math.floor((utc(day) - utc(days[last])) / (7 * DAY_MS))
+        : weekdays(days[last], day);
   if (after > 0) return { logical: last + after };
   // The candle of the day, or the last one before it.
   let index = last;
@@ -71,7 +74,7 @@ function placeOf(day: string, unit: Unit, days: string[], times: Time[]): Place 
 
 /** Empty bars to keep on the right so that the next results show. */
 export function eventsMargin(scene: Omit<EventsScene, "chart">): number {
-  if (intraday(scene.unit) || !scene.results) return 0;
+  if (!isDaily(scene.unit) || !scene.results) return 0;
   const today = parisDay(Date.now() / 1000);
   const next = scene.events.earnings.find(
     (event) => event.upcoming && (utc(event.day) - utc(today)) / DAY_MS <= SOON_DAYS,
@@ -338,13 +341,13 @@ export function createEvenements(host: HTMLElement, onShow: () => void) {
       };
       if (next.results) {
         for (const result of next.events.earnings) {
-          if (result.upcoming && intraday(next.unit)) continue;
+          if (result.upcoming && !isDaily(next.unit)) continue;
           add(`E ${result.day}`, result.day, { kind: "E", result });
         }
       }
       if (next.dividends) {
         for (const dividend of next.events.dividends) {
-          if (dividend.upcoming && intraday(next.unit)) continue;
+          if (dividend.upcoming && !isDaily(next.unit)) continue;
           add(`D ${dividend.day} ${dividend.amount}`, dividend.day, { kind: "D", dividend });
         }
       }

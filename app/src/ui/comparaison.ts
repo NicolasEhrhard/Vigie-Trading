@@ -4,7 +4,7 @@
  * (The percentage mode of the library would rebase each line on its own first value, and move the
  * averages and the cost price away from the candles.)
  */
-import type { Candle, Unit } from "../api";
+import { isDaily, type Candle, type Unit } from "../api";
 import { parisDay } from "../format";
 
 /** Past its last candle, a series is held for weekends and holidays, no longer. */
@@ -15,8 +15,8 @@ const HELD_SECONDS = 4 * 86_400;
  * first candle and long after its last one. Both lists are in time order.
  */
 export function closesAt(candles: Candle[], other: Candle[], unit: Unit): (number | null)[] {
-  // Daily and weekly candles open at different hours from one exchange to another: days compare.
-  const daily = unit === "1d" || unit === "1w";
+  // Candles of a day or more open at different hours from one exchange to another: days compare.
+  const daily = isDaily(unit);
   const key = (t: number): number | string => (daily ? parisDay(t) : t);
   const keys = other.map((candle) => key(candle.t));
   const end = other.length ? other[other.length - 1].t + HELD_SECONDS : 0;

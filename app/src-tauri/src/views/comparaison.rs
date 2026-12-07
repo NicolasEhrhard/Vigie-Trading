@@ -7,14 +7,13 @@ use tauri::State;
 
 use crate::db::repo;
 use crate::error::AppError;
-use crate::market::candles::{self, Candle, Interval};
+use crate::market::candles::{self, Candle, Grouping, Interval};
 use crate::market::{Market, YAHOO};
 use crate::state::AppState;
 use crate::sync;
 use crate::views::bilan::BENCHMARKS;
 use crate::views::fiche::series_of;
 
-const WEEKLY_UNIT: &str = "1w";
 /// The three indices are asked in euros (PLAN-2 § 4.2).
 const INDEX_CURRENCY: &str = "EUR";
 const NO_PRICES: &str = "Aucun cours n'a été trouvé pour cette comparaison.";
@@ -96,7 +95,7 @@ async fn read(
     market: &Market,
     series: Series,
     interval: Interval,
-    weekly: bool,
+    group: Option<Grouping>,
 ) -> Result<CompareData, AppError> {
     // A failure is recorded by the request; an older cache can still answer.
     let refreshed = market
@@ -114,10 +113,9 @@ async fn read(
         source: series.source,
         symbol: series.symbol,
         currency: series.currency,
-        candles: if weekly {
-            candles::weekly(&stored)
-        } else {
-            stored
+        candles: match group {
+            Some(group) => group(&stored),
+            None => stored,
         },
     })
 }
@@ -129,19 +127,15 @@ pub async fn compare_data(
     target: String,
     unit: String,
 ) -> Result<CompareData, AppError> {
-    let weekly = unit == WEEKLY_UNIT;
-    let interval = if weekly {
-        Interval::D1
-    } else {
-        Interval::parse(&unit).ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?
-    };
+    let (interval, group) = candles::chart_unit(&unit)
+        .ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?;
     let series = match index_series(&target) {
         Some(series) => series,
         None => find_instrument(&state, &target)
             .await?
             .ok_or_else(|| AppError::Invalid(NO_PRICES.into()))?,
     };
-    read(&state.market, series, interval, weekly).await
+    read(&state.market, series, interval, group).await
 }
 
 #[cfg(test)]
