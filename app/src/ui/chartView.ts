@@ -43,6 +43,7 @@ import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
 import { closesAt, performances, rescale, type Performances } from "./comparaison";
 import { createCompareMenu } from "./compareMenu";
 import { createEvenements, eventsMargin } from "./evenements";
+import { eye } from "./eye";
 import { createIndicatorEditor } from "./indicatorEditor";
 import { createIndicatorMenu } from "./indicatorMenu";
 
@@ -289,10 +290,13 @@ export function createChartView() {
     tip.style.display = "none";
   });
 
+  /** The indicators to draw: the hidden ones only keep their pill. */
+  const visible = () => state.indicators.filter((indicator) => !indicator.hidden);
+
   /** « Résultats et dividendes », which only companies have. */
   const eventsIndicator = () =>
     instrument?.kind === "STOCK"
-      ? state.indicators.find((indicator) => indicator.kind === "EVENTS")
+      ? visible().find((indicator) => indicator.kind === "EVENTS")
       : undefined;
   const fits = (indicator: Indicator) => indicator.kind !== "EVENTS" || instrument?.kind === "STOCK";
 
@@ -460,7 +464,11 @@ export function createChartView() {
 
   const menu = createIndicatorMenu(
     () => state.indicators,
-    (indicator) => changeIndicators([...state.indicators, indicator]),
+    // Asked again while hidden (a moving average of the same period): shown, settings kept.
+    (indicator) =>
+      state.indicators.some((other) => other.id === indicator.id)
+        ? toggleHidden(indicator.id)
+        : changeIndicators([...state.indicators, indicator]),
     fits,
   );
   const editor = createIndicatorEditor({
@@ -535,7 +543,7 @@ export function createChartView() {
       const pill = node("button", "pastille");
       pill.type = "button";
       pill.dataset.id = indicator.id;
-      pill.setAttribute("aria-pressed", "true");
+      pill.setAttribute("aria-pressed", String(!indicator.hidden));
       const colour = colours.get(indicator.id)?.[0];
       if (colour) pill.appendChild(dot(colour));
       pill.append(indicatorLabel(indicator));
@@ -552,10 +560,21 @@ export function createChartView() {
           editor.toggle(indicator.id, pillOf);
         });
       }
+      const hide = node("span", "oeil");
+      hide.setAttribute("role", "img");
+      hide.title = indicator.hidden ? "Afficher" : "Masquer";
+      hide.setAttribute("aria-label", hide.title);
+      hide.appendChild(eye(!!indicator.hidden));
+      hide.addEventListener("click", (event) => {
+        event.stopPropagation();
+        editor.close();
+        toggleHidden(indicator.id);
+      });
       const cross = node("span", "croix", "×");
       cross.setAttribute("role", "img");
       cross.setAttribute("aria-label", "Retirer");
-      pill.appendChild(cross);
+      cross.title = "Retirer";
+      pill.append(hide, cross);
       cross.addEventListener("click", (event) => {
         event.stopPropagation();
         editor.close();
@@ -652,6 +671,14 @@ export function createChartView() {
     void loadEvents().catch(console.error);
   }
 
+  function toggleHidden(id: string): void {
+    changeIndicators(
+      state.indicators.map((other) =>
+        other.id === id ? { ...other, hidden: other.hidden ? undefined : true } : other,
+      ),
+    );
+  }
+
   function destroy(): void {
     bubbles.clear();
     drawn?.chart.remove();
@@ -687,7 +714,7 @@ export function createChartView() {
     const candles = addPrices(chart, priceType);
     const quiet = { lastValueVisible: false, priceLineVisible: false };
     let volume: ISeriesApi<"Histogram"> | null = null;
-    if (state.indicators.some((indicator) => indicator.kind === "VOLUME")) {
+    if (visible().some((indicator) => indicator.kind === "VOLUME")) {
       volume = chart.addSeries(HistogramSeries, { priceScaleId: "", ...quiet });
       volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     }
@@ -708,7 +735,7 @@ export function createChartView() {
         });
       }
     };
-    for (const indicator of state.indicators) {
+    for (const indicator of visible()) {
       if (!isComputed(indicator)) continue;
       const [colour, other = colour] = colours.get(indicator.id) ?? [];
       const width = safeWidth(indicator);
@@ -822,7 +849,7 @@ export function createChartView() {
       label.append(dot(entry.colour), entry.label);
       tip.appendChild(line(label, nombre(value, entry.decimals)));
     }
-    if (state.indicators.some((indicator) => indicator.kind === "TRADES")) {
+    if (visible().some((indicator) => indicator.kind === "TRADES")) {
       for (const trade of data.trades.get(index) ?? []) {
         const bought = trade.side === "BUY";
         const row = line(
@@ -889,7 +916,7 @@ export function createChartView() {
         }),
       );
     }
-    const trades = state.indicators.some((indicator) => indicator.kind === "TRADES");
+    const trades = visible().some((indicator) => indicator.kind === "TRADES");
     const markers: SeriesMarker<Time>[] = [];
     if (trades) {
       for (const [index, list] of [...aligned.trades].sort(([a], [b]) => a - b)) {
@@ -960,7 +987,7 @@ export function createChartView() {
     if (!current) return;
     const ticket = ++request;
     const unit = state.unit;
-    const specs: IndicatorSpec[] = state.indicators.filter(isComputed).map(specOf);
+    const specs: IndicatorSpec[] = visible().filter(isComputed).map(specOf);
     // Drawn again from scratch when the indicators change: the zoom is taken from the old chart.
     const keptRange = !reset && drawn ? drawn.chart.timeScale().getVisibleLogicalRange() : null;
     const data = await chartData(current.isin, unit, specs);

@@ -32,7 +32,7 @@ export function createIndicatorMenu(
 
   function choose(indicator: Indicator): void {
     menu.hidden = true;
-    if (!current().some((other) => other.id === indicator.id)) add(indicator);
+    if (!current().some((other) => other.id === indicator.id && !other.hidden)) add(indicator);
   }
 
   function averageRow(kind: "SMA" | "EMA", label: string): HTMLElement {

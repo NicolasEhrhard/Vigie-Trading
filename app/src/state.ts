@@ -72,6 +72,8 @@ export interface Indicator {
   /** One colour per line (#rrggbb); missing means the colour of the theme. */
   colors?: (string | null)[];
   width?: 1 | 2 | 3;
+  /** Kept with its settings but not drawn. */
+  hidden?: boolean;
   /** The two boxes of « Résultats et dividendes »; missing means ticked. */
   results?: boolean;
   dividends?: boolean;
