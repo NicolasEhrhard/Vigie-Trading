@@ -2,6 +2,14 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.5.0
+
+- Le Bilan et la Fiscalité ont un deuxième affichage : « Dashboard », à côté de « Page » en haut de l’écran. Pars d’un modèle ou crée tes propres dashboards, avec le nom que tu veux. Ajoute des tuiles, puis avec « Personnaliser » déplace-les, change leur taille ou retire-les.
+- Modèles du Bilan : L’essentiel, Poste de contrôle, Revenus, Risque et diversification.
+- Modèles de la Fiscalité : L’essentiel, Ma déclaration, Avant de vendre. « Simuler une vente » et « PFU ou barème » s’utilisent aussi dans une tuile.
+- La « Page » d’avant ne change pas, et c’est elle qui s’affiche tant que tu ne choisis pas « Dashboard ».
+- Sur le grand graphique, un œil sur chaque indicateur le masque sans perdre ses réglages. La croix le retire toujours.
+
 ## 0.4.2
 
 - Quand la Bourse est fermée, comme le samedi, les actions et les ETF n’affichent plus un gain du jour qui venait seulement de l’écart entre le prix de vente et le prix d’achat. Les gains des autres périodes qui vont jusqu’à maintenant sont calculés de la même façon et peuvent changer un peu.
