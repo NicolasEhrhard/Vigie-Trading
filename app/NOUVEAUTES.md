@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.5.1
+
+- Sur le grand graphique, les boutons de période (1J à Max) disparaissent : chacun changeait aussi l’unité des bougies, et la « MM 200 » n’était alors plus la même moyenne. Il reste les unités, que tu es seul à changer.
+- Nouvelle unité « Mois ».
+- Un graphique s’ouvre sur ses 180 dernières bougies ; la molette montre le reste de l’historique. En passant en plein écran, tu gardes ce que tu regardais.
+
 ## 0.5.0
 
 - Le Bilan et la Fiscalité ont un deuxième affichage : « Dashboard », à côté de « Page » en haut de l’écran. Pars d’un modèle ou crée tes propres dashboards, avec le nom que tu veux. Ajoute des tuiles, puis avec « Personnaliser » déplace-les, change leur taille ou retire-les.
