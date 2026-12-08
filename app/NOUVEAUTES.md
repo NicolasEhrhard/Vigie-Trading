@@ -2,6 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.7.2
+
+- Quand une bourse n’a pas de cours dans l’unité choisie (certaines n’en donnent aucun en dessous du jour), le grand graphique le dit au lieu de rester vide.
+- Un bouton propose alors une autre bourse qui en a. Ton choix est gardé pour ce titre, comme avec la liste « Cours affichés ».
+
 ## 0.7.1
 
 - Le grand graphique propose maintenant 108 indicateurs : moyennes mobiles, bandes et canaux, Ichimoku, SuperTrend, SAR parabolique, points pivots, VWAP, et des mesures de force, de tendance, de volatilité et de volume.
