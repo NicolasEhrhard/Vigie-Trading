@@ -43,6 +43,7 @@ import { chartColours } from "../theme";
 import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
 import { closesAt, performances, rescale, type Performances } from "./comparaison";
 import { createCompareMenu } from "./compareMenu";
+import { createDrawings } from "./dessins";
 import { createEvenements, eventsMargin } from "./evenements";
 import { eye } from "./eye";
 import { createIndicatorEditor } from "./indicatorEditor";
@@ -227,6 +228,7 @@ export function createChartView() {
   empty.hidden = true;
   /** Under the chart: what the comparison cannot tell. */
   const note = find("#noteComparaison");
+  const drawings = createDrawings(host, surface, find("#barreDessin"));
 
   let instrument: Instrument | null = null;
   let wanted: string | null = null;
@@ -627,6 +629,7 @@ export function createChartView() {
 
   function destroy(): void {
     bubbles.clear();
+    drawings.detach();
     drawn?.chart.remove();
     drawn = null;
     drawnKey = "";
@@ -743,6 +746,7 @@ export function createChartView() {
       showComparison();
     });
     const markers = createSeriesMarkers(candles, []);
+    drawings.attach(chart, candles);
     return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null, compare: null };
   }
 
@@ -827,6 +831,7 @@ export function createChartView() {
   function fill(data: ChartData, current: Drawn): void {
     const aligned = align(data, state.unit);
     shown = aligned;
+    drawings.setCandles(aligned.candles, state.unit);
     if (current.priceType === "ligne" || current.priceType === "aire") {
       (current.candles as ISeriesApi<"Line">).setData(
         aligned.candles.map((c, i) => ({ time: aligned.times[i], value: c.c })),
@@ -955,6 +960,7 @@ export function createChartView() {
     instrument = found;
     if (changed) {
       destroy();
+      void drawings.open(isin).catch(console.error);
       events = null;
       // The pill of results and dividends depends on the kind of instrument.
       editor.close();
@@ -1021,6 +1027,8 @@ export function createChartView() {
 
   return {
     open,
+    /** Escape, Delete, Ctrl+Z and the Alt shortcuts of the drawing tools. */
+    drawingKey: drawings.key,
     /** Keeps the same candles on screen while the chart changes size. */
     fit(): void {
       const range = drawn?.chart.timeScale().getVisibleLogicalRange();

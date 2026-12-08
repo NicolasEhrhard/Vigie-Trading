@@ -10,6 +10,7 @@ import "./styles/etape2.css";
 import "./styles/etape3.css";
 import "./styles/etape4.css";
 import "./styles/dashboard.css";
+import "./styles/dessins.css";
 import "./styles/etroit.css";
 import {
   authStatus,
@@ -324,6 +325,11 @@ async function start(): Promise<void> {
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
       if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || dayPanel.close() || closePanel() || closeGains())) {
+        event.preventDefault();
+        return;
+      }
+      // The drawing tools of the chart: Escape, Delete, Ctrl+Z, Alt+T…
+      if (state.view === "marches" && !menu && chart.drawingKey(event)) {
         event.preventDefault();
         return;
       }

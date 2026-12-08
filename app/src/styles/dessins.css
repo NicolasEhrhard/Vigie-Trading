@@ -1,0 +1,48 @@
+/* Drawing tools of the main chart: a bar on its left, as in TradingView. */
+.zone-graph { flex: 1; display: flex; gap: 4px; min-height: 0; margin: 0 6px 10px 8px; }
+.zone-graph > #graph { flex: 1; min-width: 0; margin: 0; }
+
+.barre-dessin { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 40px; padding: 4px 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--trait); scrollbar-width: none; }
+.barre-dessin .outil-dessin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; color: var(--texte-2); }
+.barre-dessin .outil-dessin:hover { color: var(--texte); background: var(--panneau-2); }
+.barre-dessin .outil-dessin[aria-pressed="true"] { color: var(--laiton); background: var(--panneau-2); }
+.barre-dessin .outil-dessin:disabled { opacity: 0.4; cursor: default; background: none; }
+.barre-dessin .outil-dessin.confirmer { color: #fff; background: var(--baisse); }
+.groupe-dessin { position: relative; }
+.plus-dessin { position: absolute; right: -4px; top: 50%; display: grid; place-items: center; width: 10px; height: 18px; margin-top: -9px; border-radius: 3px; color: var(--texte-3); opacity: 0; }
+.groupe-dessin:hover .plus-dessin, .plus-dessin:focus-visible { opacity: 1; }
+.plus-dessin:hover { color: var(--texte); background: var(--panneau-2); }
+.separateur-dessin { flex: none; width: 24px; height: 1px; margin: 4px 0; background: var(--trait); }
+
+.menu-dessins { position: fixed; z-index: 25; display: flex; flex-direction: column; gap: 1px; min-width: 230px; padding: 4px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau); box-shadow: 0 6px 20px var(--ombre); }
+.menu-dessins[hidden] { display: none; }
+.menu-dessins .titre-dessins { padding: 4px 8px 6px; font-size: 11px; color: var(--texte-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.menu-dessins button { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 5px; font-size: 13px; color: var(--texte-2); text-align: left; }
+.menu-dessins button:hover { color: var(--texte); background: var(--panneau-2); }
+.menu-dessins button[aria-pressed="true"] { color: var(--laiton); }
+.menu-dessins kbd { margin-left: auto; color: var(--texte-3); }
+
+/* While a tool is chosen, or over a drawing that can be moved. */
+#graph .surface.dessin-outil canvas { cursor: crosshair !important; }
+#graph .surface.dessin-deplacer canvas { cursor: move !important; }
+#graph .surface.dessin-poignee canvas { cursor: grab !important; }
+#graph .surface.dessin-survol canvas { cursor: pointer !important; }
+
+.proprietes-dessin { position: absolute; top: 8px; left: 50%; z-index: 7; display: flex; align-items: center; gap: 4px; padding: 4px 6px; transform: translateX(-50%); border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); box-shadow: 0 4px 14px var(--ombre); font-size: 12px; white-space: nowrap; }
+.proprietes-dessin[hidden] { display: none; }
+.proprietes-dessin .nom-dessin { padding: 0 6px 0 2px; color: var(--texte-3); }
+.proprietes-dessin .outil-dessin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: var(--texte-2); }
+.proprietes-dessin .outil-dessin:hover { color: var(--texte); background: var(--panneau-2); }
+.proprietes-dessin .outil-dessin[aria-pressed="true"] { color: var(--laiton); background: var(--panneau-2); }
+.proprietes-dessin .couleur-dessin { width: 20px; height: 20px; margin: 0 3px; border: 2px solid var(--panneau-2); border-radius: 50%; outline: 1px solid var(--trait); }
+.proprietes-dessin select { height: 26px; padding: 0 4px; border: 1px solid var(--trait); border-radius: 5px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+
+.teintes-dessin { position: absolute; z-index: 8; padding: 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); box-shadow: 0 4px 14px var(--ombre); }
+.teintes-dessin[hidden] { display: none; }
+.teintes-dessin .teintes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 220px; }
+.teintes-dessin .teinte { width: 18px; height: 18px; padding: 0; border: 1px solid var(--trait); border-radius: 50%; }
+.teintes-dessin .teinte[aria-pressed="true"] { outline: 2px solid var(--texte); outline-offset: 1px; }
+.teintes-dessin .teinte.auto { display: grid; place-items: center; background: var(--panneau-2); color: var(--texte-2); font-size: 12px; line-height: 1; }
+.teintes-dessin input[type="color"] { width: 24px; height: 20px; padding: 0; border: 0; background: none; }
+
+.editeur-dessin { position: absolute; z-index: 8; min-width: 160px; max-width: 360px; padding: 2px 4px; border: 1px dashed var(--laiton); border-radius: 4px; background: color-mix(in srgb, var(--fond) 85%, transparent); font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 600; line-height: 1.25; resize: none; outline: none; overflow: hidden; }
