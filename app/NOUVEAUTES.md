@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.7.1
+
+- Le grand graphique propose maintenant 108 indicateurs : moyennes mobiles, bandes et canaux, Ichimoku, SuperTrend, SAR parabolique, points pivots, VWAP, et des mesures de force, de tendance, de volatilité et de volume.
+- « Ajouter un indicateur » ouvre une liste alphabétique avec une recherche, qui reste ouverte pour en ajouter plusieurs. La période se règle en cliquant sur la pastille de l’indicateur. Tes indicateurs déjà en place sont gardés.
+- Les actions et les ETF sont maintenant comptés au prix de vente, comme sur le site de Trade Republic, et non plus à mi-chemin entre prix de vente et prix d’achat. La valeur du portefeuille et les gains depuis l’achat baissent un peu, et les alertes de cours suivent ce prix. Le gain du jour en euros et la crypto ne changent pas.
+- La ligne « Coût de sortie actuel » disparaît des frais et impôts : la valeur affichée en tient déjà compte.
+
 ## 0.7.0
 
 - L’assistant répond directement : il ne commence plus par ce qu’il ne fait pas ou ce qu’il n’a pas. Il ne te dit toujours pas d’acheter ou de vendre.
