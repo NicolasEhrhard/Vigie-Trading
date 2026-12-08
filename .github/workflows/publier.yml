@@ -111,11 +111,19 @@ jobs:
           cd ..
           npx tsc --noEmit
 
+      # Une signature stable, pour que le trousseau de macOS reconnaisse Vigie après une mise à jour.
+      - name: Certificat de signature
+        env:
+          MAC_CERTIFICAT: ${{ secrets.MAC_CERTIFICAT }}
+          MAC_CERTIFICAT_MOT_DE_PASSE: ${{ secrets.MAC_CERTIFICAT_MOT_DE_PASSE }}
+        run: bash ../.github/scripts/certificat-mac.sh
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: Vigie Signature
         with:
           projectPath: app
           tagName: ${{ github.ref_name }}
@@ -124,3 +132,10 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: --target aarch64-apple-darwin --config src-tauri/tauri.publication.conf.json
+
+      - name: Vérifier la signature
+        run: |
+          APP=$(ls -d src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app | head -1)
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep "Authority=Vigie Signature"
+          codesign -d -r- "$APP"

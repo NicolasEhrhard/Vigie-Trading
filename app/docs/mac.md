@@ -26,7 +26,7 @@ Mac.** Tout ce qui suit est à vérifier sur un vrai Mac.
 
 - La compilation sur macOS (le trousseau, le chemin des programmes, les dépendances C).
 - L'affichage dans le moteur web de macOS : graphiques, calendrier, fenêtre de 1600 px sur un portable.
-- Le trousseau : macOS peut demander l’autorisation à chaque nouvelle version non signée. Les codes tiennent dans une seule entrée (`mon-suivi` / `secrets`) : une seule demande attendue. Au premier lancement après le regroupement, chaque ancienne entrée est encore demandée une fois.
+- Le trousseau : les codes tiennent dans une seule entrée (`mon-suivi` / `secrets`). Au premier lancement après le regroupement (0.4.2), chaque ancienne entrée est demandée pour la lecture puis pour l'effacement : une quinzaine de demandes, une seule fois. Répondre **« Toujours autoriser »** : « Autoriser » ne vaut que pour une lecture. Depuis la signature maison (voir plus bas), « Toujours autoriser » devrait tenir après les mises à jour ; une dernière demande est attendue à la première version signée. Pas encore vérifié sur un Mac.
 - Le dossier d'export `Documents/Mon suivi` : macOS peut demander l'accès à Documents.
 - Trade Republic : l'application se présente toujours comme un navigateur Windows (`tr/device.rs`, `tr/mod.rs`). Cela ne devrait pas gêner, mais rien ne le garantit.
 - Le workflow GitHub n'a jamais tourné.
@@ -46,6 +46,20 @@ npm run tauri build -- --target aarch64-apple-darwin
 ```
 
 Le `.dmg` est dans `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg`.
+
+## Signature maison
+
+macOS laisse Vigie lire le trousseau selon sa signature. Sans certificat, la signature change à
+chaque version, et le mot de passe du trousseau est redemandé après chaque mise à jour. Vigie est
+donc signée avec un certificat fait maison, « Vigie Signature », toujours le même (valable
+jusqu'en 2046). Il ne remplace pas la signature d'Apple : le premier lancement reste bloqué
+(voir ci-dessous).
+
+- Script : `.github/scripts/certificat-mac.sh`, appelé par `publier.yml` et `mac.yml`.
+- Secrets du dépôt : `MAC_CERTIFICAT` (le `.p12` en base64) et `MAC_CERTIFICAT_MOT_DE_PASSE`.
+  Sans eux, la construction Mac s'arrête plutôt que de publier une Vigie non signée.
+- Originaux, hors du dépôt : `Documents/Vigie-signature-mac` sur le PC. **Ne pas les perdre ni
+  en refaire** : un nouveau certificat ferait redemander le trousseau à tous les Mac.
 
 ## Lancer une application non signée
 
