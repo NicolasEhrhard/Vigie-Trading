@@ -20,6 +20,7 @@ import {
 import {
   chartChooseSource,
   chartData,
+  chartOtherSource,
   chartEvents,
   chartRefreshSources,
   compareData,
@@ -89,6 +90,16 @@ function figure(value: number, decimals: 0 | 2 | 4 = 2): string {
 const VISIBLE_CANDLES = 180;
 const NO_CHART_TEXT =
   "Aucun cours de bourse trouvé pour ce titre. Les gains restent calculés avec les prix Trade Republic.";
+/** The unit, as said of the prices. */
+const IN_UNIT: Record<Unit, string> = {
+  "1m": "en 1 min",
+  "5m": "en 5 min",
+  "15m": "en 15 min",
+  "1h": "en 1 h",
+  "1d": "par jour",
+  "1w": "par semaine",
+  "1mo": "par mois",
+};
 
 function addPrices(chart: IChartApi, type: CandleType): ISeriesApi<SeriesType> {
   const [rise, fall] = [up(), down()];
@@ -265,9 +276,18 @@ export function createChartView() {
 
   const surface = node("div", "surface");
   const empty = node("div", "sans-graphique");
+  const emptyText = node("p", "discret");
+  /** About the other exchanges, when the one on screen has no candles. */
+  const emptyOther = node("p", "discret");
+  const switchPlace = node("button", "bascule");
+  switchPlace.type = "button";
   const retry = node("button", "bascule", "Rechercher à nouveau les bourses");
   retry.type = "button";
-  empty.append(node("p", "discret", NO_CHART_TEXT), retry);
+  empty.append(emptyText, emptyOther, switchPlace, retry);
+  /** The exchange the button offers. */
+  let offered: { source: string; symbol: string } | null = null;
+  /** The empty chart whose other exchanges are on screen. */
+  let emptyKey = "";
   const tip = node("div", "tip");
   host.append(surface, empty, tip);
   empty.hidden = true;
@@ -407,7 +427,9 @@ export function createChartView() {
     const text = pills.querySelector<HTMLElement>(".comparaison .ecart");
     if (!text) return;
     const read = comparison();
-    if (!read) text.textContent = "…";
+    // Nothing to compare with when there are no prices to show.
+    if (!empty.hidden) text.textContent = "";
+    else if (!read) text.textContent = "…";
     else if (!read.data) text.textContent = "indisponible";
     else if (itself(read.data)) text.textContent = "titre affiché";
     else if (!shown) text.textContent = "…";
@@ -970,6 +992,53 @@ export function createChartView() {
     surface.hidden = visible;
   }
 
+  function showNoSource(): void {
+    emptyKey = "";
+    emptyText.textContent = NO_CHART_TEXT;
+    emptyOther.hidden = true;
+    switchPlace.hidden = true;
+    retry.hidden = false;
+    showEmpty(true);
+  }
+
+  /** Says that the exchange has nothing in this unit, and offers one that has. */
+  async function showNoCandles(unit: Unit, failed: boolean, ticket: number): Promise<void> {
+    const current = instrument;
+    const source = selectedSource();
+    if (!current || !source) return;
+    const prices = `cours ${IN_UNIT[unit]}`;
+    emptyText.textContent = failed
+      ? `Les ${prices} sur ${source.label} n'ont pas pu être chargés.`
+      : `Pas de ${prices} sur ${source.label}.`;
+    retry.hidden = true;
+    showEmpty(true);
+    showComparison();
+    const others = current.sources.some((s) => s.source !== source.source || s.symbol !== source.symbol);
+    // Read again, the same empty chart keeps what it says until the new answer.
+    const key = [current.isin, source.source, source.symbol, unit].join("|");
+    if (key !== emptyKey || !others) {
+      emptyKey = key;
+      emptyOther.textContent = "Recherche d'une autre place…";
+      emptyOther.hidden = !others;
+      switchPlace.hidden = true;
+    }
+    if (!others) return;
+    let found: Awaited<ReturnType<typeof chartOtherSource>>;
+    try {
+      found = await chartOtherSource(current.isin, unit);
+    } catch (error) {
+      console.error(error);
+      if (ticket === request) emptyOther.hidden = true;
+      return;
+    }
+    if (ticket !== request) return;
+    offered = found;
+    switchPlace.textContent = found ? `Passer sur ${found.label}` : "";
+    switchPlace.hidden = !found;
+    emptyOther.textContent = "Aucune autre place n'en a pour le moment.";
+    emptyOther.hidden = !!found;
+  }
+
   /** `reset` goes back to the last candles; otherwise the zoom is kept. */
   async function load(reset: boolean): Promise<void> {
     const current = instrument;
@@ -982,11 +1051,19 @@ export function createChartView() {
     // Looking at the end: what is drawn ahead of the last candle must stay in view.
     const atEnd = !!keptRange && !!shown && keptRange.to >= shown.candles.length - 1;
     const keptLater = shown?.later.length ?? 0;
+    // Another chart is asked for: what was said of the previous one goes.
+    if (reset) showEmpty(false);
     const data = await chartData(current.isin, unit, specs);
     if (ticket !== request) return;
     if (!selectedSource()) {
       destroy();
-      showEmpty(true);
+      showNoSource();
+      return;
+    }
+    if (!data.candles.length) {
+      destroy();
+      currency = undefined;
+      await showNoCandles(unit, data.loadFailed, ticket);
       return;
     }
     showEmpty(false);
@@ -999,14 +1076,13 @@ export function createChartView() {
       drawnKey = key;
       rebuilt = true;
     }
-    const wasEmpty = !shown?.candles.length;
     currency = data.currency;
     fill(data, drawn);
     if (rebuilt && keptRange) {
       const added = atEnd ? shown!.later.length - keptLater : 0;
       drawn.chart.timeScale().setVisibleLogicalRange({ from: keptRange.from, to: keptRange.to + added });
     }
-    else if (reset || rebuilt || wasEmpty) showRecent();
+    else if (reset || rebuilt) showRecent();
     drawEvents();
     void loadComparison();
   }
@@ -1058,12 +1134,21 @@ export function createChartView() {
       return;
     }
     const [source, symbol] = places.value.split("|");
+    await choosePlace(source, symbol);
+  });
+
+  async function choosePlace(source: string, symbol: string): Promise<void> {
+    const current = instrument;
+    if (!current) return;
     await chartChooseSource(current.isin, source, symbol);
     current.chosen = { source, symbol };
     renderHeader();
     await load(true);
-  });
+  }
 
+  switchPlace.addEventListener("click", () => {
+    if (offered) void choosePlace(offered.source, offered.symbol);
+  });
   retry.addEventListener("click", () => void refreshSources());
 
   follow.addEventListener("click", async () => {

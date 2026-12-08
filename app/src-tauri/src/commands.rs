@@ -78,6 +78,8 @@ pub struct ChartData {
     /// Currency of the prices, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     currency: Option<String>,
+    /// There are no candles because they could not be read, not because there are none.
+    load_failed: bool,
 }
 
 #[derive(Serialize)]
@@ -346,16 +348,19 @@ pub async fn chart_data(
             pru: None,
             pru_converted: false,
             currency: None,
+            load_failed: false,
         });
     };
 
     let mut stored = state.market.cached(&source, &symbol, interval).await?;
+    let mut load_failed = false;
     if stored.is_empty() {
-        // A failure is recorded by the request; the chart then stays empty.
-        let _ = state
+        // A failure is recorded by the request; the screen then says so.
+        load_failed = state
             .market
             .refresh(&source, &symbol, interval, false)
-            .await;
+            .await
+            .is_err();
         stored = state.market.cached(&source, &symbol, interval).await?;
         let (key_source, key_symbol) = (source.clone(), symbol.clone());
         currency = state
@@ -409,7 +414,41 @@ pub async fn chart_data(
         pru,
         pru_converted,
         currency,
+        load_failed,
     })
+}
+
+/// Another exchange of the instrument with candles in this unit, offered when the one on
+/// screen has none.
+#[tauri::command]
+pub async fn chart_other_source(
+    state: State<'_, AppState>,
+    isin: String,
+    unit: String,
+) -> Result<Option<SourceView>, AppError> {
+    let (interval, _) = candles::chart_unit(&unit)
+        .ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?;
+    let (mut sources, choice) = state
+        .db
+        .call(move |conn| {
+            Ok((
+                repo::sources(conn, &isin)?,
+                repo::chart_choice(conn, &isin)?,
+            ))
+        })
+        .await?;
+    let shown = choice.or_else(|| {
+        sources
+            .first()
+            .map(|row| (row.source.clone(), row.symbol.clone()))
+    });
+    sources.retain(|row| {
+        shown
+            .as_ref()
+            .is_none_or(|(source, symbol)| (&row.source, &row.symbol) != (source, symbol))
+    });
+    let found = state.market.first_with_candles(sources, interval).await?;
+    Ok(found.map(SourceView::from))
 }
 
 /// Cost per share on the scale of the chart, and whether it had to be converted.
@@ -873,6 +912,17 @@ pub struct SourceView {
     rank: i64,
 }
 
+impl From<repo::SourceRow> for SourceView {
+    fn from(row: repo::SourceRow) -> Self {
+        Self {
+            source: row.source,
+            symbol: row.symbol,
+            label: row.label,
+            rank: row.rank,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ChosenSource {
     source: String,
@@ -975,12 +1025,7 @@ async fn instrument_view(state: &AppState, isin: String) -> Result<InstrumentVie
             let watched = repo::watchlist(conn)?.contains(&isin);
             let sources = repo::sources(conn, &isin)?
                 .into_iter()
-                .map(|row| SourceView {
-                    source: row.source,
-                    symbol: row.symbol,
-                    label: row.label,
-                    rank: row.rank,
-                })
+                .map(SourceView::from)
                 .collect();
             let chosen = repo::chart_choice(conn, &isin)?
                 .map(|(source, symbol)| ChosenSource { source, symbol });

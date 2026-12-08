@@ -124,6 +124,8 @@ export interface ChartData {
   pruConverted?: boolean;
   /** Currency of the prices, when known. */
   currency?: string;
+  /** There are no candles because they could not be read, not because there are none. */
+  loadFailed: boolean;
 }
 
 /** The series the main chart is compared with. */
@@ -860,6 +862,9 @@ export const chartRefreshSources = (isin: string) =>
   invoke<Instrument>("chart_refresh_sources", { isin });
 export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
   invoke<ChartData>("chart_data", { isin, unit, indicators });
+/** Another exchange with candles in this unit, or `null`. */
+export const chartOtherSource = (isin: string, unit: Unit) =>
+  invoke<Instrument["sources"][number] | null>("chart_other_source", { isin, unit });
 
 export const indicatorCatalog = () => invoke<IndicatorDefinition[]>("indicator_catalog");
 

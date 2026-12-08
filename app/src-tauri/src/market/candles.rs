@@ -9,7 +9,7 @@ use serde::Serialize;
 use tokio::sync::watch;
 use tokio::time::sleep;
 
-use crate::db::repo;
+use crate::db::repo::{self, SourceRow};
 use crate::error::AppError;
 use crate::market::{Market, BINANCE};
 
@@ -284,6 +284,35 @@ impl Market {
         Ok(true)
     }
 
+    /// The first of these exchanges that has candles in this unit, asking for those never
+    /// read. The order is kept, so the preferred one wins.
+    pub async fn first_with_candles(
+        &self,
+        sources: Vec<SourceRow>,
+        interval: Interval,
+    ) -> Result<Option<SourceRow>, AppError> {
+        for row in sources {
+            if self
+                .cached(&row.source, &row.symbol, interval)
+                .await?
+                .is_empty()
+            {
+                // A failure is recorded by the request; the next exchange may answer.
+                let _ = self
+                    .refresh(&row.source, &row.symbol, interval, false)
+                    .await;
+            }
+            if !self
+                .cached(&row.source, &row.symbol, interval)
+                .await?
+                .is_empty()
+            {
+                return Ok(Some(row));
+            }
+        }
+        Ok(None)
+    }
+
     /// The cached candles, oldest first.
     pub async fn cached(
         &self,
@@ -395,6 +424,42 @@ mod tests {
         assert_eq!(request_start(Interval::M1, None, now), oldest);
         assert_eq!(request_start(Interval::M1, Some(5), now), oldest);
         assert_eq!(request_start(Interval::M1, Some(now - 60), now), now - 60);
+    }
+
+    #[tokio::test]
+    async fn finds_the_first_exchange_with_candles() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let db = crate::db::Db::open_in_memory().unwrap();
+        let errors = crate::error::ErrorLog::new(db.clone(), || {});
+        let market = Market::new(db.clone(), errors).unwrap();
+        let now = Utc::now().timestamp();
+        // Both were just read, so nothing is asked on the network.
+        db.call(move |conn| {
+            let candle = day(11, 30, 1.0);
+            repo::candles_store(conn, "YAHOO", "NONE", "1h", None, &[], None, now)?;
+            repo::candles_store(conn, "YAHOO", "SOME", "1h", None, &[candle], None, now)
+        })
+        .await
+        .unwrap();
+        let exchange = |symbol: &str| SourceRow {
+            source: "YAHOO".into(),
+            symbol: symbol.into(),
+            exch_code: None,
+            label: symbol.into(),
+            currency: None,
+            rank: 0,
+        };
+
+        let found = market
+            .first_with_candles(vec![exchange("NONE"), exchange("SOME")], Interval::H1)
+            .await
+            .unwrap();
+        assert_eq!(found, Some(exchange("SOME")));
+        let found = market
+            .first_with_candles(vec![exchange("NONE")], Interval::H1)
+            .await
+            .unwrap();
+        assert_eq!(found, None);
     }
 
     #[test]
