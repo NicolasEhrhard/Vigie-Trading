@@ -163,6 +163,7 @@ impl Context<'_> {
         let name = params["name"].as_str().unwrap_or("");
         let input = &params["arguments"];
         (self.emit)(tools::step_label(self.env.db, name, input).await);
+        tools::prepare(&self.env, name, input).await;
         let (text, is_error) = match tools::run(&self.env, name, input, self.today, self.now).await
         {
             Ok(value) => (value.to_string(), false),
@@ -327,7 +328,7 @@ mod tests {
             let (_, answer) =
                 ask(&url, &token, post.clone(), call(3, "tools/list", json!({}))).await;
             let listed = answer["result"]["tools"].as_array().unwrap();
-            assert_eq!(listed.len(), 5);
+            assert_eq!(listed.len(), 7);
             assert_eq!(listed[0]["name"], "get_portfolio_summary");
             assert_eq!(listed[0]["inputSchema"]["type"], "object");
 

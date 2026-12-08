@@ -54,12 +54,12 @@ fn number(value: Option<f64>) -> Option<Value> {
     value.map(|value| json!(r2(value)))
 }
 
-fn day_text(ts: i64) -> String {
+pub(crate) fn day_text(ts: i64) -> String {
     paris_day(ts).map(|day| day.to_string()).unwrap_or_default()
 }
 
 /// `[day, open, high, low, close]` of the last `count` candles.
-fn rows(candles: &[Candle], count: usize) -> Vec<Value> {
+pub(crate) fn rows(candles: &[Candle], count: usize) -> Vec<Value> {
     let from = candles.len().saturating_sub(count);
     candles[from..]
         .iter()

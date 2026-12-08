@@ -154,6 +154,16 @@ pub fn instrument_save(conn: &Connection, row: &InstrumentRow) -> Result<(), App
     Ok(())
 }
 
+/// `(isin, name, kind)` of every instrument the application knows, by name.
+pub fn instrument_names(conn: &Connection) -> Result<Vec<(String, String, String)>, AppError> {
+    let mut statement = conn
+        .prepare("SELECT isin, name, kind FROM instruments ORDER BY name COLLATE NOCASE, isin")?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 pub fn instrument_get(conn: &Connection, isin: &str) -> Result<Option<InstrumentRow>, AppError> {
     let row = conn
         .query_row(

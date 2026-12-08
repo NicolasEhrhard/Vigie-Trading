@@ -498,7 +498,8 @@ export function createClaudeDialogs() {
     for (const line of [
       "les noms, ISIN, quantités, prix de revient et valeurs de tes positions ;",
       "tes opérations et tes gains, quand ta question les demande ;",
-      "les cours, chiffres clés et actualités du titre analysé.",
+      "les cours, chiffres clés, résultats et actualités du titre analysé ;",
+      "les noms des titres de ta liste de suivi, quand ta question les demande.",
     ]) {
       list.append(node("li", "", line));
     }

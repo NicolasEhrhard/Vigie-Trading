@@ -1,31 +1,47 @@
 //! The tools of the assistant (§ 7.9): they read the data of the application for Claude.
 //! A result never carries the number of an account, only `PEA`, `CTO` or `Crypto`.
 
+use std::collections::HashSet;
+
 use chrono::{Datelike, NaiveDate};
 use serde_json::{json, Map, Value};
 
 use crate::ai::analysis::object;
-use crate::ai::context::{account_name, instrument_context, r2};
+use crate::ai::context::{
+    account_name, day_text, instrument_context, kind_label, r2, rows as candle_rows,
+};
 use crate::commands::read_entries;
 use crate::db::repo::{self, TransactionFilter};
 use crate::db::Db;
 use crate::domain::bilan::{self, paris_day};
+use crate::domain::earnings::EarningsEvent;
 use crate::domain::perf::{self, end_of_day, Holding};
 use crate::domain::positions::position;
+use crate::domain::technique::{self, Level};
 use crate::error::AppError;
+use crate::market::candles::{self, Interval};
 use crate::market::Market;
 use crate::sync::PriceBoard;
 use crate::views::fiscalite::compute;
+use crate::views::{evenements, fiche};
 
 const MAX_OPERATIONS: u32 = 200;
 const SCOPES: [&str; 4] = ["ALL", "PEA", "CTO", "CRYPTO"];
 const KINDS: [&str; 5] = ["ALL", "BUY", "SELL", "DIVIDEND", "INTEREST"];
+const UNITS: [&str; 3] = ["JOUR", "SEMAINE", "MOIS"];
+const DAYS_GIVEN: usize = 120;
+const WEEKS_GIVEN: usize = 104;
+const MONTHS_GIVEN: usize = 120;
+const QUARTERS_GIVEN: usize = 8;
+const MAX_MATCHES: usize = 30;
 
 pub const PORTFOLIO_SUMMARY: &str = "get_portfolio_summary";
 pub const TRANSACTIONS: &str = "get_transactions";
 pub const GAINS_BY_MONTH: &str = "get_gains_by_month";
 pub const INSTRUMENT: &str = "get_instrument";
 pub const TAX_YEAR: &str = "get_tax_year";
+pub const PRICE_HISTORY: &str = "get_price_history";
+pub const SEARCH: &str = "search_instruments";
 
 /// What the tools read.
 pub struct Env<'a> {
@@ -76,7 +92,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             INSTRUMENT,
-            "Fiche d'un titre : profil, cours, chiffres clés connus et position de l'utilisateur.",
+            "Fiche d'un titre : profil, cours, indicateurs, supports et résistances, chiffres clés, résultats trimestriels, actualités et position de l'utilisateur.",
             &[("isin", text())],
         ),
         tool(
@@ -84,7 +100,27 @@ pub fn definitions() -> Vec<Value> {
             "Estimation fiscale d'une année : ventes du CTO, crypto, dividendes, intérêts, PEA.",
             &[("year", json!({ "type": "integer" }))],
         ),
+        tool(
+            PRICE_HISTORY,
+            "Historique des cours d'un titre, une bougie par jour (120 dernières), par semaine (104) ou par mois (120).",
+            &[("isin", text()), ("unit", choice(&UNITS))],
+        ),
+        tool(
+            SEARCH,
+            "Cherche par nom ou ISIN parmi les titres connus de l'application et dit s'ils sont détenus ou suivis. Une chaîne vide donne la liste de suivi.",
+            &[("query", text())],
+        ),
     ]
+}
+
+async fn instrument_name(db: &Db, isin: &str) -> String {
+    let key = isin.to_owned();
+    let found = db
+        .call(move |conn| repo::instrument_get(conn, &key))
+        .await
+        .ok()
+        .flatten();
+    found.map_or_else(|| isin.to_owned(), |row| row.name)
 }
 
 /// What the screen shows when a tool is used (§ 7.9).
@@ -94,16 +130,17 @@ pub async fn step_label(db: &Db, name: &str, input: &Value) -> String {
         TRANSACTIONS => "A consulté : tes opérations".to_owned(),
         GAINS_BY_MONTH => "A consulté : tes gains par mois".to_owned(),
         INSTRUMENT => {
-            let isin = input["isin"].as_str().unwrap_or("").to_owned();
-            let key = isin.clone();
-            let found = db
-                .call(move |conn| repo::instrument_get(conn, &key))
-                .await
-                .ok()
-                .flatten();
-            let name = found.map_or(isin, |row| row.name);
+            let name = instrument_name(db, input["isin"].as_str().unwrap_or("")).await;
             format!("A consulté : la fiche de {name}")
         }
+        PRICE_HISTORY => {
+            let name = instrument_name(db, input["isin"].as_str().unwrap_or("")).await;
+            format!("A consulté : l'historique des cours de {name}")
+        }
+        SEARCH => match input["query"].as_str().map(str::trim) {
+            None | Some("") => "A consulté : ta liste de suivi".to_owned(),
+            Some(query) => format!("A cherché dans tes titres : {query}"),
+        },
         TAX_YEAR => match input["year"].as_i64() {
             Some(year) => format!("A consulté : ta fiscalité {year}"),
             None => "A consulté : ta fiscalité".to_owned(),
@@ -311,7 +348,8 @@ async fn gains_by_month(
     Ok(json!({ "mois": months }))
 }
 
-async fn instrument(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Value, AppError> {
+/// The ISIN of the input, when the application knows it.
+async fn known_isin<'a>(env: &Env<'_>, input: &'a Value) -> Result<&'a str, AppError> {
     let isin = input["isin"].as_str().map(str::trim).unwrap_or("");
     if isin.is_empty() {
         return Err(invalid("Il faut un ISIN."));
@@ -323,8 +361,160 @@ async fn instrument(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Va
     if known.await?.is_none() {
         return Err(invalid(format!("Titre inconnu : {isin}")));
     }
+    Ok(isin)
+}
+
+/// Asks the market sources for what is old before a tool reads an instrument, as opening its
+/// sheet would. `run` itself only reads the cache.
+pub async fn prepare(env: &Env<'_>, name: &str, input: &Value) {
+    if name != INSTRUMENT && name != PRICE_HISTORY {
+        return;
+    }
+    let Ok(isin) = known_isin(env, input).await else {
+        return;
+    };
+    // A failure is recorded by the request; the tool then answers with what is kept.
+    if let Ok(Some(series)) = fiche::chart_series(env.db, isin).await {
+        let _ = env
+            .market
+            .refresh(&series.source, &series.symbol, Interval::D1, false)
+            .await;
+    }
+    if name == INSTRUMENT {
+        let _ = env.market.update_fundamentals(isin).await;
+    }
+}
+
+fn level_lines(levels: &[Level]) -> Vec<Value> {
+    levels
+        .iter()
+        .map(|level| {
+            json!({
+                "prix": r2(level.price),
+                "touches": level.touches,
+                "dernierContact": day_text(level.last),
+            })
+        })
+        .collect()
+}
+
+/// The last published quarters, oldest first, then the next publication.
+fn recent_results(events: &[EarningsEvent]) -> Vec<&EarningsEvent> {
+    let (coming, published): (Vec<_>, Vec<_>) = events.iter().partition(|event| event.upcoming);
+    let from = published.len().saturating_sub(QUARTERS_GIVEN);
+    published[from..]
+        .iter()
+        .copied()
+        .chain(coming.into_iter().take(1))
+        .collect()
+}
+
+async fn instrument(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Value, AppError> {
+    let isin = known_isin(env, input).await?;
     let context = instrument_context(env.db, env.market, env.prices, isin, today).await?;
-    Ok(context.without_candles())
+    let mut sheet = context.without_candles();
+    if let Some(data) = fiche::technical_data(env.db, env.market, isin, today).await? {
+        let levels = technique::levels(&data.daily, data.view.atr);
+        sheet["niveaux"] = json!({
+            "supports": level_lines(&levels.supports),
+            "resistances": level_lines(&levels.resistances),
+        });
+    }
+    let events = evenements::read_events(env.db, env.market, isin, today).await?;
+    let results = recent_results(&events.earnings);
+    if !results.is_empty() {
+        let value = serde_json::to_value(results).map_err(|error| invalid(error.to_string()))?;
+        sheet["resultats"] = rounded(value);
+    }
+    Ok(sheet)
+}
+
+async fn price_history(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Value, AppError> {
+    let isin = known_isin(env, input).await?;
+    let unit = input["unit"].as_str().unwrap_or("JOUR");
+    if !UNITS.contains(&unit) {
+        return Err(invalid(format!("Unité de temps inconnue : {unit}")));
+    }
+    let Some(data) = fiche::technical_data(env.db, env.market, isin, today).await? else {
+        return Err(invalid("Aucun historique de cours pour ce titre."));
+    };
+    let (candles, count) = match unit {
+        "SEMAINE" => (candles::weekly(&data.daily), WEEKS_GIVEN),
+        "MOIS" => (candles::monthly(&data.daily), MONTHS_GIVEN),
+        _ => (data.daily, DAYS_GIVEN),
+    };
+    let mut history = Map::new();
+    history.insert("bourse".into(), json!(data.series.label));
+    put(
+        &mut history,
+        "devise",
+        data.series.currency.as_ref().map(|code| json!(code)),
+    );
+    history.insert(
+        "colonnes".into(),
+        json!(["date", "ouverture", "haut", "bas", "cloture"]),
+    );
+    history.insert("bougies".into(), json!(candle_rows(&candles, count)));
+    Ok(Value::Object(history))
+}
+
+/// Lower case without the French accents, to compare names.
+fn folded(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|letter| match letter {
+            'à' | 'â' | 'ä' => 'a',
+            'ç' => 'c',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            other => other,
+        })
+        .collect()
+}
+
+/// The instruments whose name or ISIN has every word of the query; the held ones first,
+/// then the watched ones.
+async fn search(env: &Env<'_>, input: &Value) -> Result<Value, AppError> {
+    let words: Vec<String> = folded(input["query"].as_str().unwrap_or(""))
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    let (all, held, watched) = env
+        .db
+        .call(|conn| {
+            let held: HashSet<String> = repo::held(conn)?.into_iter().map(|row| row.isin).collect();
+            let watched: HashSet<String> = repo::watchlist(conn)?.into_iter().collect();
+            Ok((repo::instrument_names(conn)?, held, watched))
+        })
+        .await?;
+    let mut found: Vec<_> = all
+        .iter()
+        .filter(|(isin, name, _)| {
+            if words.is_empty() {
+                return watched.contains(isin);
+            }
+            let text = folded(&format!("{name} {isin}"));
+            words.iter().all(|word| text.contains(word))
+        })
+        .collect();
+    found.sort_by_key(|(isin, _, _)| (!held.contains(isin), !watched.contains(isin)));
+    let truncated = found.len() > MAX_MATCHES;
+    let lines: Vec<Value> = found
+        .iter()
+        .take(MAX_MATCHES)
+        .map(|(isin, name, kind)| {
+            json!({
+                "nom": name,
+                "isin": isin,
+                "type": kind_label(kind),
+                "detenu": held.contains(isin),
+                "suivi": watched.contains(isin),
+            })
+        })
+        .collect();
+    Ok(json!({ "titres": lines, "tronque": truncated }))
 }
 
 /// Rounds every number to cents, so that the answer stays short. Quantities keep six decimals.
@@ -376,6 +566,8 @@ pub async fn run(
         GAINS_BY_MONTH => gains_by_month(env, input, today, now).await,
         INSTRUMENT => instrument(env, input, today).await,
         TAX_YEAR => tax_year(env, input, today).await,
+        PRICE_HISTORY => price_history(env, input, today).await,
+        SEARCH => search(env, input).await,
         other => Err(invalid(format!("Outil inconnu : {other}"))),
     };
     result.map_err(|error| error.to_string())
@@ -404,7 +596,9 @@ mod tests {
                 "get_transactions",
                 "get_gains_by_month",
                 "get_instrument",
-                "get_tax_year"
+                "get_tax_year",
+                "get_price_history",
+                "search_instruments"
             ]
         );
         for tool in &tools {
@@ -718,6 +912,104 @@ mod tests {
                 .unwrap_err(),
             "Année invalide."
         );
+    }
+
+    #[tokio::test]
+    async fn gives_the_history_the_levels_and_the_results() {
+        let (db, market, prices) = database().await;
+        let env = Env {
+            db: &db,
+            market: &market,
+            prices: &prices,
+        };
+        for (unit, count) in [("JOUR", 120), ("SEMAINE", 58), ("MOIS", 14)] {
+            let history = call(&env, PRICE_HISTORY, json!({ "isin": ISIN, "unit": unit }))
+                .await
+                .unwrap();
+            assert_eq!(
+                history["bougies"].as_array().unwrap().len(),
+                count,
+                "{unit}"
+            );
+            assert_eq!(history["bourse"], "Euronext Paris");
+        }
+        assert!(
+            call(&env, PRICE_HISTORY, json!({ "isin": ISIN, "unit": "AN" }))
+                .await
+                .unwrap_err()
+                .starts_with("Unité de temps inconnue")
+        );
+        let sheet = call(&env, INSTRUMENT, json!({ "isin": ISIN }))
+            .await
+            .unwrap();
+        // The example rises every day: no turning point, and no result kept.
+        assert_eq!(sheet["niveaux"]["supports"], json!([]));
+        assert_eq!(sheet["niveaux"]["resistances"], json!([]));
+        assert!(sheet.get("resultats").is_none());
+    }
+
+    #[test]
+    fn keeps_the_last_quarters_and_the_next_publication() {
+        let events: Vec<EarningsEvent> = (1..=12)
+            .map(|number| EarningsEvent {
+                day: day(2026, number, 1),
+                upcoming: number > 10,
+                ..EarningsEvent::default()
+            })
+            .collect();
+        let months: Vec<u32> = recent_results(&events)
+            .iter()
+            .map(|event| event.day.month())
+            .collect();
+        assert_eq!(months, [3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    }
+
+    #[tokio::test]
+    async fn finds_an_instrument_by_its_name_and_lists_the_watched_ones() {
+        let (db, market, prices) = database().await;
+        db.call(|conn| {
+            repo::instrument_save(
+                conn,
+                &repo::InstrumentRow {
+                    isin: "FR0000130809".to_owned(),
+                    name: "Société Générale".to_owned(),
+                    kind: "STOCK".to_owned(),
+                    tr_exchange: None,
+                    tr_symbol: None,
+                    pea_eligible: None,
+                    updated_at: 5,
+                },
+            )?;
+            conn.execute(
+                "INSERT INTO watchlist(isin, position) VALUES('FR0000130809', 0)",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let env = Env {
+            db: &db,
+            market: &market,
+            prices: &prices,
+        };
+        let found = call(&env, SEARCH, json!({ "query": "societe GENE" }))
+            .await
+            .unwrap();
+        assert_eq!(found["titres"].as_array().unwrap().len(), 1);
+        assert_eq!(found["titres"][0]["isin"], "FR0000130809");
+        assert_eq!(found["titres"][0]["detenu"], false);
+        assert_eq!(found["titres"][0]["suivi"], true);
+        let watched = call(&env, SEARCH, json!({ "query": "" })).await.unwrap();
+        assert_eq!(watched["titres"], found["titres"]);
+        let held = call(&env, SEARCH, json!({ "query": "total" }))
+            .await
+            .unwrap();
+        assert_eq!(held["titres"][0]["detenu"], true);
+        let none = call(&env, SEARCH, json!({ "query": "inconnu" }))
+            .await
+            .unwrap();
+        assert_eq!(none["titres"], json!([]));
     }
 
     #[tokio::test]

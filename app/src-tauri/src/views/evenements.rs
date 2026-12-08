@@ -229,8 +229,8 @@ pub async fn why_moving(
     })
 }
 
-/// The events of an instrument, read from the cache only.
-async fn read_events(
+/// The events of an instrument, read from the cache only; shared by the screen and by Claude.
+pub(crate) async fn read_events(
     db: &Db,
     market: &Market,
     isin: &str,

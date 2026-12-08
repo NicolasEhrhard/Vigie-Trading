@@ -24,6 +24,88 @@ pub struct DayClose {
     pub c: f64,
 }
 
+/// A turning point needs this many candles on each side.
+const PIVOT_SPAN: usize = 5;
+/// Turning points are sought in the last year of candles.
+const PIVOT_CANDLES: usize = 260;
+/// Levels kept on each side of the last close.
+const LEVELS_KEPT: usize = 3;
+
+/// A price where the market has turned.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Level {
+    /// Average of the turning points.
+    pub price: f64,
+    /// How many turning points are there.
+    pub touches: usize,
+    /// Time of the most recent one.
+    pub last: i64,
+}
+
+/// The levels around the last close, the nearest first.
+#[derive(Debug, Default, PartialEq)]
+pub struct Levels {
+    pub supports: Vec<Level>,
+    pub resistances: Vec<Level>,
+}
+
+/// Supports and resistances from the highs and lows of daily candles. Turning points closer
+/// than `atr` to the lowest of a group (1,5 % of the price without it) make one level.
+pub fn levels(daily: &[Candle], atr: Option<f64>) -> Levels {
+    let daily = &daily[daily.len().saturating_sub(PIVOT_CANDLES)..];
+    let Some(close) = daily.last().map(|candle| candle.c) else {
+        return Levels::default();
+    };
+    let mut pivots: Vec<(f64, i64)> = Vec::new();
+    for (index, window) in daily.windows(2 * PIVOT_SPAN + 1).enumerate() {
+        let candle = &daily[index + PIVOT_SPAN];
+        let (before, rest) = window.split_at(PIVOT_SPAN);
+        let after = &rest[1..];
+        // Strictly beyond what precedes, so that a flat top counts once.
+        if before.iter().all(|other| candle.h > other.h)
+            && after.iter().all(|other| candle.h >= other.h)
+        {
+            pivots.push((candle.h, candle.t));
+        }
+        if before.iter().all(|other| candle.l < other.l)
+            && after.iter().all(|other| candle.l <= other.l)
+        {
+            pivots.push((candle.l, candle.t));
+        }
+    }
+    pivots.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+    let tolerance = atr.unwrap_or(close * 0.015);
+    let mut found: Vec<Level> = Vec::new();
+    let mut lowest = 0.0;
+    for (price, time) in pivots {
+        match found.last_mut() {
+            Some(level) if price - lowest <= tolerance => {
+                level.price += (price - level.price) / (level.touches + 1) as f64;
+                level.touches += 1;
+                level.last = level.last.max(time);
+            }
+            _ => {
+                lowest = price;
+                found.push(Level {
+                    price,
+                    touches: 1,
+                    last: time,
+                });
+            }
+        }
+    }
+    let (mut supports, mut resistances): (Vec<Level>, Vec<Level>) =
+        found.into_iter().partition(|level| level.price < close);
+    supports.reverse();
+    supports.truncate(LEVELS_KEPT);
+    resistances.truncate(LEVELS_KEPT);
+    Levels {
+        supports,
+        resistances,
+    }
+}
+
 /// One of the eight cards of the Performances section.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -471,6 +553,46 @@ fn monthly_averages(closes: &BTreeMap<NaiveDate, f64>, today: NaiveDate) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Daily candles going straight from one price to the next, ten days each.
+    fn swings(prices: &[f64]) -> Vec<Candle> {
+        let mut closes = vec![prices[0]];
+        for pair in prices.windows(2) {
+            closes.extend((1..=10).map(|k| pair[0] + (pair[1] - pair[0]) * f64::from(k) / 10.0));
+        }
+        closes
+            .iter()
+            .enumerate()
+            .map(|(index, &close)| Candle {
+                t: index as i64 * 86_400,
+                o: close,
+                h: close,
+                l: close,
+                c: close,
+                v: 0.0,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn finds_the_levels_around_the_last_close() {
+        // Two tops near 120, two bottoms near 90 and 80, and a last close at 100.
+        let candles = swings(&[100.0, 120.0, 90.0, 121.0, 80.0, 100.0]);
+        let found = levels(&candles, Some(2.0));
+        assert_eq!(
+            found.resistances,
+            [Level {
+                price: 120.5,
+                touches: 2,
+                last: 30 * 86_400
+            }]
+        );
+        let supports: Vec<f64> = found.supports.iter().map(|level| level.price).collect();
+        assert_eq!(supports, [90.0, 80.0]);
+        // A steady rise never turns.
+        assert_eq!(levels(&swings(&[50.0, 60.0]), None), Levels::default());
+        assert_eq!(levels(&[], None), Levels::default());
+    }
 
     fn day(year: i32, month: u32, number: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, number).unwrap()

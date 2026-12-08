@@ -839,6 +839,7 @@ async fn run_tools(
         let name = block["name"].as_str().unwrap_or("");
         let input = &block["input"];
         emit(tools::step_label(env.db, name, input).await);
+        tools::prepare(env, name, input).await;
         let mut result = json!({
             "type": "tool_result",
             "tool_use_id": block["id"],
@@ -1565,10 +1566,12 @@ mod tests {
                 "get_gains_by_month",
                 "get_instrument",
                 "get_tax_year",
+                "get_price_history",
+                "search_instruments",
                 "web_search"
             ]
         );
-        assert_eq!(first["tools"][5]["max_uses"], 3);
+        assert_eq!(first["tools"][7]["max_uses"], 3);
         assert_eq!(sent[1]["messages"].as_array().unwrap().len(), 3);
 
         // A second question does not repeat the date.

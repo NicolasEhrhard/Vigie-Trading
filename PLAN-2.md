@@ -930,6 +930,8 @@ Pour tout chiffre qui concerne l'utilisateur, appuie-toi sur les outils fournis 
 
 Tu décris et tu expliques. Tu ne recommandes jamais d'acheter, de vendre, de conserver ou de renforcer un titre, et tu ne donnes pas de conseil fiscal personnalisé : tu peux expliquer une règle générale et montrer les chiffres de l'application. Écris les montants au format français (1 234,56 €).
 
+Commence directement par la réponse : la première phrase donne déjà une information utile. Applique les règles ci-dessus sans les énoncer : n'annonce pas ce que tu ne fais pas, et n'ajoute pas d'avertissement. Ne signale une donnée qui te manque, comme l'image d'un graphique, que si elle change la réponse. Si on te demande où va un cours, donne les niveaux à surveiller et ce que signifierait une clôture au-dessus ou au-dessous. Si on te demande s'il faut acheter ou vendre, donne les éléments pour juger, puis dis en une courte phrase à la fin que la décision revient à l'utilisateur.
+
 Réponds brièvement : 200 mots au plus, sauf si l'utilisateur demande plus de détails. Tu peux utiliser des lignes commençant par « ## » pour des titres, des listes dont chaque ligne commence par « - », et quelques mots en gras avec **. N'utilise aucune autre mise en forme.
 ```
 
@@ -989,8 +991,12 @@ Chaque outil est défini avec `"strict": true`, `input_schema` de type `object`,
 | `get_portfolio_summary` | `Valeur, gains par période et positions du portefeuille, pour tous les comptes ou un seul.` | `scope` : `enum` `["ALL","PEA","CTO","CRYPTO"]` | `{ total, periods: [{label, gain, pct}], positions: [{nom, isin, compte, quantite, prixDeRevient, cours, valeur, poidsPct, gainLatent, gainLatentPct, dividendes}] }` |
 | `get_transactions` | `Opérations de l'utilisateur, les plus récentes d'abord, au plus 200. Une chaîne vide veut dire « pas de filtre ».` | `isin` : `string` ; `from` : `string` (`YYYY-MM-DD` ou vide) ; `to` : `string` ; `kind` : `enum` `["ALL","BUY","SELL","DIVIDEND","INTEREST"]` | `{ operations: [{date, compte, operation, titre, isin, quantite, montant, frais, impots}], tronque: bool }` |
 | `get_gains_by_month` | `Gain de chaque mois d'une année, hors versements et retraits.` | `scope` : comme ci-dessus ; `year` : `integer` | `{ mois: [{mois, gain, pct}] }` |
-| `get_instrument` | `Fiche d'un titre : profil, cours, chiffres clés connus et position de l'utilisateur.` | `isin` : `string` | le JSON de `instrument_context`, sans `bougiesJour` ni `bougiesSemaine` |
+| `get_instrument` | `Fiche d'un titre : profil, cours, indicateurs, supports et résistances, chiffres clés, résultats trimestriels, actualités et position de l'utilisateur.` | `isin` : `string` | le JSON de `instrument_context`, sans `bougiesJour` ni `bougiesSemaine`, plus `niveaux` (3 supports et 3 résistances au plus, tirés des creux et sommets de la dernière année) et `resultats` (8 derniers trimestres publiés et la prochaine publication) |
 | `get_tax_year` | `Estimation fiscale d'une année : ventes du CTO, crypto, dividendes, intérêts, PEA.` | `year` : `integer` | sortie de `tax_year` (ajouté au lot 21) |
+| `get_price_history` | `Historique des cours d'un titre, une bougie par jour (120 dernières), par semaine (104) ou par mois (120).` | `isin` : `string` ; `unit` : `enum` `["JOUR","SEMAINE","MOIS"]` | `{ bourse, devise, colonnes, bougies: [[date, ouverture, haut, bas, cloture]] }` |
+| `search_instruments` | `Cherche par nom ou ISIN parmi les titres connus de l'application et dit s'ils sont détenus ou suivis. Une chaîne vide donne la liste de suivi.` | `query` : `string` | `{ titres: [{nom, isin, type, detenu, suivi}], tronque: bool }`, 30 au plus |
+
+Avant `get_instrument` et `get_price_history`, les bougies journalières trop anciennes sont redemandées, et avant `get_instrument` les résultats aussi.
 
 **Boucle** (`views/claude.rs`, commande `assistant_send`) :
 1. Ajouter `{ "role": "user", "content": <texte> }` à la conversation. Pour le premier message, préfixer le texte par `Date du jour : <JJ/MM/AAAA>.\n\n`.
@@ -1011,6 +1017,8 @@ Libellés des étapes :
 - `get_gains_by_month` : « A consulté : tes gains par mois »
 - `get_instrument` : « A consulté : la fiche de <nom> »
 - `get_tax_year` : « A consulté : ta fiscalité <année> »
+- `get_price_history` : « A consulté : l'historique des cours de <nom> »
+- `search_instruments` : « A cherché dans tes titres : <query> », ou « A consulté : ta liste de suivi » si la recherche est vide
 
 **Conversation** : gardée en mémoire dans `AppState` (`tokio::sync::Mutex<Vec<Value>>`), jamais enregistrée sur disque. Elle est vidée par `assistant_reset` et à la fermeture de l'application.
 
