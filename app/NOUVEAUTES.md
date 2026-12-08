@@ -2,6 +2,15 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.6.0
+
+- Le grand graphique a ses outils de dessin, dans une barre à sa gauche : lignes de tendance, rayons, lignes horizontales et verticales, flèches, retracement et extension de Fibonacci, canal parallèle, rectangle, ellipse, triangle, pinceau, texte et étiquette de prix.
+- Pour mesurer : l’écart de prix (avec le %), l’écart de dates (nombre de bougies et durée), ou les deux. Les positions acheteuse et vendeuse montrent l’objectif, le stop et le ratio gain/risque.
+- La petite flèche à côté d’un outil ouvre tous ceux de son groupe. L’aimant colle les points aux prix des bougies ; tu peux aussi rester en mode dessin, verrouiller, masquer ou supprimer tous les dessins.
+- Clique sur un dessin pour le déplacer, le modifier par ses poignées ou changer sa couleur, son épaisseur et son trait. Suppr l’efface, Ctrl+Z revient en arrière ; Alt+T, Alt+H, Alt+V, Alt+F et Alt+R choisissent un outil.
+- Les dessins sont gardés pour chaque titre et restent à leur place quand tu zoomes ou changes d’unité.
+- Sur Mac, le trousseau ne redemande plus son mot de passe après chaque mise à jour.
+
 ## 0.5.1
 
 - Sur le grand graphique, les boutons de période (1J à Max) disparaissent : chacun changeait aussi l’unité des bougies, et la « MM 200 » n’était alors plus la même moyenne. Il reste les unités, que tu es seul à changer.
