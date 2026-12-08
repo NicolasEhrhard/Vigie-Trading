@@ -2,6 +2,14 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.7.0
+
+- L’assistant répond directement : il ne commence plus par ce qu’il ne fait pas ou ce qu’il n’a pas. Il ne te dit toujours pas d’acheter ou de vendre.
+- Il connaît les résultats trimestriels d’une entreprise : bénéfice, chiffre d’affaires, attentes, réaction du cours et prochaine publication.
+- Il lit l’historique des cours, par jour, par semaine ou par mois.
+- Il reçoit les supports et les résistances, calculés à partir des creux et des sommets de la dernière année.
+- Il retrouve un titre par son nom parmi ceux que Vigie connaît, dont ta liste de suivi. Les noms de cette liste peuvent donc être envoyés à Claude quand ta question les demande.
+
 ## 0.6.0
 
 - Le grand graphique a ses outils de dessin, dans une barre à sa gauche : lignes de tendance, rayons, lignes horizontales et verticales, flèches, retracement et extension de Fibonacci, canal parallèle, rectangle, ellipse, triangle, pinceau, texte et étiquette de prix.
