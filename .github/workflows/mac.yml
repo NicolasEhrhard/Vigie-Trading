@@ -59,7 +59,7 @@ jobs:
         run: |
           APP=$(ls -d src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app | head -1)
           codesign --verify --deep --strict "$APP"
-          codesign -dv "$APP" 2>&1 | grep "Authority=Vigie Signature"
+          codesign -d --verbose=2 "$APP" 2>&1 | grep "Authority=Vigie Signature"
           codesign -d -r- "$APP"
 
       - uses: actions/upload-artifact@v4
