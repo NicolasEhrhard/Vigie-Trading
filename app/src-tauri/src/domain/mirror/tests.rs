@@ -45,7 +45,6 @@ fn line(name: &str, movements: Vec<Movement>, closes: &[(NaiveDate, f64)]) -> Li
         holding: Holding {
             movements,
             closes: closes.iter().copied().collect(),
-            spread: 0.0,
         },
         ..Line::default()
     }

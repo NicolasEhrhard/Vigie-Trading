@@ -42,9 +42,6 @@ pub struct Column {
     /// « Impôt restant estimé » of the tax view; absent for a year to come.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimated_tax: Option<f64>,
-    /// What selling now would lose; absent for a past year or without a selling price.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub exit: Option<f64>,
     pub total: f64,
 }
 
@@ -69,8 +66,6 @@ pub struct Input<'a> {
     pub funds: &'a [Fund],
     /// Tax left to pay of each calendar year up to this one.
     pub taxes: &'a BTreeMap<i32, f64>,
-    /// What selling every line now would lose, when a selling price is known.
-    pub exit: Option<f64>,
     /// Gain since the first operation.
     pub gain: f64,
 }
@@ -136,20 +131,13 @@ pub fn measure(input: Input) -> Costs {
             }
             None => Some(input.taxes.values().sum()),
         };
-        // What selling now would cost belongs to the current year.
-        let exit = input.exit.filter(|_| kept(this_year));
         Column {
             orders,
             fund_fees,
             unknown_funds,
             withheld,
             estimated_tax,
-            exit,
-            total: orders
-                + fund_fees
-                + withheld
-                + estimated_tax.unwrap_or(0.0)
-                + exit.unwrap_or(0.0),
+            total: orders + fund_fees + withheld + estimated_tax.unwrap_or(0.0),
         }
     };
     let (year, all) = (column(Some(input.year)), column(None));
@@ -201,7 +189,6 @@ mod tests {
             holdings: vec![Holding {
                 movements,
                 closes: BTreeMap::from([(day(2024, 1, 1), 100.0)]),
-                spread: 0.0,
             }],
             value: 0.0,
         }
@@ -214,7 +201,6 @@ mod tests {
             charges: &[],
             funds,
             taxes,
-            exit: None,
             gain: 0.0,
         }
     }
@@ -302,22 +288,19 @@ mod tests {
         let shown = |year| {
             measure(Input {
                 charges: &charges,
-                exit: Some(3.0),
-                gain: 955.0,
+                gain: 958.0,
                 ..input(year, &[], &taxes)
             })
         };
         let past = shown(2025);
         assert!(near(past.year.orders, 1.0) && near(past.year.withheld, 4.0));
         assert_eq!(past.year.estimated_tax, Some(30.0));
-        assert_eq!(past.year.exit, None);
         assert!(near(past.year.total, 35.0), "{past:?}");
-        // 3 of fees, 4 withheld, 35 left to pay, 3 to sell.
-        assert!(near(past.all.total, 45.0), "{past:?}");
-        assert!(near(past.share_pct.unwrap(), 4.5), "{past:?}");
+        // 3 of fees, 4 withheld, 35 left to pay.
+        assert!(near(past.all.total, 42.0), "{past:?}");
+        assert!(near(past.share_pct.unwrap(), 4.2), "{past:?}");
         let current = shown(2026);
-        assert_eq!(current.year.exit, Some(3.0));
-        assert!(near(current.year.total, 10.0), "{current:?}");
+        assert!(near(current.year.total, 7.0), "{current:?}");
         let to_come = shown(2027);
         assert_eq!(to_come.year.estimated_tax, None);
         let lost = measure(Input {

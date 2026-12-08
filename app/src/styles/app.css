@@ -175,8 +175,19 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .menu-indicateurs[hidden] { display: none; }
 .menu-indicateurs button { padding: 5px 10px; border-radius: 5px; font-size: 13px; text-align: left; }
 .menu-indicateurs button:hover { background: var(--panneau-2); }
-.menu-indicateurs form { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .menu-indicateurs input { width: 72px; padding: 3px 6px; border: 1px solid var(--trait); border-radius: 5px; background: var(--panneau-2); color: var(--texte); font: 13px "Barlow"; }
+/* The list of every indicator: the search stays above the names, which scroll. */
+.dialogue.liste-indicateurs { display: flex; flex-direction: column; height: min(640px, 82vh); width: min(520px, 92vw); overflow: hidden; }
+.liste-indicateurs > header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+.liste-indicateurs .fermer { width: 28px; height: 28px; border-radius: 6px; font-size: 20px; line-height: 1; color: var(--texte-2); }
+.liste-indicateurs .fermer:hover { background: var(--panneau-2); color: var(--texte); }
+.liste-indicateurs input { flex: none; padding: 10px 18px; border: 0; border-block: 1px solid var(--trait); background: transparent; color: var(--texte); font: 15px "Barlow"; outline: none; }
+.liste-indicateurs ul { flex: 1; min-height: 0; overflow-y: auto; list-style: none; padding: 6px 0; }
+.liste-indicateurs li button { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 18px; text-align: left; font-size: 14px; }
+.liste-indicateurs li button:hover, .liste-indicateurs li button.actif { background: var(--panneau-2); }
+.liste-indicateurs .ajoutes { flex: none; font-size: 12px; color: var(--laiton); }
+.liste-indicateurs > p { padding: 0 18px 14px; }
+.liste-indicateurs > p[hidden] { display: none; }
 
 /* « Comparer » : the indices, then the search of any instrument. */
 .menu-comparer { width: 280px; max-height: calc(100vh - 160px); overflow-y: auto; }

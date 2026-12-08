@@ -2,6 +2,10 @@
 //!
 //! Every result has the length of its input, with `None` while it cannot be computed.
 
+pub mod catalog;
+mod math;
+pub mod studies;
+
 pub type Line = Vec<Option<f64>>;
 
 #[derive(Debug)]

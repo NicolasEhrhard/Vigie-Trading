@@ -28,7 +28,6 @@ fn today() -> NaiveDate {
 fn live(price: f64, previous_close: f64, day: NaiveDate) -> LivePrice {
     LivePrice {
         price,
-        last: price,
         previous_close,
         day: Some(day),
     }

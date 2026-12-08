@@ -1,107 +1,41 @@
+import { indicatorCatalog, type IndicatorDefinition, type IndicatorSpec } from "./api";
 import type { Indicator } from "./state";
 
-/** What the chart knows about each indicator: settings, lines and default colours. */
-export interface Field {
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  default: number;
+/** The indicators the core computes, by kind; read once at start. */
+const definitions = new Map<string, IndicatorDefinition>();
+
+export async function loadCatalog(): Promise<void> {
+  for (const definition of await indicatorCatalog()) definitions.set(definition.kind, definition);
 }
 
-export interface LineSlot {
-  label: string;
-  /** Theme variable used while the user has not chosen a colour. */
-  fallback: string;
-}
-
-export interface Kind {
-  /** Name offered in the menu. */
-  name: string;
-  /** The first field is the `period` of the indicator, the others are its `params`. */
-  fields: Field[];
-  lines: LineSlot[];
-  width: 1 | 2 | 3;
-  /** Drawn in its own pane under the prices. */
-  pane: boolean;
-}
-
-const PERIOD: Field = { label: "Période", min: 2, max: 400, step: 1, default: 20 };
-const period = (value: number): Field => ({ ...PERIOD, default: value });
-
-export type Computed = Exclude<Indicator["kind"], "VOLUME" | "TRADES" | "EVENTS">;
-
-export const KINDS: Record<Computed, Kind> = {
-  SMA: {
-    name: "Moyenne mobile",
-    fields: [period(20)],
-    lines: [{ label: "Courbe", fallback: "--mm1" }],
-    width: 2,
-    pane: false,
-  },
-  EMA: {
-    name: "Moyenne mobile exponentielle",
-    fields: [period(20)],
-    lines: [{ label: "Courbe", fallback: "--mm1" }],
-    width: 2,
-    pane: false,
-  },
-  BOLL: {
-    name: "Bollinger",
-    fields: [period(20), { label: "Écart-type", min: 0.5, max: 5, step: 0.5, default: 2 }],
-    lines: [{ label: "Bandes", fallback: "--texte-3" }],
-    width: 1,
-    pane: false,
-  },
-  RSI: {
-    name: "RSI",
-    fields: [period(14)],
-    lines: [{ label: "Courbe", fallback: "--mm2" }],
-    width: 2,
-    pane: true,
-  },
-  MACD: {
-    name: "MACD",
-    fields: [
-      period(12),
-      { label: "Moyenne lente", min: 2, max: 400, step: 1, default: 26 },
-      { label: "Signal", min: 2, max: 400, step: 1, default: 9 },
-    ],
-    lines: [
-      { label: "MACD", fallback: "--mm1" },
-      { label: "Signal", fallback: "--laiton" },
-    ],
-    width: 2,
-    pane: true,
-  },
-  STOCH: {
-    name: "Stochastique",
-    fields: [
-      period(14),
-      { label: "Lissage %K", min: 1, max: 100, step: 1, default: 3 },
-      { label: "Lissage %D", min: 1, max: 100, step: 1, default: 3 },
-    ],
-    lines: [
-      { label: "%K", fallback: "--mm1" },
-      { label: "%D", fallback: "--laiton" },
-    ],
-    width: 2,
-    pane: true,
-  },
-  ATR: {
-    name: "ATR (amplitude moyenne)",
-    fields: [period(14)],
-    lines: [{ label: "Courbe", fallback: "--mm2" }],
-    width: 2,
-    pane: true,
-  },
+/** What the screen draws itself, from the candles and the operations. */
+const OWN: Record<string, string> = {
+  VOLUME: "Volume",
+  TRADES: "Mes achats et ventes",
+  EVENTS: "Résultats et dividendes",
 };
 
-/** Kinds that need only a click in the menu; the moving averages ask for a period. */
-export const OFFERED: Computed[] = ["BOLL", "RSI", "MACD", "STOCH", "ATR"];
+/** Everything the list offers, by name. */
+export function offered(): { kind: string; name: string; words: string }[] {
+  const computed = [...definitions.values()].map(({ kind, name, short, search }) => ({
+    kind,
+    name,
+    words: `${name} ${short} ${kind} ${search}`,
+  }));
+  const own = Object.entries(OWN).map(([kind, name]) => ({ kind, name, words: name }));
+  return [...computed, ...own].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
 
-export function isComputed(indicator: Indicator): indicator is Indicator & { kind: Computed } {
-  return indicator.kind in KINDS;
+export const definitionOf = (indicator: Indicator) => definitions.get(indicator.kind);
+export const isComputed = (indicator: Indicator) => definitions.has(indicator.kind);
+export const isKnown = (kind: string) => definitions.has(kind) || Object.keys(OWN).includes(kind);
+
+/** A new indicator of this kind, with an id none of the `others` has. */
+export function newIndicator(kind: string, others: Indicator[]): Indicator {
+  const base = kind.toLowerCase();
+  let id = base;
+  for (let next = 2; others.some((other) => other.id === id); next++) id = `${base}-${next}`;
+  return { id, kind };
 }
 
 /** Colours the user can pick from, besides the free choice. */
@@ -127,55 +61,40 @@ export function safeColour(value: unknown): string | undefined {
 
 export function safeWidth(indicator: Indicator): 1 | 2 | 3 {
   const width = indicator.width;
-  return width === 1 || width === 2 || width === 3 ? width : KINDS[indicator.kind as Computed].width;
+  if (width === 1 || width === 2 || width === 3) return width;
+  // Bands and bundles of lines stay thin.
+  const definition = definitionOf(indicator);
+  const thin = definition?.colours[0]?.fallback === "--texte-3" || (definition?.series.length ?? 0) > 5;
+  return thin ? 1 : 2;
 }
 
-/** The value of field `index`, or its default. */
-export function setting(indicator: Indicator, index: number): number {
-  const kind = KINDS[indicator.kind as Computed];
-  const field = kind.fields[index];
-  const value = index === 0 ? indicator.period : indicator.params?.[index - 1];
-  return typeof value === "number" && Number.isFinite(value) ? value : field.default;
-}
-
+/** The values of every field of a computed indicator, defaults included. */
 export function settings(indicator: Indicator): number[] {
-  return KINDS[indicator.kind as Computed].fields.map((_, index) => setting(indicator, index));
+  return (definitionOf(indicator)?.fields ?? []).map((field, index) => {
+    const value = index === 0 ? indicator.period : indicator.params?.[index - 1];
+    return typeof value === "number" && Number.isFinite(value) ? value : field.default;
+  });
 }
 
 const number = (value: number) => String(value).replace(".", ",");
 
+/** The short name, then the whole settings and the others that were changed. */
 export function indicatorLabel(indicator: Indicator): string {
-  switch (indicator.kind) {
-    case "VOLUME":
-      return "Volume";
-    case "TRADES":
-      return "Mes achats et ventes";
-    case "EVENTS":
-      return "Résultats et dividendes";
-    case "SMA":
-      return `MM ${setting(indicator, 0)}`;
-    case "EMA":
-      return `MME ${setting(indicator, 0)}`;
-    case "BOLL": {
-      const width = setting(indicator, 1);
-      return width === 2 ? `Bollinger ${setting(indicator, 0)}` : `Bollinger ${setting(indicator, 0)} ×${number(width)}`;
-    }
-    case "RSI":
-      return `RSI ${setting(indicator, 0)}`;
-    case "MACD":
-      return `MACD ${settings(indicator).join(" ")}`;
-    case "STOCH":
-      return `Stochastique ${settings(indicator).join(" ")}`;
-    case "ATR":
-      return `ATR ${setting(indicator, 0)}`;
-  }
+  const definition = definitionOf(indicator);
+  if (!definition) return OWN[indicator.kind] ?? indicator.kind;
+  const values = settings(indicator);
+  const parts = definition.fields.flatMap((field, index) => {
+    const value = values[index];
+    if (field.step === 1) return [number(value)];
+    if (value === field.default) return [];
+    const times = field.label === "Multiplicateur" || field.label === "Écart-type";
+    return [`${times ? "×" : ""}${number(value)}`];
+  });
+  return [definition.short, ...parts].join(" ");
 }
 
-/** Id of a moving average: one per kind and period. */
-export const averageId = (kind: "SMA" | "EMA", length: number) => `${kind.toLowerCase()}${length}`;
-
 /** What the core is asked to compute. */
-export function specOf(indicator: Indicator & { kind: Computed }) {
-  const [first, ...others] = settings(indicator);
-  return { id: indicator.id, kind: indicator.kind, period: first, params: others };
+export function specOf(indicator: Indicator): IndicatorSpec {
+  const [period, ...params] = settings(indicator);
+  return { id: indicator.id, kind: indicator.kind, period, params };
 }

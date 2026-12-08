@@ -70,20 +70,17 @@ pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LivePrice {
-    /// What a share is worth now.
+    /// The last price to sell at: what a share is worth now.
     pub price: f64,
-    /// The last price on the side the price history follows.
-    pub last: f64,
     pub previous_close: f64,
     /// Day of that last price (Paris calendar), when Trade Republic tells it.
     pub day: Option<NaiveDate>,
 }
 
 impl LivePrice {
-    /// Move since the previous Trade Republic close, in percent. Both prices are taken on
-    /// the side the history follows, not on the value of a share.
+    /// Move since the previous Trade Republic close, in percent.
     pub fn day_change_pct(&self) -> Option<f64> {
-        (self.previous_close > 0.0).then(|| (self.last / self.previous_close - 1.0) * 100.0)
+        (self.previous_close > 0.0).then(|| (self.price / self.previous_close - 1.0) * 100.0)
     }
 }
 
@@ -821,8 +818,7 @@ async fn follow_ticker(isin: String, mut subscription: Subscription, context: Co
         match models::read::<Ticker>(answer) {
             Ok(ticker) => {
                 let live = LivePrice {
-                    price: ticker.value_price(&isin),
-                    last: ticker.last.price,
+                    price: ticker.last.price,
                     previous_close: ticker.pre.price,
                     day: (ticker.last.time > 0)
                         .then(|| paris_day(ticker.last.time.div_euclid(1000)))
@@ -901,7 +897,6 @@ mod tests {
         let board = PriceBoard::default();
         let price = LivePrice {
             price: 110.0,
-            last: 110.0,
             previous_close: 100.0,
             day: None,
         };

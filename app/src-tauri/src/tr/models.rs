@@ -154,31 +154,10 @@ pub fn instrument_kind(type_id: &str) -> &'static str {
 
 #[derive(Debug, Deserialize)]
 pub struct Ticker {
+    /// The last price to sell at: what a position is worth.
     pub last: Quote,
     /// Close of the previous day.
     pub pre: Quote,
-    /// The price to sell at.
-    #[serde(default)]
-    pub bid: Option<Quote>,
-    /// The price to buy at.
-    #[serde(default)]
-    pub ask: Option<Quote>,
-}
-
-impl Ticker {
-    /// The price a position is worth. For a share or a fund, Trade Republic counts it
-    /// halfway between selling and buying; `last` is the selling side. A crypto keeps
-    /// `last`.
-    pub fn value_price(&self, isin: &str) -> f64 {
-        match (&self.bid, &self.ask) {
-            (Some(bid), Some(ask))
-                if !isin.starts_with("XF") && bid.price > 0.0 && ask.price >= bid.price =>
-            {
-                (bid.price + ask.price) / 2.0
-            }
-            _ => self.last.price,
-        }
-    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -536,12 +515,6 @@ mod tests {
                 "ticker" => {
                     let ticker: Ticker = check(&name, value);
                     assert!(ticker.last.price > 0.0 && ticker.pre.price > 0.0);
-                    // The samples are shares: halfway between the two sides, when both.
-                    let (bid, ask) = (ticker.bid.as_ref(), ticker.ask.as_ref());
-                    let (bid, ask) = (bid.unwrap().price, ask.unwrap().price);
-                    let share = ticker.value_price("FR0000120271");
-                    assert!((share - (bid + ask) / 2.0).abs() < 1e-9);
-                    assert_eq!(ticker.value_price("XF000BTC0017"), ticker.last.price);
                 }
                 "neonSearch" => {
                     let answer: SearchAnswer = check(&name, value);

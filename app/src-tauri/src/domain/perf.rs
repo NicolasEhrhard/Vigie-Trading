@@ -16,9 +16,6 @@ pub struct Holding {
     pub movements: Vec<Movement>,
     /// Daily Trade Republic closes, by Paris day.
     pub closes: BTreeMap<NaiveDate, f64>,
-    /// Euros per share between the value of a share now and the side the closes follow;
-    /// zero without a price now.
-    pub spread: f64,
 }
 
 impl Holding {
@@ -57,22 +54,6 @@ pub fn end_of_day(day: NaiveDate) -> i64 {
 
 pub fn value_at(holdings: &[Holding], day: NaiveDate) -> f64 {
     holdings.iter().map(|holding| holding.value_at(day)).sum()
-}
-
-/// The value a gain up to now starts from: the one at the close of `day`, on the side of the
-/// value of now. Only the shares held since then are moved: one bought later is compared
-/// with what was paid, one sold since with what it was sold for.
-pub fn value_before_now(holdings: &[Holding], day: NaiveDate) -> f64 {
-    let end = end_of_day(day);
-    holdings
-        .iter()
-        .filter(|holding| holding.closes.range(..=day).next_back().is_some())
-        .map(|holding| {
-            let then = position(holding.movements.iter().take_while(|m| m.ts <= end)).qty;
-            let now = position(holding.movements.iter()).qty;
-            holding.value_at(day) + holding.spread * then.min(now)
-        })
-        .sum()
 }
 
 /// Days with a close for at least one instrument.
@@ -187,13 +168,7 @@ pub fn periods(
             let mut value = match first_operation_if_empty(holdings, close) {
                 // Else the percentage would compare the gain with almost nothing.
                 Some(first) => gain(holdings, first - 1, 0.0, now, value_now),
-                None => gain(
-                    holdings,
-                    close,
-                    value_before_now(holdings, day),
-                    now,
-                    value_now,
-                ),
+                None => gain(holdings, close, value_at(holdings, day), now, value_now),
             };
             if long {
                 value = on_money_put_in(value, value_now);
@@ -248,7 +223,6 @@ mod tests {
                 movement(last, Kind::Dividend, 0.0, 10.0),
             ],
             closes: BTreeMap::from([(day(2), 100.0), (day(3), 110.0), (day(4), 120.0)]),
-            spread: 0.0,
         }]
     }
 

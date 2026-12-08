@@ -32,12 +32,13 @@ import {
   type ChartEvents,
   type CompareData,
   type IndicatorSpec,
+  type IndicatorDefinition,
   type Instrument,
   type PriceUpdate,
   type Unit,
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
-import { indicatorLabel, isComputed, KINDS, safeColour, safeWidth, specOf } from "../indicatorCatalog";
+import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
 import { chartColours } from "../theme";
 import { CANDLE_NAMES, createCandleEditor } from "./candleEditor";
@@ -73,6 +74,17 @@ function heikinAshi(candles: Candle[]): Candle[] {
   return result;
 }
 const SECONDARY_PANE = 0.2;
+/** What the panes under the prices take together at most. */
+const SECONDARY_SHARE = 0.65;
+const COMPACT = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 2 });
+const SMALL = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 3 });
+/** Prices and values of indicators, from tiny ratios to cumulated volumes. */
+function figure(value: number, decimals: 0 | 2 | 4 = 2): string {
+  const size = Math.abs(value);
+  const text =
+    size >= 1_000_000 ? COMPACT.format(value) : decimals === 4 || (size > 0 && size < 0.1) ? SMALL.format(value) : null;
+  return text === null ? nombre(value, decimals === 0 ? 0 : 2) : text.replace("-", "−");
+}
 /** Candles on screen when a chart opens; zooming out reaches the rest of the history. */
 const VISIBLE_CANDLES = 180;
 const NO_CHART_TEXT =
@@ -113,6 +125,8 @@ function addPrices(chart: IChartApi, type: CandleType): ISeriesApi<SeriesType> {
   }
 }
 
+type LinePlot = IndicatorDefinition["series"][number]["style"];
+
 interface Drawn {
   chart: IChartApi;
   /** The prices, drawn as candles, bars, a line or an area. */
@@ -121,9 +135,9 @@ interface Drawn {
   markers: ISeriesMarkersPluginApi<Time>;
   volume: ISeriesApi<"Histogram"> | null;
   /** One series per line of each computed indicator, by `id/name`. */
-  lines: Map<string, ISeriesApi<"Line"> | ISeriesApi<"Histogram">>;
+  lines: Map<string, { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; style: LinePlot }>;
   /** What the tooltip shows under the prices. */
-  legend: { key: string; label: string; colour: string; decimals: 0 | 2 }[];
+  legend: { key: string; label: string; colour: string; decimals: 0 | 2 | 4 }[];
   priceLine: IPriceLine | null;
   /** The comparison line, once its prices are there. */
   compare: ISeriesApi<"Line"> | null;
@@ -133,6 +147,8 @@ interface Drawn {
 interface Shown {
   candles: Candle[];
   times: Time[];
+  /** Times after the last candle, for the indicators drawn ahead of it. */
+  later: Time[];
   values: Map<string, (number | null)[]>;
   trades: Map<number, ChartData["trades"]>;
 }
@@ -158,18 +174,47 @@ function align(data: ChartData, unit: Unit): Shown {
   });
   const candles = kept.map((index) => data.candles[index]);
   const values = new Map<string, (number | null)[]>();
+  let ahead = 0;
   for (const indicator of data.indicators) {
     for (const line of indicator.lines) {
-      values.set(`${indicator.id}/${line.name}`, kept.map((index) => line.values[index]));
+      const beyond = line.values.slice(data.candles.length);
+      ahead = Math.max(ahead, beyond.length);
+      values.set(`${indicator.id}/${line.name}`, [...kept.map((index) => line.values[index]), ...beyond]);
     }
   }
+  const later = laterTimes(candles, times, unit, ahead);
   const trades = new Map<number, ChartData["trades"]>();
   for (const trade of data.trades) {
     const index = candleOf(candles, trade.t, unit);
     if (index === null) continue;
     trades.set(index, [...(trades.get(index) ?? []), trade]);
   }
-  return { candles, times, values, trades };
+  return { candles, times, later, values, trades };
+}
+
+/** The times of the `count` candles to come, as far as the unit tells them. */
+function laterTimes(candles: Candle[], times: Time[], unit: Unit, count: number): Time[] {
+  const last = times[times.length - 1];
+  if (last === undefined) return [];
+  const later: Time[] = [];
+  if (!isDaily(unit)) {
+    const step = { "1m": 60, "5m": 300, "15m": 900 }[unit as string] ?? 3600;
+    for (let next = 1; next <= count; next++) later.push(((last as number) + next * step) as UTCTimestamp);
+    return later;
+  }
+  // Only what is traded every day has candles on week-ends.
+  const weekends = candles.slice(-30).some((candle) => {
+    const day = new Date(`${parisDay(candle.t)}T00:00:00Z`).getUTCDay();
+    return day === 0 || day === 6;
+  });
+  const day = new Date(`${last as string}T00:00:00Z`);
+  while (later.length < count) {
+    if (unit === "1mo") day.setUTCMonth(day.getUTCMonth() + 1, 1);
+    else day.setUTCDate(day.getUTCDate() + (unit === "1w" ? 7 : 1));
+    if (unit === "1d" && !weekends && (day.getUTCDay() === 0 || day.getUTCDay() === 6)) continue;
+    later.push(day.toISOString().slice(0, 10));
+  }
+  return later;
 }
 
 /** The candle during which an operation happened. */
@@ -279,7 +324,8 @@ export function createChartView() {
     events = found;
     // Arrived after the chart: its end is shown again, unless the user moved away from it.
     const range = drawn?.chart.timeScale().getVisibleLogicalRange();
-    if (first && shown && range && Math.abs(range.to - (shown.candles.length - 0.5)) < 1) {
+    const end = shown ? shown.candles.length - 0.5 + shown.later.length : 0;
+    if (first && shown && range && Math.abs(range.to - end) < 1) {
       showRecent();
     }
     drawEvents();
@@ -415,18 +461,15 @@ export function createChartView() {
 
   const menu = createIndicatorMenu(
     () => state.indicators,
-    // Asked again while hidden (a moving average of the same period): shown, settings kept.
-    (indicator) =>
-      state.indicators.some((other) => other.id === indicator.id)
-        ? toggleHidden(indicator.id)
-        : changeIndicators([...state.indicators, indicator]),
+    (indicator) => changeIndicators([...state.indicators, indicator]),
+    (id) => toggleHidden(id),
     fits,
   );
   const editor = createIndicatorEditor({
     current: () => state.indicators,
     drawn: (indicator) => indicatorColours(state.indicators).get(indicator.id) ?? [],
-    change: (previous, next) =>
-      changeIndicators(state.indicators.map((other) => (other.id === previous ? next : other))),
+    change: (next) =>
+      changeIndicators(state.indicators.map((other) => (other.id === next.id ? next : other))),
     remove: (id) => changeIndicators(state.indicators.filter((other) => other.id !== id)),
   });
   const candleEditor = createCandleEditor({
@@ -532,12 +575,13 @@ export function createChartView() {
     });
     const add = node("button", "ajout", "Ajouter un indicateur");
     add.type = "button";
+    add.setAttribute("aria-haspopup", "dialog");
     add.addEventListener("click", (event) => {
       event.stopPropagation();
       editor.close();
       candleEditor.close();
       compareMenu.close();
-      menu.toggle(add);
+      menu.open();
     });
     // The comparison: its pill once chosen, else the button that offers it.
     const compare = node("button", state.compare.target ? "pastille comparaison" : "ajout");
@@ -598,11 +642,14 @@ export function createChartView() {
     const colours = new Map<string, string[]>();
     let next = 0;
     for (const indicator of indicators) {
-      if (!isComputed(indicator)) continue;
-      const automatic =
-        indicator.kind === "SMA" || indicator.kind === "EMA"
-          ? [averages[next++ % averages.length]]
-          : KINDS[indicator.kind].lines.map((line) => css(line.fallback));
+      const definition = definitionOf(indicator);
+      if (!definition) continue;
+      // The single averages over the prices would all be alike.
+      const alike =
+        !definition.pane && definition.colours.length === 1 && definition.colours[0].fallback === "--mm1";
+      const automatic = alike
+        ? [averages[next++ % averages.length]]
+        : definition.colours.map((slot) => css(slot.fallback));
       colours.set(
         indicator.id,
         automatic.map((colour, slot) => safeColour(indicator.colors?.[slot]) ?? colour),
@@ -656,7 +703,7 @@ export function createChartView() {
         minBarSpacing: 0.01,
       },
       crosshair: { mode: CrosshairMode.Normal },
-      localization: { locale: "fr-FR", priceFormatter: (price: number) => nombre(price) },
+      localization: { locale: "fr-FR", priceFormatter: (price: number) => figure(price) },
     });
     chart.applyOptions(chartColours(css("--fond")));
     const priceType = state.candleStyle.type;
@@ -672,9 +719,56 @@ export function createChartView() {
     const legend: Drawn["legend"] = [];
     const colours = indicatorColours(state.indicators);
     let pane = 1;
-    const levels = (series: ISeriesApi<"Line">, prices: number[]) => {
-      for (const price of prices) {
-        series.createPriceLine({
+    for (const indicator of visible()) {
+      const definition = definitionOf(indicator);
+      if (!definition) continue;
+      const own = colours.get(indicator.id) ?? [];
+      const width = safeWidth(indicator);
+      const label = indicatorLabel(indicator);
+      const paneIndex = definition.pane ? pane++ : 0;
+      const format =
+        definition.decimals === 4
+          ? { priceFormat: { type: "price" as const, precision: 4, minMove: 0.0001 } }
+          : {};
+      // Bars first, so that the lines pass over them.
+      const order = [...definition.series].sort(
+        (a, b) => Number(b.style === "histogram") - Number(a.style === "histogram"),
+      );
+      let main: ISeriesApi<"Line"> | ISeriesApi<"Histogram"> | null = null;
+      for (const { name, slot, style } of order) {
+        const series =
+          style === "histogram"
+            ? chart.addSeries(HistogramSeries, { ...quiet, ...format }, paneIndex)
+            : chart.addSeries(
+                LineSeries,
+                {
+                  color: own[slot],
+                  lineWidth: width,
+                  crosshairMarkerVisible: false,
+                  lineVisible: style !== "points",
+                  pointMarkersVisible: style === "points",
+                  pointMarkersRadius: width,
+                  ...quiet,
+                  ...format,
+                },
+                paneIndex,
+              );
+        lines.set(`${indicator.id}/${name}`, { series, style });
+        if (!main || main.seriesType() === "Histogram") main = series;
+      }
+      for (const { name, slot, style, legend: called } of definition.series) {
+        if (called === null) continue;
+        legend.push({
+          key: `${indicator.id}/${name}`,
+          label: called === "" ? label : definition.pane ? called : `${label} ${called}`,
+          colour: style === "histogram" ? css("--texte-3") : own[slot],
+          decimals: definition.decimals,
+        });
+      }
+      if (!definition.pane || !main) continue;
+      main.applyOptions({ title: label });
+      for (const price of definition.levels) {
+        main.createPriceLine({
           price,
           color: css("--texte-3"),
           lineWidth: 1,
@@ -683,57 +777,11 @@ export function createChartView() {
           title: "",
         });
       }
-    };
-    for (const indicator of visible()) {
-      if (!isComputed(indicator)) continue;
-      const [colour, other = colour] = colours.get(indicator.id) ?? [];
-      const width = safeWidth(indicator);
-      const add = (name: string, color: string, paneIndex = 0) => {
-        const series = chart.addSeries(
-          LineSeries,
-          { color, lineWidth: width, crosshairMarkerVisible: false, ...quiet },
-          paneIndex,
-        );
-        lines.set(`${indicator.id}/${name}`, series);
-        return series;
-      };
-      const label = indicatorLabel(indicator);
-      if (indicator.kind === "SMA" || indicator.kind === "EMA") {
-        add("value", colour);
-        legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 2 });
-      } else if (indicator.kind === "BOLL") {
-        for (const name of ["upper", "middle", "lower"]) add(name, colour);
-        legend.push({ key: `${indicator.id}/upper`, label: `${label} haut`, colour, decimals: 2 });
-        legend.push({ key: `${indicator.id}/lower`, label: `${label} bas`, colour, decimals: 2 });
-      } else if (indicator.kind === "RSI") {
-        const series = add("value", colour, pane++);
-        series.applyOptions({ title: label });
-        levels(series, [30, 70]);
-        legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 0 });
-      } else if (indicator.kind === "MACD") {
-        const index = pane++;
-        const histogram = chart.addSeries(HistogramSeries, quiet, index);
-        lines.set(`${indicator.id}/histogram`, histogram);
-        add("macd", colour, index).applyOptions({ title: "MACD" });
-        add("signal", other, index);
-        legend.push({ key: `${indicator.id}/macd`, label: "MACD", colour, decimals: 2 });
-        legend.push({ key: `${indicator.id}/signal`, label: "Signal", colour: other, decimals: 2 });
-      } else if (indicator.kind === "STOCH") {
-        const index = pane++;
-        const fast = add("k", colour, index);
-        fast.applyOptions({ title: label });
-        add("d", other, index);
-        levels(fast, [20, 80]);
-        legend.push({ key: `${indicator.id}/k`, label: "%K", colour, decimals: 0 });
-        legend.push({ key: `${indicator.id}/d`, label: "%D", colour: other, decimals: 0 });
-      } else if (indicator.kind === "ATR") {
-        add("value", colour, pane++).applyOptions({ title: label });
-        legend.push({ key: `${indicator.id}/value`, label, colour, decimals: 2 });
-      }
     }
     const panes = chart.panes();
+    const each = Math.min(SECONDARY_PANE, SECONDARY_SHARE / Math.max(1, panes.length - 1));
     panes.forEach((current, index) => {
-      current.setStretchFactor(index ? SECONDARY_PANE : 1 - SECONDARY_PANE * (panes.length - 1));
+      current.setStretchFactor(index ? each : 1 - each * (panes.length - 1));
     });
 
     chart.subscribeCrosshairMove((event) => {
@@ -798,7 +846,7 @@ export function createChartView() {
       if (value === null || value === undefined) continue;
       const label = document.createElement("span");
       label.append(dot(entry.colour), entry.label);
-      tip.appendChild(line(label, nombre(value, entry.decimals)));
+      tip.appendChild(line(label, figure(value, entry.decimals)));
     }
     if (visible().some((indicator) => indicator.kind === "TRADES")) {
       for (const trade of data.trades.get(index) ?? []) {
@@ -857,14 +905,19 @@ export function createChartView() {
         color: `${c.c >= c.o ? rise : fall}38`,
       })),
     );
-    for (const [key, series] of current.lines) {
+    const everyTime = [...aligned.times, ...aligned.later];
+    for (const [key, { series, style }] of current.lines) {
       const values = aligned.values.get(key) ?? [];
       series.setData(
-        aligned.times.map((time, i) => {
+        everyTime.slice(0, Math.max(aligned.times.length, values.length)).map((time, i) => {
           const value = values[i];
           if (value === null || value === undefined) return { time };
-          if (!key.endsWith("/histogram")) return { time, value };
-          return { time, value, color: value >= 0 ? rise : fall };
+          if (style === "histogram") return { time, value, color: value >= 0 ? rise : fall };
+          // The colour of a point is that of the line leaving it: nothing joins two stretches.
+          const next = values[i + 1];
+          const ends =
+            (style === "broken" && next === null) || (style === "steps" && next !== undefined && next !== value);
+          return ends ? { time, value, color: "transparent" } : { time, value };
         }),
       );
     }
@@ -904,8 +957,8 @@ export function createChartView() {
     const data = shown;
     if (!drawn || !data || !data.candles.length) return;
     const scene = eventsScene();
-    const margin = scene ? eventsMargin(scene) : 0;
-    drawn.chart.timeScale().applyOptions({ rightOffset: margin });
+    const margin = Math.max(scene ? eventsMargin(scene) : 0, data.later.length);
+    drawn.chart.timeScale().applyOptions({ rightOffset: margin - data.later.length });
     drawn.chart.timeScale().setVisibleLogicalRange({
       from: Math.max(data.candles.length - VISIBLE_CANDLES, 0) - 0.5,
       to: data.candles.length - 0.5 + margin,
@@ -926,6 +979,9 @@ export function createChartView() {
     const specs: IndicatorSpec[] = visible().filter(isComputed).map(specOf);
     // Drawn again from scratch when the indicators change: the zoom is taken from the old chart.
     const keptRange = !reset && drawn ? drawn.chart.timeScale().getVisibleLogicalRange() : null;
+    // Looking at the end: what is drawn ahead of the last candle must stay in view.
+    const atEnd = !!keptRange && !!shown && keptRange.to >= shown.candles.length - 1;
+    const keptLater = shown?.later.length ?? 0;
     const data = await chartData(current.isin, unit, specs);
     if (ticket !== request) return;
     if (!selectedSource()) {
@@ -946,7 +1002,10 @@ export function createChartView() {
     const wasEmpty = !shown?.candles.length;
     currency = data.currency;
     fill(data, drawn);
-    if (rebuilt && keptRange) drawn.chart.timeScale().setVisibleLogicalRange(keptRange);
+    if (rebuilt && keptRange) {
+      const added = atEnd ? shown!.later.length - keptLater : 0;
+      drawn.chart.timeScale().setVisibleLogicalRange({ from: keptRange.from, to: keptRange.to + added });
+    }
     else if (reset || rebuilt || wasEmpty) showRecent();
     drawEvents();
     void loadComparison();

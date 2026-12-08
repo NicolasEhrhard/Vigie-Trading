@@ -286,10 +286,7 @@ fn position_rows(
             let qty: f64 = group.iter().map(|entry| entry.qty).sum();
             let value: f64 = group.iter().map(|entry| entry.value(prices)).sum();
             let cost: f64 = group.iter().map(|entry| entry.cost()).sum();
-            let holdings: Vec<Holding> = group
-                .iter()
-                .map(|entry| entry.holding_now(prices))
-                .collect();
+            let holdings: Vec<Holding> = group.iter().map(|entry| entry.holding.clone()).collect();
             let trading = perf::trading_days(&holdings);
             let first = NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(today);
             let last = NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or(today);
@@ -643,19 +640,6 @@ fn measure_risk(
     })
 }
 
-/// What selling every share and fund now would lose: the gap between what Trade Republic
-/// counts them and the price to sell at. Crypto-currencies count for nothing.
-fn exit_cost(entries: &[Entry], prices: &PriceBoard) -> Option<f64> {
-    entries
-        .iter()
-        .filter(|entry| entry.qty > 0.0 && entry.account_kind != CRYPTO_SCOPE)
-        .filter_map(|entry| {
-            let live = prices.get(&entry.isin)?;
-            Some(entry.qty * (live.price - live.last).max(0.0))
-        })
-        .reduce(|sum, cost| sum + cost)
-}
-
 /// What the accounts of the scope cost, the year shown and since the first operation.
 fn measure_costs(
     entries: &[Entry],
@@ -681,7 +665,6 @@ fn measure_costs(
         charges: &known.spending.charges,
         funds: &funds.into_values().collect::<Vec<_>>(),
         taxes: &known.spending.taxes,
-        exit: exit_cost(entries, prices),
         gain,
     })
 }
@@ -704,10 +687,7 @@ fn build(
         .iter()
         .filter(|entry| entry.qty > 0.0)
         .any(|entry| entry.price(prices).is_none_or(|(_, is_close)| is_close));
-    let holdings: Vec<Holding> = entries
-        .iter()
-        .map(|entry| entry.holding_now(prices))
-        .collect();
+    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
 
     let periods = perf::periods(&holdings, today, now, total);
     let today_gain = TodayGain {
@@ -856,7 +836,6 @@ pub async fn benchmark_curve(
 mod tests {
     use super::*;
     use crate::db::Db;
-    use crate::sync::LivePrice;
     use crate::tr::export::Operation;
 
     const ISIN: &str = "FR0000120271";
@@ -1166,37 +1145,9 @@ mod tests {
         assert_eq!(costs.all.unknown_funds, 1);
         assert!((costs.yearly_fund_fees.unwrap() - 6.0).abs() < 1e-9);
         assert_eq!(costs.year.estimated_tax, Some(0.0));
-        // No price to sell at without Trade Republic.
-        assert_eq!(costs.year.exit, None);
         // Nothing of the PEA counts for the CTO.
         let cto = views(&db, "CTO").await.costs;
         assert_eq!((cto.all.total, cto.yearly_fund_fees), (0.0, None));
-    }
-
-    #[test]
-    fn counts_the_gap_to_the_selling_price_of_what_is_not_crypto() {
-        let entry = |account: &str, isin: &str, qty| Entry {
-            account_kind: account.into(),
-            isin: isin.into(),
-            name: "Titre".into(),
-            qty,
-            holding: Holding::default(),
-        };
-        let entries = [
-            entry("PEA", ISIN, 10.0),
-            entry("CRYPTO", "XF000BTC0017", 1.0),
-        ];
-        let prices = PriceBoard::default();
-        assert_eq!(exit_cost(&entries, &prices), None);
-        let live = |price, last| LivePrice {
-            price,
-            last,
-            previous_close: 100.0,
-            day: None,
-        };
-        prices.update(ISIN, live(100.05, 100.0));
-        prices.update("XF000BTC0017", live(60.0, 50.0));
-        assert!((exit_cost(&entries, &prices).unwrap() - 0.5).abs() < 1e-9);
     }
 
     #[test]
@@ -1218,7 +1169,6 @@ mod tests {
             holding: Holding {
                 movements,
                 closes: BTreeMap::new(),
-                spread: 0.0,
             },
         };
         // Two dividends a year; the quantity doubled since.

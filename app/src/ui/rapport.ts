@@ -119,7 +119,6 @@ export function costRows(costs: Costs, money: (value: number) => string): CostRo
     funds,
     row("Impôts retenus", (column) => column.withheld),
     row("Impôt estimé", (column) => column.estimatedTax, "estimation"),
-    row("Coût de sortie actuel", (column) => column.exit),
     { ...row("Total des frais et impôts", (column) => column.total), total: true },
   ];
 }

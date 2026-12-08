@@ -156,7 +156,6 @@ mod tests {
         // And it still triggers.
         let live = crate::sync::LivePrice {
             price: 65.0,
-            last: 65.0,
             previous_close: 64.0,
             day: None,
         };

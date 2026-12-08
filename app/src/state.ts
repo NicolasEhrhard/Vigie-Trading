@@ -1,4 +1,5 @@
-import { settingsGet, settingsSet, type IndicatorSpec, type Scope, type Unit } from "./api";
+import { settingsGet, settingsSet, type Scope, type Unit } from "./api";
+import { isKnown, loadCatalog } from "./indicatorCatalog";
 
 export type Mode = "desk" | "focus";
 export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir";
@@ -86,7 +87,8 @@ export interface Comparison {
  */
 export interface Indicator {
   id: string;
-  kind: IndicatorSpec["kind"] | "VOLUME" | "TRADES" | "EVENTS";
+  /** A kind of the catalogue, or "VOLUME", "TRADES" or "EVENTS". */
+  kind: string;
   period?: number;
   /** The other settings, see `indicatorCatalog`. */
   params?: number[];
@@ -99,19 +101,6 @@ export interface Indicator {
   results?: boolean;
   dividends?: boolean;
 }
-
-const KNOWN_INDICATORS: Indicator["kind"][] = [
-  "SMA",
-  "EMA",
-  "BOLL",
-  "RSI",
-  "MACD",
-  "STOCH",
-  "ATR",
-  "VOLUME",
-  "TRADES",
-  "EVENTS",
-];
 
 const EVENTS: Indicator = { id: "events", kind: "EVENTS" };
 
@@ -178,6 +167,8 @@ export const state: Readonly<State> = {
 };
 
 export async function loadState(): Promise<void> {
+  // The saved indicators are checked against it.
+  await loadCatalog();
   const read = async <K extends keyof State>(key: K, parse: (text: string) => State[K] | null) => {
     const text = await settingsGet(`ui.${key}`);
     const value = text === null ? null : parse(text);
@@ -260,7 +251,7 @@ export async function loadState(): Promise<void> {
         if (!Array.isArray(list)) return null;
         // What an older or damaged setting holds is dropped, not drawn.
         return (list as Indicator[]).filter(
-          (item) => typeof item?.id === "string" && KNOWN_INDICATORS.includes(item.kind),
+          (item) => typeof item?.id === "string" && isKnown(item.kind),
         );
       } catch {
         return null;

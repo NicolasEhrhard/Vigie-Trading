@@ -1,12 +1,11 @@
 import {
-  averageId,
+  definitionOf,
   indicatorLabel,
-  KINDS,
+  isComputed,
   safeColour,
   safeWidth,
   settings,
   WIDTHS,
-  type Computed,
 } from "../indicatorCatalog";
 import type { Indicator } from "../state";
 import { colourChoices } from "./colourChoices";
@@ -15,8 +14,7 @@ interface Hooks {
   current: () => Indicator[];
   /** Colour of each line as drawn now, the theme's included. */
   drawn: (indicator: Indicator) => string[];
-  /** `previous` is the id before the change: an average changes id with its period. */
-  change: (previous: string, next: Indicator) => void;
+  change: (next: Indicator) => void;
   remove: (id: string) => void;
 }
 
@@ -52,30 +50,20 @@ export function createIndicatorEditor(hooks: Hooks) {
 
   /** Replaces the indicator; `null` colour or width go back to the theme's. */
   function commit(next: Indicator): void {
-    const previous = openId;
-    if (previous === null) return;
-    const clash = hooks.current().some((other) => other.id === next.id && other.id !== previous);
-    if (clash) {
-      problem = "Cet indicateur existe déjà avec cette période.";
-      render();
-      return;
-    }
+    if (openId === null) return;
     problem = "";
-    openId = next.id;
-    hooks.change(previous, next);
+    hooks.change(next);
   }
 
-  function withSetting(indicator: Indicator & { kind: Computed }, index: number, value: number): Indicator {
+  function withSetting(indicator: Indicator, index: number, value: number): Indicator {
     const values = settings(indicator);
     values[index] = value;
     const [period, ...params] = values;
-    const next: Indicator = { ...indicator, period, params };
-    if (indicator.kind === "SMA" || indicator.kind === "EMA") next.id = averageId(indicator.kind, period);
-    return next;
+    return { ...indicator, period, params };
   }
 
-  function checkSettings(indicator: Indicator & { kind: Computed }, index: number, value: number): string {
-    const field = KINDS[indicator.kind].fields[index];
+  function checkSettings(indicator: Indicator, index: number, value: number): string {
+    const field = definitionOf(indicator)!.fields[index];
     if (!Number.isFinite(value) || value < field.min || value > field.max) {
       return `${field.label} : entre ${field.min} et ${field.max}.`;
     }
@@ -87,15 +75,16 @@ export function createIndicatorEditor(hooks: Hooks) {
     return "";
   }
 
-  function colourRow(indicator: Indicator & { kind: Computed }, slot: number): HTMLElement {
-    const line = KINDS[indicator.kind].lines[slot];
+  function colourRow(indicator: Indicator, slot: number): HTMLElement {
+    const slots = definitionOf(indicator)!.colours;
+    const line = slots[slot];
     const shown = hooks.drawn(indicator)[slot];
     const chosen = safeColour(indicator.colors?.[slot]);
     const row = element("div", "rangee");
     row.append(element("span", "discret", line.label));
     row.appendChild(
       colourChoices(line.label, chosen, shown, (colour) => {
-        const colors = KINDS[indicator.kind].lines.map((_, index) => indicator.colors?.[index] ?? null);
+        const colors = slots.map((_, index) => indicator.colors?.[index] ?? null);
         colors[slot] = colour;
         commit({ ...indicator, colors: colors.every((value) => value === null) ? undefined : colors });
       }),
@@ -141,16 +130,16 @@ export function createIndicatorEditor(hooks: Hooks) {
       renderEvents(indicator);
       return;
     }
-    if (!indicator || !(indicator.kind in KINDS)) {
+    if (!indicator || !isComputed(indicator)) {
       close();
       return;
     }
-    const computed = indicator as Indicator & { kind: Computed };
-    const kind = KINDS[computed.kind];
+    const computed = indicator;
+    const definition = definitionOf(computed)!;
     const children: HTMLElement[] = [element("div", "titre", indicatorLabel(computed))];
 
     const values = settings(computed);
-    kind.fields.forEach((field, index) => {
+    definition.fields.forEach((field, index) => {
       const row = element("label", "rangee");
       row.append(element("span", "discret", field.label));
       const input = element("input");
@@ -174,7 +163,7 @@ export function createIndicatorEditor(hooks: Hooks) {
       children.push(row);
     });
 
-    for (let slot = 0; slot < kind.lines.length; slot++) children.push(colourRow(computed, slot));
+    for (let slot = 0; slot < definition.colours.length; slot++) children.push(colourRow(computed, slot));
 
     const thickness = element("div", "rangee");
     thickness.append(element("span", "discret", "Épaisseur"));
@@ -187,7 +176,8 @@ export function createIndicatorEditor(hooks: Hooks) {
       segments.appendChild(button);
     }
     thickness.appendChild(segments);
-    children.push(thickness);
+    // Bars have no line to thicken.
+    if (definition.series.some((series) => series.style !== "histogram")) children.push(thickness);
 
     if (problem) {
       const alert = element("div", "erreur", problem);

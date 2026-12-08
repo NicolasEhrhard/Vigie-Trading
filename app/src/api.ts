@@ -59,10 +59,39 @@ export interface Instrument {
 
 export interface IndicatorSpec {
   id: string;
-  kind: "SMA" | "EMA" | "BOLL" | "RSI" | "MACD" | "STOCH" | "ATR";
+  /** The `kind` of an indicator of the catalogue. */
+  kind: string;
+  /** The first setting of the indicator. */
   period?: number;
   /** The other settings, in the order of the fields of the indicator. */
   params?: number[];
+}
+
+/** One indicator of the catalogue of the core. */
+export interface IndicatorDefinition {
+  kind: string;
+  /** Name offered in the list. */
+  name: string;
+  /** Name on the pill, before the settings. */
+  short: string;
+  /** Other words the search finds it with. */
+  search: string;
+  /** A step of 1 asks for a whole number. */
+  fields: { label: string; min: number; max: number; step: number; default: number }[];
+  /** `fallback` is the theme variable used while the user has not chosen a colour. */
+  colours: { label: string; fallback: string }[];
+  series: {
+    name: string;
+    /** Index of its colour in `colours`. */
+    slot: number;
+    style: "line" | "histogram" | "points" | "broken" | "steps";
+    /** In the tooltip: empty for the name of the indicator, null to leave the line out. */
+    legend: string | null;
+  }[];
+  /** Drawn in its own pane under the prices. */
+  pane: boolean;
+  levels: number[];
+  decimals: 0 | 2 | 4;
 }
 
 export interface Candle {
@@ -244,7 +273,6 @@ export interface CostColumn {
   unknownFunds: number;
   withheld: number;
   estimatedTax?: number;
-  exit?: number;
   total: number;
 }
 
@@ -832,6 +860,8 @@ export const chartRefreshSources = (isin: string) =>
   invoke<Instrument>("chart_refresh_sources", { isin });
 export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
   invoke<ChartData>("chart_data", { isin, unit, indicators });
+
+export const indicatorCatalog = () => invoke<IndicatorDefinition[]>("indicator_catalog");
 
 /** `target` is the key of an index, else an ISIN. */
 export const compareData = (target: string, unit: Unit) =>
