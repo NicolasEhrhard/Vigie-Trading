@@ -93,9 +93,6 @@
 #vueBilan .risque td { vertical-align: top; }
 #vueBilan .risque td:first-child { white-space: normal; }
 #vueBilan .risque td div { font-size: 12px; }
-#vueBilan .concentration { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 12px; font-size: 13px; }
-#vueBilan .concentration span { margin-right: 10px; }
-#vueBilan .concentration p { margin-top: 2px; font-size: 12px; }
 #vueBilan #bilanZoneCorr { overflow-x: auto; }
 #vueBilan .corr-phrases { margin: 0 0 12px; }
 #vueBilan .corr-phrases p { margin: 6px 0 0; }

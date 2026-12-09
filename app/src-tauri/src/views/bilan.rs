@@ -21,7 +21,7 @@ use crate::domain::risk::{self, Risk};
 use crate::domain::tax::Account;
 use crate::error::AppError;
 use crate::market::candles::Interval;
-use crate::market::{fundamentals, BINANCE, YAHOO};
+use crate::market::{fundamentals, YAHOO};
 use crate::state::AppState;
 use crate::sync::PriceBoard;
 use crate::tr::models::{FundInfo, Instrument};
@@ -417,14 +417,15 @@ fn read_metas(
             .as_ref()
             .and_then(|(json, _)| lookthrough::fund_countries(json));
         let mut countries_estimated = false;
-        if fund_countries.is_none()
-            && details
+        if fund_countries.is_none() {
+            let reference = details
                 .as_ref()
-                .is_some_and(|(json, _)| lookthrough::follows_msci_world(json))
-        {
-            fund_countries = repo::fund_details(conn, lookthrough::MSCI_WORLD_REFERENCE)?
-                .and_then(|(json, _)| lookthrough::fund_countries(&json));
-            countries_estimated = fund_countries.is_some();
+                .and_then(|(json, _)| lookthrough::reference_fund(json));
+            if let Some(reference) = reference {
+                fund_countries = repo::fund_details(conn, reference)?
+                    .and_then(|(json, _)| lookthrough::fund_countries(&json));
+                countries_estimated = fund_countries.is_some();
+            }
         }
         metas.insert(
             entry.isin.clone(),
@@ -446,8 +447,8 @@ fn read_metas(
 #[derive(Default)]
 struct Quotes {
     index: BTreeMap<NaiveDate, f64>,
-    /// By ISIN: the currency of the main quotation and the closes of the chosen exchange.
-    lines: HashMap<String, (Option<String>, BTreeMap<NaiveDate, f64>)>,
+    /// By ISIN: the closes of the chosen exchange.
+    lines: HashMap<String, BTreeMap<NaiveDate, f64>>,
 }
 
 /// What the view reads besides the operations.
@@ -535,26 +536,6 @@ fn daily_closes(
     )
 }
 
-/// Currency a line is quoted in: the one of the issuer for a fund, else the main exchange.
-fn quote_currency(
-    conn: &rusqlite::Connection,
-    isin: &str,
-    kind: &str,
-) -> Result<Option<String>, AppError> {
-    let fund = if kind == "ETF" {
-        fund_info(conn, isin)?.and_then(|info| info.currency)
-    } else {
-        None
-    };
-    let main = repo::sources(conn, isin)?.into_iter().next();
-    Ok(fund.or_else(|| {
-        let main = main?;
-        // The pairs of Binance asked are the ones in euros.
-        main.currency
-            .or_else(|| (main.source == BINANCE).then(|| "EUR".to_owned()))
-    }))
-}
-
 fn read_quotes(
     conn: &rusqlite::Connection,
     metas: &HashMap<String, Meta>,
@@ -567,13 +548,12 @@ fn read_quotes(
         index: daily_closes(conn, YAHOO, WORLD, i64::MIN)?,
         lines: HashMap::new(),
     };
-    for (isin, meta) in metas {
+    for isin in metas.keys() {
         let closes = match series_of(conn, isin)? {
             Some(series) => daily_closes(conn, &series.source, &series.symbol, from)?,
             None => BTreeMap::new(),
         };
-        let currency = quote_currency(conn, isin, &meta.kind)?;
-        quotes.lines.insert(isin.clone(), (currency, closes));
+        quotes.lines.insert(isin.clone(), closes);
     }
     Ok(quotes)
 }
@@ -610,13 +590,16 @@ fn measure_risk(
         lines
             .entry(&entry.isin)
             .or_insert_with(|| {
-                let quotes = known.quotes.lines.get(&entry.isin);
-                let (currency, closes) = quotes.cloned().unwrap_or_default();
+                let closes = known
+                    .quotes
+                    .lines
+                    .get(&entry.isin)
+                    .cloned()
+                    .unwrap_or_default();
                 risk::LineInput {
                     isin: entry.isin.clone(),
                     name: entry.name.clone(),
                     value: 0.0,
-                    currency,
                     crypto: known
                         .metas
                         .get(&entry.isin)
@@ -1099,7 +1082,7 @@ mod tests {
         .unwrap();
         let view = views(&db, ALL_ACCOUNTS).await;
         let risk = view.risk.as_ref().unwrap();
-        assert_eq!(risk.lines_held, 4);
+        assert_eq!(risk.lines.len(), 4);
         assert!(risk.year.volatility.unwrap() > 0.0);
         assert!(risk.year.beta.is_some() && risk.year.drawdown.is_some());
         assert!(risk.lines.iter().all(|line| line.beta.is_some()));

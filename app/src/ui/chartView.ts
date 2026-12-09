@@ -295,6 +295,29 @@ export function createChartView() {
   const note = find("#noteComparaison");
   const drawings = createDrawings(host, surface, find("#barreDessin"));
 
+  // The tooltip of a candle opens on a click only. Any press closes it, and that one opens nothing.
+  let closedByPress = false;
+  document.addEventListener(
+    "mousedown",
+    () => {
+      closedByPress = tip.style.display === "block";
+      tip.style.display = "none";
+    },
+    true,
+  );
+  surface.addEventListener("wheel", () => (tip.style.display = "none"), { capture: true, passive: true });
+  // Before the other listeners, so that Escape closes the tooltip and nothing else.
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || tip.style.display !== "block" || !host.offsetParent) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      tip.style.display = "none";
+    },
+    true,
+  );
+
   let instrument: Instrument | null = null;
   let wanted: string | null = null;
   let drawn: Drawn | null = null;
@@ -806,8 +829,9 @@ export function createChartView() {
       current.setStretchFactor(index ? each : 1 - each * (panes.length - 1));
     });
 
-    chart.subscribeCrosshairMove((event) => {
-      showTip(event.time, event.point);
+    // The library gives no click after a drag: moving the chart opens nothing.
+    chart.subscribeClick((event) => {
+      if (!closedByPress && !drawings.unselected()) showTip(event.time, event.point);
     });
     bubbles.watch(chart);
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => {

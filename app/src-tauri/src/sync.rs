@@ -381,33 +381,55 @@ impl Synchroniser {
                 return;
             }
         };
+        // A fund already read without countries may need the physical one of its index.
+        let references = self
+            .context
+            .db
+            .call(move |conn| missing_references(conn, repo::tracked_isins(conn)?, limit))
+            .await;
+        match references {
+            Ok(references) => {
+                for reference in references {
+                    if !stale.contains(&reference) {
+                        stale.insert(0, reference);
+                    }
+                }
+            }
+            Err(error) => self.record("APP", "etfDetails", &error.to_string()).await,
+        }
         let mut read = false;
         // The list may grow: a fund without countries can need the one of reference.
         while let Some(isin) = stale.pop() {
             let result = async {
                 let answer = topics::etf_details(&self.context.channel, &isin).await?;
                 let json = answer.to_string();
-                let needs_reference = lookthrough::fund_countries(&json).is_none()
-                    && lookthrough::follows_msci_world(&json);
+                let reference = lookthrough::fund_countries(&json)
+                    .is_none()
+                    .then(|| lookthrough::reference_fund(&json))
+                    .flatten();
                 let isin = isin.clone();
                 let now = Utc::now().timestamp();
                 self.context
                     .db
                     .call(move |conn| {
                         repo::market_document_save(conn, "TR", &isin, "etfDetails", &json, now)?;
-                        let reference = lookthrough::MSCI_WORLD_REFERENCE;
-                        Ok(needs_reference
-                            && repo::fund_details(conn, reference)?
-                                .is_none_or(|(_, at)| at < limit))
+                        Ok(match reference {
+                            Some(reference)
+                                if repo::fund_details(conn, reference)?
+                                    .is_none_or(|(_, at)| at < limit) =>
+                            {
+                                Some(reference.to_owned())
+                            }
+                            _ => None,
+                        })
                     })
                     .await
             }
             .await;
             match result {
-                Ok(reference_needed) => {
+                Ok(reference) => {
                     read = true;
-                    let reference = lookthrough::MSCI_WORLD_REFERENCE.to_owned();
-                    if reference_needed && !stale.contains(&reference) {
+                    if let Some(reference) = reference.filter(|isin| !stale.contains(isin)) {
                         stale.insert(0, reference);
                     }
                 }
@@ -751,6 +773,34 @@ fn stale_funds(conn: &Connection, isins: Vec<String>, limit: i64) -> Result<Vec<
         }
     }
     Ok(stale)
+}
+
+/// The physical funds to read for the tracked funds kept without countries, when theirs
+/// are missing or too old.
+fn missing_references(
+    conn: &Connection,
+    isins: Vec<String>,
+    limit: i64,
+) -> Result<Vec<String>, AppError> {
+    let mut missing = Vec::new();
+    for isin in isins {
+        let Some((json, _)) = repo::fund_details(conn, &isin)? else {
+            continue;
+        };
+        if lookthrough::fund_countries(&json).is_some() {
+            continue;
+        }
+        let Some(reference) = lookthrough::reference_fund(&json) else {
+            continue;
+        };
+        let reference = reference.to_owned();
+        if !missing.contains(&reference)
+            && repo::fund_details(conn, &reference)?.is_none_or(|(_, at)| at < limit)
+        {
+            missing.push(reference);
+        }
+    }
+    Ok(missing)
 }
 
 /// One message per instrument and account whose quantities disagree.

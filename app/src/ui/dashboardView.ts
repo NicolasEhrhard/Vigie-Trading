@@ -45,7 +45,7 @@ const TEMPLATES: Record<string, Template> = {
     tiles: [
       tile("repartition", 2, 3, "sector"), tile("repartition", 2, 3, "country"),
       tile("exposition", 2, 3), tile("correlations", 2, 3),
-      tile("risque", 3, 3), tile("devises", 1, 3), tile("lignes", 4, 3),
+      tile("risque", 4, 3), tile("lignes", 4, 3),
     ],
   },
 };

@@ -66,7 +66,6 @@ const NEUTRAL = "var(--neutre)";
 const CELL_STEP = 16;
 export const IRR_TIP =
   "Taux de rendement interne annuel, calculé avec les dates de chaque achat, vente et dividende.";
-const ONE_DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 /** The two ends of the scale of the correlations; white is 0. */
 const OPPOSITE = [59, 130, 246];
 const TOGETHER = [217, 72, 65];
@@ -185,8 +184,6 @@ export function createBilanView(
   const riskBody = find("#bilanRisque");
   const riskMissing = find("#bilanRisqueAbsent");
   const indicators = find("#bilanIndicateurs");
-  const concentration = find("#bilanConcentration");
-  const currencies = find("#bilanDevises");
   const riskLines = find("#bilanRisqueLignes");
   const correlations = find("#bilanCorr");
   const correlationsText = find("#bilanCorrPhrases");
@@ -622,7 +619,7 @@ export function createBilanView(
     }
     if (bilan?.countriesEstimated.length) {
       lines.push(
-        `Estimation pour ${bilan.countriesEstimated.join(", ")} : pays d'un autre ETF qui suit le MSCI World.`,
+        `Estimation pour ${bilan.countriesEstimated.join(", ")} : pays d'un autre ETF qui suit le même indice.`,
       );
     }
     countryNote.hidden = !lines.length;
@@ -747,41 +744,12 @@ export function createBilanView(
     );
   }
 
-  /** Percentages stay visible in discreet mode; the amounts by currency do not. */
   function renderRisk(bilan: Bilan): void {
     const risk = bilan.risk;
     riskMissing.hidden = !!risk;
     riskBody.hidden = !risk;
     if (!risk) return;
     renderIndicators(risk.year, risk.all);
-
-    const effective =
-      risk.effectiveLines === undefined ? "—" : ONE_DECIMAL.format(risk.effectiveLines);
-    const count = node("div");
-    count.append(node("span", "", "Nombre effectif de lignes"), node("b", "num", effective));
-    if (risk.linesHeld > 1) {
-      count.appendChild(
-        node("p", "tres-discret", `Tes ${risk.linesHeld} lignes pèsent comme ${effective} lignes de même taille.`),
-      );
-    }
-    const top = node("div");
-    top.append(
-      node("span", "", "Poids des 5 premières lignes"),
-      node("b", "num", `${nombre(risk.top5Pct)} %`),
-    );
-    concentration.replaceChildren(count, top);
-
-    currencies.replaceChildren(
-      ...risk.currencies.map((group) => {
-        const line = node("div");
-        line.append(
-          node("span", "", group.label),
-          node("span", "num", montant(group.value, 0)),
-          node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
-        );
-        return line;
-      }),
-    );
 
     riskLines.replaceChildren(
       ...risk.lines.map((line) => {

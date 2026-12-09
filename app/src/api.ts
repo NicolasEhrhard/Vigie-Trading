@@ -240,10 +240,6 @@ export interface LineRisk {
 export interface Risk {
   year: RiskStats;
   all: RiskStats;
-  linesHeld: number;
-  effectiveLines?: number;
-  top5Pct: number;
-  currencies: Group[];
   lines: LineRisk[];
   correlations: { names: string[]; values: (number | null)[][] };
 }

@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use chrono::{Months, NaiveDate};
 use serde::Serialize;
 
-use crate::domain::bilan::{self, Group};
 use crate::domain::perf::end_of_day;
 
 /// Below this number of days, nothing is measured.
@@ -204,8 +203,6 @@ pub struct LineInput {
     pub isin: String,
     pub name: String,
     pub value: f64,
-    /// Currency of its main quotation.
-    pub currency: Option<String>,
     pub crypto: bool,
     /// Daily closes of the chosen exchange over the last year.
     pub closes: BTreeMap<NaiveDate, f64>,
@@ -237,12 +234,6 @@ pub struct Matrix {
 pub struct Risk {
     pub year: Stats,
     pub all: Stats,
-    pub lines_held: usize,
-    /// 1 ÷ the sum of the squared weights.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub effective_lines: Option<f64>,
-    pub top5_pct: f64,
-    pub currencies: Vec<Group>,
     /// The largest first.
     pub lines: Vec<LineRisk>,
     pub correlations: Matrix,
@@ -279,7 +270,6 @@ pub fn measure(input: Input) -> Option<Risk> {
     held.sort_by(|a, b| b.value.total_cmp(&a.value).then(a.name.cmp(&b.name)));
     let total: f64 = held.iter().map(|line| line.value).sum();
     let weights: Vec<f64> = held.iter().map(|line| line.value / total).collect();
-    let squares: f64 = weights.iter().map(|weight| weight * weight).sum();
 
     let index: BTreeMap<NaiveDate, f64> = input
         .index
@@ -340,20 +330,6 @@ pub fn measure(input: Input) -> Option<Risk> {
     Some(Risk {
         year,
         all,
-        lines_held: held.len(),
-        effective_lines: (squares > 0.0).then(|| 1.0 / squares),
-        top5_pct: weights.iter().take(5).sum::<f64>() * 100.0,
-        currencies: bilan::group(
-            held.iter()
-                .map(|line| {
-                    let currency = line.currency.clone();
-                    (
-                        currency.unwrap_or_else(|| "Inconnue".to_owned()),
-                        line.value,
-                    )
-                })
-                .collect(),
-        ),
         correlations: Matrix {
             names: largest.iter().map(|line| line.name.clone()).collect(),
             values,
@@ -471,7 +447,6 @@ mod tests {
             isin: name.into(),
             name: name.into(),
             value,
-            currency: Some("EUR".into()),
             crypto: false,
             closes,
         }
@@ -495,18 +470,16 @@ mod tests {
     }
 
     #[test]
-    fn measures_the_lines_and_their_concentration() {
+    fn measures_the_lines() {
         let index = closes(100, 1.0);
         // The portfolio moves twice as much as the index.
         let points: Vec<(NaiveDate, f64)> = closes(100, 2.0).into_iter().collect();
-        let mut dollars = line("B", 100.0, closes(100, 2.0));
-        dollars.currency = Some("USD".into());
         let risk = measure(Input {
             points: &points,
             flows: &[],
             index: &index,
             lines: vec![
-                dollars,
+                line("B", 100.0, closes(100, 2.0)),
                 line("A", 300.0, closes(100, 1.0)),
                 // Too short to be measured.
                 line("C", 100.0, closes(30, 1.0)),
@@ -517,12 +490,7 @@ mod tests {
         .unwrap();
         assert!(near(risk.year.beta.unwrap(), 2.0), "{:?}", risk.year);
         assert!(near(risk.all.correlation.unwrap(), 1.0));
-        assert_eq!(risk.lines_held, 3);
-        // Weights 0.6, 0.2, 0.2.
-        assert!(near(risk.effective_lines.unwrap(), 1.0 / 0.44));
-        assert!(near(risk.top5_pct, 100.0));
-        assert_eq!(risk.currencies[0].label, "EUR");
-        assert!(near(risk.currencies[1].value, 100.0));
+        assert_eq!(risk.lines.len(), 3);
         let a = &risk.lines[0];
         assert_eq!(a.name, "A");
         assert!(near(a.beta.unwrap(), 1.0));

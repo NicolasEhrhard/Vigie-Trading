@@ -698,28 +698,6 @@ export const WIDGETS: Record<string, Widget> = {
       ];
     }),
   },
-  devises: {
-    title: "Exposition par devise",
-    help: "Ce qui dépend du dollar, de l'euro…",
-    w: 1,
-    h: 2,
-    mount: simple(({ bilan }) => {
-      if (!bilan.risk) return [empty(NO_RISK)];
-      return [
-        list(
-          bilan.risk.currencies.map((group) => {
-            const item = node("li");
-            item.append(
-              node("span", "nom", group.label),
-              node("span", "num", montant(group.value, 0)),
-              node("span", "num tres-discret", `${nombre(group.pct, 0)} %`),
-            );
-            return item;
-          }),
-        ),
-      ];
-    }),
-  },
   couts: {
     title: "Ce que ça coûte",
     help: "Frais et impôts",

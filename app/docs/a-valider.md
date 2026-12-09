@@ -664,8 +664,8 @@ Vérifié par les tests Rust, et à l'écran dans un navigateur avec des donnée
 Fait : chaque ETF est réparti entre ses pays (service `etfDetails` de Trade Republic, relu tous les 7 jours, gardé dans `market_documents` avec la source `TR` et l'ISIN pour symbole). La bascule « Telle quelle / Vue de l'intérieur » est retirée : les secteurs et les pays sont toujours ceux de l'intérieur des ETF.
 
 - « Autres pays » : la part que Trade Republic ne détaille pas (environ 5 % d'un ETF Monde).
-- Un ETF synthétique du MSCI World n'a pas de pays : ceux de l'ETF public `IE00B4L5Y983`, qui réplique le même indice, sont utilisés et l'écran le dit « Estimation ».
-- Un ETF synthétique d'un autre indice resterait « ETF (pays non communiqués) ».
+- Un ETF synthétique n'a pas de pays : ceux d'un ETF physique du même indice sont utilisés et l'écran le dit « Estimation ». Références (`REFERENCES` dans `lookthrough.rs`) : MSCI World `IE00B4L5Y983`, MSCI AC World `IE00B6R52259`, STOXX Europe 600 `DE0002635307` (ajouté le 2026-12-09 pour « Stoxx Europe 600 EUR (acc) », 1 630 € « non communiqués » ; ces deux derniers ISIN ne sont pas encore vérifiés auprès de Trade Republic).
+- Un ETF synthétique d'un autre indice reste « ETF (pays non communiqués) ».
 - Forme de la réponse : `exposure.countryExposure[]`, `name` et `weightage` (de 0 à 1) ; `underlyingIndex`. Relevé par `cargo run --example tr_discovery -- composition`.
 
 Vérifié sur une copie de la base avec les réponses du relevé. À voir dans la vraie fenêtre.

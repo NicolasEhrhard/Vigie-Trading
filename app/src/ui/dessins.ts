@@ -561,9 +561,13 @@ export function createDrawings(host: HTMLElement, surface: HTMLElement, bar: HTM
     event.preventDefault();
   };
 
+  /** The last press on the chart only let go of the selected drawing. */
+  let unselected = false;
+
   surface.addEventListener(
     "mousedown",
     (event) => {
+      unselected = false;
       if (event.button !== 0 || !chart) return;
       const at = local(event);
       if (!inPane(at)) return;
@@ -575,6 +579,7 @@ export function createDrawings(host: HTMLElement, surface: HTMLElement, bar: HTM
       if (prefs.hidden) return;
       const hit = hitTest(at);
       if (!hit) {
+        unselected = !!selected;
         if (selected) select(null);
         return;
       }
@@ -1092,5 +1097,6 @@ export function createDrawings(host: HTMLElement, surface: HTMLElement, bar: HTM
       redraw();
     },
     key,
+    unselected: () => unselected,
   };
 }

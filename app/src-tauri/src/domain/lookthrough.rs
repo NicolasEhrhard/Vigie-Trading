@@ -15,9 +15,17 @@ const UNCLASSIFIED: &str = "Non classé";
 pub const METALS: &str = "Métaux précieux";
 const OTHER_COUNTRIES: &str = "Autres pays";
 const UNKNOWN_COUNTRIES: &str = "ETF (pays non communiqués)";
-/// A physical fund of the MSCI World: its countries serve for the funds that follow the same
-/// index through a swap, for which Trade Republic gives none.
-pub const MSCI_WORLD_REFERENCE: &str = "IE00B4L5Y983";
+/// Physical funds whose countries serve for the funds that follow the same index through a
+/// swap, for which Trade Republic gives none: `(words of the index, ISIN of the physical fund)`.
+const REFERENCES: [(&[&str], &str); 4] = [
+    // iShares Core MSCI World
+    (&["msci", "world"], "IE00B4L5Y983"),
+    // iShares MSCI ACWI
+    (&["msci", "acwi"], "IE00B6R52259"),
+    (&["msci", "ac", "world"], "IE00B6R52259"),
+    // iShares STOXX Europe 600 (DE)
+    (&["stoxx", "europe", "600"], "DE0002635307"),
+];
 /// Companies listed.
 const SHOWN: usize = 15;
 
@@ -175,14 +183,11 @@ pub fn fund_countries(json: &str) -> Option<Vec<(String, f64)>> {
     (!countries.is_empty()).then_some(countries)
 }
 
-/// Whether the index of a fund is the MSCI World itself, whatever its return and currency.
-pub fn follows_msci_world(json: &str) -> bool {
-    let Ok(answer) = serde_json::from_str::<Value>(json) else {
-        return false;
-    };
-    let Some(index) = answer.get("underlyingIndex").and_then(Value::as_str) else {
-        return false;
-    };
+/// The physical fund whose countries can stand for those of a fund without any: the one of
+/// the same index, whatever its return and currency. `None` when the index has no reference.
+pub fn reference_fund(json: &str) -> Option<&'static str> {
+    let answer = serde_json::from_str::<Value>(json).ok()?;
+    let index = answer.get("underlyingIndex")?.as_str()?;
     let words: Vec<String> = index
         .split(|c: char| !c.is_alphanumeric())
         .map(str::to_ascii_lowercase)
@@ -193,7 +198,10 @@ pub fn follows_msci_world(json: &str) -> bool {
             )
         })
         .collect();
-    words == ["msci", "world"]
+    REFERENCES
+        .iter()
+        .find(|(known, _)| words == *known)
+        .map(|(_, isin)| *isin)
 }
 
 /// One instrument held, for the split by country.
@@ -745,12 +753,15 @@ mod tests {
     }
 
     #[test]
-    fn knows_the_funds_of_the_msci_world() {
-        let index = |name: &str| follows_msci_world(&format!(r#"{{"underlyingIndex":"{name}"}}"#));
-        assert!(index("MSCI World NR EUR"));
-        assert!(index("MSCI World Index (Net)"));
-        assert!(!index("MSCI World Information Technology"));
-        assert!(!index("MSCI ACWI"));
-        assert!(!follows_msci_world("{}"));
+    fn finds_the_physical_fund_of_an_index() {
+        let index = |name: &str| reference_fund(&format!(r#"{{"underlyingIndex":"{name}"}}"#));
+        assert_eq!(index("MSCI World NR EUR"), Some("IE00B4L5Y983"));
+        assert_eq!(index("MSCI World Index (Net)"), Some("IE00B4L5Y983"));
+        assert_eq!(index("MSCI AC World NR EUR"), Some("IE00B6R52259"));
+        assert_eq!(index("MSCI ACWI"), Some("IE00B6R52259"));
+        assert_eq!(index("STOXX Europe 600 NR EUR"), Some("DE0002635307"));
+        assert_eq!(index("MSCI World Information Technology"), None);
+        assert_eq!(index("STOXX Europe 600 Banks"), None);
+        assert_eq!(reference_fund("{}"), None);
     }
 }
