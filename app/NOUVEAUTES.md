@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.7.3
+
+- Dans la répartition par pays, un ETF que Trade Republic ne détaille pas (comme le Stoxx Europe 600) reprend les pays d’un ETF physique du même indice, au lieu de rester « pays non communiqués ». La note sous le camembert le dit. Le MSCI World est géré comme avant ; le MSCI AC World est ajouté.
+- Le Bilan n’affiche plus le nombre effectif de lignes, le poids des 5 premières lignes ni l’exposition par devise ; la tuile « Exposition par devise » du tableau de bord disparaît aussi. Si tu l’avais placée, sa case devient vide.
+- Sur le grand graphique, l’infobulle d’une bougie s’ouvre au clic et non plus au simple survol. Un clic ailleurs, la molette ou Échap la ferment, et déplacer le graphique n’en ouvre pas.
+
 ## 0.7.2
 
 - Quand une bourse n’a pas de cours dans l’unité choisie (certaines n’en donnent aucun en dessous du jour), le grand graphique le dit au lieu de rester vide.
