@@ -25,6 +25,16 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 | Cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |
 | Depuis ta dernière visite | oui, hors ligne | tuile à ajouter ; ne voit que ce que Vigie a déjà |
 
+## Simuler une opération
+
+Sur la fiche ou le graphique, choisir **◇ Simuler** ou appuyer sur **S**. Dans Mes titres, Mes gains ou Mes positions, utiliser le clic droit ou le bouton **•••**. Échap ferme le panneau.
+
+Le compte sélectionné détermine la quantité disponible et le prix de revient. Le poids direct du titre regroupe tous les comptes. Sans saisie de liquidités, le poids est calculé sur le seul capital investi, qui varie avec le montant de l'opération. Avec des liquidités, le total inclut le solde saisi et reste constant. Les cours sont figés pour la simulation. Les estimations excluent frais et impôts.
+
+Le journal de chaque titre est enregistré localement sur demande. **Analyser avec Vigie** transmet à Claude le scénario, les chiffres clés disponibles, des titres d'actualité et jusqu'à six opérations sur ce titre. Les notes personnelles et la conversation en cours restent en dehors de cette demande.
+
+Les tests de calcul se lancent depuis `app` avec `node --experimental-strip-types --test scripts/simulation.test.mjs` (Node 22.6 ou supérieur). Pour le test d'interface, lancer `npm run dev` puis ouvrir `/scripts/simulation.html` sur le serveur local. Les réponses de Tauri et de Claude y sont simulées.
+
 ## Installer
 
 Télécharger l'installeur `Vigie_<version>_x64-setup.exe` de la dernière [version publiée](../../releases/latest).

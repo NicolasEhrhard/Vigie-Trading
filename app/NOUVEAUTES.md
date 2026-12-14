@@ -4,22 +4,15 @@ Une section par version, la plus récente en haut. La section de la version publ
 
 ## 0.9.0
 
-Autour de tes décisions. Rien ne donne de conseil.
+Rien ne donne de conseil, et rien n'envoie quoi que ce soit à Trade Republic.
 
-- **Cycles clôturés** et **décisions par groupe**, dans le Miroir : tes achats revendus en entier, ce qu’ont donné tes achats et ventes à 1, 3, 6 et 12 mois face à un indice, et ce qu’auraient donné les mêmes versements placés simplement dans cet indice.
-- **Depuis ta dernière visite**, une tuile à ajouter au tableau de bord du Bilan : cinq faits datés au plus, lus sur ton ordinateur.
-
-À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l’ouvrir.
-
-## 0.8.0
-
-Les Actualités séparent mieux les jours, les titres suivis et l'âge de chaque article.
-
-Trois nouveautés. Aucune ne donne de conseil, et aucune n'envoie quoi que ce soit à Trade Republic.
-
-- **Attentes et résultats**, dans la fiche d'une action : ce qui était attendu, ce qui a été publié, l'écart avec sa source et ses dates, la réaction du cours à côté de celle du marché. Tu peux saisir des chiffres, des perspectives de la direction, ou importer un fichier. La conservation des attentes reçues est désactivée : active-la dans la section pour ne plus perdre le chiffre d'affaires attendu au trimestre suivant.
-- **Dans 12 mois**, dans la fiche : un mauvais cas, un cas du milieu et un bon cas, calculés sur ce que le cours a fait par le passé et sur les objectifs des analystes, avec l'effet en euros sur ta ligne. Rien à saisir ; ce n'est pas une prévision.
+- **Simuler une opération** (bouton « ◇ Simuler » ou touche S) : ouvrir, renforcer, réduire ou clôturer une ligne pour voir son nouveau poids, ton prix de revient, et ce que la somme pourrait valoir dans 12 mois. Aucun ordre n'est transmis. L'analyse par Claude ne part que si tu la demandes.
+- **Dans 12 mois**, dans la fiche : un mauvais cas, un cas du milieu et un bon cas, calculés sur le passé du cours et sur les objectifs des analystes, avec l'effet en euros sur ta ligne. Ce n'est pas une prévision.
+- **Attentes et résultats**, dans la fiche d'une action : ce qui était attendu, ce qui a été publié, l'écart et la réaction du cours. Pour ne pas perdre les attentes au trimestre suivant, active leur conservation dans la section.
 - **Le dollar, sur un an**, dans le Bilan : ce que le taux de change seul t'a fait gagner ou perdre sur tes actions américaines.
+- Dans le Miroir : tes achats revendus en entier, ce qu'ont donné tes achats et ventes à 1, 3, 6 et 12 mois face à un indice, et ce qu'auraient donné les mêmes versements placés dans cet indice.
+- **Depuis ta dernière visite**, une tuile à ajouter au tableau de bord du Bilan.
+- Les Actualités séparent mieux les jours, les titres suivis et l'âge de chaque article.
 
 À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
 

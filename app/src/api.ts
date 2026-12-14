@@ -864,7 +864,7 @@ export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { is
 export const watchlistRemove = (isin: string) => invoke<void>("watchlist_remove", { isin });
 export const search = (query: string) => invoke<SearchHit[]>("search", { query });
 
-export const instrumentGet = (isin: string) => invoke<Instrument>("instrument_get", { isin });
+export const instrumentGet = (isin: string, cached = false) => invoke<Instrument>("instrument_get", { isin, cached });
 export const chartChooseSource = (isin: string, source: string, symbol: string) =>
   invoke<void>("chart_choose_source", { isin, source, symbol });
 export const chartRefreshSources = (isin: string) =>
@@ -936,6 +936,8 @@ export const aiBriefRun = () => invoke<AnalysisView>("ai_brief_run");
 export const assistantSend = (text: string, alone = false) =>
   invoke<AssistantReply>("assistant_send", { text, alone });
 export const assistantReset = () => invoke<void>("assistant_reset");
+export const analyzeSimulation = (text: string) =>
+  invoke<AssistantReply>("assistant_send", { text, isolated: true });
 
 /** Every alert, or those of one instrument. */
 export const alertsList = (isin?: string) =>
@@ -1275,11 +1277,13 @@ export interface StressVia {
 }
 
 export interface ExposureView {
+  issuerKeys: Record<string, string>;
   valuedOn: string;
   lines: {
     isin: string;
     name: string;
     class: StressClass;
+    sector?: string;
     value?: number;
     content?: {
       state: "VERIFIED" | "APPROXIMATE" | "INDICATIVE" | "ESTIMATED" | "COLLATERAL" | "UNKNOWN";

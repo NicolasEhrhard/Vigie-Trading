@@ -1,0 +1,72 @@
+#vueFiche .fiche-entete .actions { flex-wrap: wrap; }
+.sim-host { position: relative; }
+.sim-more {
+  position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+  padding: 2px 6px; border-radius: 5px; background: var(--panneau-2);
+  color: var(--laiton); opacity: 0; pointer-events: none;
+}
+#liste .sim-more { right: 83px; }
+[data-simulate]:is(:hover, :focus-within) .sim-more { opacity: 1; pointer-events: auto; }
+.sim-menu, .sim-panel { background: var(--panneau); box-shadow: 0 8px 36px var(--ombre); }
+.sim-menu:not([hidden]) {
+  position: fixed; z-index: 26; display: grid; padding: 5px; width: min(226px, 100vw);
+  border-radius: 10px; border: 1px solid var(--trait); max-height: 95vh; overflow: auto;
+}
+.sim-menu button, .sim-menu strong { padding: 7px 12px; text-align: left; border-radius: 6px; }
+.sim-menu strong { color: var(--texte-2); font-size: 13px; }
+.sim-menu button:is(:hover, :focus-visible) { background: var(--panneau-2); }
+.sim-menu hr { margin: 4px; border: none; border-top: 1px solid var(--trait); }
+.sim-accent { color: var(--laiton); }
+.sim-menu .sim-accent { padding-left: 26px; }
+.sim-back:not([hidden]) { position: fixed; inset: 0; z-index: 27; background: color-mix(in srgb, var(--voile) 40%, transparent); }
+.sim-panel {
+  position: absolute; inset: 0 0 0 auto; width: min(450px, 100%); border-left: 1px solid var(--trait);
+  display: flex; flex-direction: column; animation: sim-enter .16s ease-out;
+}
+@keyframes sim-enter { from { transform: translateX(100%); } }
+.sim-panel header, .sim-title, .sim-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sim-panel header { padding: 13px 20px; border-bottom: 1px solid var(--trait); color: var(--laiton); }
+.sim-panel h2 { font-size: 17px; }
+.sim-panel h3 { font-size: 20px; line-height: 1.15; margin-bottom: 4px; }
+.sim-title span { color: var(--texte-2); }
+.sim-body { padding: 18px 20px; overflow: auto; flex: 1; overflow-wrap: anywhere; }
+.sim-body > *, .sim-body section > * { margin-bottom: 12px; }
+.sim-panel footer { padding: 10px; border-top: 1px solid var(--trait); text-align: center; }
+.sim-panel footer, .sim-hint, .sim-reply small { font-size: 12px; color: var(--texte-2); }
+.sim-panel .segments, .sim-panel input { width: 100%; min-width: 0; accent-color: var(--laiton); }
+.sim-panel .segments button, .sim-options button { flex: 1; min-height: 30px; justify-content: center; }
+.sim-panel .champ { min-width: 0; margin: 0; }
+.sim-pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.sim-options[hidden] { display: none; }
+.sim-options button { padding: 0 4px; }
+.sim-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; align-items: baseline; }
+.sim-grid > * { min-width: 0; text-align: right; }
+.sim-grid > :nth-child(3n+1) { text-align: left; }
+.sim-projection, .sim-options-result { margin: 10px 0 6px; }
+.sim-projection > div, .sim-options-result > div {
+  display: grid; align-items: center; gap: 8px; padding: 7px 0;
+  grid-template-columns: 1.3fr 1fr 1fr; border-bottom: 1px solid var(--trait);
+}
+.sim-projection > div:first-child { font-size: 13px; color: var(--texte-2); }
+.sim-projection strong { color: var(--laiton); }
+.sim-projection > div > :not(:first-child), .sim-options-result strong { text-align: right; }
+.sim-projection small, .sim-options-result small { display: block; font-size: 13px; }
+.sim-projection > div:not(:first-child) > :last-child { font-size: 16px; font-weight: 600; }
+.sim-options-result > div { grid-template-columns: minmax(0, 1fr) minmax(84px, 30%); }
+.sim-options-result small:not(.hausse, .baisse) { color: var(--texte-2); }
+.sim-compare select { width: 100%; min-width: 0; }
+.sim-compare button { margin-top: 10px; }
+.sim-alert .bouton { margin-top: 8px; }
+.sim-grid span { color: var(--texte-2); }
+.sim-grid b { font-size: 12px; color: var(--texte-2); text-transform: uppercase; letter-spacing: .06em; }
+.sim-verdict, .sim-alert { padding: 10px 12px; border-radius: 6px; background: var(--panneau-2); border-left: 3px solid var(--texte-2); }
+.sim-alert { border-color: var(--laiton); }
+.sim-alert strong { color: var(--laiton); }
+.sim-panel p { margin-top: 5px; }
+.sim-panel details { border-top: 1px solid var(--trait); padding-top: 10px; }
+.sim-panel summary { cursor: pointer; font-weight: 500; }
+.sim-panel details[open] summary { margin-bottom: 10px; }
+.sim-notes p { white-space: pre-line; font-size: 13px; padding: 10px; background: var(--panneau-2); }
+.sim-panel .sim-reply:not(:empty) { margin-top: 12px; user-select: text; }
+.sim-reply ul { padding-left: 18px; }
+.sim-analysis .bouton, .sim-body section > .bouton { width: 100%; justify-content: center; min-height: 35px; }

@@ -1,3 +1,4 @@
+import { simulationMenu } from "./simulationMenu";
 // What a tile of a dashboard can show. The figures are those of the Bilan page; each content is
 // mounted once in the body of its tile, then drawn again at every refresh.
 import {
@@ -561,6 +562,7 @@ export const WIDGETS: Record<string, Widget> = {
                 : tr(name, value, latent);
             if (sold) line.classList.add("vendu");
             opens(line, position.isin, context);
+            simulationMenu(line, position.isin, position.qty > 0, name, position.account);
             return line;
           }),
         ),

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Test du simulateur hors connexion</title>
+<div id="result">En cours</div>
+<ul id="liste"><li>Exemple</li></ul>
+<script type="module">
+import "../src/styles/theme.css";
+import "../src/styles/app.css";
+import "../src/styles/etape2.css";
+import "../src/styles/etape5.css";
+import "../src/styles/simulation.css";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { createSimulation } from "../src/ui/simulationPanel";
+import { simulationMenu } from "../src/ui/simulationMenu";
+import { setDiscret } from "../src/format";
+
+const $ = s => document.querySelector(s);
+const row = $("li");
+const store = new Map();
+const line = {isin:"FR1", account:"CTO", qty:8, pru:75, price:100, value:800};
+let requests = 0;
+mockIPC((name, args) => {
+  switch (name) {
+    case "instrument_get": return {isin:args.isin, name:"Exemple", kind:"STOCK", peaEligible:true, price:100};
+    case "bilan_get": return {total:8800, positions:[line,{ ...line, isin:"FR2", value:8000 }]};
+    case "exposure_get": return {issuerKeys:{},lines:[],inside:{issuers:[], sectors:[], sectorCoverage:0}};
+    case "settings_get": return store.get(args.key);
+    case "settings_set": store.set(args.key,args.value); return;
+    case "instrument_sheet": return {history:[],keyFigures:[]};
+    case "news_list": return [];
+    case "outlook_get": return {currency:"EUR",price:100,
+      past:{years:10,downInTen:2,low:{changePct:-10.15},mid:{changePct:27.04},high:{changePct:73.73}},
+      analysts:{count:55,low:{price:110.53},mid:{price:144.61},high:{price:184.22}}};
+    case "tax_simulate": return {year:2026,result:{kind:"CTO",gain:200,extraTax:60}};
+    case "ai_status": return {ready:true};
+    case "assistant_send":
+      requests++;
+      if (!args.isolated || !args.text.includes("13,00 %") || args.text.includes("note privée")) throw Error("Confidentialité");
+      return {text:"Réponse simulée",model:"Test",costUsd:0};
+    default: throw Error(name);
+  }
+});
+const sim = createSimulation({ensureConsent: async () => true}, {});
+simulationMenu(row, "FR1", true, row, "CTO");
+const tick = () => new Promise(resolve => setTimeout(resolve, 10));
+function check(ok, label) { if (!ok) throw Error(label); }
+function click(text) {
+  const b = [...document.querySelectorAll("button")].find(b => b.textContent === text && b.offsetWidth);
+  check(b, text);
+  b.click();
+}
+try {
+  row.dispatchEvent(new MouseEvent("contextmenu", {bubbles:true}));
+  click("Renforcer");
+  await tick();
+  click("500 €");
+  const inputs = document.querySelectorAll(".sim-body > .sim-pair input");
+  for (const [i,v] of [[1,"1200"],[2,"10"]]) {
+    inputs[i].value = v;
+    inputs[i].dispatchEvent(new Event("input"));
+  }
+  check($(".sim-alert").textContent.includes("limite"), "Avertissement");
+  check($(".sim-grid").textContent.includes("13,00 %"), "Poids");
+  check(requests === 0, "Aucun appel automatique");
+  $(".sim-body section input").value = "note privée";
+  click("✦ Analyser avec Vigie");
+  await tick();
+  check($(".sim-reply").textContent.includes("Réponse simulée"), "Analyse");
+  click("Enregistrer dans mon journal");
+  await tick();
+  check($(".sim-notes").textContent.includes("note privée"), "Sauvegarde");
+  $(".sim-alert button").click();
+  check($(".sim-grid").textContent.includes("10,00 %") && !$(".sim-alert"), "Montant à la limite");
+  check(!$(".sim-reply").textContent && requests === 1, "Analyse invalidée");
+  click("Clôturer");
+  check($(".sim-body section").textContent.includes("200,00"), "Clôture");
+  $(".sim-body section details:last-of-type").open = true;
+  await tick();
+  check($(".sim-body section").textContent.includes("60,00"), "Simulation fiscale");
+  const select = $(".sim-title select");
+  select.value = "PEA";
+  select.dispatchEvent(new Event("change"));
+  check($(".sim-panel .segments").textContent === "Ouvrir", "Compte");
+  check($(".sim-forecast").textContent.includes("89,85") && $(".sim-forecast").textContent.includes("144,61"), "Projections");
+  $(".sim-compare").open = true;
+  check($(".sim-options-result").textContent.includes("113,52"), "Budget comparable");
+  check($(".sim-options-result").textContent.includes("63,52 € en titres + 50 € disponibles"), "Détail du total");
+  const scenario = $(".sim-compare select");
+  scenario.selectedIndex = 0;
+  scenario.dispatchEvent(new Event("change"));
+  check($(".sim-options-result").textContent.includes("89,85"), "Scénario bas");
+  $(".sim-compare button").click();
+  check($(".sim-grid").textContent.includes("50,00"), "Essayer la moitié");
+  setDiscret(true);
+  check(!sim.active() && !$(".sim-body").textContent, "Masquage");
+  setDiscret(false);
+  $(".sim-more").click();
+  click("Réduire");
+  await tick();
+  check($(".sim-notes").textContent.includes("note privée"), "Relecture");
+  check($(".sim-body").scrollWidth <= $(".sim-body").clientWidth, "Largeur");
+  $("#result").textContent = "PASS";
+  if (location.search === "?preview") {
+    const account = $(".sim-title select");
+    account.value = "PEA";
+    account.dispatchEvent(new Event("change"));
+    $(".sim-compare").open = true;
+    $(".sim-forecast").scrollIntoView();
+  }
+} catch (e) { $("#result").textContent = "FAIL " + e.stack; }
+</script>
+</html>

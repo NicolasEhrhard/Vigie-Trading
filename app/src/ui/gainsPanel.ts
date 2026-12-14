@@ -1,3 +1,4 @@
+import { simulationMenu } from "./simulationMenu";
 import {
   AreaSeries,
   createChart,
@@ -139,6 +140,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
         );
         row.tabIndex = 0;
         row.dataset.isin = position.isin;
+        simulationMenu(row, position.isin, true, row.cells[0], state.scope === "ALL" ? undefined : state.scope);
         row.addEventListener("click", () => onSelect(position.isin));
         row.addEventListener("keydown", (event) => {
           if (event.key === "Enter") onSelect(position.isin);

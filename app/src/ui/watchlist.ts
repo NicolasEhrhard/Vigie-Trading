@@ -1,3 +1,4 @@
+import { simulationMenu } from "./simulationMenu";
 import type { PriceUpdate, WatchItem } from "../api";
 import { css, nombre, pct, sens } from "../format";
 import { remember, state } from "../state";
@@ -88,6 +89,7 @@ export function createWatchlist(onSelect: (isin: string) => void) {
     button.addEventListener("click", () => onSelect(item.isin));
     const line = document.createElement("li");
     line.appendChild(button);
+    simulationMenu(line, item.isin, item.group !== "WATCH", line, item.group === "WATCH" ? undefined : item.group);
     return line;
   }
 

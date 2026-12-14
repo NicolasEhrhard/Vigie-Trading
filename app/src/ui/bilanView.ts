@@ -1,3 +1,4 @@
+import { simulationMenu } from "./simulationMenu";
 import {
   AreaSeries,
   createChart,
@@ -876,6 +877,7 @@ export function createBilanView(
       );
       tr.tabIndex = 0;
       tr.addEventListener("click", () => onOpenSheet(position.isin));
+      simulationMenu(tr, position.isin, position.qty > 0, name, position.account);
       tr.addEventListener("keydown", (event) => {
         if (event.key === "Enter") onOpenSheet(position.isin);
       });

@@ -52,6 +52,7 @@
       <div class="droite">
         <label class="place">Cours affichés<select id="place"></select></label>
         <button class="bascule" data-action="fiche" type="button">Fiche <kbd>I</kbd></button>
+        <button class="bascule" data-action="simuler" type="button">◇ Simuler <kbd>S</kbd></button>
         <button class="bascule" data-action="focus" id="basculer">Plein écran <kbd>F</kbd></button>
       </div>
     </div>
@@ -219,7 +220,7 @@
               <div class="badges" id="ficheBadges"></div>
               <div class="ligne-prix">
                 <span class="fiche-prix num" id="fichePrix"></span><span class="var num" id="ficheVar"></span><span class="tech num" id="ficheTech"></span>
-                <div class="actions"><button class="bouton" type="button" id="ficheOuvrir">Ouvrir le graphique</button><button class="bouton" type="button" id="ficheSuivre">☆ Suivre</button></div>
+              <div class="actions"><button class="bouton" type="button" id="ficheOuvrir">Ouvrir le graphique</button><button class="bouton" type="button" id="ficheSuivre">☆ Suivre</button><button class="bouton principal" type="button" data-action="simuler">◇ Simuler</button></div>
               </div>
               <div class="sous-prix" id="ficheSousPrix"></div>
             </div>

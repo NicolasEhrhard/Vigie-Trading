@@ -139,7 +139,7 @@ struct Slice {
 }
 
 /// The issuer of each instrument a composition documents.
-fn issuers(positions: &[Position]) -> HashMap<String, String> {
+pub(crate) fn issuers(positions: &[Position]) -> HashMap<String, String> {
     positions
         .iter()
         .filter_map(|position| position.composition.as_ref())

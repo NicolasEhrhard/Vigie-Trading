@@ -13,6 +13,8 @@ import "./styles/dashboard.css";
 import "./styles/etape5.css";
 import "./styles/dessins.css";
 import "./styles/etroit.css";
+import "./styles/simulation.css";
+import { createSimulation } from "./ui/simulationPanel";
 import {
   authStatus,
   onAlertTriggered,
@@ -163,6 +165,24 @@ async function start(): Promise<void> {
     else views.openSheet(isin);
   };
   const alertes = createAlertesPanel(showInstrument);
+  const simulation = createSimulation(dialogs, {
+    sheet: (isin) => views.openSheet(isin),
+    chart: (isin) => {
+      open(isin);
+      views.show("marches");
+    },
+    ask: (isin) => assistant.prefill(`Que dois-je surveiller sur ${isin} dans mon portefeuille ?`),
+    alert: (isin) => {
+      open(isin);
+      views.show("marches");
+      if (state.mode !== "focus") toggleMode();
+      document.querySelector<HTMLElement>("#alertes select")?.focus();
+    },
+  });
+  function simulateCurrent() {
+    const isin = state.view === "fiche" ? state.ficheIsin : state.view === "marches" ? state.isin : null;
+    if (isin) simulation.open(isin);
+  }
   const miroir = createMiroirView(
     (isin) => views.openSheet(isin),
     (question) => void assistant.comment(question).catch(report),
@@ -302,6 +322,7 @@ async function start(): Promise<void> {
     // A click on the chart or on the list puts the panel away again.
     else if (!(event.target as Element).closest("#perf")) closeGains();
     if (action === "fiche" && state.isin) views.openSheet(state.isin);
+    if (action === "simuler") simulateCurrent();
   });
   // Before the other listeners, so that a menu closed by Escape does not also leave full screen.
   document.addEventListener(
@@ -310,6 +331,14 @@ async function start(): Promise<void> {
       // The login screen covers everything.
       if (document.querySelector(".ecran-connexion:not([hidden])")) return;
       const key = event.key.toLowerCase();
+      if (simulation.active()) {
+        if (dialogs.isOpen()) {
+          if (key === "escape") dialogs.closeTop();
+        } else if (key === "d" && !(event.target as Element).closest("input, select, textarea") && !isMod(event)) {
+          discret.toggle();
+        } else simulation.key(event);
+        return;
+      }
       if (isMod(event) && key === "k") {
         event.preventDefault();
         palette.open();
@@ -365,6 +394,9 @@ async function start(): Promise<void> {
       if (key === "i" && plain && state.view === "marches" && state.isin) {
         event.preventDefault();
         views.openSheet(state.isin);
+      }
+      if (key === "s" && plain && !menu && !dialogs.isOpen() && !document.querySelector('.dialogue-fond[data-ouvert="true"]')) {
+        simulateCurrent();
       }
       const shortcut = isMod(event) ? VIEW_KEYS[key] : undefined;
       if (shortcut && !typing) {

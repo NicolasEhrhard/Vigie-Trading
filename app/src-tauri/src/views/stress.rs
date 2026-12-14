@@ -1,6 +1,8 @@
 //! What the portfolio is exposed to, company by company and sector by sector, as the
 //! simulation reads it.
 
+use std::collections::HashMap;
+
 use chrono::{NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use serde::Serialize;
@@ -17,6 +19,8 @@ pub struct HeldLine {
     isin: String,
     name: String,
     class: stress::Class,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sector: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<f64>,
     /// For a fund: how its content is known.
@@ -68,6 +72,7 @@ fn content(position: &stress::Position, today: NaiveDate) -> Content {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExposureView {
+    issuer_keys: HashMap<String, String>,
     valued_on: NaiveDate,
     lines: Vec<HeldLine>,
     inside: Inside,
@@ -87,6 +92,7 @@ pub async fn exposure_get(
     let today = today();
     let inside = stress::exposure(&positions);
     Ok(ExposureView {
+        issuer_keys: stress::issuers(&positions),
         valued_on: today,
         sectors_choices: inside
             .sectors
@@ -99,6 +105,7 @@ pub async fn exposure_get(
                 isin: position.isin.clone(),
                 name: position.name.clone(),
                 class: position.class,
+                sector: position.sector.clone(),
                 value: position.value,
                 content: (position.class == stress::Class::Fund).then(|| content(position, today)),
             })

@@ -954,7 +954,12 @@ pub async fn instrument_get(
     app: AppHandle,
     state: State<'_, AppState>,
     isin: String,
+    cached: Option<bool>,
 ) -> Result<InstrumentView, AppError> {
+    // A simulation must not switch the chart's live subscription.
+    if cached.unwrap_or(false) {
+        return instrument_view(&state, isin).await;
+    }
     let known = {
         let isin = isin.clone();
         state
