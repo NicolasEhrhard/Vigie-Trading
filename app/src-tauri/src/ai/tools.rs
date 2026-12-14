@@ -14,6 +14,7 @@ use crate::commands::read_entries;
 use crate::db::repo::{self, TransactionFilter};
 use crate::db::Db;
 use crate::domain::bilan::{self, paris_day};
+use crate::domain::dossier::Provenance;
 use crate::domain::earnings::EarningsEvent;
 use crate::domain::perf::{self, end_of_day, Holding};
 use crate::domain::positions::position;
@@ -392,6 +393,23 @@ fn level_lines(levels: &[Level]) -> Vec<Value> {
         .collect()
 }
 
+/// What the user typed or imported is not given to Claude: it may be his own, or covered
+/// by the terms of its provider.
+fn without_the_user_figures(events: &mut [EarningsEvent]) {
+    for event in events {
+        if matches!(
+            event.estimate_origin,
+            Some(Provenance::Imported | Provenance::Manual | Provenance::Personal)
+        ) {
+            event.eps_estimate = None;
+            event.eps_surprise_pct = None;
+            event.revenue_estimate = None;
+            event.revenue_surprise_pct = None;
+            event.estimate_origin = None;
+        }
+    }
+}
+
 /// The last published quarters, oldest first, then the next publication.
 fn recent_results(events: &[EarningsEvent]) -> Vec<&EarningsEvent> {
     let (coming, published): (Vec<_>, Vec<_>) = events.iter().partition(|event| event.upcoming);
@@ -414,7 +432,8 @@ async fn instrument(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Va
             "resistances": level_lines(&levels.resistances),
         });
     }
-    let events = evenements::read_events(env.db, env.market, isin, today).await?;
+    let mut events = evenements::read_events(env.db, env.market, isin, today).await?;
+    without_the_user_figures(&mut events.earnings);
     let results = recent_results(&events.earnings);
     if !results.is_empty() {
         let value = serde_json::to_value(results).map_err(|error| invalid(error.to_string()))?;

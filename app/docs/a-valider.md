@@ -883,3 +883,10 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - Base en version 5. Tests : migration depuis la version 4, réouverture, échec sans changement de version, refus d'une base plus récente, mémoire conservée après redémarrage.
 - Ajout par rapport au plan : une table `guidance_observations` pour les perspectives (plusieurs par publication).
 - À voir avec le compte réel : la mise à niveau de ta base (faire la copie de `docs/calculs-etape5.md` avant).
+
+## Lot 49
+
+- Tous les exemples chiffrés passent (BPA +10 %, CA −2 %, perte, attendu nul, devise différente, −4 points face à l'indice).
+- Choix : sans base comptable précisée, deux sources différentes ne sont pas comparées.
+- Le graphique et l'outil de Claude reprennent les chiffres du dossier. Claude ne reçoit pas les chiffres saisis ou importés.
+- Comparateurs : `^GSPC`, `^FCHI`, `^STOXX50E`, demandés à Yahoo seulement quand le dossier d'un titre est ouvert.

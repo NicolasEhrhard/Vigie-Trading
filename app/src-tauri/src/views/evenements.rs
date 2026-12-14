@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::{repo, Db};
+use crate::domain::dossier;
 use crate::domain::earnings::{self, CalendarEntry, CalendarKind, ChartEvents};
 use crate::error::AppError;
 use crate::events;
@@ -19,6 +20,7 @@ use crate::state::AppState;
 use crate::tr::models::StockDetails;
 use crate::tr::topics;
 use crate::views::actualites;
+use crate::views::attentes;
 use crate::views::fiche::{self, DETAILS_MAX_AGE, STOCK_DETAILS};
 
 /// How far ahead the agenda looks.
@@ -264,12 +266,23 @@ pub(crate) async fn read_events(
     };
     // The candle of today is not a close yet.
     closes.split_off(&today);
-    Ok(earnings::chart_events(
-        &details,
-        yahoo.as_deref(),
-        &closes,
-        today,
-    ))
+    let mut events = earnings::chart_events(&details, yahoo.as_deref(), &closes, today);
+    let key = isin.to_owned();
+    let known = db
+        .call(move |conn| attentes::read_known(conn, &key))
+        .await?;
+    if known.applicable {
+        let periods = dossier::periods(&dossier::Input {
+            estimates: &known.estimates,
+            reported: &known.reported,
+            release_days: &known.release_days,
+            closes: &closes,
+            comparator: &BTreeMap::new(),
+            today,
+        });
+        earnings::apply_dossier(&mut events.earnings, &periods);
+    }
+    Ok(events)
 }
 
 #[tauri::command]

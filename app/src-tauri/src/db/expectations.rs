@@ -5,6 +5,7 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection};
 
 use crate::db::repo;
+use crate::domain::dossier::{Guidance, Metric};
 use crate::domain::expectations::{self, Basis, Estimate, Origin, PeriodKind, Reported, Stamp};
 use crate::error::AppError;
 
@@ -326,6 +327,92 @@ pub fn archive_cache(conn: &mut Connection) -> Result<(u32, u32), AppError> {
     }
     tx.commit()?;
     Ok((added, left_out))
+}
+
+/// Adds the outlook a company gave.
+pub fn guidance_add(
+    conn: &Connection,
+    isin: &str,
+    given: &Guidance,
+    now: i64,
+) -> Result<(), AppError> {
+    let metric = match given.metric {
+        Metric::Eps => "eps",
+        Metric::Revenue => "revenue",
+        Metric::GrossMargin => "gross_margin",
+        Metric::OperatingMargin => "operating_margin",
+    };
+    conn.execute(
+        "INSERT INTO guidance_observations(isin, period_end, period_kind, metric, low, high,
+            currency, basis, published_day, observed_at, url, origin)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'MANUAL')",
+        params![
+            isin,
+            given.period_end.to_string(),
+            given.period_kind.as_str(),
+            metric,
+            given.low,
+            given.high,
+            given.currency,
+            given.basis.as_str(),
+            given.published_day.to_string(),
+            now,
+            given.url
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn guidance(conn: &Connection, isin: &str) -> Result<Vec<Guidance>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT * FROM guidance_observations WHERE isin = ?1
+         ORDER BY period_end DESC, published_day DESC, id DESC",
+    )?;
+    let rows = statement
+        .query_map(params![isin], |row| {
+            let metric: String = row.get("metric")?;
+            Ok((
+                day(row.get("period_end")?),
+                day(row.get("published_day")?),
+                Metric::parse(&metric),
+                (
+                    row.get::<_, i64>("id")?,
+                    kind(row)?,
+                    row.get::<_, f64>("low")?,
+                    row.get::<_, f64>("high")?,
+                    row.get::<_, Option<String>>("currency")?,
+                    basis(row)?,
+                    row.get::<_, Option<String>>("url")?,
+                ),
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(end, published, metric, rest)| {
+            let (id, period_kind, low, high, currency, basis, url) = rest;
+            Some(Guidance {
+                id,
+                period_end: end?,
+                period_kind,
+                metric: metric?,
+                low,
+                high,
+                currency,
+                basis,
+                published_day: published?,
+                url,
+            })
+        })
+        .collect())
+}
+
+pub fn guidance_remove(conn: &Connection, id: i64) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM guidance_observations WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
 }
 
 /// Records the last try of a source.

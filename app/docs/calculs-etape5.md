@@ -12,3 +12,13 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Une ligne importée garde à part la date écrite dans le fichier et l'instant de l'import ; elle n'est jamais présentée comme observée par Vigie.
 - L'archivage des réponses Yahoo est désactivé par défaut. À l'activation, le cache existant est lu une fois, daté de sa vraie réception ; un symbole partagé par plusieurs titres est écarté et compté.
 - L'effacement se fait titre par titre, avec confirmation.
+
+## Attendu, publié, écart (§ 5.1)
+
+- Attendu retenu : la dernière observation de la même période connue **avant** l'annonce. Quand seule la date est connue, au plus la veille (heure de Paris). Priorité : observé par Vigie, importé, saisi, puis « historique fourni » par la source. Une estimation personnelle est montrée mais jamais prise comme attendu.
+- Publié retenu : le premier chiffre publié ; les chiffres différents ensuite sont des retraitements montrés à part.
+- Comparaison suspendue si les devises diffèrent, si les bases comptables diffèrent, ou si deux sources différentes ne précisent pas la base.
+- Écart en % = 100 × (publié − attendu) / |attendu| ; attendu nul : écart absolu seul ; marges en points.
+- Réaction : dernière clôture terminée avant le jour de l'annonce → première clôture terminée après, puis 5e et 20e séances. Comparateur sans dividendes et dans la même devise (S&P 500, CAC 40, Euro Stoxx 50), pris **aux mêmes dates** ; sinon rien.
+- Révisions à 7, 30 et 90 jours : dernier relevé connu à la borne, avec sa date.
+- Limite : une division d'actions entre l'estimation et le résultat n'est pas détectée.

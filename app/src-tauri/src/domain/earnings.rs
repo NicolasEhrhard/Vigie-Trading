@@ -8,6 +8,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::domain::bilan::paris_day;
+use crate::domain::dossier::{Metric, Period, Provenance};
+use crate::domain::expectations::PeriodKind;
 use crate::tr::models::{StockDetails, StockEvent};
 
 const RELEASE: &str = "EARNINGS_RELEASE";
@@ -41,6 +43,9 @@ pub struct EarningsEvent {
     pub revenue_estimate: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revenue_surprise_pct: Option<f64>,
+    /// Where the expected figures come from, when the dossier of the period says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimate_origin: Option<Provenance>,
     /// Currency of the accounts of the company.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
@@ -364,6 +369,40 @@ fn earnings_events(
     }
     events.sort_by_key(|event| event.day);
     events
+}
+
+/// Gives each publication the figures of its dossier, so that the chart, the sheet and
+/// Claude tell the same ones (PLAN-5 § 5.1).
+pub fn apply_dossier(events: &mut [EarningsEvent], periods: &[Period]) {
+    for event in events {
+        let Some(period) = event.period_end.and_then(|end| {
+            periods
+                .iter()
+                .find(|p| p.period_end == end && p.period_kind == PeriodKind::Quarter)
+        }) else {
+            continue;
+        };
+        for row in &period.rows {
+            let expected = row.expected.as_ref().map(|figure| figure.value);
+            let published = row.published.as_ref().map(|figure| figure.value);
+            match row.metric {
+                Metric::Eps => {
+                    event.eps = published.or(event.eps);
+                    event.eps_estimate = expected;
+                    event.eps_surprise_pct = row.surprise_pct;
+                }
+                Metric::Revenue => {
+                    event.revenue = published.or(event.revenue);
+                    event.revenue_estimate = expected;
+                    event.revenue_surprise_pct = row.surprise_pct;
+                }
+                Metric::GrossMargin | Metric::OperatingMargin => continue,
+            }
+            if let Some(figure) = &row.expected {
+                event.estimate_origin = Some(figure.provenance);
+            }
+        }
+    }
 }
 
 fn dividend_events(details: &StockDetails, today: NaiveDate) -> Vec<DividendEvent> {

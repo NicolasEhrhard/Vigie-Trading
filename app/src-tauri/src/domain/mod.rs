@@ -2,6 +2,7 @@ pub mod bilan;
 pub mod classify;
 pub mod costs;
 pub mod declaration;
+pub mod dossier;
 pub mod earnings;
 pub mod expectations;
 pub mod indicators;
