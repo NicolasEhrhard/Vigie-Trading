@@ -14,7 +14,6 @@ pub const SHOWN: usize = 5;
 pub enum Kind {
     Publication,
     Exposure,
-    Macro,
     Deadline,
 }
 
@@ -75,17 +74,15 @@ mod tests {
             item("near", Kind::Deadline, "2026-12-15"),
             item("old", Kind::Publication, "2026-11-01"),
             item("new", Kind::Publication, "2026-12-01"),
-            item("macro", Kind::Macro, "2026-12-01"),
             item("expo", Kind::Exposure, "2026-12-02"),
         ];
         let (shown, waiting) = select(all.clone(), &HashSet::new());
         let keys: Vec<&str> = shown.iter().map(|one| one.key.as_str()).collect();
-        assert_eq!(keys, ["new", "old", "expo", "macro", "near"]);
-        assert_eq!(waiting, 1);
-        // Once read, the rest comes up and nothing returns.
+        assert_eq!(keys, ["new", "old", "expo", "near", "far"]);
+        assert_eq!(waiting, 0);
+        // Once read, nothing returns.
         let seen: HashSet<String> = shown.iter().map(|one| one.key.clone()).collect();
         let (next, waiting) = select(all.clone(), &seen);
-        let keys: Vec<&str> = next.iter().map(|one| one.key.as_str()).collect();
-        assert_eq!((keys, waiting), (vec!["far"], 0));
+        assert!(next.is_empty() && waiting == 0);
     }
 }

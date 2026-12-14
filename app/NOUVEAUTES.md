@@ -14,11 +14,13 @@ Autour de tes décisions. Rien ne donne de conseil, et rien ne part sans que tu 
 
 ## 0.8.0
 
-Quatre nouveautés. Aucune ne donne de conseil, et aucune n'envoie quoi que ce soit à Trade Republic.
+Les Actualités séparent mieux les jours, les titres suivis et l'âge de chaque article.
+
+Trois nouveautés. Aucune ne donne de conseil, et aucune n'envoie quoi que ce soit à Trade Republic.
 
 - **Attentes et résultats**, dans la fiche d'une action : ce qui était attendu, ce qui a été publié, l'écart avec sa source et ses dates, la réaction du cours à côté de celle du marché. Tu peux saisir des chiffres, des perspectives de la direction, ou importer un fichier. La conservation des attentes reçues est désactivée : active-la dans la section pour ne plus perdre le chiffre d'affaires attendu au trimestre suivant.
 - **Dans 12 mois**, dans la fiche : un mauvais cas, un cas du milieu et un bon cas, calculés sur ce que le cours a fait par le passé et sur les objectifs des analystes, avec l'effet en euros sur ta ligne. Rien à saisir ; ce n'est pas une prévision.
-- **Radar**, une nouvelle vue (Ctrl 6) : taux américains et français, euro contre dollar, calendrier à importer. Rien n'est demandé à l'extérieur tant que tu n'actives pas un flux.
+- **Le dollar, sur un an**, dans le Bilan : ce que le taux de change seul t'a fait gagner ou perdre sur tes actions américaines.
 - **Et si ?**, sous le risque du Bilan : l'effet d'une baisse sur tes lignes d'aujourd'hui, à travers les fonds dont tu importes la composition, et la relecture de 2008, 2020 ou 2022.
 
 À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.

@@ -4,7 +4,7 @@
 
 ## Livré
 
-**0.8.0 (lots 47 à 60)** : attentes et résultats ; cas à 12 mois calculés ; vue Radar (taux, EUR/USD, calendrier importé) ; « Et si ? » (chocs, compositions de fonds importées, relecture de 2008, 2020, 2022).
+**0.8.0 (lots 47 à 60)** : attentes et résultats ; cas à 12 mois calculés ; effet du dollar sur un an ; « Et si ? » (chocs, compositions de fonds importées, relecture de 2008, 2020, 2022).
 
 **0.9.0 (lots 61 à 66)** : cycles clôturés ; décisions par groupe et référence passive ; « Qu'est-ce que je pourrais avoir mal compris ? » ; tuile « Depuis ta dernière visite ».
 
@@ -15,8 +15,9 @@ Tout fonctionne sans clé payante, sauf la réponse de Claude.
 - Les scénarios à saisir sont remplacés par « Dans 12 mois », calculé.
 - « Ma conviction » (lot 61) est retirée, avec les critères et revues qui en dépendaient ; le code reste dans l'historique git.
 - Textes raccourcis ; les sections sans donnée sont cachées.
-- Base en version 7 : les erreurs des flux du Radar n'étaient pas enregistrées.
-- Le flux des taux longs de la BCE répond en 7 à 10 s, parfois plus que les 15 s accordées : Vigie réessaie plus tard.
+- Le Radar (lots 55 à 57) est retiré : des indicateurs bruts sans effet lisible. Il est remplacé par la ligne « Le dollar, sur un an » du Bilan. La sensibilité au 10 ans et le calendrier importé partent avec lui.
+- Base en version 7 : sans effet depuis le retrait du Radar, gardée pour les bases d'essai déjà migrées.
+- Actualités : jours, titres et âges mieux séparés.
 
 ## Couverture : ce qui manque ou dépend d'une source
 

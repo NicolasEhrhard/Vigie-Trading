@@ -5,7 +5,6 @@ import {
   bilanGet,
   briefingGet,
   briefingMarkRead,
-  macroGet,
   portfolioSummary,
   type AiRunningEvent,
   type Scope,
@@ -154,7 +153,6 @@ export function createDashboardView(
       agenda: kept?.agenda,
       summary: kept?.summary,
       benchmark: kept?.benchmark,
-      radar: kept?.radar,
       briefing: kept?.briefing,
     };
     data = next;
@@ -173,8 +171,6 @@ export function createDashboardView(
     if (grid.shows("agenda") && (full || !next.agenda)) ask(agenda(scope), (into, value) => (into.agenda = value));
     if (grid.shows("summary")) ask(portfolioSummary(scope), (into, value) => (into.summary = value));
     if (grid.shows("briefing") && (full || !next.briefing)) ask(briefingGet(scope), (into, value) => (into.briefing = value));
-    // Read from the cache only: showing a tile asks no feed.
-    if (grid.shows("radar") && (full || !next.radar)) ask(macroGet("1m"), (into, value) => (into.radar = value));
     if (state.bilanBenchmark === "NONE") next.benchmark = undefined;
     else if (grid.shows("benchmark") && (full || (!next.benchmark && failedKey !== key))) {
       ask(benchmarkCurve(scope, state.bilanBenchmark), (into, value) => (into.benchmark = value));

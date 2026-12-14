@@ -10,7 +10,7 @@
   <header class="barre">
     <span class="nom-app">Vigie<small id="versionApp"></small></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button><button type="button" data-vue="radar">Radar</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
@@ -112,6 +112,7 @@
         </section>
 
         <section class="bande" id="bilanBande"></section>
+        <p class="dollar" id="bilanDollar" hidden></p>
 
         <section id="bilanAVenir" data-sommaire="À venir">
           <h2>À venir</h2>
@@ -419,9 +420,6 @@
 
         <p class="avertissement">Titres de presse trouvés par Google Actualités. Ils appartiennent à leurs éditeurs et ne constituent pas un conseil en investissement.</p>
       </div>
-    </section>
-    <section id="vueRadar" hidden>
-      <div class="page" id="radarPage"></div>
     </section>
     <section id="vueMiroir" hidden>
       <div class="page">

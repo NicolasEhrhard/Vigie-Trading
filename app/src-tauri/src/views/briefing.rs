@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::{funds, macro_data, repo};
+use crate::db::{funds, repo};
 use crate::domain::bilan::paris_day;
 use crate::domain::briefing::{self, Item, Kind};
 use crate::error::AppError;
@@ -26,9 +26,6 @@ const FIRST_VISIT: u64 = 30;
 const NEAR: u64 = 7;
 /// A period closed longer ago than this is not news.
 const RECENT_PERIOD: u64 = 150;
-/// Moves worth a line: points of a yield, percent of a currency.
-const YIELD_MOVE: f64 = 0.25;
-const CURRENCY_MOVE: f64 = 2.0;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,10 +37,6 @@ pub struct Briefing {
     waiting: usize,
     /// What the synthesis rests on: an old date is not an absence of change.
     coverage: Vec<String>,
-}
-
-fn french(value: f64) -> String {
-    format!("{value:.2}").replace('.', ",")
 }
 
 fn date(day: NaiveDate) -> String {
@@ -139,81 +132,6 @@ fn exposure(
     Ok(())
 }
 
-/// Yields and the currency since the last reading, and the dates of the imported calendar.
-fn macro_items(
-    conn: &Connection,
-    since: NaiveDate,
-    today: NaiveDate,
-    found: &mut Vec<Item>,
-    coverage: &mut Vec<String>,
-) -> Result<(), AppError> {
-    let series = macro_data::read(conn)?;
-    let from = since.to_string();
-    let mut latest_period = None::<String>;
-    for (id, label, source) in [
-        ("US_10Y", "Taux américain à 10 ans", "Trésor américain"),
-        ("FR10Y", "Taux français à 10 ans", "BCE"),
-        ("DE10Y", "Taux allemand à 10 ans", "BCE"),
-        ("EURUSD", "Euro contre dollar", "BCE"),
-    ] {
-        let Some(points) = series.get(id) else {
-            continue;
-        };
-        let Some((period, now)) = points.iter().next_back() else {
-            continue;
-        };
-        latest_period = latest_period.max(Some(period.clone()));
-        // The value known at the last reading.
-        let Some((_, then)) = points.range(..=from.clone()).next_back() else {
-            continue;
-        };
-        let (moved, text) = if id == "EURUSD" {
-            let change = (now / then - 1.0) * 100.0;
-            (
-                change.abs() >= CURRENCY_MOVE,
-                format!("{label} : {} contre {}", french(*now), french(*then)),
-            )
-        } else {
-            (
-                (now - then).abs() >= YIELD_MOVE,
-                format!("{label} : {} % contre {} %", french(*now), french(*then)),
-            )
-        };
-        if moved {
-            found.push(Item {
-                key: format!("macro:{id}:{period}"),
-                kind: Kind::Macro,
-                day: period.parse().ok(),
-                title: format!("{text} à ta dernière visite"),
-                source: source.to_owned(),
-                isin: None,
-                private: false,
-            });
-        }
-    }
-    coverage.push(match latest_period {
-        Some(period) => format!("Taux et change : dernière valeur connue du {period}."),
-        None => "Aucune donnée de marché : les flux du Radar ne sont pas activés.".to_owned(),
-    });
-    let near = today.checked_add_days(Days::new(NEAR)).unwrap_or(today);
-    for stored in macro_data::events(conn, today, near)? {
-        if stored.state == "CANCELLED" {
-            continue;
-        }
-        let day = stored.event.local_date;
-        found.push(Item {
-            key: format!("event:{}:{}:{day}", stored.source, stored.event.uid),
-            kind: Kind::Deadline,
-            day: Some(day),
-            title: format!("{} le {}", stored.event.title, date(day)),
-            source: stored.source,
-            isin: None,
-            private: false,
-        });
-    }
-    Ok(())
-}
-
 /// The keys acknowledged, the oldest first.
 fn seen(conn: &Connection) -> Result<Vec<String>, AppError> {
     Ok(repo::setting_get(conn, SEEN)?
@@ -243,7 +161,6 @@ pub(crate) fn read(
         Some(day) => format!("Trade Republic : derniers cours du {day}."),
         None => "Trade Republic : aucune synchronisation.".to_owned(),
     });
-    macro_items(conn, since, today, &mut found, &mut coverage)?;
     // The dates of the companies, from the cache.
     let near = today.checked_add_days(Days::new(NEAR)).unwrap_or(today);
     for line in evenements::upcoming(conn, scope, today)? {
@@ -330,24 +247,25 @@ mod tests {
         db.call(|conn| {
             let today: NaiveDate = "2026-12-14".parse().unwrap();
             let now = crate::domain::perf::end_of_day(today);
+            conn.execute_batch(
+                "INSERT INTO accounts(id, kind, label) VALUES('a', 'CTO', 'fictif');",
+            )?;
             conn.execute(
-                "INSERT INTO macro_events(source, uid, kind, zone, title, local_date, state,
-                   precision, sequence, modified_at)
-                 VALUES('demo', 'u1', 'CPI', 'US', 'Inflation (fictive)', '2026-12-16',
-                   'PLANNED', 'DAY', 0, 0)",
-                [],
+                "INSERT INTO transactions(id, account_id, ts, kind, tr_type, isin, amount, raw)
+                 VALUES('t', 'a', ?1, 'BUY', 'demo', 'X', 100.0, '{}')",
+                [now - 100],
             )?;
             let first = read(conn, "ALL", today, now)?;
             assert!(first.first_visit);
             assert_eq!(first.items.len(), 1);
-            assert_eq!(first.coverage.len(), 2);
+            assert_eq!(first.coverage.len(), 1);
             let keys = first.items.iter().map(|i| i.key.clone()).collect();
             mark(conn, "ALL", keys, today, now)?;
             let again = read(conn, "ALL", today, now)?;
             assert!(again.items.is_empty());
             assert!(!again.first_visit);
-            // A date that moves is a change.
-            conn.execute("UPDATE macro_events SET local_date = '2026-12-17'", [])?;
+            // A later trade is a change.
+            conn.execute("UPDATE transactions SET ts = ?1", [now + 50])?;
             assert_eq!(read(conn, "ALL", today, now)?.items.len(), 1);
             Ok(())
         })

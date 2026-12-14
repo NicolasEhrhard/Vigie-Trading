@@ -18,7 +18,6 @@ import type {
   Briefing,
   Group,
   PortfolioSummary,
-  RadarData,
   RiskStats,
 } from "../api";
 import {
@@ -63,7 +62,6 @@ import { drawPie, share } from "./camembert";
 import type { GridContext, GridWidget, Mounted } from "./dashboardGrid";
 import { bars, empty, figure, hideTip, hover, list, opens, simple, table, td, title, tr } from "./dashboardParts";
 import { money } from "./evenements";
-import { periodLabel, seriesChange, seriesValue } from "./radarView";
 import { costRows } from "./rapport";
 
 /** Everything the contents are drawn from. */
@@ -74,7 +72,6 @@ export interface Data {
   agenda?: AgendaLine[];
   summary?: PortfolioSummary;
   benchmark?: BenchmarkCurve;
-  radar?: RadarData;
   briefing?: Briefing;
 }
 
@@ -85,7 +82,7 @@ export interface Context extends GridContext, BriefingContext {
 
 export interface Widget extends GridWidget<Data, Context> {
   /** What it needs beyond the Bilan itself. */
-  needs?: "agenda" | "summary" | "benchmark" | "brief" | "radar" | "briefing";
+  needs?: "agenda" | "summary" | "benchmark" | "brief" | "briefing";
 }
 
 function todayLine(bilan: Bilan): Node {
@@ -590,29 +587,6 @@ export const WIDGETS: Record<string, Widget> = {
             if (tile.w === 1) name.appendChild(node("div", "tres-discret", kind));
             else item.append(node("span", "discret", kind), node("span", "num", amount));
             opens(item, line.isin, context);
-            return item;
-          }),
-        ),
-      ];
-    }),
-  },
-  reperes: {
-    title: "Repères de marché",
-    help: "Taux américains et français, euro contre dollar",
-    w: 1,
-    h: 2,
-    needs: "radar",
-    mount: simple(({ radar }) => {
-      if (!radar) return [];
-      const known = radar.series.filter((series) => series.reading && ["US_10Y", "FR10Y", "EURUSD"].includes(series.id));
-      if (!known.length) return [empty("Active les flux dans Radar.")];
-      return [
-        list(
-          known.map((series) => {
-            const item = node("li");
-            const name = node("span", "nom", series.label);
-            name.appendChild(node("div", "tres-discret", `${periodLabel(series.reading!.last.period)} · ${seriesChange(series)}`));
-            item.append(name, node("span", "num", seriesValue(series, series.reading!.last.value)));
             return item;
           }),
         ),

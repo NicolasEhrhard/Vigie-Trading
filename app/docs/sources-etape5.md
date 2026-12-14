@@ -37,7 +37,7 @@ L'essai comparatif du § 4.1 demande des clés, donc des comptes à créer : il 
 
 Fichier UTF-8, séparateur `;`, décimales au point, dates ISO. Exemple : [attentes.csv](exemples/attentes.csv). La date `observed_at` déclarée est gardée à part de la date d'import ; ces lignes s'affichent « importé ».
 
-## 4. Radar : flux publics (mesurés le 14/12/2026)
+## 4. Radar : flux publics (mesurés le 14/12/2026, plus utilisés depuis le retrait du Radar)
 
 Essais rejoués sans clé ni compte : Trésor américain, année 2026 (HTTP 200, Atom, 237 séances jusqu'au 11/12, une colonne `BC_1_5MONTH` en plus de l'étude, 0,4 s) ; BCE EUR/USD depuis le 1er novembre (HTTP 200, CSV, 2,7 s) ; BCE taux longs France et Allemagne depuis juin (HTTP 200, CSV, 2,1 s).
 

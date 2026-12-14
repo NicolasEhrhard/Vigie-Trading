@@ -5,7 +5,6 @@ pub mod candles;
 pub mod fund_import;
 pub mod fundamentals;
 pub mod google_news;
-pub mod macro_data;
 pub mod openfigi;
 pub mod resolver;
 pub mod yahoo;

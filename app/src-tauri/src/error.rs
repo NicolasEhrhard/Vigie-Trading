@@ -95,20 +95,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn record_error_accepts_the_radar_feeds() {
-        let db = Db::open_in_memory().unwrap();
-        let log = ErrorLog::new(db.clone(), || {});
-        for feed in crate::market::macro_data::FEEDS {
-            log.record_error(feed.source, "macro", "HTTP 503").await;
-        }
-        let rows = db
-            .call(|conn| repo::app_errors_recent(conn, 10))
-            .await
-            .unwrap();
-        assert_eq!(rows.len(), crate::market::macro_data::FEEDS.len());
-    }
-
-    #[tokio::test]
     async fn record_error_accepts_the_anthropic_source() {
         let db = Db::open_in_memory().unwrap();
         let log = ErrorLog::new(db.clone(), || {});

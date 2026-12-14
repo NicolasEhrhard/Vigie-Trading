@@ -1,6 +1,5 @@
 pub mod bilan;
 pub mod briefing;
-pub mod calendar;
 pub mod classify;
 pub mod compare;
 pub mod costs;
@@ -12,7 +11,6 @@ pub mod earnings;
 pub mod expectations;
 pub mod indicators;
 pub mod lookthrough;
-pub mod macro_data;
 pub mod mirror;
 pub mod outlook;
 pub mod perf;

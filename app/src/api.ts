@@ -1264,113 +1264,6 @@ export const expectationsArchive = (enabled: boolean) =>
   invoke<{ enabled: boolean; added: number; excluded: number }>("expectations_archive", { enabled });
 export const expectationsArchiveState = () => invoke<boolean>("expectations_archive_state");
 
-// ---- Radar (PLAN-5 § 5.4) ----
-
-export type MacroRange = "1m" | "3m" | "1y";
-
-export interface MacroPoint {
-  period: string;
-  value: number;
-  /** Something is missing before this point. */
-  gap?: boolean;
-}
-
-export interface MacroSeries {
-  id: string;
-  label: string;
-  source: "TREASURY" | "ECB";
-  unit: "PERCENT" | "USD_PER_EUR";
-  frequency: "DAILY" | "MONTHLY";
-  staleDays: number;
-  reading?: {
-    last: MacroPoint;
-    reference?: MacroPoint;
-    change?: { value: number; basisPoints: boolean };
-    stale: boolean;
-    points: MacroPoint[];
-  };
-}
-
-export interface MacroCurve {
-  day: string;
-  points: { label: string; years: number; value: number }[];
-}
-
-export interface MacroSpread {
-  period: string;
-  bp: number;
-  points: MacroPoint[];
-}
-
-export interface MacroFeed {
-  source: string;
-  dataset: string;
-  setting: string;
-  label: string;
-  enabled: boolean;
-  status?: { lastTry: number; lastSuccess?: number; nextTry: number; code: string };
-}
-
-export interface RadarData {
-  feeds: MacroFeed[];
-  series: MacroSeries[];
-  curve?: MacroCurve;
-  curveBefore?: MacroCurve;
-  slope?: MacroSpread;
-  franceGermany?: MacroSpread;
-}
-
-export interface MacroEvent {
-  uid: string;
-  source: string;
-  kind: string;
-  zone: "US" | "EA" | "OTHER";
-  title: string;
-  localDate: string;
-  timezone?: string;
-  instant?: number;
-  state: "PLANNED" | "MOVED" | "CANCELLED";
-  url?: string;
-}
-
-export interface CalendarView {
-  from: string;
-  to: string;
-  events: MacroEvent[];
-  /** The last day known of each zone. */
-  coverage: Record<string, string>;
-}
-
-export interface CalendarReport {
-  read: number;
-  rejected: string[];
-  added: number;
-  moved: number;
-  cancelled: number;
-  unchanged: number;
-}
-
-export interface SensitivityView {
-  found?: {
-    slope: number;
-    correlation: number;
-    pairs: number;
-    from: string;
-    to: string;
-    recentSlope?: number;
-    unstable: boolean;
-  };
-  pairs?: number;
-}
-
-export const macroGet = (range: MacroRange) => invoke<RadarData>("macro_get", { range });
-export const macroRefresh = (asked: boolean) => invoke<void>("macro_refresh", { asked });
-export const macroSensitivity = () => invoke<SensitivityView>("macro_sensitivity");
-export const calendarGet = () => invoke<CalendarView>("calendar_get");
-export const calendarImport = (text: string, zone: string, commit: boolean) =>
-  invoke<CalendarReport>("calendar_import", { text, zone, commit });
-export const calendarClear = () => invoke<number>("calendar_clear");
-
 // ---- Stress tests (PLAN-5 § 5.5 and § 5.6) ----
 
 export type StressClass = "STOCK" | "FUND" | "CRYPTO" | "OTHER" | "CASH";
@@ -1515,7 +1408,7 @@ export const counterRun = (isin: string) => invoke<CounterAnswer>("counter_run",
 
 export interface BriefingItem {
   key: string;
-  kind: "PUBLICATION" | "EXPOSURE" | "MACRO" | "DEADLINE";
+  kind: "PUBLICATION" | "EXPOSURE" | "DEADLINE";
   day?: string;
   title: string;
   source: string;
@@ -1556,3 +1449,13 @@ export interface PriceOutlook {
 }
 
 export const outlookGet = (isin: string) => invoke<PriceOutlook | null>("outlook_get", { isin });
+
+// ---- « Le dollar, sur un an » ----
+
+export interface Dollar {
+  effect: number;
+  rateNow: number;
+  rateThen: number;
+}
+
+export const dollarEffect = (scope: Scope) => invoke<Dollar | null>("dollar_effect", { scope });

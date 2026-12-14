@@ -15,7 +15,6 @@ export interface BriefingContext {
 const KINDS: Record<BriefingItem["kind"], string> = {
   PUBLICATION: "Publication",
   EXPOSURE: "Exposition",
-  MACRO: "Macro",
   DEADLINE: "Échéance",
 };
 
@@ -27,7 +26,7 @@ function line(item: BriefingItem, context: BriefingContext): HTMLElement {
     title,
     () => {
       if (item.isin) context.openSheet(item.isin);
-      else context.show(item.kind === "EXPOSURE" ? "bilan" : "radar");
+      else context.show("bilan");
     },
     "lien",
   );

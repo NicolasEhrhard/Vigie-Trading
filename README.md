@@ -14,7 +14,6 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 - Les chiffres (gains, fiscalité) sont calculés par l'application et peuvent différer des relevés officiels. L'estimation fiscale est indicative.
 - Claude décrit et explique ; il ne donne pas de conseil d'investissement.
 - Les cas à 12 mois, simulations et relectures historiques décrivent le passé ou tes hypothèses ; ce ne sont pas des prévisions.
-- Le radar de marché n'interroge le Trésor américain et la BCE que si tu les actives.
 
 ## Ce qui marche, et à quelles conditions
 
@@ -25,7 +24,7 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 | « Et si ? » | oui, hors ligne | cours connus pour les valeurs |
 | Détail des fonds par société | non | composition à importer |
 | Relecture 2008, 2020, 2022 | après chargement de l'historique | dépend de la profondeur des cours de chaque place |
-| Taux, EUR/USD | non | flux à activer dans Radar |
+| Effet du dollar sur un an | non | actions américaines détenues |
 | Calendrier macro | non | fichier CSV ou ICS à importer |
 | VIX, crédit, Brent, or | liens officiels seulement | droits non établis |
 | Cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |

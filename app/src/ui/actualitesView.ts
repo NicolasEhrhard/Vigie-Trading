@@ -51,7 +51,7 @@ export function createActualitesView(onSheet: (isin: string) => void) {
   let theme = "";
   let ticket = 0;
 
-  /** Title, then source and age; titles and sources come from outside: text only. */
+  /** Name and age, then title and source; titles and sources come from outside: text only. */
   function article(item: NewsItem, tag: HTMLElement): HTMLLIElement {
     const line = node("li");
     const link = node("a", "", item.title);
@@ -64,8 +64,9 @@ export function createActualitesView(onSheet: (isin: string) => void) {
       });
     }
     const age = ilYa(item.ts, Math.floor(Date.now() / 1000));
-    const meta = node("div", "meta", item.source ? `${item.source} · ${age}` : age);
-    line.append(tag, link, meta);
+    tag.append(node("span", "age", age));
+    line.append(tag, link);
+    if (item.source) line.append(node("div", "meta", item.source));
     return line;
   }
 
@@ -111,7 +112,11 @@ export function createActualitesView(onSheet: (isin: string) => void) {
     return tag;
   }
 
-  const themeTag = (item: MarketNews) => node("div", "etiquette", item.theme);
+  function themeTag(item: MarketNews): HTMLElement {
+    const tag = node("div", "etiquette");
+    tag.append(node("span", "theme", item.theme));
+    return tag;
+  }
 
   function renderPositions(shown: NewsFeed): void {
     const names = new Map(shown.positions.map((item) => [item.isin, item.name]));

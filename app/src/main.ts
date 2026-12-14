@@ -52,7 +52,6 @@ import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
 import { createLoginView } from "./ui/loginView";
 import { createMiroirView } from "./ui/miroirView";
-import { createRadarView } from "./ui/radarView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
@@ -75,7 +74,6 @@ const VIEW_KEYS: Record<string, View> = {
   "3": "fiscalite",
   "4": "actualites",
   "5": "miroir",
-  "6": "radar",
 };
 
 const report = (error: unknown) => console.error(error);
@@ -173,12 +171,10 @@ async function start(): Promise<void> {
     (isin) => views.openSheet(isin),
     (question) => void assistant.comment(question).catch(report),
   );
-  const radar = createRadarView(document.querySelector<HTMLElement>("#radarPage")!, (isin) => views.openSheet(isin));
   const palette = createPalette(
     showInstrument,
     () => alertes.open(),
     () => views.show("miroir"),
-    () => views.show("radar"),
   );
   const views = createViews((view) => {
     dayPanel.close();
@@ -196,7 +192,6 @@ async function start(): Promise<void> {
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "miroir") miroir.refresh().catch(report);
-    if (view === "radar") radar.show().catch(report);
   });
 
   // Light, dark or as the system; the charts draw their colours themselves.
@@ -218,7 +213,6 @@ async function start(): Promise<void> {
     chart.retheme();
     bilan.retheme();
     fiche.retheme();
-    radar.retheme();
     listAfterSync();
   });
 

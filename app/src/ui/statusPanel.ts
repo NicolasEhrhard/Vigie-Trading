@@ -20,8 +20,6 @@ const SERVICES: Record<string, string> = {
   APP: "Application",
   ANTHROPIC: "Claude",
   GOOGLE_NEWS: "Google Actualités",
-  TREASURY: "Trésor américain",
-  ECB: "BCE",
 };
 
 function node<K extends keyof HTMLElementTagNameMap>(

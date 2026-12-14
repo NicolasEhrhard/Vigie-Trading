@@ -29,16 +29,11 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Analystes : objectifs bas, moyen et haut de Trade Republic, en euros, comparés au cours en euros ; absents sans cours en euros.
 - Effet sur la ligne : quantité détenue × cours en euros × variation. Variation de prix uniquement ; le change d'une place étrangère n'est pas compris dans le passé.
 
-## Radar (§ 5.4)
+## Le dollar, sur un an (remplace le Radar du § 5.4)
 
-- Variation : dernière valeur contre la dernière connue à la date cherchée (1 mois = 30 jours, 3 mois = 91, 1 an = 365). Au-delà de 7 jours d'écart (quotidien) ou d'un mois manquant (mensuel), pas de variation. Taux : `100 × (final − initial)` en points de base ; EUR/USD en variation relative.
-- Fraîcheur : 5 jours civils après une séance (quotidien), 45 jours après la fin du mois (mensuel), réglable par série.
-- Pente 10 ans − 2 ans à date commune ; France − Allemagne au dernier mois commun. Courbe : les seules maturités connues à la même date.
-
-## Sensibilité au 10 ans américain (facultative)
-
-- Rendements hebdomadaires de tous les comptes, corrigés des apports et retraits, contre la variation hebdomadaire du 10 ans US ; 52 semaines terminées au plus, 40 paires au moins, variances non nulles.
-- Pente en points de rendement pour +100 pb, corrélation, période. « Instable » si la pente des 26 dernières semaines est de sens opposé. Jamais reprise dans un stress.
+- Actions détenues dont l'ISIN commence par US, valorisées au cours en euros : V.
+- Effet = V × (1 − taux de maintenant / taux d'il y a 12 mois), taux en dollars pour un euro (Yahoo, `EURUSD=X`, dernière clôture et clôture au plus 7 jours avant la date anniversaire).
+- Suppose les titres tenus toute l'année : c'est l'effet sur ce qui est détenu aujourd'hui, pas le résultat de change réalisé. Les fonds et les actions non américaines cotées en dollars ne sont pas comptés.
 
 ## Simulations (§ 5.5 et § 5.6)
 

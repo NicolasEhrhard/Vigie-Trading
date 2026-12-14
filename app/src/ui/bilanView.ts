@@ -13,11 +13,13 @@ import {
   agenda,
   benchmarkCurve,
   bilanGet,
+  dollarEffect,
   type CalendarKind,
   type AccountKind,
   type BenchmarkCurve,
   type Bilan,
   type BilanPosition,
+  type Dollar,
   type Group,
   type Inside,
   type RiskStats,
@@ -158,6 +160,8 @@ export function createBilanView(
   const legend = find("#bilanLegende");
   const host = find("#bilanCourbe");
   const band = find("#bilanBande");
+  const dollar = find("#bilanDollar");
+  let dollarData: Dollar | null = null;
   const coming = find("#bilanAgenda");
   const dividends = find("#bilanDividendes");
   const dividendsTotal = find("#bilanDividendesTotal");
@@ -898,6 +902,23 @@ export function createBilanView(
   }
 
   const report = (error: unknown) => console.error(error);
+
+  /** One line: what the exchange rate alone did to the American shares. */
+  function renderDollar(): void {
+    dollar.hidden = !dollarData;
+    if (!dollarData) return;
+    const { effect } = dollarData;
+    const amount = node("b", `num ${sensPerso(effect)}`, estDiscret() ? MASQUE : montantSigne(effect));
+    dollar.replaceChildren("Le dollar, sur un an : ", amount, " sur tes actions américaines");
+  }
+  onDiscret(renderDollar);
+
+  async function loadDollar(scope: Scope): Promise<void> {
+    const found = await dollarEffect(scope);
+    if (scope !== state.bilanScope) return;
+    dollarData = found;
+    renderDollar();
+  }
   const currentYear = () => Number(parisDay(Date.now() / 1000).slice(0, 4));
 
   /** Asks the core again. The index is asked again only when `full` or when it changed. */
@@ -918,6 +939,7 @@ export function createBilanView(
     data = result;
     // The prices do not change the dates.
     if (full) loadAgenda().catch(report);
+    if (full) loadDollar(scope).catch(report);
     const key = `${scope}|${state.bilanBenchmark}`;
     if (state.bilanBenchmark === "NONE" || benchmarkKey !== key) {
       benchmark = null;
