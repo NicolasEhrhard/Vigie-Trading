@@ -921,3 +921,8 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - Refus, annulation et changements d'heure décalés : couverts par les tests. Vue dans un navigateur avec de fausses données.
 - À voir dans la vraie fenêtre : activation d'un flux (premier vrai appel), import d'un fichier ICS réel (BLS téléchargé à la main, Eurostat).
 - Le filtre « Mes entreprises » reprend l'agenda (titres détenus et suivis).
+
+## Lot 55
+
+- Sensibilité testée sur séries synthétiques ; bouton dans Radar → Taux. À voir avec le vrai historique.
+- VIX, crédit, Brent, or, taux nationaux quotidiens : aucun adaptateur activé, décision notée dans sources-etape5.md. Aucune clé demandée.

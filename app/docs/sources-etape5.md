@@ -48,3 +48,19 @@ Essais rejoués sans clé ni compte : Trésor américain, année 2026 (HTTP 200,
 | France, Allemagne 10 ans | `IRS/M.FR+DE.L.L40.CI.0000.EUR.N.Z` depuis un mois | idem ; séries **mensuelles** | idem |
 
 Aucun flux n'est activé d'office : sans activation, aucun appel. Un document qui n'est pas celui attendu (page HTML, réponse tronquée, valeur hors bornes) n'écrit rien. 403 : pas de nouvel essai automatique avant 24 h ; 429 : le délai demandé est respecté, même au bouton.
+
+## 5. Sources complémentaires (qualification du 14/12/2026)
+
+Aucun essai payant, aucun compte créé. Sans droits établis, le lien officiel seul.
+
+| Besoin | Candidat | Ce qui manque | Décision |
+|---|---|---|---|
+| VIX | Cboe, clôtures historiques | droits pour une application distribuée non établis | Lien seul |
+| Crédit à haut rendement | ICE BofA via FRED | droits ICE, clé, restrictions de stockage FRED | Lien seul |
+| Brent | EIA `RBRTE` | clé à créer par l'utilisateur ; délai de publication non mesuré | Lien seul ; connecteur possible plus tard |
+| Or | LBMA | licence de l'indice | Lien seul |
+| Taux nationaux quotidiens | Banque de France (TEC), BCE | pas deux séries quotidiennes comparables France et Allemagne autorisées | Mensuel conservé, libellé comme tel |
+
+Calendriers : aucun fichier de dates livré avec l'application (aucune date non vérifiée) ; liens officiels et import CSV/ICS. L'ICS du BLS répondait 403 à l'étude : non contourné.
+
+Import ICS : un lecteur réduit, écrit pour Vigie, plutôt qu'une dépendance. Il lit les lignes repliées, `UID`, `SEQUENCE`, `TZID` (dont `US-Eastern`), l'UTC, les journées entières et les annulations ; une récurrence est signalée et laissée de côté.

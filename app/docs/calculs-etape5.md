@@ -30,3 +30,14 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Rien n'est enregistré sans « Enregistrer » ; chaque enregistrement est une nouvelle version, refusée si une autre a été écrite entre-temps. Les cibles d'une version ne changent jamais.
 - Comparaison avec aujourd'hui suspendue si la devise diffère, ou si le cours enregistré s'écarte de plus de 20 % de ce que la série dit maintenant du même jour (division).
 - À l'échéance, la première clôture terminée à partir de cette date est figée, avec son décalage.
+
+## Radar (§ 5.4)
+
+- Variation : dernière valeur contre la dernière connue à la date cherchée (1 mois = 30 jours, 3 mois = 91, 1 an = 365). Au-delà de 7 jours d'écart (quotidien) ou d'un mois manquant (mensuel), pas de variation. Taux : `100 × (final − initial)` en points de base ; EUR/USD en variation relative.
+- Fraîcheur : 5 jours civils après une séance (quotidien), 45 jours après la fin du mois (mensuel), réglable par série.
+- Pente 10 ans − 2 ans à date commune ; France − Allemagne au dernier mois commun. Courbe : les seules maturités connues à la même date.
+
+## Sensibilité au 10 ans américain (facultative)
+
+- Rendements hebdomadaires de tous les comptes, corrigés des apports et retraits, contre la variation hebdomadaire du 10 ans US ; 52 semaines terminées au plus, 40 paires au moins, variances non nulles.
+- Pente en points de rendement pour +100 pb, corrélation, période. « Instable » si la pente des 26 dernières semaines est de sens opposé. Jamais reprise dans un stress.
