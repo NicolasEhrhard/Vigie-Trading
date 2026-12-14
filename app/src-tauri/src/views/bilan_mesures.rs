@@ -1,0 +1,163 @@
+//! Timings on an invented portfolio (PLAN-5 § 7.2): 100 lines, 10 000 movements, 30 funds
+//! of 1 000 lines and five years of daily prices. Run in release mode:
+//! `cargo test --release mesures_etape5 -- --ignored --nocapture`.
+
+use std::time::Instant;
+
+use super::*;
+use crate::commands::read_entries;
+use crate::db::Db;
+use crate::market::candles::Candle;
+use crate::tr::export::Operation;
+
+pub(crate) const LINES: usize = 100;
+pub(crate) const FUNDS: usize = 30;
+const MOVEMENTS: usize = 10_000;
+const DAYS: i64 = 5 * 365;
+const FUND_LINES: usize = 1_000;
+const RUNS: usize = 20;
+
+pub(crate) fn isin(line: usize) -> String {
+    format!("XX{line:010}")
+}
+
+fn symbol(line: usize) -> String {
+    format!("DEMO{line}.PA")
+}
+
+/// The invented portfolio: the first `FUNDS` lines are funds, the others companies.
+pub(crate) fn fill(conn: &mut rusqlite::Connection, today: NaiveDate) -> Result<(), AppError> {
+    repo::account_upsert(conn, "DEMO", "CTO", "Démonstration")?;
+    let end = perf::end_of_day(today) - 86_400;
+    for line in 0..LINES {
+        let key = isin(line);
+        let kind = if line < FUNDS { "ETF" } else { "STOCK" };
+        repo::instrument_seed(conn, &key, &format!("Titre fictif {line}"), kind)?;
+        repo::sources_replace(
+            conn,
+            &key,
+            &[repo::SourceRow {
+                source: YAHOO.into(),
+                symbol: symbol(line),
+                exch_code: None,
+                label: "Place fictive".into(),
+                currency: Some("EUR".into()),
+                rank: 0,
+            }],
+        )?;
+        let candles: Vec<Candle> = (0..DAYS)
+            .map(|day| {
+                let price = 100.0 + ((day + line as i64) % 37) as f64;
+                Candle {
+                    t: end - (DAYS - day) * 86_400,
+                    o: price,
+                    h: price + 1.0,
+                    l: price - 1.0,
+                    c: price,
+                    v: 1_000.0,
+                }
+            })
+            .collect();
+        repo::candles_store(conn, YAHOO, &symbol(line), "1d", None, &candles, None, end)?;
+        if line < FUNDS {
+            let holdings: Vec<String> = (0..FUND_LINES)
+                .map(|part| {
+                    format!(
+                        r#"{{"symbol":"C{part}","holdingName":"Composant {part}","holdingPercent":{{"raw":0.0009}}}}"#
+                    )
+                })
+                .collect();
+            let json = format!(
+                r#"{{"quoteSummary":{{"result":[{{"topHoldings":{{"holdings":[{}]}}}}]}}}}"#,
+                holdings.join(",")
+            );
+            repo::market_document_save(conn, YAHOO, &symbol(line), fundamentals::FUND, &json, end)?;
+        }
+    }
+    let operations: Vec<Operation> = (0..MOVEMENTS)
+        .map(|index| {
+            let line = index % LINES;
+            // Older first; one sale of a single share for four purchases.
+            let ts = end - (MOVEMENTS - index) as i64 * (DAYS * 86_400 / MOVEMENTS as i64);
+            let kind = if index / LINES % 5 == 4 {
+                Kind::Sell
+            } else {
+                Kind::Buy
+            };
+            Operation {
+                id: format!("demo-{index}"),
+                account_id: "DEMO".into(),
+                ts,
+                kind,
+                tr_type: "TRADE".into(),
+                isin: Some(isin(line)),
+                symbol: None,
+                shares: Some(1.0),
+                price: Some(100.0),
+                amount: 100.0,
+                fee: 1.0,
+                tax: 0.0,
+                raw: "{}".into(),
+            }
+        })
+        .collect();
+    repo::transactions_upsert(conn, &operations)?;
+    let positions: Vec<(String, String, f64)> = (0..LINES)
+        .map(|line| ("DEMO".to_owned(), isin(line), 60.0))
+        .collect();
+    repo::positions_replace(conn, &["DEMO".to_owned()], &positions, end)?;
+    Ok(())
+}
+
+/// Median and 95th percentile of `RUNS` runs after a first one, in milliseconds.
+pub(crate) fn timed(mut run: impl FnMut()) -> (f64, f64) {
+    run();
+    let mut times: Vec<f64> = (0..RUNS)
+        .map(|_| {
+            let start = Instant::now();
+            run();
+            start.elapsed().as_secs_f64() * 1_000.0
+        })
+        .collect();
+    times.sort_by(f64::total_cmp);
+    (
+        (times[RUNS / 2 - 1] + times[RUNS / 2]) / 2.0,
+        times[RUNS * 95 / 100 - 1],
+    )
+}
+
+#[tokio::test]
+#[ignore = "a measure, not a test"]
+async fn mesures_etape5() {
+    let path = std::env::temp_dir().join(format!("vigie-mesures-{}.db", std::process::id()));
+    let db = Db::open(&path).unwrap();
+    let today: NaiveDate = "2026-12-14".parse().unwrap();
+    db.call(move |conn| {
+        fill(conn, today)?;
+        let now = perf::end_of_day(today);
+        let (median, p95) = timed(|| {
+            let entries = read_entries(conn).unwrap();
+            let known = read_known(conn, &entries, ALL_ACCOUNTS, today).unwrap();
+            let view = build(
+                entries,
+                &known,
+                ALL_ACCOUNTS,
+                2026,
+                &PriceBoard::default(),
+                today,
+                now,
+            );
+            std::hint::black_box(serde_json::to_string(&view).unwrap());
+        });
+        println!("bilan_get : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    println!(
+        "taille SQLite : {:.1} Mo",
+        std::fs::metadata(&path).unwrap().len() as f64 / 1_048_576.0
+    );
+    let _ = std::fs::remove_file(&path);
+}

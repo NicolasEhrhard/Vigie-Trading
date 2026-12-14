@@ -145,3 +145,17 @@ Limites : aucun cours en direct n'était chargé ; les temps ne comprennent ni l
 |---|---|---|
 | `nsis\Vigie_0.4.0_x64-setup.exe` | 5 523 916 octets (5,27 Mio) | 5 625 593 octets (−1,8 %) |
 | `msi\Vigie_0.4.0_x64_en-US.msi` | 7 487 488 octets (7,14 Mio) | 9 363 456 octets (−20,0 %) |
+
+## Étape 5, état initial (lot 47)
+
+2026-12-14, `main` `aaaecfc` (Vigie 0.7.3, SQLite v4). Vérifications de départ : `cargo fmt`, `clippy` sans avertissement, 318 tests passés (4 ignorés), `tsc` et `npm run build` sans erreur. JS 465 Ko (156 Ko compressé), CSS 84 Ko.
+
+Jeu fictif du PLAN-5 § 7.2 (100 lignes, 10 000 mouvements, 30 fonds de 1 000 lignes, cinq ans de cours), compilé comme la version publiée, une mesure après amorçage puis 20 répétitions. `cargo test --release mesures_etape5 -- --ignored --nocapture`.
+
+| Mesure (calcul et JSON, sans l'écran) | Médiane | 95e centile |
+|---|---|---|
+| `bilan_get`, tous les comptes | 192,5 ms | 242,1 ms |
+
+Taille SQLite du jeu : 18,2 Mo.
+
+Cibles du § 7.2 retenues : aperçu des scénarios < 100 ms, choc sur données en mémoire < 250 ms, première lecture d'une vue locale < 1 s. Mémoire et temps d'écran non mesurés : ils demandent l'application installée.

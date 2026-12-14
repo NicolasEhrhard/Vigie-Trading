@@ -279,6 +279,35 @@ mod tests {
         assert!(!lacks_profile(FUND, sample("EUNL.DE")));
     }
 
+    #[tokio::test]
+    async fn a_new_answer_loses_the_revenue_that_was_expected() {
+        let db = crate::db::Db::open_in_memory().unwrap();
+        let before = include_str!("../../../docs/exemples/attentes-reponse-1.json");
+        let after = include_str!("../../../docs/exemples/attentes-reponse-2.json");
+        let quarter: NaiveDate = "2026-09-30".parse().unwrap();
+        let expected = earnings::figures(before).next.unwrap();
+        assert_eq!(expected.period_end, Some(quarter));
+        assert_eq!(expected.revenue_estimate, Some(1e9));
+
+        let kept = db
+            .call(move |conn| {
+                repo::market_document_save(conn, YAHOO, "DEMO", EARNINGS, before, 1)?;
+                repo::market_document_save(conn, YAHOO, "DEMO", EARNINGS, after, 2)?;
+                Ok(
+                    conn.query_row("SELECT json FROM market_documents", [], |row| {
+                        row.get::<_, String>(0)
+                    })?,
+                )
+            })
+            .await
+            .unwrap();
+        // The cache holds one answer: the revenue expected of the quarter is gone, which is
+        // why the observations are kept apart (PLAN-5 § 3.1).
+        let now = earnings::figures(&kept);
+        assert_eq!(now.quarters[0].period_end, quarter);
+        assert_eq!(now.next.unwrap().revenue_estimate, Some(1.1e9));
+    }
+
     #[test]
     fn asks_once_a_day_and_the_day_after_results() {
         let day = |text: &str| text.parse::<NaiveDate>().unwrap();

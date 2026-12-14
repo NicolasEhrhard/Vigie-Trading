@@ -1,0 +1,7 @@
+{"quoteSummary":{"result":[{
+  "earnings":{"financialCurrency":"USD",
+    "earningsChart":{"currentPeriodEndDate":{"fmt":"2026-09-30"},
+      "quarterly":[{"periodEndDate":{"fmt":"2026-06-30"},"fiscalQuarter":"2Q2026","reportedDate":{"raw":1784750400},"actual":{"raw":1.10},"estimate":{"raw":1.00}}]},
+    "financialsChart":{"quarterly":[{"fiscalQuarter":"2Q2026","revenue":{"raw":950000000}}]}},
+  "calendarEvents":{"earnings":{"earningsDate":[{"raw":1792699200}],"isEarningsDateEstimate":false,"earningsAverage":{"raw":1.20},"revenueAverage":{"raw":1000000000}}}
+}]}}

@@ -871,3 +871,9 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 
 - « Mois » avec un titre réel, ses résultats et une comparaison ;
 - 180 bougies à l'ouverture : trop ou trop peu ?
+
+## Lot 47
+
+- Droits Yahoo : aucune autorisation d'archivage. L'historique des attentes reçues de Yahoo sera un réglage **désactivé par défaut**. À toi de décider de l'activer.
+- Essai comparatif des fournisseurs à clé (FMP, Alpha Vantage) non fait : il demande de créer des comptes.
+- Chemins de collecte : `market/fundamentals.rs` (`update_fundamentals`), appelé par la synchronisation, la fiche, le graphique et l'outil de Claude.

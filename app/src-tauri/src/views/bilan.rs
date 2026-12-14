@@ -1190,3 +1190,7 @@ mod tests {
         assert_eq!(paid, [(4, 10.0), (10, 12.0)]);
     }
 }
+
+#[cfg(test)]
+#[path = "bilan_mesures.rs"]
+mod mesures;

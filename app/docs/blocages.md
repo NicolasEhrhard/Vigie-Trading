@@ -87,3 +87,8 @@
 
 - Constat : les règles du plan laissaient des données privées dans les réponses, dont des liens signés donnant accès aux documents du compte (`timelineDetailV2`).
 - Ajouts au masquage : liens signés, curseurs de page, IBAN et adresses e-mail dans un texte, noms et valeurs personnelles répétés ailleurs, libellés des virements, paiements, cartes, cadeaux et parrainages, référence de paiement, jetons, et dans les réponses de compte les noms, l'adresse, le BIC, la nationalité et le numéro fiscal. Le numéro de compte espèces est numéroté comme les comptes titres.
+
+### 2026-12-14 — Lot 47 : archivage des réponses Yahoo
+
+- Constat : le PLAN-5 demande de garder les attentes dès leur réception, et aussi de ne pas étendre l'archivage sans autorisation (§ 4.1). Aucune autorisation n'est connue.
+- Choix : le mécanisme est construit, désactivé par défaut. La saisie et l'import fonctionnent sans lui.

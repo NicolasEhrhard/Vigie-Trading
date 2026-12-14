@@ -1,0 +1,3 @@
+isin;symbol;period_end;event_day;observed_at;kind;currency;basis;eps;revenue;source
+US0000000002;DEMO;2026-09-30;2026-10-22;2026-10-20T14:00:00Z;estimate;USD;adjusted;1.20;1000000000;demo
+US0000000002;DEMO;2026-09-30;2026-10-22;2026-10-22T21:00:00Z;actual;USD;adjusted;1.32;980000000;demo
