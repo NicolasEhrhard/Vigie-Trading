@@ -913,3 +913,11 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 
 - Adaptateurs Trésor et BCE, historique avec révisions, gestion des échecs ; tests sur réponses fictives (pente témoin 72 pb, fréquences distinctes).
 - Les trois requêtes ont été rejouées à la main le 14/12/2026 ; l'application elle-même ne les a pas encore lancées (à faire à la première activation).
+
+## Lot 54
+
+- Nouvelle vue « Radar » (Ctrl 6, palette) : le plan la nomme « Marchés », nom déjà pris par la première vue.
+- Sections repliables, courbe US, tuiles avec mini-courbes, calendrier avec import CSV/ICS et liens officiels ; tuile facultative « Repères de marché » au tableau de bord (la disposition enregistrée ne change pas).
+- Refus, annulation et changements d'heure décalés : couverts par les tests. Vue dans un navigateur avec de fausses données.
+- À voir dans la vraie fenêtre : activation d'un flux (premier vrai appel), import d'un fichier ICS réel (BLS téléchargé à la main, Eurostat).
+- Le filtre « Mes entreprises » reprend l'agenda (titres détenus et suivis).
