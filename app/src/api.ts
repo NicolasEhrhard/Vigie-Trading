@@ -1195,3 +1195,75 @@ export const expectationsDelete = (isin: string) =>
 export const expectationsArchive = (enabled: boolean) =>
   invoke<{ enabled: boolean; added: number; excluded: number }>("expectations_archive", { enabled });
 export const expectationsArchiveState = () => invoke<boolean>("expectations_archive_state");
+
+// ---- The user's own scenarios (PLAN-5 § 5.3) ----
+
+export interface ScenarioCase {
+  price: number | null;
+  eps: number | null;
+  multiple: number | null;
+  /** Basis points: 10 000 is certainty. */
+  probabilityBp: number;
+  reason: string | null;
+}
+
+export interface ScenarioOutcome {
+  lines: { code: "LOW" | "MID" | "HIGH"; price: number; changePct: number; impliedMultiple?: number }[];
+  value: number;
+  expectedPct: number;
+  lossProbabilityBp: number;
+  standing: "DOWNSIDE" | "FLOOR_AT_PRICE" | "ALL_ABOVE";
+  lowChangePct: number;
+}
+
+export interface ScenarioQuote {
+  source: string;
+  symbol: string;
+  exchange: string;
+  currency: string;
+  price: number;
+  ts: number;
+}
+
+export interface ScenarioVersion {
+  id: number;
+  revision: number;
+  createdAt: number;
+  horizon: string;
+  currency: string;
+  exchange: string;
+  price: number;
+  priceTs: number;
+  quoted: boolean;
+  note?: string;
+  cases: ScenarioCase[];
+  outcomeDay?: string;
+  outcomeClose?: number;
+  atCreation: ScenarioOutcome;
+  today?: ScenarioOutcome;
+  blocked?: string;
+  outcomeDelay?: number;
+}
+
+export interface ScenarioHistory {
+  revision: number;
+  versions: ScenarioVersion[];
+  quote?: ScenarioQuote;
+}
+
+export interface ScenarioInput {
+  cases: ScenarioCase[];
+  horizon: string;
+  price: number;
+  quoted: boolean;
+  currency: string | null;
+  note: string | null;
+}
+
+export const scenarioPreview = (cases: ScenarioCase[], price: number) =>
+  invoke<ScenarioOutcome>("scenario_preview", { cases, price });
+export const scenarioHistory = (isin: string) =>
+  invoke<ScenarioHistory>("scenario_history", { isin });
+export const scenarioSave = (isin: string, input: ScenarioInput, baseRevision: number) =>
+  invoke<number>("scenario_save", { isin, input, baseRevision });
+export const scenarioDelete = (isin: string) => invoke<number>("scenario_delete", { isin });

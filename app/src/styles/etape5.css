@@ -28,3 +28,22 @@ button.lien { padding: 0; border: 0; background: none; color: var(--laiton); fon
 .perspectives button.lien { margin-left: 8px; }
 .attentes-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .detail-lignes button.evenement.lien { display: block; width: 100%; text-align: left; }
+
+/* « Scénarios · mes hypothèses ». */
+#hypotheses .scenario-cas-groupe { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0 6px; }
+.scenario-cas { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--trait); border-radius: 8px; }
+.scenario-cas legend { padding: 0 4px; font-weight: 600; }
+.scenario-cas input[type="text"], #hypotheses .grille-champs input, #hypotheses textarea { width: 100%; min-width: 0; padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+.scenario-cas input[type="range"] { width: 100%; }
+.scenario-case { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--texte-2); }
+.scenario-somme { font-size: 13px; }
+.bande-prix { display: block; width: 100%; margin: 6px 0; }
+.bande-prix text { fill: var(--texte-2); font-size: 12px; }
+.scenario-resultat { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 8px 0 12px; font-size: 12px; }
+.scenario-resultat .grand { font-size: 18px; }
+.scenario-etsi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
+.scenario-etsi input { flex: 1; min-width: 160px; }
+.scenario-etsi[hidden] { display: none; }
+#hypotheses > div > .champ { margin: 8px 0; }
+.scenario-versions { margin-top: 16px; }
+.scenario-version { padding: 8px 0; border-top: 1px solid var(--trait); font-size: 13px; }

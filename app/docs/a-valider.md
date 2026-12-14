@@ -902,3 +902,9 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 
 - Moteur des scénarios : l'exemple à 100, 140 et 120 passe sans réseau.
 - Détection d'une division : seulement pour un cours de référence repris de la cotation (seuil 20 %).
+
+## Lot 52
+
+- « Scénarios · mes hypothèses » dans la fiche, vu dans un navigateur avec un faux cœur : exemple, versions, mode discret.
+- À essayer dans la vraie fenêtre : saisie, curseurs, « Enregistrer une nouvelle version », reprise d'une version, effacement.
+- En mode discret, toute la section est masquée (cibles, probabilités, résultats).
