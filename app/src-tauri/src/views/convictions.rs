@@ -80,7 +80,7 @@ fn published(reported: &[Reported], metric: Metric) -> Vec<Published> {
     latest.into_values().map(|(_, one)| one).collect()
 }
 
-fn measured(check: &Check, reported: &[Reported]) -> Option<Observed> {
+pub(crate) fn measured(check: &Check, reported: &[Reported]) -> Option<Observed> {
     let rule = Rule {
         threshold: check.threshold?,
         below: check.direction? == Direction::Below,

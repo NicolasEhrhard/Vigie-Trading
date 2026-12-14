@@ -993,3 +993,14 @@ Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-s
 - « Ne pas attendre la réponse » ignore le résultat ; la demande déjà partie n'est pas interrompue (et reste facturée).
 - **Pas essayé avec le vrai Claude** (ni clé ni abonnement utilisés pendant la construction) : à faire sur un titre, en lisant d'abord le dossier.
 - La consigne demande de ne rien conseiller ; aucun filtre automatique ne le garantit.
+
+## Lot 65
+
+- Tuile « Depuis ta dernière visite » : Bilan → Dashboard → « Ajouter une tuile ». Elle n'est dans aucun modèle. La synthèse est dans la tuile elle-même (pas de fenêtre à part).
+- Ordre fixe : critère contredit, publication, exposition, macro, échéance (7 jours). Cinq au plus ; les suivants viennent après « Marquer comme lu ». La date de dernière lecture n'avance que quand plus rien n'attend.
+- Premier passage : les trente derniers jours.
+- Seuils choisis, à confirmer : 0,25 point sur un taux à 10 ans, 2 % sur l'euro-dollar.
+- « Exposition modifiée » = des achats ou des ventes, ou une composition de fonds importée. Une variation de poids due aux seuls cours n'est pas signalée.
+- « Publication » = des résultats présents dans Vigie (saisis, importés ou relevés) pour les titres détenus ou suivis : une publication que Vigie n'a pas n'apparaît pas.
+- Les cinq horizons sont des raccourcis vers les vues existantes, pas cinq synthèses distinctes.
+- Mode discret : tes critères, tes revues, tes scénarios sont masqués ; l'activité d'achat et de vente aussi.

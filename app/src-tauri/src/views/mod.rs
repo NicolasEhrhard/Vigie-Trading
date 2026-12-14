@@ -4,6 +4,7 @@
 pub mod actualites;
 pub mod attentes;
 pub mod bilan;
+pub mod briefing;
 pub mod claude;
 pub mod comparaison;
 pub mod contre;

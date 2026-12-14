@@ -31,10 +31,10 @@ const WHY_SINCE: i64 = 48 * 3600;
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct AgendaLine {
-    day: NaiveDate,
-    isin: String,
-    name: String,
-    kind: CalendarKind,
+    pub(crate) day: NaiveDate,
+    pub(crate) isin: String,
+    pub(crate) name: String,
+    pub(crate) kind: CalendarKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     amount: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -78,7 +78,10 @@ fn read_dated(
 
 /// The instruments of the agenda: those held in `scope`, then, for all accounts, those
 /// watched.
-fn agenda_isins(conn: &rusqlite::Connection, scope: &str) -> Result<Vec<String>, AppError> {
+pub(crate) fn agenda_isins(
+    conn: &rusqlite::Connection,
+    scope: &str,
+) -> Result<Vec<String>, AppError> {
     let mut isins: Vec<String> = repo::held(conn)?
         .into_iter()
         .filter(|row| scope == "ALL" || row.account_kind == scope)
@@ -117,6 +120,30 @@ fn agenda_lines(instruments: &[Dated], today: NaiveDate) -> Vec<AgendaLine> {
     // The sort keeps the order of the instruments within a day.
     lines.sort_by_key(|line| line.day);
     lines
+}
+
+impl AgendaLine {
+    pub(crate) fn label(&self) -> &'static str {
+        match self.kind {
+            CalendarKind::Earnings => "publication des résultats",
+            CalendarKind::DividendEx => "détachement du dividende",
+            CalendarKind::DividendPay => "paiement du dividende",
+            CalendarKind::Agm => "assemblée générale",
+        }
+    }
+}
+
+/// The agenda from the cache alone.
+pub(crate) fn upcoming(
+    conn: &rusqlite::Connection,
+    scope: &str,
+    today: NaiveDate,
+) -> Result<Vec<AgendaLine>, AppError> {
+    let mut found = Vec::new();
+    for isin in agenda_isins(conn, scope)? {
+        found.extend(read_dated(conn, &isin, today)?);
+    }
+    Ok(agenda_lines(&found, today))
 }
 
 /// What is coming for the instruments held and watched. Old detailed sheets are then asked

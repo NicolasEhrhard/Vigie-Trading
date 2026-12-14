@@ -96,3 +96,7 @@ button.lien { padding: 0; border: 0; background: none; color: var(--laiton); fon
 #contre .liste-simple { gap: 6px; }
 #contre details { margin-top: 12px; font-size: 13px; }
 #contre summary { cursor: pointer; }
+
+/* « Depuis ta dernière visite ». */
+.tb-briefing li { display: block; padding: 6px 0; }
+.tb-briefing button.lien { text-align: left; }

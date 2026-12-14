@@ -1648,3 +1648,26 @@ export interface CounterAnswer {
 
 export const counterDossier = (isin: string) => invoke<Dossier>("counter_dossier", { isin });
 export const counterRun = (isin: string) => invoke<CounterAnswer>("counter_run", { isin });
+
+// ---- Briefing (PLAN-5 § 5.10) ----
+
+export interface BriefingItem {
+  key: string;
+  kind: "CONTRADICTED" | "PUBLICATION" | "EXPOSURE" | "MACRO" | "DEADLINE";
+  day?: string;
+  title: string;
+  source: string;
+  isin?: string;
+  private: boolean;
+}
+
+export interface Briefing {
+  since: string;
+  firstVisit: boolean;
+  items: BriefingItem[];
+  waiting: number;
+  coverage: string[];
+}
+
+export const briefingGet = (scope: Scope) => invoke<Briefing>("briefing_get", { scope });
+export const briefingMarkRead = (scope: Scope, keys: string[]) => invoke<void>("briefing_mark_read", { scope, keys });

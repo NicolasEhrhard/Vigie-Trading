@@ -144,7 +144,7 @@ async function start(): Promise<void> {
   // The long page and the dashboards, one at a time.
   const bilan = createBilanModes(
     createBilanView((isin) => views.openSheet(isin), dialogs, openResults),
-    createDashboardView((isin) => views.openSheet(isin), dialogs),
+    createDashboardView((isin) => views.openSheet(isin), dialogs, (view) => views.show(view)),
   );
   const fiscalitePage = createFiscaliteView();
   for (const id of ["#vueBilan", "#vueFiscalite"]) {

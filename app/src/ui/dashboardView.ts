@@ -3,13 +3,15 @@ import {
   agenda,
   benchmarkCurve,
   bilanGet,
+  briefingGet,
+  briefingMarkRead,
   macroGet,
   portfolioSummary,
   type AiRunningEvent,
   type Scope,
 } from "../api";
 import { onDiscret, parisDay } from "../format";
-import { remember, state } from "../state";
+import { remember, state, type View } from "../state";
 import { node } from "./bilanView";
 import { createBriefCard } from "./claudeCard";
 import { button, createGrid, createModeSwitch, keepDashboards, tile, type Template } from "./dashboardGrid";
@@ -56,6 +58,7 @@ const report = (error: unknown) => console.error(error);
 export function createDashboardView(
   onOpenSheet: (isin: string) => void,
   dialogs: Parameters<typeof createBriefCard>[0]["dialogs"],
+  onShow: (view: View) => void,
 ) {
   const briefHost = node("div", "tb-brief");
   const brief = createBriefCard({ host: briefHost, dialogs });
@@ -102,7 +105,22 @@ export function createDashboardView(
     save: keepDashboards("dashboards"),
     templates: TEMPLATES,
     widgets: WIDGETS,
-    context: { openSheet: onOpenSheet, brief: briefHost },
+    context: {
+      openSheet: onOpenSheet,
+      brief: briefHost,
+      show: onShow,
+      markRead: (keys) => {
+        const scope = state.bilanScope;
+        briefingMarkRead(scope, keys)
+          .then(() => briefingGet(scope))
+          .then((value) => {
+            if (!data || scope !== state.bilanScope) return;
+            data.briefing = value;
+            grid.draw();
+          })
+          .catch(report);
+      },
+    },
     data: () => data,
     year: () => data?.year ?? new Date().getFullYear(),
     filters: [scopes, years],
@@ -137,6 +155,7 @@ export function createDashboardView(
       summary: kept?.summary,
       benchmark: kept?.benchmark,
       radar: kept?.radar,
+      briefing: kept?.briefing,
     };
     data = next;
     extraKey = key;
@@ -153,6 +172,7 @@ export function createDashboardView(
     // The prices do not change the dates, nor the index.
     if (grid.shows("agenda") && (full || !next.agenda)) ask(agenda(scope), (into, value) => (into.agenda = value));
     if (grid.shows("summary")) ask(portfolioSummary(scope), (into, value) => (into.summary = value));
+    if (grid.shows("briefing") && (full || !next.briefing)) ask(briefingGet(scope), (into, value) => (into.briefing = value));
     // Read from the cache only: showing a tile asks no feed.
     if (grid.shows("radar") && (full || !next.radar)) ask(macroGet("1m"), (into, value) => (into.radar = value));
     if (state.bilanBenchmark === "NONE") next.benchmark = undefined;

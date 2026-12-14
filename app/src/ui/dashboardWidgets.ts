@@ -15,6 +15,7 @@ import type {
   BenchmarkCurve,
   Bilan,
   BilanPoint,
+  Briefing,
   Group,
   PortfolioSummary,
   RadarData,
@@ -57,6 +58,7 @@ import {
   tint,
   weekdayIndex,
 } from "./bilanView";
+import { briefingParts, type BriefingContext } from "./briefingTile";
 import { drawPie, share } from "./camembert";
 import type { GridContext, GridWidget, Mounted } from "./dashboardGrid";
 import { bars, empty, figure, hideTip, hover, list, opens, simple, table, td, title, tr } from "./dashboardParts";
@@ -73,17 +75,17 @@ export interface Data {
   summary?: PortfolioSummary;
   benchmark?: BenchmarkCurve;
   radar?: RadarData;
+  briefing?: Briefing;
 }
 
-export interface Context extends GridContext {
-  openSheet: (isin: string) => void;
+export interface Context extends GridContext, BriefingContext {
   /** The one card of the brief of Claude. */
   brief: HTMLElement;
 }
 
 export interface Widget extends GridWidget<Data, Context> {
   /** What it needs beyond the Bilan itself. */
-  needs?: "agenda" | "summary" | "benchmark" | "brief" | "radar";
+  needs?: "agenda" | "summary" | "benchmark" | "brief" | "radar" | "briefing";
 }
 
 function todayLine(bilan: Bilan): Node {
@@ -390,6 +392,16 @@ function indicators({ bilan }: Data, tile: Tile): Node[] {
 // ---- The catalogue ----
 
 export const WIDGETS: Record<string, Widget> = {
+  depuis: {
+    title: "Depuis ta dernière visite",
+    help: "Cinq faits datés, lus sur cet ordinateur",
+    w: 2,
+    h: 3,
+    needs: "briefing",
+    mount: simple(({ briefing }, _tile, context: Context) =>
+      briefing ? briefingParts(briefing, context) : [empty("Lecture…")],
+    ),
+  },
   valeur: {
     title: "Valeur du portefeuille",
     help: "Le total et le gain du jour",
