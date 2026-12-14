@@ -1,3 +1,4 @@
+pub mod convictions;
 pub mod expectations;
 pub mod funds;
 pub mod macro_data;
@@ -15,7 +16,8 @@ const MIGRATION_V2: &str = include_str!("migrate_v2.sql");
 const MIGRATION_V3: &str = include_str!("migrate_v3.sql");
 const MIGRATION_V4: &str = include_str!("migrate_v4.sql");
 const MIGRATION_V5: &str = include_str!("migrate_v5.sql");
-const SCHEMA_VERSION: i64 = 5;
+const MIGRATION_V6: &str = include_str!("migrate_v6.sql");
+const SCHEMA_VERSION: i64 = 6;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -55,6 +57,9 @@ impl Db {
             }
             if version < 5 {
                 tx.execute_batch(MIGRATION_V5)?;
+            }
+            if version < 6 {
+                tx.execute_batch(MIGRATION_V6)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -114,7 +119,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 5);
+                assert_eq!(version, 6);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -181,6 +186,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn upgrades_a_version_5_database_without_losing_scenarios() {
+        let conn = version_4();
+        conn.execute_batch(MIGRATION_V5).unwrap();
+        conn.execute_batch(
+            "INSERT INTO scenario_sets(isin, revision, created_at, horizon, currency, exchange,
+               source, symbol, price, price_ts, price_origin)
+             VALUES('X', 1, 5, '2027-01-01', 'EUR', 'demo', 'YAHOO', 'DEMO', 10, 5, 'MANUAL')",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 5).unwrap();
+        let db = Db::init(conn).unwrap();
+        db.call(|conn| {
+            let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+            assert_eq!(version, 6);
+            let kept: i64 = conn.query_row(
+                "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(kept, 2);
+            // A constraint refused inside a transaction leaves nothing of it.
+            let tx = conn.transaction()?;
+            tx.execute(
+                "INSERT INTO conviction_versions(isin, revision, created_at, horizon, thesis,
+                   counter, falsifier) VALUES('X', 1, 5, 'h', 't', 'c', 'f')",
+                [],
+            )?;
+            assert!(tx
+                .execute(
+                    "INSERT INTO conviction_checks(version_id, key, position, text, periods)
+                     VALUES(1, 'c1', 0, 'x', 99)",
+                    [],
+                )
+                .is_err());
+            drop(tx);
+            let left: i64 =
+                conn.query_row("SELECT count(*) FROM conviction_versions", [], |row| {
+                    row.get(0)
+                })?;
+            assert_eq!(left, 0);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
     async fn creates_the_schema() {
         let db = Db::open_in_memory().unwrap();
         let (tables, version) = db
@@ -208,6 +260,9 @@ mod tests {
                 "candles",
                 "chart_choice",
                 "chart_sources",
+                "conviction_checks",
+                "conviction_reviews",
+                "conviction_versions",
                 "estimate_observations",
                 "fund_components",
                 "fund_snapshots",
@@ -230,7 +285,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
     }
 
     #[tokio::test]
@@ -261,7 +316,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
         assert_eq!(
             alerts,
             [
@@ -341,10 +396,10 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 30);
+        assert_eq!(tables, 33);
     }
 }

@@ -1,4 +1,4 @@
-import { openLink, whyMoving, type PortfolioSummary, type WhyMoving } from "../api";
+import { convictionGet, openLink, whyMoving, type Conviction, type PortfolioSummary, type WhyMoving } from "../api";
 import {
   dateFr,
   estDiscret,
@@ -86,7 +86,7 @@ export function createDayPanel(
   /** Where the mouse is across the curve, from 0 to 1. */
   let hover: number | undefined;
   /** The line unfolded by « Pourquoi ? », and what is known about its instrument. */
-  let unfolded: { key: string; isin: string; why?: WhyMoving } | undefined;
+  let unfolded: { key: string; isin: string; why?: WhyMoving; conviction?: Conviction } | undefined;
 
   const report = (error: unknown) => console.error(error);
   const keyOf = (found: DayLine) => `${found.isin} ${found.account}`;
@@ -97,6 +97,10 @@ export function createDayPanel(
     const why = await whyMoving(asked.isin);
     if (unfolded !== asked) return;
     asked.why = why;
+    draw();
+    const conviction = await convictionGet(asked.isin);
+    if (unfolded !== asked) return;
+    asked.conviction = conviction;
     draw();
   }
 
@@ -143,6 +147,14 @@ export function createDayPanel(
       block.appendChild(link);
     }
     for (const event of known.events) block.appendChild(node("p", "evenement", nearEvent(event)));
+    // What came out since the user last looked at their own conviction; hidden with it.
+    const mine = unfolded?.isin === found.isin ? unfolded.conviction : undefined;
+    if (mine?.since && mine.news.length && !estDiscret()) {
+      const news = mine.news.map((one) => `période close le ${dateFr(one.periodEnd)} (connue le ${dateFr(one.day)})`);
+      block.appendChild(
+        node("p", "evenement", `Depuis ta dernière revue du ${dateFr(mine.since)} : résultats, ${news.join(", ")}.`),
+      );
+    }
     if (!known.newsEnabled) {
       block.appendChild(node("p", "discret", NO_NEWS));
     } else if (!known.news.length) {

@@ -6,6 +6,7 @@ pub mod attentes;
 pub mod bilan;
 pub mod claude;
 pub mod comparaison;
+pub mod convictions;
 pub mod evenements;
 pub mod fiche;
 pub mod fiscalite;

@@ -75,3 +75,18 @@ button.lien { padding: 0; border: 0; background: none; color: var(--laiton); fon
 .stress-lignes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 #bilanEtsi fieldset { margin: 8px 0; }
 #bilanEtsi h4 { margin: 14px 0 6px; }
+
+/* « Ma conviction ». */
+#conviction textarea, #conviction input[type="text"], #conviction input[type="date"], #conviction input[type="number"] { width: 100%; min-width: 0; padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+.conviction-forme { display: grid; gap: 10px; }
+.conviction-critere { display: grid; gap: 8px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--trait); border-radius: 8px; }
+.conviction-critere legend { padding: 0 4px; font-weight: 600; }
+.conviction-reponses { display: grid; gap: 2px; margin: 8px 0; font-size: 13px; }
+.conviction-reponses dt { margin-top: 8px; color: var(--texte-3); font-size: 12px; }
+.conviction-reponses dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.conviction-ligne { padding: 8px 0; border-top: 1px solid var(--trait); }
+.conviction-nouveau { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; font-size: 13px; }
+.conviction-anciennes { margin: 12px 0; font-size: 13px; }
+
+/* A table of a label and a figure. */
+.table-courte { max-width: 460px; }

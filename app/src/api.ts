@@ -1023,7 +1023,44 @@ export interface MirrorBin {
   count: number;
 }
 
+export interface MirrorCycle {
+  account: string;
+  isin: string;
+  name: string;
+  opened: string;
+  closed?: string;
+  invested: number;
+  received: number;
+  result?: number;
+  income: number;
+  days?: number;
+  excluded?: string;
+}
+
+export interface MirrorCycleStats {
+  enough: boolean;
+  count: number;
+  wins: number;
+  losses: number;
+  flat: number;
+  winRatePct: number | null;
+  averageGain: number | null;
+  averageLoss: number | null;
+  payoff: number | null;
+  expectancy: number | null;
+  profitFactor: number | null;
+  median: number | null;
+  medianDays: number | null;
+  expectancyWithIncome: number | null;
+  invested: number;
+  firstClosed: string | null;
+  lastClosed: string | null;
+  open: number;
+  excluded: number;
+}
+
 export interface Mirror {
+  cycles: { stats: MirrorCycleStats; rows: MirrorCycle[] };
   disposition: {
     enough: boolean;
     realisedGains: number;
@@ -1477,3 +1514,69 @@ export const fundImport = (isin: string, meta: FundMeta, text: string, commit: b
   invoke<FundReport>("fund_import", { isin, meta, text, commit });
 export const fundList = () => invoke<FundSnapshot[]>("fund_list");
 export const fundDelete = (id: number) => invoke<number>("fund_delete", { id });
+
+// ---- « Ma conviction » (PLAN-5 § 5.7) ----
+
+export type ConvictionState = "CONFIRMED" | "WATCH" | "CONTRADICTED" | "INSUFFICIENT";
+
+export interface ConvictionReview {
+  id: number;
+  createdAt: number;
+  state: ConvictionState;
+  observedDay: string | null;
+  observation: string;
+  reason: string | null;
+}
+
+export interface ConvictionCheckText {
+  key: string;
+  text: string;
+  metric: "REVENUE" | "EPS" | "GROSS_MARGIN" | "OPERATING_MARGIN" | null;
+  threshold: number | null;
+  direction: "BELOW" | "ABOVE" | null;
+  periods: number | null;
+  source: string | null;
+}
+
+export interface ConvictionCheck extends ConvictionCheckText {
+  id: number;
+  reviews: ConvictionReview[];
+}
+
+export interface ConvictionText {
+  thesis: string;
+  horizon: string;
+  counter: string;
+  falsifier: string;
+  notes: string | null;
+  changeReason: string | null;
+  nextReview: string | null;
+  scenarioId: number | null;
+  checks: ConvictionCheckText[];
+}
+
+export interface ConvictionVersion extends Omit<ConvictionText, "checks"> {
+  id: number;
+  revision: number;
+  createdAt: number;
+  /** `null` for a draft. */
+  validatedAt: number | null;
+  checks: ConvictionCheck[];
+}
+
+export interface Conviction {
+  kind?: string;
+  revision: number;
+  versions: ConvictionVersion[];
+  observed: Record<string, { state: ConvictionState; values: [string, number][] }>;
+  news: { day: string; periodEnd: string }[];
+  since?: string;
+  scenarios: { id: number; revision: number; createdAt: number }[];
+}
+
+export const convictionGet = (isin: string) => invoke<Conviction>("conviction_get", { isin });
+export const convictionSave = (isin: string, input: ConvictionText, baseRevision: number, validate: boolean) =>
+  invoke<number>("conviction_save", { isin, input, baseRevision, validate });
+export const reviewSave = (isin: string, checkId: number, verdict: ConvictionState, reason: string | null) =>
+  invoke<void>("review_save", { isin, checkId, verdict, reason });
+export const convictionDelete = (isin: string) => invoke<number>("conviction_delete", { isin });

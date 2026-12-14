@@ -1412,6 +1412,21 @@ pub fn gifts(conn: &Connection) -> Result<Vec<(String, String, i64)>, AppError> 
     Ok(rows)
 }
 
+/// Taxes withheld from sales and dividends: account kind, instrument, time and amount.
+pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT a.kind, t.isin, t.ts, t.tax
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE t.kind IN ('SELL', 'DIVIDEND') AND t.tax <> 0 AND t.isin IS NOT NULL",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 // ---- Operations read by the tax estimate (§ 6.2) ----
 
 /// Every operation in date order, cash movements included. Shares received without a payment

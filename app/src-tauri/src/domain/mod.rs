@@ -1,7 +1,9 @@
 pub mod bilan;
 pub mod calendar;
 pub mod classify;
+pub mod convictions;
 pub mod costs;
+pub mod cycles;
 pub mod declaration;
 pub mod dossier;
 pub mod earnings;

@@ -5,12 +5,14 @@ use std::collections::{BTreeMap, HashMap};
 use chrono::{NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
+use serde::Serialize;
 use tauri::State;
 
 use crate::commands::{read_entries, Entry};
 use crate::db::repo;
 use crate::domain::bilan::paris_day;
 use crate::domain::costs::Charge;
+use crate::domain::cycles::{self, Cycles};
 use crate::domain::mirror::{self, Line, Mirror};
 use crate::error::AppError;
 use crate::market::candles::Interval;
@@ -26,6 +28,15 @@ struct Known {
     entries: Vec<Entry>,
     lines: Vec<Line>,
     charges: Vec<Charge>,
+    /// Account kind, instrument, time and amount of the taxes withheld.
+    withheld: Vec<(String, String, i64, f64)>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct View {
+    #[serde(flatten)]
+    mirror: Mirror,
+    cycles: Cycles,
 }
 
 /// The daily closes of the chosen series of an instrument, by Paris day.
@@ -79,6 +90,7 @@ fn read(conn: &mut Connection, scope: &str) -> Result<Known, AppError> {
         entries,
         lines,
         charges,
+        withheld: repo::withheld(conn)?,
     })
 }
 
@@ -91,14 +103,49 @@ fn build(known: &Known, prices: &PriceBoard, today: NaiveDate) -> Mirror {
     })
 }
 
+/// The closed cycles of each instrument, account by account.
+fn closed_cycles(known: &Known) -> Cycles {
+    let taxes: Vec<Vec<(i64, f64)>> = known
+        .lines
+        .iter()
+        .map(|line| {
+            known
+                .withheld
+                .iter()
+                .filter(|(account, isin, _, _)| *account == line.account && *isin == line.isin)
+                .map(|(_, _, ts, tax)| (*ts, *tax))
+                .collect()
+        })
+        .collect();
+    let lines: Vec<cycles::Line> = known
+        .lines
+        .iter()
+        .zip(&known.entries)
+        .zip(&taxes)
+        .map(|((line, entry), withheld)| cycles::Line {
+            account: &line.account,
+            isin: &line.isin,
+            name: &line.name,
+            movements: &line.holding.movements,
+            gifts: &line.gifts,
+            withheld,
+            held: entry.qty,
+        })
+        .collect();
+    cycles::measure(&lines)
+}
+
 #[tauri::command]
-pub async fn mirror_get(state: State<'_, AppState>, scope: String) -> Result<Mirror, AppError> {
+pub async fn mirror_get(state: State<'_, AppState>, scope: String) -> Result<View, AppError> {
     if !SCOPES.contains(&scope.as_str()) {
         return Err(AppError::Invalid(format!("unknown scope: {scope}")));
     }
     let known = state.db.call(move |conn| read(conn, &scope)).await?;
     let today = Utc::now().with_timezone(&Paris).date_naive();
-    Ok(build(&known, &state.prices, today))
+    Ok(View {
+        mirror: build(&known, &state.prices, today),
+        cycles: closed_cycles(&known),
+    })
 }
 
 #[cfg(test)]

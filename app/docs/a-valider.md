@@ -963,3 +963,17 @@ Données réelles testées : seulement les trois flux publics (Trésor, BCE), re
 Extensions indisponibles : VIX, crédit, Brent, or (liens), substitut d'indice à la relecture, solde de liquidités.
 
 Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-suivi.db` (Vigie fermée) : une version antérieure n'ouvrira plus la base migrée.
+
+## Lot 61
+
+- Fiche → « Ma conviction » : quatre questions, critères (mesurés ou non), brouillon, validation, révision avec motif, revues personnelles, effacement. « Depuis ta dernière revue » est aussi dans « Pourquoi ? ».
+- Recette en test : deux révisions, résultat corrigé, critère sans source, version connue à une date passée, effacement en cascade. Migration v5 → v6 et annulation sur contrainte testées sur bases fictives.
+- Vu avec des données simulées ; à essayer avec un vrai titre.
+- Le critère mesuré prend la dernière valeur connue de chaque période, sans distinguer les bases comptables (publiée ou ajustée).
+
+## Lot 62
+
+- Miroir → « Tes cycles clôturés » (seuil de cinq cycles). Les trois cas numériques, deux comptes, vente partielle, titres reçus et cycle ouvert passent en test.
+- Frais compris, retenue fiscale ajoutée au produit des ventes et aux dividendes.
+- Un cycle avec des titres reçus sans paiement est exclu, même si c'est une division : le fichier ne permet pas de les distinguer.
+- À vérifier avec le compte réel : le nombre de cycles exclus pour « quantité détenue » (une opération que Vigie ne lit pas, division par exemple).

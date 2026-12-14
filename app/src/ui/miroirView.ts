@@ -4,6 +4,7 @@ import {
   mirrorGet,
   type Mirror,
   type MirrorBin,
+  type MirrorCycle,
   type Scope,
 } from "../api";
 import { dateFr, MOIS, montant, montantSigne, nombre, pct, sens, sensPerso } from "../format";
@@ -318,6 +319,91 @@ function pace({ pace: found }: Mirror): Section {
   };
 }
 
+/** Two columns read side by side: kept narrow. */
+function shortTable(heads: string[], lines: [string, string?][][]): HTMLTableElement {
+  const made = table(heads, lines);
+  made.classList.add("table-courte");
+  return made;
+}
+
+/** Closed cycles (PLAN-5 § 5.8): counted per account, never offset between two. */
+function cycles({ cycles: found }: Mirror, onSheet: (isin: string) => void, unfolded: Set<string>): HTMLElement {
+  const made = node("section", "mesure");
+  made.append(node("h2", "", "Tes cycles clôturés"));
+  const stats = found.stats;
+  made.append(
+    node(
+      "p",
+      "aide",
+      `Un cycle va du premier titre détenu au dernier vendu, compte par compte. ${count(stats.count, "cycle compté", "cycles comptés")}, ${count(stats.open, "ouvert")}, ${count(stats.excluded, "exclu")}.`,
+    ),
+  );
+  if (!stats.enough) {
+    made.append(node("p", "discret", "Moins de cinq cycles clôturés : pas de statistiques."));
+  } else {
+    const money = (value: number | null) => (value === null ? "—" : montantSigne(value));
+    const ratio = (value: number | null) => (value === null ? "—" : nombre(value));
+    made.append(
+      node("p", "chiffre", `Résultat moyen d\x27un cycle : ${money(stats.expectancy)}`),
+      shortTable(
+        ["Mesure", "Valeur"],
+        (
+          [
+            ["Cycles gagnants", `${percent(stats.winRatePct!)} (${stats.wins} sur ${stats.count}, ${count(stats.flat, "nul")})`],
+            ["Gain moyen", money(stats.averageGain)],
+            ["Perte moyenne", money(stats.averageLoss)],
+            ["Gain moyen ÷ perte moyenne", ratio(stats.payoff)],
+            ["Facteur de profit", stats.profitFactor === null ? "Aucune perte observée" : ratio(stats.profitFactor)],
+            ["Résultat médian", money(stats.median)],
+            ["Durée médiane", stats.medianDays === null ? "—" : duration(stats.medianDays)],
+            ["Moyenne avec les dividendes", money(stats.expectancyWithIncome)],
+            ["Montants engagés au total", montant(stats.invested)],
+            ["Clôtures", `du ${dateFr(stats.firstClosed!)} au ${dateFr(stats.lastClosed!)}`],
+          ] as const
+        ).map(([label, value]) => [
+          [label, ""],
+          [value],
+        ]),
+      ),
+      node(
+        "p",
+        "aide",
+        "Frais d\x27ordres compris, impôt personnel non déduit. Une moyenne passée sur un petit nombre de cycles est fragile et ne dit rien des suivants.",
+      ),
+    );
+  }
+  if (found.rows.length) {
+    const detail = node("details");
+    detail.open = unfolded.has("cycles");
+    detail.addEventListener("toggle", () => {
+      if (detail.open) unfolded.add("cycles");
+      else unfolded.delete("cycles");
+    });
+    const state = (row: MirrorCycle) => row.excluded ?? (row.closed ? "" : "ouvert");
+    const listed = table(
+      ["Titre", "Compte", "Ouvert le", "Soldé le", "Engagé", "Résultat", "Dividendes", "Remarque"],
+      found.rows.map((row) => [
+        [row.name, ""],
+        [row.account, ""],
+        [dateFr(row.opened)],
+        [row.closed ? dateFr(row.closed) : "—"],
+        [montant(row.invested)],
+        [row.result === undefined ? "—" : montantSigne(row.result), row.result === undefined ? "num" : `num ${sensPerso(row.result)}`],
+        [montant(row.income)],
+        [state(row), ""],
+      ]),
+    );
+    listed.querySelectorAll("tbody tr").forEach((line, index) => {
+      line.firstElementChild!.addEventListener("click", () => onSheet(found.rows[index].isin));
+    });
+    const wrap = node("div", "table-large");
+    wrap.append(listed);
+    detail.append(node("summary", "", "Détail"), wrap);
+    made.append(detail);
+  }
+  return made;
+}
+
 /** The Miroir view: what the operations say of the way of investing. */
 export function createMiroirView(
   onSheet: (isin: string) => void,
@@ -365,6 +451,7 @@ export function createMiroirView(
         holdingTime(data),
         pace(data),
       ].map(draw),
+      cycles(data, onSheet, unfolded),
     );
   }
 
