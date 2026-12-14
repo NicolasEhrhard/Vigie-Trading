@@ -142,44 +142,10 @@ fn measure_step5(conn: &mut rusqlite::Connection, today: NaiveDate) {
             synthetic: false,
         })
         .collect();
-    let request = stress::Request {
-        rules: vec![
-            stress::Rule {
-                target: stress::Target::All,
-                change_pct: -15.0,
-            },
-            stress::Rule {
-                target: stress::Target::Issuer(isin(FUNDS + 1)),
-                change_pct: -30.0,
-            },
-        ],
-        ..Default::default()
-    };
-    let (median, p95) = timed(|| {
-        std::hint::black_box(stress::preview(&positions, &request).unwrap());
-    });
-    println!("choc en mémoire : médiane {median:.1} ms, 95e centile {p95:.1} ms");
     let (median, p95) = timed(|| {
         std::hint::black_box(stress::exposure(&positions));
     });
     println!("exposition : médiane {median:.1} ms, 95e centile {p95:.1} ms");
-    for position in positions.iter().take(FUNDS) {
-        let composition = position.composition.as_ref().unwrap();
-        crate::db::funds::save(conn, &position.isin, composition, 1).unwrap();
-    }
-    // What a shock reads before computing: the lines, what is known of each and the files.
-    let (median, p95) = timed(|| {
-        let entries = read_entries(conn).unwrap();
-        std::hint::black_box(read_metas(conn, &entries).unwrap().len());
-        for entry in &entries {
-            std::hint::black_box(crate::db::funds::at(conn, &entry.isin, today).unwrap());
-        }
-    });
-    println!("lecture avant un choc : médiane {median:.1} ms, 95e centile {p95:.1} ms");
-    let (median, p95) = timed(|| {
-        std::hint::black_box(crate::views::bilan::portfolio_returns(conn, "ALL", today).unwrap());
-    });
-    println!("rendements du portefeuille : médiane {median:.1} ms, 95e centile {p95:.1} ms");
     let now = perf::end_of_day(today);
     let (median, p95) = timed(|| {
         std::hint::black_box(crate::views::briefing::read(conn, "ALL", today, now).unwrap());

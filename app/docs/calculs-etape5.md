@@ -35,12 +35,9 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Effet = V × (1 − taux de maintenant / taux d'il y a 12 mois), taux en dollars pour un euro (Yahoo, `EURUSD=X`, dernière clôture et clôture au plus 7 jours avant la date anniversaire).
 - Suppose les titres tenus toute l'année : c'est l'effet sur ce qui est détenu aujourd'hui, pas le résultat de change réalisé. Les fonds et les actions non américaines cotées en dollars ne sont pas comptés.
 
-## Simulations (§ 5.5 et § 5.6)
+## Expositions (reste du § 5.5, lu par le simulateur)
 
-- Chaque euro appartient à une seule fraction : ligne directe, composant d'un fonds, ou résidu inconnu. Poids du fichier en % (4 = 0,04) ; total au-delà de 100,1 % refusé, l'arrondi toléré est retiré au prorata.
-- Règle la plus précise d'abord (ligne ou société, secteur, classe, tout) ; même niveau et valeurs différentes : calcul bloqué. Fonds entier et contenu visés ensemble : bloqué.
-- Change : `(1 + local) × (1 + devise) − 1` sur les lignes désignées par l'utilisateur.
-- Relecture : poids actuels, rendements de prix sans dividendes, conversion au change des deux bornes (`EURxxx=X`). Ligne exclue si la série commence après le début, si une borne manque à plus de 10 jours ou s'il y a un trou de plus de 15 jours. Sans couverture totale, seul l'apport des lignes couvertes est montré.
+- Chaque euro appartient à une seule fraction : ligne directe, composant d'un fonds, ou résidu inconnu. Aucune composition de fonds ne peut plus être importée.
 
 ## Miroir (§ 5.8)
 

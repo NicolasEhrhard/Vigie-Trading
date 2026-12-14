@@ -1264,37 +1264,14 @@ export const expectationsArchive = (enabled: boolean) =>
   invoke<{ enabled: boolean; added: number; excluded: number }>("expectations_archive", { enabled });
 export const expectationsArchiveState = () => invoke<boolean>("expectations_archive_state");
 
-// ---- Stress tests (PLAN-5 § 5.5 and § 5.6) ----
+// ---- What the portfolio is exposed to ----
 
 export type StressClass = "STOCK" | "FUND" | "CRYPTO" | "OTHER" | "CASH";
-
-export type StressTarget =
-  | { type: "ALL" }
-  | { type: "CASH" }
-  | { type: "CLASS" | "SECTOR" | "ISSUER" | "LINE"; key: string };
-
-export interface StressRequest {
-  rules: { target: StressTarget; changePct: number }[];
-  fx: { changePct: number; isins: string[] }[];
-  cash: number | null;
-}
 
 export interface StressVia {
   isin: string;
   name: string;
   value: number;
-}
-
-export interface StressResult {
-  capital: number;
-  unvalued: string[];
-  delta: number;
-  deltaPct?: number;
-  after: number;
-  lines: { isin: string; name: string; value: number; delta: number; touched: number }[];
-  rules: { direct: number; via: StressVia[]; identified: number; replaced: number; delta: number }[];
-  unknown: number;
-  identifiedOnly: boolean;
 }
 
 export interface ExposureView {
@@ -1357,53 +1334,6 @@ export interface FundSnapshot {
 }
 
 export const exposureGet = (scope: Scope) => invoke<ExposureView>("exposure_get", { scope });
-export const stressPreview = (scope: Scope, request: StressRequest) =>
-  invoke<StressResult>("stress_preview", { scope, request });
-export const stressHistory = (scope: Scope) => invoke<number>("stress_history", { scope });
-export const stressReplay = (scope: Scope, from: string, to: string) =>
-  invoke<Replay>("stress_replay", { scope, from, to });
-export const fundImport = (isin: string, meta: FundMeta, text: string, commit: boolean) =>
-  invoke<FundReport>("fund_import", { isin, meta, text, commit });
-export const fundList = () => invoke<FundSnapshot[]>("fund_list");
-export const fundDelete = (id: number) => invoke<number>("fund_delete", { id });
-
-// ---- Contre-analyse (PLAN-5 § 5.9) ----
-
-export interface Observation {
-  id: string;
-  kind: "FACT" | "CALC" | "PRESS";
-  text: string;
-  day?: string;
-  origin: string;
-  limit?: string;
-}
-
-export interface CounterDossier {
-  name: string;
-  category: string;
-  observations: Observation[];
-}
-
-export interface CounterArgument {
-  text: string;
-  refs: string[];
-}
-
-export interface CounterAnswer {
-  facts: Observation[];
-  calculations: Observation[];
-  pros: CounterArgument[];
-  cons: CounterArgument[];
-  assumptions: CounterArgument[];
-  invalidation: string[];
-  toCheck: string[];
-  variants: string[];
-  unknownRefs: number;
-}
-
-export const counterDossier = (isin: string) => invoke<CounterDossier>("counter_dossier", { isin });
-export const counterRun = (isin: string) => invoke<CounterAnswer>("counter_run", { isin });
-
 // ---- Briefing (PLAN-5 § 5.10) ----
 
 export interface BriefingItem {

@@ -126,11 +126,7 @@ async function start(): Promise<void> {
   const ribbon = createRibbon(open);
   const focus = createFocusPanel();
   const dialogs = createClaudeDialogs();
-  const assistant = createAssistantPanel(dialogs, () => {
-    if (!state.isin) return;
-    views.openSheet(state.isin);
-    requestAnimationFrame(() => document.querySelector("#contre")?.scrollIntoView({ block: "start" }));
-  });
+  const assistant = createAssistantPanel(dialogs);
   const dayPanel = createDayPanel(
     (isin) => {
       if (state.view === "marches") open(isin);

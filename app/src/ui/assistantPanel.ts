@@ -40,7 +40,7 @@ interface Pending {
 }
 
 /** The panel « Demander à Claude » (§ 7.5), on the right, above every view. */
-export function createAssistantPanel(dialogs: Dialogs, onCounter: () => void) {
+export function createAssistantPanel(dialogs: Dialogs) {
   const panel = find("#tiroir");
   const fil = find("#fil");
   const suggestions = find("#suggestions");
@@ -195,11 +195,7 @@ export function createAssistantPanel(dialogs: Dialogs, onCounter: () => void) {
   });
   suggestions.addEventListener("click", (event) => {
     const button = (event.target as Element).closest("button");
-    // This one does not go through the conversation: it has its own dossier, on the sheet.
-    if (button?.dataset.contre !== undefined) {
-      close();
-      onCounter();
-    } else if (button?.textContent) void ask(button.textContent);
+    if (button?.textContent) void ask(button.textContent);
   });
   find("#tiroirNouvelle").addEventListener("click", reset);
   find("#tiroirReglages").addEventListener("click", () => dialogs.openSettings().catch(report));

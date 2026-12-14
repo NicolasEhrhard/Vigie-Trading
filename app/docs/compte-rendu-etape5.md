@@ -4,9 +4,9 @@
 
 ## Livré
 
-**0.8.0 (lots 47 à 60)** : attentes et résultats ; cas à 12 mois calculés ; effet du dollar sur un an ; « Et si ? » (chocs, compositions de fonds importées, relecture de 2008, 2020, 2022).
+**0.8.0 (lots 47 à 60)** : attentes et résultats ; cas à 12 mois calculés ; effet du dollar sur un an.
 
-**0.9.0 (lots 61 à 66)** : cycles clôturés ; décisions par groupe et référence passive ; « Qu'est-ce que je pourrais avoir mal compris ? » ; tuile « Depuis ta dernière visite ».
+**0.9.0 (lots 61 à 66)** : cycles clôturés ; décisions par groupe et référence passive ; tuile « Depuis ta dernière visite ».
 
 Tout fonctionne sans clé payante, sauf la réponse de Claude.
 
@@ -18,18 +18,14 @@ Tout fonctionne sans clé payante, sauf la réponse de Claude.
 - Le Radar (lots 55 à 57) est retiré : des indicateurs bruts sans effet lisible. Il est remplacé par la ligne « Le dollar, sur un an » du Bilan. La sensibilité au 10 ans et le calendrier importé partent avec lui.
 - Base en version 7 : sans effet depuis le retrait du Radar, gardée pour les bases d'essai déjà migrées.
 - Actualités : jours, titres et âges mieux séparés.
+- « Et si ? » (lots 58 à 60) et « Qu'est-ce que je pourrais avoir mal compris ? » (lot 64) sont retirés. Le calcul des expositions reste, pour le simulateur ; l'import de compositions de fonds est parti avec « Et si ? ».
 
 ## Couverture : ce qui manque ou dépend d'une source
 
 | Sujet | Repli |
 |---|---|
 | Attentes au-delà de ce que Yahoo donne | saisie ou import |
-| Composition des fonds | import d'un fichier ; sinon le fonds reste en « non détaillé » |
-| Calendrier macro | import CSV ou ICS |
-| VIX, crédit, Brent, or | liens officiels, droits non établis |
-| Relecture historique | limitée à la profondeur des cours ; aucun indice de substitution |
 | Liquidités | non suivies |
-| Réponse de Claude à la contre-analyse | le dossier local reste lisible |
 
 ## Ce qui n'a pas été vérifié
 

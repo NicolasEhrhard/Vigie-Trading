@@ -3,7 +3,6 @@ pub mod briefing;
 pub mod classify;
 pub mod compare;
 pub mod costs;
-pub mod counter;
 pub mod cycles;
 pub mod declaration;
 pub mod dossier;

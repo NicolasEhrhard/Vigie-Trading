@@ -1018,6 +1018,8 @@ Revenir en arrière : avant d'installer, fermer Vigie et copier `%APPDATA%\mon-s
 
 ## Après le premier essai (2026-12-14)
 
+- « Et si ? » et « Qu'est-ce que je pourrais avoir mal compris ? » sont retirés (lots 58 à 60 et 64) : les passages ci-dessus qui les décrivent ne s'appliquent plus.
+
 - Le Radar est retiré (lots 55 à 57) ; les passages ci-dessus et les § 4 des sources ne décrivent plus l'application. « Le dollar, sur un an » est à comparer avec un vrai portefeuille.
 
 - Les passages ci-dessus sur les scénarios saisis (lots 50 et 51), « Ma conviction » (lot 61) et le groupe « achats précédés d'une conviction » ne s'appliquent plus.

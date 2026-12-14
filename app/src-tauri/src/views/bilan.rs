@@ -731,38 +731,6 @@ pub(crate) async fn stress_positions(
     Ok(found.into_values().collect())
 }
 
-/// The daily returns of all accounts over the closed week days, corrected for what came in
-/// or out.
-pub(crate) fn portfolio_returns(
-    conn: &mut rusqlite::Connection,
-    scope: &str,
-    today: NaiveDate,
-) -> Result<Vec<(NaiveDate, f64)>, AppError> {
-    let mut entries = read_entries(conn)?;
-    if scope != ALL_ACCOUNTS {
-        entries.retain(|entry| entry.account_kind == scope);
-    }
-    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
-    let points: Vec<(NaiveDate, f64)> = bilan::curve(&holdings, today, 0.0)
-        .iter()
-        .filter(|point| point.day < today && point.day.weekday().number_from_monday() <= 5)
-        .map(|point| (point.day, point.value))
-        .collect();
-    let flows: Vec<(i64, f64)> = entries
-        .iter()
-        .flat_map(|entry| &entry.holding.movements)
-        .filter_map(|movement| match movement.kind {
-            Kind::Buy => Some((movement.ts, movement.amount)),
-            Kind::Sell | Kind::Dividend => Some((movement.ts, -movement.amount)),
-            Kind::Ignore => None,
-        })
-        .collect();
-    Ok(risk::daily_returns(&points, &flows)
-        .into_iter()
-        .map(|one| (one.day, one.value))
-        .collect())
-}
-
 /// Everything the view shows for one scope and one calendar year.
 fn build(
     mut entries: Vec<Entry>,

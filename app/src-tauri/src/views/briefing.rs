@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::{funds, repo};
+use crate::db::repo;
 use crate::domain::bilan::paris_day;
 use crate::domain::briefing::{self, Item, Kind};
 use crate::error::AppError;
@@ -112,22 +112,6 @@ fn exposure(
             isin: None,
             private: true,
         });
-    }
-    for file in funds::list(conn)? {
-        if file.imported_at > since_at {
-            found.push(Item {
-                key: format!("composition:{}", file.id),
-                kind: Kind::Exposure,
-                day: paris_day(file.imported_at),
-                title: format!(
-                    "{} : composition mise à jour",
-                    name_of(conn, &file.fund_isin)?
-                ),
-                source: file.source,
-                isin: Some(file.fund_isin),
-                private: false,
-            });
-        }
     }
     Ok(())
 }

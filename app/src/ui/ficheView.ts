@@ -37,7 +37,6 @@ import {
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
-import { createContre } from "./contreView";
 import { createOutlook } from "./outlookView";
 import type { createClaudeDialogs } from "./claudeDialogs";
 import {
@@ -133,7 +132,6 @@ export function createFicheView(deps: {
   const scroller = find(".page-vue");
   const sections = [...root.querySelectorAll<HTMLElement>(".fiche-centre > section")];
   const outlook = createOutlook(find("#projection"), find('#ficheMenu a[data-s="projection"]'));
-  const contre = createContre(find("#contre"), deps.dialogs);
   const attentes = createAttentes(find("#attentes"), find('#ficheMenu a[data-s="attentes"]'));
 
   let isin: string | null = null;
@@ -1048,7 +1046,6 @@ export function createFicheView(deps: {
       .catch(report);
     attentes.show(target);
     outlook.show(target);
-    contre.show(target);
     newsList(target)
       .then((value) => current(value, () => {
         news = value;

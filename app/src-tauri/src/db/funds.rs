@@ -1,27 +1,12 @@
-//! Imported compositions of funds. Each import is kept with its date and its hash: a
-//! corrected file is a new snapshot.
+//! Compositions of funds kept in the database, each with its date and its hash.
 
 use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 
 use crate::domain::stress::{Composition, Exposure, Nature, Part};
 use crate::error::AppError;
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Snapshot {
-    pub id: i64,
-    pub fund_isin: String,
-    pub source: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub as_of: Option<String>,
-    pub imported_at: i64,
-    pub exposure: String,
-    pub coverage: f64,
-    pub lines: i64,
-}
 
 fn exposure_of(text: &str) -> Exposure {
     match text {
@@ -43,6 +28,7 @@ fn nature_of(text: &str) -> Nature {
 }
 
 /// Writes a composition; `false` when the very same is already there.
+#[cfg(test)]
 pub fn save(
     conn: &mut Connection,
     fund_isin: &str,
@@ -144,37 +130,6 @@ pub fn at(
     }))
 }
 
-pub fn list(conn: &Connection) -> Result<Vec<Snapshot>, AppError> {
-    let mut statement = conn.prepare(
-        "SELECT id, fund_isin, source, as_of, imported_at, exposure_kind, coverage,
-                (SELECT COUNT(*) FROM fund_components WHERE snapshot_id = fund_snapshots.id)
-         FROM fund_snapshots ORDER BY fund_isin, imported_at DESC, id DESC",
-    )?;
-    let found = statement
-        .query_map([], |row| {
-            Ok(Snapshot {
-                id: row.get(0)?,
-                fund_isin: row.get(1)?,
-                source: row.get(2)?,
-                as_of: row.get(3)?,
-                imported_at: row.get(4)?,
-                exposure: row.get(5)?,
-                coverage: row.get(6)?,
-                lines: row.get(7)?,
-            })
-        })?
-        .collect::<Result<_, _>>()?;
-    Ok(found)
-}
-
-pub fn delete(conn: &Connection, id: i64) -> Result<usize, AppError> {
-    conn.execute(
-        "DELETE FROM fund_components WHERE snapshot_id = ?1",
-        params![id],
-    )?;
-    Ok(conn.execute("DELETE FROM fund_snapshots WHERE id = ?1", params![id])?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,11 +163,6 @@ mod tests {
             assert!(!save(conn, "F", &composition(Some("2026-09-30"), 0.3), 4)?);
             let held = at(conn, "F", day("2026-08-01"))?.unwrap();
             assert!((held.parts[0].weight - 0.2).abs() < 1e-12);
-            assert_eq!(list(conn)?.len(), 3);
-            for snapshot in list(conn)? {
-                delete(conn, snapshot.id)?;
-            }
-            assert!(at(conn, "F", day("2026-12-14"))?.is_none());
             Ok(())
         })
         .await
