@@ -159,3 +159,26 @@ Jeu fictif du PLAN-5 § 7.2 (100 lignes, 10 000 mouvements, 30 fonds de 1 000 li
 Taille SQLite du jeu : 18,2 Mo.
 
 Cibles du § 7.2 retenues : aperçu des scénarios < 100 ms, choc sur données en mémoire < 250 ms, première lecture d'une vue locale < 1 s. Mémoire et temps d'écran non mesurés : ils demandent l'application installée.
+
+## Étape 5, première livraison (lot 60, 0.8.0)
+
+2026-12-14, même jeu fictif, même machine, mêmes conditions qu'au lot 47.
+
+| Mesure (calcul, sans l'écran) | Médiane | 95e centile | Cible |
+|---|---|---|---|
+| `bilan_get`, tous les comptes (lot 47 : 192,5 / 242,1 ms) | 173,3 ms | 180,9 ms | pas de régression : atteint |
+| Aperçu des scénarios | < 0,001 ms | < 0,001 ms | < 100 ms : atteint |
+| Lecture avant un choc (lignes, fiches, 30 compositions de 1 000 lignes) | 66,5 ms | 70,7 ms | — |
+| Choc sur données en mémoire | 7,7 ms | 8,2 ms | < 250 ms : atteint |
+| Exposition par société et secteur | 13,6 ms | 14,5 ms | < 1 s : atteint |
+
+Taille SQLite : 18,3 Mo (18,2 au lot 47), 20,5 Mo avec les 30 compositions importées.
+
+Non mesurés : mémoire, lancement, temps d'écran (ils demandent l'application installée). Aucun appel réseau dans ces calculs ; rien de nouveau n'est téléchargé au lancement.
+
+### Installeur (0.8.0, `npm run tauri build`)
+
+| Fichier (dans `app\src-tauri\target\release\bundle\`) | Taille | 0.4.0 |
+|---|---|---|
+| `nsis\Vigie_0.8.0_x64-setup.exe` | 6 005 787 octets (5,73 Mio) | 5 523 916 octets (+8,7 %) |
+| `msi\Vigie_0.8.0_x64_en-US.msi` | 8 208 384 octets (7,83 Mio) | 7 487 488 octets (+9,6 %) |

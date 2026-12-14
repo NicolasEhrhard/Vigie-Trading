@@ -95,7 +95,9 @@ mod tests {
                VALUES(1, 'X', 'PRICE_ABOVE', '{\"price\":10}', 0, 1, 5);
              INSERT INTO settings(key, value) VALUES('theme', 'dark');
              INSERT INTO market_documents(source, symbol, topic, json, fetched_at)
-               VALUES('YAHOO', 'DEMO', 'earnings', '{}', 7);",
+               VALUES('YAHOO', 'DEMO', 'earnings', '{}', 7);
+             INSERT INTO ai_analyses(id, kind, isin, day, created_at, model, text, sources, truncated)
+               VALUES(1, 'BRIEF', NULL, '2026-12-01', 9, 'demo', 'Une analyse gardée.', '[]', 0);",
         )
         .unwrap();
         conn
@@ -120,6 +122,10 @@ mod tests {
                     |row| row.get(0),
                 )?;
                 assert_eq!(kept, 3);
+                // The old analyses read as they were.
+                let analysis: String =
+                    conn.query_row("SELECT text FROM ai_analyses", [], |row| row.get(0))?;
+                assert_eq!(analysis, "Une analyse gardée.");
                 let check: String =
                     conn.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
                 assert_eq!(check, "ok");

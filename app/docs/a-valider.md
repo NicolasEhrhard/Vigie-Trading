@@ -948,3 +948,18 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - Relecture 2008, 2020, 2022 ou dates libres ; couverture, exclusions motivées, performance vécue à part. « Charger l'historique des cours » interroge les places (seul appel réseau).
 - Pas d'indice de substitution (optionnel dans le plan).
 - À voir avec de vrais titres : profondeur réelle des cours de chaque place et des paires `EURxxx=X`.
+
+## Lot 60 (0.8.0)
+
+Vérifié :
+- Mise à niveau 0.7.3 → 0.8.0 sur une base v4 **fictive** : migration v5, seconde ouverture, alerte, préférence, document de marché et analyse gardés, intégrité et clés étrangères. La base réelle n'a pas été touchée.
+- `fmt`, `clippy`, tests, `tsc`, `npm run build`, construction Windows.
+- Écrans vus dans un navigateur avec des **données simulées** : attentes, scénarios, Radar, « Et si ? », mode discret.
+
+Données réelles testées : seulement les trois flux publics (Trésor, BCE), rejoués à la main le 2026-12-14.
+
+**Pas fait** : installeur ni installé ni lancé ; rien vu dans la vraie fenêtre ; aucune donnée du compte ; thème clair, zoom 125/150 %, petit écran, deux fenêtres à revoir à la main.
+
+Extensions indisponibles : VIX, crédit, Brent, or (liens), substitut d'indice à la relecture, solde de liquidités.
+
+Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-suivi.db` (Vigie fermée) : une version antérieure n'ouvrira plus la base migrée.

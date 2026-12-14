@@ -2,6 +2,17 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.8.0
+
+Quatre nouveautés. Aucune ne donne de conseil, et aucune n'envoie quoi que ce soit à Trade Republic.
+
+- **Attentes et résultats**, dans la fiche d'une action : ce qui était attendu, ce qui a été publié, l'écart avec sa source et ses dates, la réaction du cours à côté de celle du marché. Tu peux saisir des chiffres, des perspectives de la direction, ou importer un fichier. La conservation des attentes reçues est désactivée : active-la dans la section pour ne plus perdre le chiffre d'affaires attendu au trimestre suivant.
+- **Scénarios**, dans la fiche : trois prix et leur probabilité, selon toi. Vigie calcule la valeur moyenne, la variation et la probabilité de perte, et garde les versions que tu enregistres.
+- **Radar**, une nouvelle vue (Ctrl 6) : taux américains et français, euro contre dollar, calendrier à importer. Rien n'est demandé à l'extérieur tant que tu n'actives pas un flux.
+- **Et si ?**, sous le risque du Bilan : l'effet d'une baisse sur tes lignes d'aujourd'hui, à travers les fonds dont tu importes la composition, et la relecture de 2008, 2020 ou 2022.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.7.3
 
 - Dans la répartition par pays, un ETF que Trade Republic ne détaille pas (comme le Stoxx Europe 600) reprend les pays d’un ETF physique du même indice, au lieu de rester « pays non communiqués ». La note sous le camembert le dit. Le MSCI World est géré comme avant ; le MSCI AC World est ajouté.

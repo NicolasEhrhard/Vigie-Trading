@@ -109,6 +109,92 @@ pub(crate) fn fill(conn: &mut rusqlite::Connection, today: NaiveDate) -> Result<
     Ok(())
 }
 
+/// The local views of step 5 on the same portfolio, with thirty compositions of 1 000 lines.
+fn measure_step5(conn: &mut rusqlite::Connection, today: NaiveDate) {
+    use crate::domain::scenarios::{self, Case};
+    use crate::domain::stress::{self, Composition, Exposure, Nature, Part};
+    let case = |price, probability_bp| Case {
+        price: Some(price),
+        eps: None,
+        multiple: None,
+        probability_bp,
+        reason: None,
+    };
+    let cases = [case(80.0, 2_000), case(120.0, 5_000), case(150.0, 3_000)];
+    let (median, p95) = timed(|| {
+        std::hint::black_box(scenarios::evaluate(&cases, 100.0).unwrap());
+    });
+    println!("aperçu des scénarios : médiane {median:.3} ms, 95e centile {p95:.3} ms");
+    let positions: Vec<stress::Position> = (0..LINES)
+        .map(|line| stress::Position {
+            isin: isin(line),
+            name: format!("Titre fictif {line}"),
+            class: if line < FUNDS {
+                stress::Class::Fund
+            } else {
+                stress::Class::Stock
+            },
+            value: Some(1_000.0),
+            sector: None,
+            composition: (line < FUNDS).then(|| Composition {
+                source: "fictif".into(),
+                as_of: Some(today),
+                exposure: Exposure::Physical,
+                parts: (0..FUND_LINES)
+                    .map(|part| Part {
+                        isin: Some(isin(FUNDS + part % 700)),
+                        issuer: None,
+                        name: format!("Composant {part}"),
+                        weight: 0.0009,
+                        nature: Nature::Equity,
+                        sector: Some(format!("Secteur {}", part % 11)),
+                    })
+                    .collect(),
+            }),
+            fund_sectors: Vec::new(),
+            synthetic: false,
+        })
+        .collect();
+    let request = stress::Request {
+        rules: vec![
+            stress::Rule {
+                target: stress::Target::All,
+                change_pct: -15.0,
+            },
+            stress::Rule {
+                target: stress::Target::Issuer(isin(FUNDS + 1)),
+                change_pct: -30.0,
+            },
+        ],
+        ..Default::default()
+    };
+    let (median, p95) = timed(|| {
+        std::hint::black_box(stress::preview(&positions, &request).unwrap());
+    });
+    println!("choc en mémoire : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+    let (median, p95) = timed(|| {
+        std::hint::black_box(stress::exposure(&positions));
+    });
+    println!("exposition : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+    for position in positions.iter().take(FUNDS) {
+        let composition = position.composition.as_ref().unwrap();
+        crate::db::funds::save(conn, &position.isin, composition, 1).unwrap();
+    }
+    // What a shock reads before computing: the lines, what is known of each and the files.
+    let (median, p95) = timed(|| {
+        let entries = read_entries(conn).unwrap();
+        std::hint::black_box(read_metas(conn, &entries).unwrap().len());
+        for entry in &entries {
+            std::hint::black_box(crate::db::funds::at(conn, &entry.isin, today).unwrap());
+        }
+    });
+    println!("lecture avant un choc : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+    let (median, p95) = timed(|| {
+        std::hint::black_box(crate::views::bilan::portfolio_returns(conn, "ALL", today).unwrap());
+    });
+    println!("rendements du portefeuille : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+}
+
 /// Median and 95th percentile of `RUNS` runs after a first one, in milliseconds.
 pub(crate) fn timed(mut run: impl FnMut()) -> (f64, f64) {
     run();
@@ -150,6 +236,7 @@ async fn mesures_etape5() {
             std::hint::black_box(serde_json::to_string(&view).unwrap());
         });
         println!("bilan_get : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+        measure_step5(conn, today);
         conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
         Ok(())
     })
