@@ -111,6 +111,8 @@ pub fn run() {
             views::scenarios::scenario_save,
             views::scenarios::scenario_history,
             views::scenarios::scenario_delete,
+            views::contre::counter_dossier,
+            views::contre::counter_run,
             views::convictions::conviction_get,
             views::convictions::conviction_save,
             views::convictions::review_save,

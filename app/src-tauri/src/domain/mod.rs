@@ -4,6 +4,7 @@ pub mod classify;
 pub mod compare;
 pub mod convictions;
 pub mod costs;
+pub mod counter;
 pub mod cycles;
 pub mod declaration;
 pub mod dossier;

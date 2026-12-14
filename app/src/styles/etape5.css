@@ -90,3 +90,9 @@ button.lien { padding: 0; border: 0; background: none; color: var(--laiton); fon
 
 /* A table of a label and a figure. */
 .table-courte { max-width: 460px; }
+
+/* « Contre-analyse ». */
+#contre h3.sur { margin: 14px 0 4px; font-size: 13px; color: var(--texte-3); }
+#contre .liste-simple { gap: 6px; }
+#contre details { margin-top: 12px; font-size: 13px; }
+#contre summary { cursor: pointer; }

@@ -29,7 +29,7 @@ use crate::tr::topics;
 use crate::views::actualites;
 
 pub(crate) const STOCK_DETAILS: &str = "stockDetails";
-const NEON_NEWS: &str = "neonNews";
+pub(crate) const NEON_NEWS: &str = "neonNews";
 pub(crate) const DETAILS_MAX_AGE: i64 = 24 * 3600;
 const NEWS_MAX_AGE: i64 = 3600;
 const NEWS_SHOWN: usize = 10;

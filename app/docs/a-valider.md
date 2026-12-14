@@ -984,3 +984,12 @@ Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-s
 - Testé : un apport ne crée pas de performance ; une vente puis un rachat n'ajoutent rien à la référence ; horizons non échus laissés ouverts ; conviction comptée seulement si validée avant l'achat.
 - Choix à confirmer : un achat payé par une vente ou un dividende du même compte n'est pas un nouvel apport. Les retraits ne sont pas visibles dans le fichier de Trade Republic d'une façon fiable (le compte espèces paie aussi la carte) : l'argent sorti reste compté des deux côtés.
 - Cours Trade Republic après une division : le prix d'achat d'origine n'est pas retraité, comme dans les mesures déjà en place.
+
+## Lot 64
+
+- Fiche → « Qu'est-ce que je pourrais avoir mal compris ? » (aussi proposé dans « Demander à Claude ») : dossier consultable, envoi seulement sur demande, avec le même consentement que les autres demandes. Rien n'est gardé.
+- Testé avec une réponse simulée : aucun texte de conviction ni position ne part, un titre de presse hostile ne ferme pas le bloc de données, les références inventées sont retirées, les « probabilités » chiffrées aussi.
+- Sans recherche web : tout ce qui est cité doit être une ligne du dossier.
+- « Ne pas attendre la réponse » ignore le résultat ; la demande déjà partie n'est pas interrompue (et reste facturée).
+- **Pas essayé avec le vrai Claude** (ni clé ni abonnement utilisés pendant la construction) : à faire sur un titre, en lisant d'abord le dossier.
+- La consigne demande de ne rien conseiller ; aucun filtre automatique ne le garantit.

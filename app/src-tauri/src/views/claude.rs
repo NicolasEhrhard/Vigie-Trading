@@ -61,7 +61,7 @@ async fn access_mode(db: &Db, has_key: bool) -> Result<Mode, AppError> {
 }
 
 /// What the next request needs. The key, when there is one, goes no further than it.
-async fn require_access(state: &AppState) -> Result<Access, AppError> {
+pub(crate) async fn require_access(state: &AppState) -> Result<Access, AppError> {
     let key = secrets::load_api_key()?;
     match access_mode(&state.db, key.is_some()).await? {
         Mode::Api => key
@@ -292,7 +292,7 @@ pub(crate) struct Services<'a> {
 }
 
 impl<'a> Services<'a> {
-    fn of(state: &'a AppState) -> Self {
+    pub(crate) fn of(state: &'a AppState) -> Self {
         Self {
             db: &state.db,
             market: &state.market,
@@ -303,7 +303,7 @@ impl<'a> Services<'a> {
     }
 }
 
-async fn options_for(db: &Db, access: &Access) -> Result<Options, AppError> {
+pub(crate) async fn options_for(db: &Db, access: &Access) -> Result<Options, AppError> {
     let mode = access.mode();
     db.call(move |conn| ai::read_options(conn, mode)).await
 }

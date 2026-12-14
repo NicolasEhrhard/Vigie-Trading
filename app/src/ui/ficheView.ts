@@ -37,6 +37,7 @@ import {
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
+import { createContre } from "./contreView";
 import { createConviction } from "./convictionView";
 import { createScenarios } from "./scenariosView";
 import type { createClaudeDialogs } from "./claudeDialogs";
@@ -134,6 +135,7 @@ export function createFicheView(deps: {
   const sections = [...root.querySelectorAll<HTMLElement>(".fiche-centre > section")];
   const scenarios = createScenarios(find("#hypotheses"));
   const conviction = createConviction(find("#conviction"));
+  const contre = createContre(find("#contre"), deps.dialogs);
   const attentes = createAttentes(find("#attentes"), find('#ficheMenu a[data-s="attentes"]'));
 
   let isin: string | null = null;
@@ -1049,6 +1051,7 @@ export function createFicheView(deps: {
     attentes.show(target);
     scenarios.show(target);
     conviction.show(target);
+    contre.show(target);
     newsList(target)
       .then((value) => current(value, () => {
         news = value;

@@ -1611,3 +1611,40 @@ export const convictionSave = (isin: string, input: ConvictionText, baseRevision
 export const reviewSave = (isin: string, checkId: number, verdict: ConvictionState, reason: string | null) =>
   invoke<void>("review_save", { isin, checkId, verdict, reason });
 export const convictionDelete = (isin: string) => invoke<number>("conviction_delete", { isin });
+
+// ---- Contre-analyse (PLAN-5 § 5.9) ----
+
+export interface Observation {
+  id: string;
+  kind: "FACT" | "CALC" | "PRESS";
+  text: string;
+  day?: string;
+  origin: string;
+  limit?: string;
+}
+
+export interface Dossier {
+  name: string;
+  category: string;
+  observations: Observation[];
+}
+
+export interface CounterArgument {
+  text: string;
+  refs: string[];
+}
+
+export interface CounterAnswer {
+  facts: Observation[];
+  calculations: Observation[];
+  pros: CounterArgument[];
+  cons: CounterArgument[];
+  assumptions: CounterArgument[];
+  invalidation: string[];
+  toCheck: string[];
+  variants: string[];
+  unknownRefs: number;
+}
+
+export const counterDossier = (isin: string) => invoke<Dossier>("counter_dossier", { isin });
+export const counterRun = (isin: string) => invoke<CounterAnswer>("counter_run", { isin });
