@@ -10,3 +10,4 @@ pub mod evenements;
 pub mod fiche;
 pub mod fiscalite;
 pub mod miroir;
+pub mod scenarios;

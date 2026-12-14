@@ -897,3 +897,8 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - Vue dans un navigateur avec de fausses données, pas dans la vraie fenêtre. À voir avec un vrai titre : la section, la bulle E, « Pourquoi ? ».
 - « Les conserver » active l'historique des réponses Yahoo (désactivé par défaut).
 - Fondamentaux : évolution sur un an et flux de trésorerie saisi ; les marges s'affichent quand elles sont saisies. Rien n'est calculé à partir d'EDGAR.
+
+## Lot 51
+
+- Moteur des scénarios : l'exemple à 100, 140 et 120 passe sans réseau.
+- Détection d'une division : seulement pour un cours de référence repris de la cotation (seuil 20 %).

@@ -11,5 +11,6 @@ pub mod mirror;
 pub mod perf;
 pub mod positions;
 pub mod risk;
+pub mod scenarios;
 pub mod tax;
 pub mod technique;
