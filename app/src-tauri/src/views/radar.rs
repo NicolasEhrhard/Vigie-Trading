@@ -280,7 +280,7 @@ pub async fn macro_sensitivity(state: State<'_, AppState>) -> Result<Sensitivity
     state
         .db
         .call(move |conn| {
-            let returns = crate::views::bilan::portfolio_returns(conn, today)?;
+            let returns = crate::views::bilan::portfolio_returns(conn, "ALL", today)?;
             let all = store::read(conn)?;
             let yields = all.get("US_10Y").cloned().unwrap_or_default();
             Ok(match macro_data::sensitivity(&returns, &yields, today) {

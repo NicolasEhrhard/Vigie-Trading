@@ -64,3 +64,13 @@ Aucun essai payant, aucun compte créé. Sans droits établis, le lien officiel 
 Calendriers : aucun fichier de dates livré avec l'application (aucune date non vérifiée) ; liens officiels et import CSV/ICS. L'ICS du BLS répondait 403 à l'étude : non contourné.
 
 Import ICS : un lecteur réduit, écrit pour Vigie, plutôt qu'une dépendance. Il lit les lignes repliées, `UID`, `SEQUENCE`, `TZID` (dont `US-Eastern`), l'UTC, les journées entières et les annulations ; une récurrence est signalée et laissée de côté.
+
+## 6. Compositions et cours passés
+
+| Besoin | Origine | Droits | Décision |
+|---|---|---|---|
+| Composition d'un fonds | fichier importé par l'utilisateur (`isin;name;weight;nature;sector;issuer_id`) | à la charge de l'utilisateur ; gardé en local | Seule base du détail par société |
+| Secteurs d'un fonds | Yahoo `topHoldings.sectorWeightings` (déjà collecté) | comme au § 2 | Estimation, jamais pour un fonds à swap |
+| Cours 2008-2022 | cache des places déjà utilisées (Yahoo, Binance), complété à la demande | comme au § 2 | Aucune nouvelle source |
+
+Aucun fichier de composition n'est livré avec l'application ni déposé dans le dépôt.

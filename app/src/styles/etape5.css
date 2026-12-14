@@ -67,3 +67,11 @@ button.lien { padding: 0; border: 0; background: none; color: var(--laiton); fon
   .radar-agenda li { grid-template-columns: auto 1fr; }
   .radar-agenda li > :nth-child(n + 3) { grid-column: 1 / -1; }
 }
+
+/* « Et si ? ». */
+.stress-regle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.stress-regle input, .stress-regle select { padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+.stress-regle input[type="text"], .stress-regle input[type="password"] { width: 110px; }
+.stress-lignes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#bilanEtsi fieldset { margin: 8px 0; }
+#bilanEtsi h4 { margin: 14px 0 6px; }

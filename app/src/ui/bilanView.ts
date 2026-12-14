@@ -43,6 +43,7 @@ import {
 import { chartColours } from "../theme";
 import { drawPie, share } from "./camembert";
 import { createBriefCard } from "./claudeCard";
+import { createStress } from "./stressView";
 import { correlationPhrases } from "./correlations";
 import { money } from "./evenements";
 import { costRows, costSentences, imprimerBilan } from "./rapport";
@@ -183,6 +184,7 @@ export function createBilanView(
   const countryNote = find("#bilanNotePays");
   const exposure = find("#bilanExposition");
   const companies = find("#bilanSocietes");
+  const stress = createStress(find("#bilanEtsi"));
   const riskBody = find("#bilanRisque");
   const riskMissing = find("#bilanRisqueAbsent");
   const indicators = find("#bilanIndicateurs");
@@ -902,6 +904,7 @@ export function createBilanView(
   async function refresh(full = true): Promise<void> {
     const mine = ++ticket;
     const scope: Scope = state.bilanScope;
+    stress.show(scope);
     const wanted = year ?? currentYear();
     let result = await bilanGet(scope, wanted);
     if (mine !== ticket) return;

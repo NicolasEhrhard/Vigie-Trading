@@ -14,5 +14,6 @@ pub mod perf;
 pub mod positions;
 pub mod risk;
 pub mod scenarios;
+pub mod stress;
 pub mod tax;
 pub mod technique;

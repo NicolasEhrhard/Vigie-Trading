@@ -12,3 +12,4 @@ pub mod fiscalite;
 pub mod miroir;
 pub mod radar;
 pub mod scenarios;
+pub mod stress;

@@ -1,4 +1,5 @@
 pub mod expectations;
+pub mod funds;
 pub mod macro_data;
 pub mod repo;
 

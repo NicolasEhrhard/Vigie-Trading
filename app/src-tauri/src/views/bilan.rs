@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::{read_entries, Entry};
+use crate::db::funds;
 use crate::db::repo;
 use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
 use crate::domain::classify::Kind;
@@ -18,6 +19,7 @@ use crate::domain::lookthrough::{self, Held, Inside};
 use crate::domain::perf::{self, Holding, PeriodGain};
 use crate::domain::positions::{position, Movement};
 use crate::domain::risk::{self, Risk};
+use crate::domain::stress;
 use crate::domain::tax::Account;
 use crate::error::AppError;
 use crate::market::candles::Interval;
@@ -652,13 +654,94 @@ fn measure_costs(
     })
 }
 
+/// The lines held in `scope`, once per instrument, as the stress tests cut them.
+pub(crate) async fn stress_positions(
+    state: &AppState,
+    scope: &str,
+) -> Result<Vec<stress::Position>, AppError> {
+    check_scope(scope)?;
+    let wanted = scope.to_owned();
+    let (entries, metas) = state
+        .db
+        .call(move |conn| {
+            let mut entries = read_entries(conn)?;
+            if wanted != ALL_ACCOUNTS {
+                entries.retain(|entry| entry.account_kind == wanted);
+            }
+            entries.retain(|entry| entry.qty > 0.0);
+            let metas = read_metas(conn, &entries)?;
+            let day = today();
+            let mut positions: BTreeMap<String, Option<stress::Composition>> = BTreeMap::new();
+            for entry in &entries {
+                positions.insert(entry.isin.clone(), funds::at(conn, &entry.isin, day)?);
+            }
+            Ok((entries, (metas, positions)))
+        })
+        .await?;
+    let (metas, mut compositions) = metas;
+    let mut found: BTreeMap<String, stress::Position> = BTreeMap::new();
+    for entry in &entries {
+        let value = entry
+            .price(&state.prices)
+            .map(|(price, _)| price * entry.qty);
+        if let Some(position) = found.get_mut(&entry.isin) {
+            position.value = position.value.zip(value).map(|(a, b)| a + b);
+            continue;
+        }
+        let meta = metas.get(&entry.isin);
+        let fund = meta.and_then(|meta| meta.fund.as_ref());
+        let metal = meta.is_some_and(|meta| meta.kind == "ETF")
+            && lookthrough::is_metal_fund(&entry.name, fund);
+        let class = match meta.map(|meta| meta.kind.as_str()) {
+            Some("STOCK") => stress::Class::Stock,
+            Some("ETF") if !metal => stress::Class::Fund,
+            Some("CRYPTO") => stress::Class::Crypto,
+            _ => stress::Class::Other,
+        };
+        let sector = if metal {
+            Some(lookthrough::METALS.to_owned())
+        } else {
+            meta.and_then(|meta| meta.common_sector).map(str::to_owned)
+        };
+        let fund_sectors = fund.map_or_else(Vec::new, |fund| {
+            let sum: f64 = fund.sectors.iter().map(|(_, weight)| weight).sum();
+            let shares = fund.stock_share.unwrap_or(1.0).clamp(0.0, 1.0);
+            fund.sectors
+                .iter()
+                .filter(|_| sum > 0.0)
+                .map(|(label, weight)| ((*label).to_owned(), weight / sum * shares))
+                .collect()
+        });
+        let name = entry.name.to_lowercase();
+        found.insert(
+            entry.isin.clone(),
+            stress::Position {
+                isin: entry.isin.clone(),
+                name: entry.name.clone(),
+                class,
+                value,
+                sector,
+                composition: compositions.remove(&entry.isin).flatten(),
+                fund_sectors,
+                synthetic: class == stress::Class::Fund
+                    && (name.contains("swap") || name.contains("synth")),
+            },
+        );
+    }
+    Ok(found.into_values().collect())
+}
+
 /// The daily returns of all accounts over the closed week days, corrected for what came in
 /// or out.
 pub(crate) fn portfolio_returns(
     conn: &mut rusqlite::Connection,
+    scope: &str,
     today: NaiveDate,
 ) -> Result<Vec<(NaiveDate, f64)>, AppError> {
-    let entries = read_entries(conn)?;
+    let mut entries = read_entries(conn)?;
+    if scope != ALL_ACCOUNTS {
+        entries.retain(|entry| entry.account_kind == scope);
+    }
     let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
     let points: Vec<(NaiveDate, f64)> = bilan::curve(&holdings, today, 0.0)
         .iter()

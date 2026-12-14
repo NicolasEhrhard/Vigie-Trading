@@ -41,3 +41,10 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 
 - Rendements hebdomadaires de tous les comptes, corrigés des apports et retraits, contre la variation hebdomadaire du 10 ans US ; 52 semaines terminées au plus, 40 paires au moins, variances non nulles.
 - Pente en points de rendement pour +100 pb, corrélation, période. « Instable » si la pente des 26 dernières semaines est de sens opposé. Jamais reprise dans un stress.
+
+## Simulations (§ 5.5 et § 5.6)
+
+- Chaque euro appartient à une seule fraction : ligne directe, composant d'un fonds, ou résidu inconnu. Poids du fichier en % (4 = 0,04) ; total au-delà de 100,1 % refusé, l'arrondi toléré est retiré au prorata.
+- Règle la plus précise d'abord (ligne ou société, secteur, classe, tout) ; même niveau et valeurs différentes : calcul bloqué. Fonds entier et contenu visés ensemble : bloqué.
+- Change : `(1 + local) × (1 + devise) − 1` sur les lignes désignées par l'utilisateur.
+- Relecture : poids actuels, rendements de prix sans dividendes, conversion au change des deux bornes (`EURxxx=X`). Ligne exclue si la série commence après le début, si une borne manque à plus de 10 jours ou s'il y a un trou de plus de 15 jours. Sans couverture totale, seul l'apport des lignes couvertes est montré.

@@ -1374,3 +1374,106 @@ export const calendarGet = () => invoke<CalendarView>("calendar_get");
 export const calendarImport = (text: string, zone: string, commit: boolean) =>
   invoke<CalendarReport>("calendar_import", { text, zone, commit });
 export const calendarClear = () => invoke<number>("calendar_clear");
+
+// ---- Stress tests (PLAN-5 § 5.5 and § 5.6) ----
+
+export type StressClass = "STOCK" | "FUND" | "CRYPTO" | "OTHER" | "CASH";
+
+export type StressTarget =
+  | { type: "ALL" }
+  | { type: "CASH" }
+  | { type: "CLASS" | "SECTOR" | "ISSUER" | "LINE"; key: string };
+
+export interface StressRequest {
+  rules: { target: StressTarget; changePct: number }[];
+  fx: { changePct: number; isins: string[] }[];
+  cash: number | null;
+}
+
+export interface StressVia {
+  isin: string;
+  name: string;
+  value: number;
+}
+
+export interface StressResult {
+  capital: number;
+  unvalued: string[];
+  delta: number;
+  deltaPct?: number;
+  after: number;
+  lines: { isin: string; name: string; value: number; delta: number; touched: number }[];
+  rules: { direct: number; via: StressVia[]; identified: number; replaced: number; delta: number }[];
+  unknown: number;
+  identifiedOnly: boolean;
+}
+
+export interface ExposureView {
+  valuedOn: string;
+  lines: {
+    isin: string;
+    name: string;
+    class: StressClass;
+    value?: number;
+    content?: {
+      state: "VERIFIED" | "APPROXIMATE" | "INDICATIVE" | "ESTIMATED" | "COLLATERAL" | "UNKNOWN";
+      asOf?: string;
+      ageDays?: number;
+      coveragePct?: number;
+      source?: string;
+    };
+  }[];
+  inside: {
+    capital: number;
+    issuers: { key: string; name: string; direct: number; via: StressVia[]; total: number }[];
+    sectors: [string, number][];
+    issuerCoverage: number;
+    sectorCoverage: number;
+  };
+  sectorsChoices: string[];
+}
+
+export interface Replay {
+  from: string;
+  to: string;
+  coveredPct: number;
+  contribution: number;
+  lines: { isin: string; name: string; weightPct: number; returnPct?: number; contribution?: number; reason?: string }[];
+  livedPct?: number;
+}
+
+export interface FundMeta {
+  source: string;
+  asOf: string | null;
+  exposure: "PHYSICAL" | "INDEX" | "COLLATERAL";
+}
+
+export interface FundReport {
+  errors: string[];
+  warnings: string[];
+  lines: number;
+  coveragePct: number;
+  duplicate: boolean;
+}
+
+export interface FundSnapshot {
+  id: number;
+  fundIsin: string;
+  source: string;
+  asOf?: string;
+  importedAt: number;
+  exposure: string;
+  coverage: number;
+  lines: number;
+}
+
+export const exposureGet = (scope: Scope) => invoke<ExposureView>("exposure_get", { scope });
+export const stressPreview = (scope: Scope, request: StressRequest) =>
+  invoke<StressResult>("stress_preview", { scope, request });
+export const stressHistory = (scope: Scope) => invoke<number>("stress_history", { scope });
+export const stressReplay = (scope: Scope, from: string, to: string) =>
+  invoke<Replay>("stress_replay", { scope, from, to });
+export const fundImport = (isin: string, meta: FundMeta, text: string, commit: boolean) =>
+  invoke<FundReport>("fund_import", { isin, meta, text, commit });
+export const fundList = () => invoke<FundSnapshot[]>("fund_list");
+export const fundDelete = (id: number) => invoke<number>("fund_delete", { id });

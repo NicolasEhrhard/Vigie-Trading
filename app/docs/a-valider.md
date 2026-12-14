@@ -926,3 +926,25 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 
 - Sensibilité testée sur séries synthétiques ; bouton dans Radar → Taux. À voir avec le vrai historique.
 - VIX, crédit, Brent, or, taux nationaux quotidiens : aucun adaptateur activé, décision notée dans sources-etape5.md. Aucune clé demandée.
+
+## Lot 56
+
+- Bilan → « Et si ? » sous le risque : choc par ligne, société, secteur, classe ou tout, liquidités saisies (Vigie ne connaît pas le solde). Les six cas fictifs du plan passent en test ; aucune écriture sur les positions ni les alertes.
+- En mode détaillé seulement (pas de tuile de tableau de bord).
+
+## Lot 57
+
+- Import CSV d'une composition avec aperçu, fichier refusé en entier à la moindre erreur ; direct, via chaque fonds, total et part non ventilée ; 15,3 % reproduit ; panier de garantie et fonds à swap sans exposition inventée.
+- Sans composition importée, les secteurs viennent de Yahoo (marqués « estimés ») et les sociétés restent inconnues.
+- Correction locale d'un regroupement : par la colonne `issuer_id` du fichier réimporté (chaque import reste daté). Pas d'éditeur ligne à ligne.
+- Un fonds est reconnu « à swap » par son nom (« swap », « synth ») : à vérifier sur les fonds détenus ; sinon importer la composition avec « panier de garantie ».
+
+## Lot 58
+
+- Priorités et conflits du § 5.5 C, change composé sur les lignes cochées ; somme des contributions égale au résultat avant arrondi.
+
+## Lot 59
+
+- Relecture 2008, 2020, 2022 ou dates libres ; couverture, exclusions motivées, performance vécue à part. « Charger l'historique des cours » interroge les places (seul appel réseau).
+- Pas d'indice de substitution (optionnel dans le plan).
+- À voir avec de vrais titres : profondeur réelle des cours de chaque place et des paires `EURxxx=X`.
