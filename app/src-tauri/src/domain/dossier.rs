@@ -150,6 +150,18 @@ pub struct Reaction {
     pub twentieth: Option<Move>,
 }
 
+/// The change over a year, from the same quarter one year before only (§ 5.2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Yearly {
+    /// End of the period compared with.
+    pub against: NaiveDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eps_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revenue_pct: Option<f64>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Status {
@@ -173,6 +185,11 @@ pub struct Period {
     pub chronology_verified: bool,
     pub rows: Vec<Row>,
     pub revisions: Revisions,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub yearly: Option<Yearly>,
+    /// Cash from operations less investments paid, when typed from a release.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub free_cash_flow: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reaction: Option<Reaction>,
 }
@@ -543,7 +560,7 @@ pub fn periods(input: &Input<'_>) -> Vec<Period> {
             .1
             .push(line);
     }
-    found
+    let mut periods: Vec<Period> = found
         .into_iter()
         .rev()
         .map(|((period_end, kind), (mut estimates, mut published))| {
@@ -601,12 +618,51 @@ pub fn periods(input: &Input<'_>) -> Vec<Period> {
                 chronology_verified: day.is_some(),
                 rows,
                 revisions: revisions(&estimates, reference),
+                yearly: None,
+                free_cash_flow: published.iter().rev().find_map(|line| line.free_cash_flow),
                 reaction: day
                     .filter(|_| status == Status::Published)
                     .and_then(|day| reaction(input.closes, input.comparator, day)),
             }
         })
-        .collect()
+        .collect();
+    let changes: Vec<Option<Yearly>> = periods
+        .iter()
+        .map(|period| yearly(period, &periods))
+        .collect();
+    for (period, change) in periods.iter_mut().zip(changes) {
+        period.yearly = change;
+    }
+    periods
+}
+
+/// The growth of the published figures against the same quarter a year before: same source,
+/// base and currency, and a figure above zero to start from.
+fn yearly(period: &Period, all: &[Period]) -> Option<Yearly> {
+    let before = all.iter().find(|other| {
+        let apart = (period.period_end - other.period_end).num_days();
+        other.period_kind == period.period_kind && (355..=375).contains(&apart)
+    })?;
+    let growth = |metric: Metric| {
+        let of = |from: &Period| {
+            from.rows
+                .iter()
+                .find(|row| row.metric == metric)
+                .and_then(|row| row.published.clone())
+        };
+        let (now, then) = (of(period)?, of(before)?);
+        let comparable = now.source == then.source
+            && now.basis == then.basis
+            && now.currency == then.currency
+            && then.value > 0.0;
+        comparable.then(|| (now.value / then.value - 1.0) * 100.0)
+    };
+    let (eps_pct, revenue_pct) = (growth(Metric::Eps), growth(Metric::Revenue));
+    (eps_pct.is_some() || revenue_pct.is_some()).then_some(Yearly {
+        against: before.period_end,
+        eps_pct,
+        revenue_pct,
+    })
 }
 
 /// Where a consensus falls against a range given by the company.
@@ -915,6 +971,27 @@ mod tests {
         assert_eq!(back[0].known.as_ref().unwrap().day, day("2026-11-01"));
         assert_eq!(back[1].known.as_ref().unwrap().eps, Some(1.0));
         assert_eq!(back[2].known, None);
+    }
+
+    #[test]
+    fn grows_from_the_same_quarter_a_year_before_only() {
+        let rows = [
+            row_of("2025-09-30", "actual", "2025-10-22", "1.0", "800"),
+            row_of("2025-12-31", "actual", "2026-01-22", "1.1", "900"),
+            row_of("2026-03-31", "actual", "2026-04-22", "1.2", "950"),
+            row_of("2026-06-30", "actual", "2026-07-22", "1.3", "960"),
+            row_of("2026-09-30", "actual", "2026-10-22", "1.5", "1000"),
+        ];
+        let owned: Vec<&str> = rows.iter().map(String::as_str).collect();
+        let (estimates, reported) = lines(&owned);
+        let periods = found(&estimates, &reported, &[], &[]);
+        let change = periods[0].yearly.as_ref().unwrap();
+        assert_eq!(change.against, day("2025-09-30"));
+        close(change.eps_pct, 50.0);
+        close(change.revenue_pct, 25.0);
+        // Four quarters: the last is never set against the first.
+        let short = found(&estimates, &reported[1..], &[], &[]);
+        assert_eq!(short[0].yearly, None);
     }
 
     #[test]

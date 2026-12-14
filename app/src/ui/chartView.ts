@@ -256,7 +256,7 @@ function dot(colour: string): HTMLElement {
   return mark;
 }
 
-export function createChartView() {
+export function createChartView(onResults: (isin: string, periodEnd?: string) => void) {
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const title = find("#nom");
   const isinLine = find("#isin");
@@ -325,9 +325,15 @@ export function createChartView() {
   let shown: Shown | null = null;
   /** Results and dividends of the instrument on screen, once read. */
   let events: ChartEvents | null = null;
-  const bubbles = createEvenements(host, () => {
-    tip.style.display = "none";
-  });
+  const bubbles = createEvenements(
+    host,
+    () => {
+      tip.style.display = "none";
+    },
+    (periodEnd) => {
+      if (instrument) onResults(instrument.isin, periodEnd);
+    },
+  );
 
   /** The indicators to draw: the hidden ones only keep their pill. */
   const visible = () => state.indicators.filter((indicator) => !indicator.hidden);

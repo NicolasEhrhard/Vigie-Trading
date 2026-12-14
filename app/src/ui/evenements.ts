@@ -182,7 +182,11 @@ function look(bubble: Bubble): { tone: string; letter: string; label: string } {
 }
 
 /** `host` holds the chart; `onShow` is called when a tooltip of a bubble appears. */
-export function createEvenements(host: HTMLElement, onShow: () => void) {
+export function createEvenements(
+  host: HTMLElement,
+  onShow: () => void,
+  onDetail: (periodEnd?: string) => void,
+) {
   const layer = node("bulles");
   const tip = node("tip tip-evenement");
   host.append(layer, tip);
@@ -210,11 +214,23 @@ export function createEvenements(host: HTMLElement, onShow: () => void) {
       hideTip();
       return;
     }
-    tip.replaceChildren(
-      ...(bubble.event.kind === "E"
-        ? resultTip(bubble.event.result)
-        : dividendTip(bubble.event.dividend)),
-    );
+    const parts =
+      bubble.event.kind === "E" ? resultTip(bubble.event.result) : dividendTip(bubble.event.dividend);
+    // The tooltip pinned by a click may be used: it leads to the dossier of the period.
+    tip.classList.toggle("epinglee", pinned !== null);
+    if (bubble.event.kind === "E" && pinned !== null) {
+      const periodEnd = bubble.event.result.periodEnd;
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "lien";
+      link.textContent = "Attentes et résultats";
+      link.addEventListener("click", () => {
+        unpin();
+        onDetail(periodEnd);
+      });
+      parts.push(link);
+    }
+    tip.replaceChildren(...parts);
     onShow();
     tip.style.display = "block";
     // Above the bubble, and inside the chart near its edges.
@@ -311,7 +327,7 @@ export function createEvenements(host: HTMLElement, onShow: () => void) {
   }
 
   document.addEventListener("click", (event) => {
-    if (pinned !== null && !(event.target as Element).closest(".bulle-evt")) unpin();
+    if (pinned !== null && !(event.target as Element).closest(".bulle-evt, .tip-evenement")) unpin();
   });
   // Before the other listeners, so that Escape closes the tooltip and nothing else.
   document.addEventListener(

@@ -9,6 +9,7 @@ import {
   pctPerso,
   sensPerso,
 } from "../format";
+import { points as enPoints } from "./outils";
 import { clock } from "./topbar";
 
 type DayLine = PortfolioSummary["todayLines"][number];
@@ -52,6 +53,8 @@ export function createDayPanel(
   onSelect: (isin: string) => void,
   /** Writes a question to Claude, without sending it. */
   onAsk: (question: string) => void,
+  /** Opens the sheet on the dossier of a period. */
+  onResults: (isin: string, periodEnd: string) => void,
 ) {
   const trigger = document.querySelector<HTMLElement>("#totalJour")!;
   const panel = node("div", "detail-jour");
@@ -109,6 +112,35 @@ export function createDayPanel(
     if (!known) {
       block.appendChild(node("p", "discret", "Recherche…"));
       return block;
+    }
+    const market = known.market;
+    if (market) {
+      const own = market.stockPct - market.marketPct;
+      block.appendChild(
+        node(
+          "p",
+          "evenement",
+          `Marché : ${market.label} ${pct(market.marketPct)}. Le titre ${pct(market.stockPct)}, soit un écart propre de ${enPoints(own)} (clôtures du ${dateFr(market.day)}).`,
+        ),
+      );
+    }
+    const result = known.result;
+    if (result) {
+      const gaps = [
+        result.epsSurprisePct === undefined ? "" : `BPA ${pct(result.epsSurprisePct)}`,
+        result.revenueSurprisePct === undefined ? "" : `CA ${pct(result.revenueSurprisePct)}`,
+      ].filter(Boolean);
+      const told = result.published
+        ? `Résultats ${result.label} publiés le ${dateFr(result.day)}${gaps.length ? ` : écart à l'attendu, ${gaps.join(", ")}` : ""}.`
+        : `Résultats ${result.label} attendus le ${dateFr(result.day)} : pas encore publiés.`;
+      const link = node("button", "evenement lien", told);
+      link.type = "button";
+      link.dataset.cle = `resultats ${keyOf(found)}`;
+      link.addEventListener("click", () => {
+        close();
+        onResults(found.isin, result.periodEnd);
+      });
+      block.appendChild(link);
     }
     for (const event of known.events) block.appendChild(node("p", "evenement", nearEvent(event)));
     if (!known.newsEnabled) {

@@ -261,6 +261,17 @@ export interface WhyMoving {
   news: { ts: number; source?: string; title: string; url: string }[];
   /** `offset`: -1 the day before, 0 today, 1 the day after. */
   events: { kind: CalendarKind; offset: number }[];
+  /** The day of the stock next to the one of its index, in the same currency. */
+  market?: { label: string; day: string; stockPct: number; marketPct: number };
+  /** A publication of the last days or of tomorrow. */
+  result?: {
+    periodEnd: string;
+    label: string;
+    day: string;
+    published: boolean;
+    epsSurprisePct?: number;
+    revenueSurprisePct?: number;
+  };
 }
 
 /** The costs of a calendar year, or since the first operation. */
@@ -825,6 +836,8 @@ export interface EarningsEvent {
   currency?: string;
   /** From the close of the day before to the close of the day after. */
   reactionPct?: number;
+  /** Where the expected figures come from. */
+  estimateOrigin?: Provenance;
 }
 
 export interface DividendEvent {
@@ -1042,3 +1055,143 @@ export interface Mirror {
   /** What « Demander à Claude de commenter » sends; absent when there is nothing to say. */
   question?: string;
 }
+
+// ---- What was expected and what was published (PLAN-5 § 5.1) ----
+
+export type Provenance =
+  | "OBSERVED"
+  | "IMPORTED"
+  | "MANUAL"
+  | "HISTORY"
+  | "PERSONAL"
+  | "PUBLISHED";
+export type Metric = "EPS" | "REVENUE" | "GROSS_MARGIN" | "OPERATING_MARGIN";
+export type PeriodKind = "QUARTER" | "HALF" | "YEAR";
+export type Basis = "adjusted" | "gaap" | "unknown";
+
+export interface KnownFigure {
+  value: number;
+  provenance: Provenance;
+  source: string;
+  basis: Basis;
+  currency?: string;
+  day?: string;
+  url?: string;
+}
+
+export interface DossierRow {
+  metric: Metric;
+  expected?: KnownFigure;
+  others?: KnownFigure[];
+  published?: KnownFigure;
+  restatements?: KnownFigure[];
+  gap?: number;
+  surprisePct?: number;
+  reason?: string;
+}
+
+export interface RevisionPoint {
+  day: string;
+  eps?: number;
+  revenue?: number;
+}
+
+export interface Moved {
+  day: string;
+  pct: number;
+  comparatorPct?: number;
+  relativePoints?: number;
+}
+
+export interface DossierPeriod {
+  periodEnd: string;
+  periodKind: PeriodKind;
+  label: string;
+  status: "UPCOMING" | "PUBLISHED" | "AWAITING";
+  announcementDay?: string;
+  dateIsEstimate: boolean;
+  chronologyVerified: boolean;
+  rows: DossierRow[];
+  revisions: { points: RevisionPoint[]; back: { days: number; known?: RevisionPoint }[] };
+  yearly?: { against: string; epsPct?: number; revenuePct?: number };
+  freeCashFlow?: number;
+  reaction?: { before: string; first: Moved; fifth?: Moved; twentieth?: Moved };
+}
+
+export interface Outlook {
+  id: number;
+  periodEnd: string;
+  periodKind: PeriodKind;
+  label: string;
+  metric: Metric;
+  low: number;
+  high: number;
+  currency?: string;
+  basis: Basis;
+  publishedDay: string;
+  url?: string;
+  consensus?: KnownFigure;
+  position?: "BELOW" | "INSIDE" | "ABOVE";
+}
+
+export interface Dossier {
+  applicable: boolean;
+  periods: DossierPeriod[];
+  outlooks: Outlook[];
+  comparator?: { symbol: string; label: string };
+  archiveEnabled: boolean;
+  followedSince?: string;
+  receivedAt?: number;
+  symbol?: string;
+}
+
+export interface FigureEntry {
+  kind: "estimate" | "personal" | "actual";
+  periodEnd: string;
+  periodKind: PeriodKind;
+  eventDay: string | null;
+  knownOn: string;
+  currency: string | null;
+  basis: Basis;
+  eps: number | null;
+  revenue: number | null;
+  grossMargin: number | null;
+  operatingMargin: number | null;
+  freeCashFlow: number | null;
+  url: string | null;
+  source: string;
+}
+
+export interface OutlookEntry {
+  periodEnd: string;
+  periodKind: PeriodKind;
+  metric: Metric;
+  low: number;
+  high: number;
+  currency: string | null;
+  basis: Basis;
+  publishedDay: string;
+  url: string | null;
+}
+
+export interface ImportReport {
+  rows: { line: number; state: "NEW" | "DUPLICATE" | "ERROR"; isin?: string; message: string }[];
+  added: number;
+  duplicates: number;
+  errors: number;
+  committed: boolean;
+}
+
+export const expectationsGet = (isin: string) => invoke<Dossier>("expectations_get", { isin });
+export const expectationsAdd = (isin: string, entry: FigureEntry) =>
+  invoke<boolean>("expectations_add", { isin, entry });
+export const guidanceAdd = (isin: string, outlook: OutlookEntry) =>
+  invoke<void>("guidance_add", { isin, outlook });
+export const guidanceRemove = (id: number) => invoke<void>("guidance_remove", { id });
+export const expectationsImport = (text: string, commit: boolean) =>
+  invoke<ImportReport>("expectations_import", { text, commit });
+export const expectationsDelete = (isin: string) =>
+  invoke<number>("expectations_delete", { isin });
+export const expectationsArchive = (enabled: boolean) =>
+  invoke<{ enabled: boolean; added: number; excluded: number }>("expectations_archive", { enabled });
+export const expectationsArchiveState = () => invoke<boolean>("expectations_archive_state");

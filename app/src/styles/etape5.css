@@ -1,0 +1,30 @@
+/* Étape 5 (PLAN-5.md). */
+
+/* A link written as a button, in running text. */
+button.lien { padding: 0; border: 0; background: none; color: var(--laiton); font: inherit; text-decoration: underline; cursor: pointer; }
+.tip.tip-evenement.epinglee { pointer-events: auto; }
+.tip-evenement button.lien { margin-top: 6px; }
+
+/* Fields side by side in a form; one column when the window is narrow. */
+.grille-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.champ select, .champ input[type="file"], .champ textarea { padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--fond); color: var(--texte); font: inherit; }
+.champ select { height: 32px; }
+.champ .lib { font-size: 12px; }
+
+.liste-simple { list-style: none; display: grid; gap: 4px; font-size: 13px; }
+.apercu-import { max-height: 220px; overflow: auto; }
+.table-large { overflow-x: auto; }
+
+/* « Attentes et résultats ». */
+#attentes > select { padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font: inherit; font-size: 13px; }
+.attentes-statut { margin: 8px 0; font-size: 13px; color: var(--texte-2); }
+.attentes-table td { vertical-align: top; }
+.attentes-table td.origine { white-space: normal; min-width: 190px; color: var(--texte-2); font-size: 12px; }
+.attentes-table .second { color: var(--texte-3); font-size: 12px; white-space: normal; }
+.attentes-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 14px; }
+.attentes-colonnes .sur { margin-bottom: 6px; color: var(--texte-3); font-size: 12px; }
+.mini-courbe { display: block; width: 100%; max-width: 260px; height: 48px; margin: 4px 0; }
+.perspectives li { line-height: 1.7; }
+.perspectives button.lien { margin-left: 8px; }
+.attentes-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.detail-lignes button.evenement.lien { display: block; width: 100%; text-align: left; }

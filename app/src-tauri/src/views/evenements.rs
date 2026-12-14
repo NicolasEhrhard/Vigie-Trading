@@ -171,12 +171,88 @@ pub struct NearEvent {
     offset: i64,
 }
 
+/// The day of the stock next to the day of its index, both in the same currency.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketMove {
+    label: &'static str,
+    day: NaiveDate,
+    stock_pct: f64,
+    market_pct: f64,
+}
+
+/// The publication close to today, as its dossier tells it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NearResult {
+    period_end: NaiveDate,
+    label: String,
+    day: NaiveDate,
+    published: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    eps_surprise_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revenue_surprise_pct: Option<f64>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WhyMoving {
     news_enabled: bool,
     news: Vec<WhyHeadline>,
     events: Vec<NearEvent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    market: Option<MarketMove>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    result: Option<NearResult>,
+}
+
+/// The move of the last day both series have, from their previous day of the same date.
+fn market_move(
+    label: &'static str,
+    stock: &BTreeMap<NaiveDate, f64>,
+    index: &BTreeMap<NaiveDate, f64>,
+    today: NaiveDate,
+) -> Option<MarketMove> {
+    let mut days = stock.range(..=today).rev();
+    let (&day, &now) = days.next()?;
+    let (&before, &then) = days.next()?;
+    // A move of another week would not explain the one of today.
+    if (today - day).num_days() > 4 || then <= 0.0 {
+        return None;
+    }
+    let (from, to) = (*index.get(&before)?, *index.get(&day)?);
+    (from > 0.0).then(|| MarketMove {
+        label,
+        day,
+        stock_pct: (now / then - 1.0) * 100.0,
+        market_pct: (to / from - 1.0) * 100.0,
+    })
+}
+
+/// A publication of the last days or of tomorrow.
+fn near_result(periods: &[dossier::Period], today: NaiveDate) -> Option<NearResult> {
+    periods.iter().find_map(|period| {
+        let day = period.announcement_day?;
+        if !(-1..=5).contains(&(today - day).num_days()) {
+            return None;
+        }
+        let surprise = |metric| {
+            period
+                .rows
+                .iter()
+                .find(|row| row.metric == metric)
+                .and_then(|row| row.surprise_pct)
+        };
+        Some(NearResult {
+            period_end: period.period_end,
+            label: period.label.clone(),
+            day,
+            published: period.status == dossier::Status::Published,
+            eps_surprise_pct: surprise(dossier::Metric::Eps),
+            revenue_surprise_pct: surprise(dossier::Metric::Revenue),
+        })
+    })
 }
 
 /// Results, detached dividends and meetings of yesterday, today and tomorrow.
@@ -215,8 +291,11 @@ pub async fn why_moving(
     headlines.retain(|headline| now.timestamp() - headline.ts <= WHY_SINCE);
     headlines.sort_by_key(|headline| std::cmp::Reverse(headline.ts));
     headlines.truncate(WHY_HEADLINES);
+    let (market, result) = context(&state, &isin, today).await?;
     update_in_background(&app, isin, true);
     Ok(WhyMoving {
+        market,
+        result,
         news_enabled,
         news: headlines
             .into_iter()
@@ -229,6 +308,54 @@ pub async fn why_moving(
             .collect(),
         events: dated.map_or_else(Vec::new, |dated| near_events(&dated.calendar, today)),
     })
+}
+
+/// The market and the results around the move of today, from the cache only.
+async fn context(
+    state: &AppState,
+    isin: &str,
+    today: NaiveDate,
+) -> Result<(Option<MarketMove>, Option<NearResult>), AppError> {
+    let key = isin.to_owned();
+    let known = state
+        .db
+        .call(move |conn| attentes::read_known(conn, &key))
+        .await?;
+    let result = known.applicable.then(|| {
+        near_result(
+            &dossier::periods(&dossier::Input {
+                estimates: &known.estimates,
+                reported: &known.reported,
+                release_days: &known.release_days,
+                closes: &BTreeMap::new(),
+                comparator: &BTreeMap::new(),
+                today,
+            }),
+            today,
+        )
+    });
+    let mut market = None;
+    if let Some(series) = fiche::chart_series(&state.db, isin).await? {
+        let (source, symbol) = (series.source.clone(), series.symbol.clone());
+        let currency = state
+            .db
+            .call(move |conn| repo::source_currency(conn, &source, &symbol))
+            .await?;
+        if let Some((index, label)) = attentes::comparator(&series.symbol, currency.as_deref()) {
+            let stock = state
+                .market
+                .cached(&series.source, &series.symbol, Interval::D1)
+                .await?;
+            let index_candles = state.market.cached(YAHOO, index, Interval::D1).await?;
+            market = market_move(
+                label,
+                &fiche::daily_closes(&stock),
+                &fiche::daily_closes(&index_candles),
+                today,
+            );
+        }
+    }
+    Ok((market, result.flatten()))
 }
 
 /// The events of an instrument, read from the cache only; shared by the screen and by Claude.

@@ -145,6 +145,8 @@ export function correlationColour(value: number): string {
 export function createBilanView(
   onOpenSheet: (isin: string) => void,
   dialogs: Parameters<typeof createBriefCard>[0]["dialogs"],
+  /** Opens the sheet on the results of a company. */
+  onOpenResults: (isin: string) => void,
 ) {
   const brief = createBriefCard({ host: find("#bilanBrief"), dialogs });
   const valueLine = find("#bilanValeur");
@@ -414,7 +416,10 @@ export function createBilanView(
       ...lines.map((line) => {
         const name = node("button", "nom", line.name);
         name.type = "button";
-        name.addEventListener("click", () => onOpenSheet(line.isin));
+        name.addEventListener("click", () => {
+          if (line.kind === "EARNINGS") onOpenResults(line.isin);
+          else onOpenSheet(line.isin);
+        });
         const amount =
           line.amount === undefined ? "" : `${money(line.amount, line.currency)} par action`;
         const item = node("li");

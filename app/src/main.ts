@@ -10,6 +10,7 @@ import "./styles/etape2.css";
 import "./styles/etape3.css";
 import "./styles/etape4.css";
 import "./styles/dashboard.css";
+import "./styles/etape5.css";
 import "./styles/dessins.css";
 import "./styles/etroit.css";
 import {
@@ -114,7 +115,12 @@ async function start(): Promise<void> {
   const discret = createDiscret(() => refreshAll());
   await discret.load();
   await onDiscretChanged(({ on }) => discret.apply(on));
-  const chart = createChartView();
+  // `views` and `fiche` are built below; a click only comes once they are.
+  const openResults = (isin: string, periodEnd?: string) => {
+    views.openSheet(isin);
+    fiche.results(periodEnd);
+  };
+  const chart = createChartView(openResults);
   const watchlist = createWatchlist(open);
   const gains = createGainsPanel(open, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
@@ -127,10 +133,11 @@ async function start(): Promise<void> {
       else views.openSheet(isin);
     },
     (question) => assistant.prefill(question),
+    (isin, periodEnd) => openResults(isin, periodEnd),
   );
   // The long page and the dashboards, one at a time.
   const bilan = createBilanModes(
-    createBilanView((isin) => views.openSheet(isin), dialogs),
+    createBilanView((isin) => views.openSheet(isin), dialogs, openResults),
     createDashboardView((isin) => views.openSheet(isin), dialogs),
   );
   const fiscalitePage = createFiscaliteView();

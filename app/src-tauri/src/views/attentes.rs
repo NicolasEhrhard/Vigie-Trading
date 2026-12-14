@@ -30,7 +30,10 @@ const IMPORT_LIMIT: usize = 1_000_000;
 
 /// Comparators with no dividend in them, like the closes of a stock: same currency, same
 /// convention.
-fn comparator(symbol: &str, currency: Option<&str>) -> Option<(&'static str, &'static str)> {
+pub(crate) fn comparator(
+    symbol: &str,
+    currency: Option<&str>,
+) -> Option<(&'static str, &'static str)> {
     match currency? {
         "USD" => Some(("^GSPC", "S&P 500 (sans dividendes)")),
         "EUR" if symbol.ends_with(".PA") => Some(("^FCHI", "CAC 40 (sans dividendes)")),

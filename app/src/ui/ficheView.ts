@@ -35,6 +35,7 @@ import {
   signe,
 } from "../format";
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
+import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
 import type { createClaudeDialogs } from "./claudeDialogs";
 import {
@@ -129,6 +130,7 @@ export function createFicheView(deps: {
   const root = find("#vueFiche");
   const scroller = find(".page-vue");
   const sections = [...root.querySelectorAll<HTMLElement>(".fiche-centre > section")];
+  const attentes = createAttentes(find("#attentes"), find('#ficheMenu a[data-s="attentes"]'));
 
   let isin: string | null = null;
   let instrument: Instrument | null = null;
@@ -1040,6 +1042,7 @@ export function createFicheView(deps: {
         }),
       )
       .catch(report);
+    attentes.show(target);
     newsList(target)
       .then((value) => current(value, () => {
         news = value;
@@ -1058,6 +1061,10 @@ export function createFicheView(deps: {
 
   return {
     show,
+    /** Brings « Attentes et résultats » of a period on screen. */
+    results(periodEnd?: string): void {
+      attentes.focus(periodEnd);
+    },
     /** The theme changed: what holds colours of its own is drawn again. */
     retheme(): void {
       if (!isin) return;
