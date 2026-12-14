@@ -13,21 +13,11 @@ export interface BriefingContext {
 }
 
 const KINDS: Record<BriefingItem["kind"], string> = {
-  CONTRADICTED: "Critère contredit",
   PUBLICATION: "Publication",
   EXPOSURE: "Exposition",
   MACRO: "Macro",
   DEADLINE: "Échéance",
 };
-
-/** The five readings, each in the view that already holds it. */
-const ROUTINES: [string, string, View][] = [
-  ["Jour", "les mouvements et les événements du jour", "marches"],
-  ["Semaine", "les expositions, les sensibilités, l'agenda", "radar"],
-  ["Trimestre", "les hypothèses à revoir après publication, sur chaque fiche", "bilan"],
-  ["Semestre", "le Miroir : habitudes et décisions", "miroir"],
-  ["Année", "la comparaison à la référence passive, dans le Miroir", "miroir"],
-];
 
 function line(item: BriefingItem, context: BriefingContext): HTMLElement {
   const row = node("li");
@@ -48,7 +38,7 @@ function line(item: BriefingItem, context: BriefingContext): HTMLElement {
 
 export function briefingParts(briefing: Briefing, context: BriefingContext): Node[] {
   const since = briefing.firstVisit
-    ? "Première lecture : les trente derniers jours."
+    ? "Les 30 derniers jours."
     : `Depuis le ${dateFr(briefing.since)}.`;
   const parts: Node[] = [node("p", "discret", since)];
   if (briefing.items.length) {
@@ -59,18 +49,8 @@ export function briefingParts(briefing: Briefing, context: BriefingContext): Nod
     parts.push(read);
     if (briefing.waiting) parts.push(node("p", "discret", `${briefing.waiting} autre(s) ensuite.`));
   } else {
-    parts.push(node("p", "tb-rien", "Rien de nouveau dans ce que Vigie a sur cet ordinateur."));
+    parts.push(node("p", "tb-rien", "Rien de nouveau."));
   }
   parts.push(...briefing.coverage.map((text) => node("p", "discret", text)));
-  const routines = node("details");
-  routines.append(node("summary", "", "Lire par horizon"));
-  const list = node("ul", "tb-liste");
-  for (const [name, text, view] of ROUTINES) {
-    const row = node("li");
-    row.append(button(name, () => context.show(view), "lien"), ` : ${text}.`);
-    list.append(row);
-  }
-  routines.append(list);
-  parts.push(routines);
   return parts;
 }

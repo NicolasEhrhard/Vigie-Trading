@@ -145,7 +145,7 @@ function yieldCurve(now: MacroCurve, before?: MacroCurve): HTMLElement {
     add("text", { x: x(point.years), y: height - 6, "text-anchor": "middle" }, point.label.replace("US ", ""));
   }
   const legend = before && before.day !== now.day ? `Trait plein : ${dateFr(now.day)} · pointillé : ${dateFr(before.day)}.` : `${dateFr(now.day)}.`;
-  box.append(svg, node("p", "aide", `${legend} Maturités connues ce jour-là, sans interpolation.`));
+  box.append(svg, node("p", "aide", legend));
   return box;
 }
 
@@ -262,7 +262,7 @@ export function createRadarView(page: HTMLElement, openSheet: (isin: string) => 
       }
       block.append(label, lines);
     }
-    block.append(node("p", "aide", "Ces requêtes ne contiennent rien de tes titres ni de ton compte. Sans activation, aucun appel."));
+    block.append(node("p", "aide", "Rien de ton compte n'est envoyé."));
     return block;
   }
 
@@ -276,10 +276,10 @@ export function createRadarView(page: HTMLElement, openSheet: (isin: string) => 
       const slope = (value: number) => (estDiscret() ? MASQUE : `${signe(value)}${nombre(Math.abs(value))} point`);
       box.append(
         node("p", "num", `Pour +100 pb du 10 ans américain dans la semaine : ${slope(one.slope)} de rendement du portefeuille en moyenne. Corrélation ${estDiscret() ? MASQUE : nombre(one.correlation)}.`),
-        node("p", "aide", `${one.pairs} semaines, du ${dateFr(one.from)} au ${dateFr(one.to)}. Description du passé : ni une cause, ni une prévision.`),
+        node("p", "aide", `${one.pairs} semaines, du ${dateFr(one.from)} au ${dateFr(one.to)}.`),
       );
       if (one.unstable) box.append(node("p", "baisse", "Instable : sur les 26 dernières semaines la relation va dans l'autre sens."));
-      else if (Math.abs(one.correlation) < 0.3) box.append(node("p", "aide", "Lien faible : les semaines s'écartent beaucoup de cette pente."));
+      else if (Math.abs(one.correlation) < 0.3) box.append(node("p", "aide", "Lien faible."));
     }
     sensitivity = box;
     draw();
@@ -357,7 +357,7 @@ export function createRadarView(page: HTMLElement, openSheet: (isin: string) => 
       }
       parts.push(list);
     }
-    parts.push(node("p", "aide", "Heures de Paris. Un calendrier ne dit rien des chiffres attendus."));
+    parts.push(node("p", "aide", "Heures de Paris."));
     return parts;
   }
 
@@ -400,7 +400,7 @@ export function createRadarView(page: HTMLElement, openSheet: (isin: string) => 
     zone.addEventListener("change", () => void preview());
     const opened = dialogue("Importer un calendrier", (close) => [button("Annuler", close), apply]);
     opened.body.append(
-      node("p", "aide", "Fichier ICS d'un institut, ou CSV « date;time;timezone;zone;kind;title;url ». Rien n'est exécuté et aucun lien du fichier n'est suivi."),
+      node("p", "aide", "Fichier ICS ou CSV « date;time;timezone;zone;kind;title;url »."),
       champ("Fichier", file).box,
       champ("Zone d'un fichier ICS", zone).box,
       out,
@@ -448,14 +448,13 @@ export function createRadarView(page: HTMLElement, openSheet: (isin: string) => 
       sensitivity,
       links(LINKS.taux),
     );
-    const rest = node("p", "aide", "Aucun flux branché pour le Brent et l'or : droits ou clé à vérifier. Les liens ouvrent la source.");
+    const rest = node("p", "aide", "Brent et or : liens seulement.");
     page.replaceChildren(
       head,
-      node("p", "aide", "Contexte de marché, indépendant de tes titres. Chaque chiffre porte sa date et sa source."),
       feedsBlock(found),
       rates,
       section("devises", "Devises et matières premières", tiles(of("EURUSD")), rest, links(LINKS.devises)),
-      section("risque", "Volatilité et crédit", node("p", "aide", "Aucun flux branché : les droits de ces séries ne sont pas établis pour une application distribuée."), links(LINKS.risque)),
+      section("risque", "Volatilité et crédit", node("p", "aide", "Liens seulement."), links(LINKS.risque)),
       section("calendrier", "Calendrier · 30 jours", ...calendarBlock(calendar), links(LINKS.calendrier)),
     );
   }

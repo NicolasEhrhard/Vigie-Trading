@@ -526,7 +526,7 @@ export function createAttentes(host: HTMLElement, menu: HTMLElement | null) {
     if (found.twentieth) list.append(moved("20e séance", found.twentieth, comparator));
     block.append(
       list,
-      node("p", "aide", `Depuis la clôture du ${dateFr(found.before)} ; ce n'est pas la variation à l'instant de l'annonce.`),
+      node("p", "aide", `Depuis la clôture du ${dateFr(found.before)}.`),
     );
     return block;
   }
@@ -567,26 +567,14 @@ export function createAttentes(host: HTMLElement, menu: HTMLElement | null) {
     if (found.followedSince) facts.push(`Suivi commencé le ${dateFr(found.followedSince)}.`);
     if (found.receivedAt) facts.push(`Actualisé le ${dateFr(parisDay(found.receivedAt))}.`);
     block.append(node("p", "pied-g", facts.join(" ")));
-    if (!found.archiveEnabled) {
-      const note = node(
-        "p",
-        "aide",
-        "Les attentes reçues ne sont pas conservées : quand le fournisseur passe au trimestre suivant, le chiffre d'affaires attendu est perdu. " +
-          "Les conserver garde une copie sur cet ordinateur seulement ; les conditions de Yahoo encadrent l'usage de ses données, à toi d'en juger.",
-      );
-      note.append(
-        " ",
-        button("Les conserver", () => void expectationsArchive(true).then(reload).catch(report), "lien"),
-      );
-      block.append(note);
-    } else {
-      const note = node("p", "aide", "Les attentes reçues sont conservées sur cet ordinateur. ");
-      note.append(button("Arrêter", () => void expectationsArchive(false).then(reload).catch(report), "lien"));
-      block.append(note);
-    }
+    const more = node("details", "attentes-plus");
+    more.append(node("summary", "", "Ajouter ou corriger"));
     const actions = node("div", "attentes-actions");
     const target = isin!;
     actions.append(
+      button(found.archiveEnabled ? "Ne plus garder les attentes" : "Garder les attentes reçues", () =>
+        void expectationsArchive(!found.archiveEnabled).then(reload).catch(report),
+      ),
       button("Saisir un chiffre", () => figureDialog(target, shown(found), reload)),
       button("Perspective de la direction", () => outlookDialog(target, reload)),
       button("Importer un fichier", () => importDialog(reload)),
@@ -610,26 +598,25 @@ export function createAttentes(host: HTMLElement, menu: HTMLElement | null) {
         });
       }),
     );
-    block.append(actions);
+    more.append(actions);
+    block.append(more);
     return block;
   }
 
   function draw(): void {
     const found = dossier;
-    host.hidden = !found?.applicable;
+    host.hidden = !found?.applicable || (!found.periods.length && !found.outlooks.length);
     if (menu) menu.hidden = host.hidden;
-    if (!found?.applicable) {
+    if (host.hidden || !found) {
       host.replaceChildren();
       return;
     }
     const title = node("h2", "", "Attentes et résultats");
     const period = shown(found);
     if (!period) {
-      host.replaceChildren(
-        title,
-        node("p", "vide", "Aucun résultat connu pour cette société : saisis-en un ou importe un fichier."),
-        footer(found),
-      );
+      const list = node("ul", "liste-simple perspectives");
+      list.append(...found.outlooks.map(outlook));
+      host.replaceChildren(title, node("h3", "sur", "Perspectives de la direction"), list, footer(found));
       return;
     }
     const picker = choix(
@@ -643,12 +630,13 @@ export function createAttentes(host: HTMLElement, menu: HTMLElement | null) {
       host.querySelector("select")?.focus();
     });
     const extras = node("div", "attentes-colonnes");
-    for (const part of [reaction(period), revisions(period), fundamentals(period)]) {
+    const revised = period.revisions.points.length ? revisions(period) : undefined;
+    for (const part of [reaction(period), revised, fundamentals(period)]) {
       if (part) extras.append(part);
     }
     const parts: HTMLElement[] = [title, picker, header(period)];
     parts.push(
-      period.rows.length ? table(period) : node("p", "vide", "Aucun chiffre pour cette période."),
+      ...(period.rows.length ? [table(period)] : []),
       extras,
     );
     const outlooks = found.outlooks;

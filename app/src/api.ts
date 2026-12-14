@@ -1072,7 +1072,7 @@ export interface ComparisonHorizon {
 export interface Comparison {
   label: string;
   groups: {
-    key: "AFTER_RISE" | "LOWER" | "OTHER_BUYS" | "SALES" | "AGITATED" | "CONVICTION";
+    key: "AFTER_RISE" | "LOWER" | "OTHER_BUYS" | "SALES" | "AGITATED";
     operations: number;
     horizons: ComparisonHorizon[];
   }[];
@@ -1263,78 +1263,6 @@ export const expectationsDelete = (isin: string) =>
 export const expectationsArchive = (enabled: boolean) =>
   invoke<{ enabled: boolean; added: number; excluded: number }>("expectations_archive", { enabled });
 export const expectationsArchiveState = () => invoke<boolean>("expectations_archive_state");
-
-// ---- The user's own scenarios (PLAN-5 § 5.3) ----
-
-export interface ScenarioCase {
-  price: number | null;
-  eps: number | null;
-  multiple: number | null;
-  /** Basis points: 10 000 is certainty. */
-  probabilityBp: number;
-  reason: string | null;
-}
-
-export interface ScenarioOutcome {
-  lines: { code: "LOW" | "MID" | "HIGH"; price: number; changePct: number; impliedMultiple?: number }[];
-  value: number;
-  expectedPct: number;
-  lossProbabilityBp: number;
-  standing: "DOWNSIDE" | "FLOOR_AT_PRICE" | "ALL_ABOVE";
-  lowChangePct: number;
-}
-
-export interface ScenarioQuote {
-  source: string;
-  symbol: string;
-  exchange: string;
-  currency: string;
-  price: number;
-  ts: number;
-}
-
-export interface ScenarioVersion {
-  id: number;
-  revision: number;
-  createdAt: number;
-  horizon: string;
-  currency: string;
-  exchange: string;
-  price: number;
-  priceTs: number;
-  quoted: boolean;
-  note?: string;
-  cases: ScenarioCase[];
-  outcomeDay?: string;
-  outcomeClose?: number;
-  atCreation: ScenarioOutcome;
-  today?: ScenarioOutcome;
-  blocked?: string;
-  outcomeDelay?: number;
-}
-
-export interface ScenarioHistory {
-  revision: number;
-  versions: ScenarioVersion[];
-  quote?: ScenarioQuote;
-}
-
-export interface ScenarioInput {
-  cases: ScenarioCase[];
-  horizon: string;
-  price: number;
-  quoted: boolean;
-  currency: string | null;
-  note: string | null;
-}
-
-export const scenarioPreview = (cases: ScenarioCase[], price: number) =>
-  invoke<ScenarioOutcome>("scenario_preview", { cases, price });
-export const scenarioHistory = (isin: string) =>
-  invoke<ScenarioHistory>("scenario_history", { isin });
-export const scenarioSave = (isin: string, input: ScenarioInput, baseRevision: number) =>
-  invoke<number>("scenario_save", { isin, input, baseRevision });
-export const scenarioDelete = (isin: string) => invoke<number>("scenario_delete", { isin });
 
 // ---- Radar (PLAN-5 § 5.4) ----
 
@@ -1546,72 +1474,6 @@ export const fundImport = (isin: string, meta: FundMeta, text: string, commit: b
 export const fundList = () => invoke<FundSnapshot[]>("fund_list");
 export const fundDelete = (id: number) => invoke<number>("fund_delete", { id });
 
-// ---- « Ma conviction » (PLAN-5 § 5.7) ----
-
-export type ConvictionState = "CONFIRMED" | "WATCH" | "CONTRADICTED" | "INSUFFICIENT";
-
-export interface ConvictionReview {
-  id: number;
-  createdAt: number;
-  state: ConvictionState;
-  observedDay: string | null;
-  observation: string;
-  reason: string | null;
-}
-
-export interface ConvictionCheckText {
-  key: string;
-  text: string;
-  metric: "REVENUE" | "EPS" | "GROSS_MARGIN" | "OPERATING_MARGIN" | null;
-  threshold: number | null;
-  direction: "BELOW" | "ABOVE" | null;
-  periods: number | null;
-  source: string | null;
-}
-
-export interface ConvictionCheck extends ConvictionCheckText {
-  id: number;
-  reviews: ConvictionReview[];
-}
-
-export interface ConvictionText {
-  thesis: string;
-  horizon: string;
-  counter: string;
-  falsifier: string;
-  notes: string | null;
-  changeReason: string | null;
-  nextReview: string | null;
-  scenarioId: number | null;
-  checks: ConvictionCheckText[];
-}
-
-export interface ConvictionVersion extends Omit<ConvictionText, "checks"> {
-  id: number;
-  revision: number;
-  createdAt: number;
-  /** `null` for a draft. */
-  validatedAt: number | null;
-  checks: ConvictionCheck[];
-}
-
-export interface Conviction {
-  kind?: string;
-  revision: number;
-  versions: ConvictionVersion[];
-  observed: Record<string, { state: ConvictionState; values: [string, number][] }>;
-  news: { day: string; periodEnd: string }[];
-  since?: string;
-  scenarios: { id: number; revision: number; createdAt: number }[];
-}
-
-export const convictionGet = (isin: string) => invoke<Conviction>("conviction_get", { isin });
-export const convictionSave = (isin: string, input: ConvictionText, baseRevision: number, validate: boolean) =>
-  invoke<number>("conviction_save", { isin, input, baseRevision, validate });
-export const reviewSave = (isin: string, checkId: number, verdict: ConvictionState, reason: string | null) =>
-  invoke<void>("review_save", { isin, checkId, verdict, reason });
-export const convictionDelete = (isin: string) => invoke<number>("conviction_delete", { isin });
-
 // ---- Contre-analyse (PLAN-5 § 5.9) ----
 
 export interface Observation {
@@ -1623,7 +1485,7 @@ export interface Observation {
   limit?: string;
 }
 
-export interface Dossier {
+export interface CounterDossier {
   name: string;
   category: string;
   observations: Observation[];
@@ -1646,14 +1508,14 @@ export interface CounterAnswer {
   unknownRefs: number;
 }
 
-export const counterDossier = (isin: string) => invoke<Dossier>("counter_dossier", { isin });
+export const counterDossier = (isin: string) => invoke<CounterDossier>("counter_dossier", { isin });
 export const counterRun = (isin: string) => invoke<CounterAnswer>("counter_run", { isin });
 
 // ---- Briefing (PLAN-5 § 5.10) ----
 
 export interface BriefingItem {
   key: string;
-  kind: "CONTRADICTED" | "PUBLICATION" | "EXPOSURE" | "MACRO" | "DEADLINE";
+  kind: "PUBLICATION" | "EXPOSURE" | "MACRO" | "DEADLINE";
   day?: string;
   title: string;
   source: string;
@@ -1671,3 +1533,26 @@ export interface Briefing {
 
 export const briefingGet = (scope: Scope) => invoke<Briefing>("briefing_get", { scope });
 export const briefingMarkRead = (scope: Scope, keys: string[]) => invoke<void>("briefing_mark_read", { scope, keys });
+
+// ---- « Dans 12 mois » ----
+
+export interface OutlookCase {
+  price: number;
+  changePct: number;
+  gain?: number;
+}
+
+export interface OutlookCases {
+  low: OutlookCase;
+  mid: OutlookCase;
+  high: OutlookCase;
+}
+
+export interface PriceOutlook {
+  currency: string;
+  price: number;
+  past?: OutlookCases & { downInTen: number; years: number };
+  analysts?: OutlookCases & { count: number };
+}
+
+export const outlookGet = (isin: string) => invoke<PriceOutlook | null>("outlook_get", { isin });

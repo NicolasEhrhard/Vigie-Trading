@@ -4,11 +4,19 @@
 
 ## Livré
 
-**0.8.0 (lots 47 à 60)** : attentes et résultats ; scénarios à trois prix ; vue Radar (taux, EUR/USD, calendrier importé) ; « Et si ? » (chocs, compositions de fonds importées, relecture de 2008, 2020, 2022).
+**0.8.0 (lots 47 à 60)** : attentes et résultats ; cas à 12 mois calculés ; vue Radar (taux, EUR/USD, calendrier importé) ; « Et si ? » (chocs, compositions de fonds importées, relecture de 2008, 2020, 2022).
 
-**0.9.0 (lots 61 à 66)** : « Ma conviction » ; cycles clôturés ; décisions par groupe et référence passive ; « Qu'est-ce que je pourrais avoir mal compris ? » ; tuile « Depuis ta dernière visite ».
+**0.9.0 (lots 61 à 66)** : cycles clôturés ; décisions par groupe et référence passive ; « Qu'est-ce que je pourrais avoir mal compris ? » ; tuile « Depuis ta dernière visite ».
 
 Tout fonctionne sans clé payante, sauf la réponse de Claude.
+
+## Changé après un premier essai (2026-12-14)
+
+- Les scénarios à saisir sont remplacés par « Dans 12 mois », calculé.
+- « Ma conviction » (lot 61) est retirée, avec les critères et revues qui en dépendaient ; le code reste dans l'historique git.
+- Textes raccourcis ; les sections sans donnée sont cachées.
+- Base en version 7 : les erreurs des flux du Radar n'étaient pas enregistrées.
+- Le flux des taux longs de la BCE répond en 7 à 10 s, parfois plus que les 15 s accordées : Vigie réessaie plus tard.
 
 ## Couverture : ce qui manque ou dépend d'une source
 
@@ -20,7 +28,7 @@ Tout fonctionne sans clé payante, sauf la réponse de Claude.
 | VIX, crédit, Brent, or | liens officiels, droits non établis |
 | Relecture historique | limitée à la profondeur des cours ; aucun indice de substitution |
 | Liquidités | non suivies |
-| Réponse de Claude à la contre-analyse | le dossier local et « Ma conviction » restent utilisables |
+| Réponse de Claude à la contre-analyse | le dossier local reste lisible |
 
 ## Ce qui n'a pas été vérifié
 

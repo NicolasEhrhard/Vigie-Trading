@@ -111,20 +111,7 @@ pub(crate) fn fill(conn: &mut rusqlite::Connection, today: NaiveDate) -> Result<
 
 /// The local views of step 5 on the same portfolio, with thirty compositions of 1 000 lines.
 fn measure_step5(conn: &mut rusqlite::Connection, today: NaiveDate) {
-    use crate::domain::scenarios::{self, Case};
     use crate::domain::stress::{self, Composition, Exposure, Nature, Part};
-    let case = |price, probability_bp| Case {
-        price: Some(price),
-        eps: None,
-        multiple: None,
-        probability_bp,
-        reason: None,
-    };
-    let cases = [case(80.0, 2_000), case(120.0, 5_000), case(150.0, 3_000)];
-    let (median, p95) = timed(|| {
-        std::hint::black_box(scenarios::evaluate(&cases, 100.0).unwrap());
-    });
-    println!("aperçu des scénarios : médiane {median:.3} ms, 95e centile {p95:.3} ms");
     let positions: Vec<stress::Position> = (0..LINES)
         .map(|line| stress::Position {
             isin: isin(line),

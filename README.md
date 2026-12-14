@@ -13,7 +13,7 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 - Les actualités sont désactivées au départ. Une fois activées, Vigie interroge le flux de Google Actualités : Google reçoit le nom des actions et des cryptos détenues (et de celles dont la fiche est ouverte), jamais une quantité ni un montant. Ce flux est prévu par Google pour un usage personnel et non commercial.
 - Les chiffres (gains, fiscalité) sont calculés par l'application et peuvent différer des relevés officiels. L'estimation fiscale est indicative.
 - Claude décrit et explique ; il ne donne pas de conseil d'investissement.
-- Les scénarios, simulations et relectures historiques sont des calculs sur tes propres hypothèses, pas des prévisions.
+- Les cas à 12 mois, simulations et relectures historiques décrivent le passé ou tes hypothèses ; ce ne sont pas des prévisions.
 - Le radar de marché n'interroge le Trésor américain et la BCE que si tu les actives.
 
 ## Ce qui marche, et à quelles conditions
@@ -21,13 +21,14 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 | Fonction | Sans rien configurer | Conditions |
 |---|---|---|
 | Attentes et résultats | chiffres de Yahoo quand il en a | saisie ou import pour le reste ; conservation des attentes à activer |
-| Scénarios, « Et si ? » | oui, hors ligne | cours connus pour les valeurs |
+| Dans 12 mois | oui, hors ligne | 3 ans de cours, ou des objectifs d'analystes |
+| « Et si ? » | oui, hors ligne | cours connus pour les valeurs |
 | Détail des fonds par société | non | composition à importer |
 | Relecture 2008, 2020, 2022 | après chargement de l'historique | dépend de la profondeur des cours de chaque place |
 | Taux, EUR/USD | non | flux à activer dans Radar |
 | Calendrier macro | non | fichier CSV ou ICS à importer |
 | VIX, crédit, Brent, or | liens officiels seulement | droits non établis |
-| Ma conviction, cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |
+| Cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |
 | « Mal compris ? » | le dossier local se lit sans Claude | clé API ou abonnement Claude pour la réponse |
 | Depuis ta dernière visite | oui, hors ligne | tuile à ajouter ; ne voit que ce que Vigie a déjà |
 

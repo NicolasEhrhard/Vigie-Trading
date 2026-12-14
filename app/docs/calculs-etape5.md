@@ -23,13 +23,11 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Révisions à 7, 30 et 90 jours : dernier relevé connu à la borne, avec sa date.
 - Limite : une division d'actions entre l'estimation et le résultat n'est pas détectée.
 
-## Scénarios (§ 5.3)
+## Dans 12 mois (remplace les scénarios saisis du § 5.3)
 
-- Valeur moyenne V = Σ p × prix ; variation à l'échéance = 100 × (V / P − 1) ; probabilité de perte = Σ p des prix strictement sous P. Variation de prix uniquement : ni dividende, ni change, ni impôt, ni frais, aucune annualisation.
-- Probabilités en points de base, somme exacte à 10 000 ; aucune renormalisation.
-- Rien n'est enregistré sans « Enregistrer » ; chaque enregistrement est une nouvelle version, refusée si une autre a été écrite entre-temps. Les cibles d'une version ne changent jamais.
-- Comparaison avec aujourd'hui suspendue si la devise diffère, ou si le cours enregistré s'écarte de plus de 20 % de ce que la série dit maintenant du même jour (division).
-- À l'échéance, la première clôture terminée à partir de cette date est figée, avec son décalage.
+- Passé : variation du cours sur 12 mois à partir de chaque séance des 10 dernières années (place choisie, ajustée des divisions par la source). Mauvais, milieu, bon = 10e, 50e et 90e centiles ; « en baisse n fois sur 10 » = part des fenêtres négatives. Il faut au moins 2 ans de départs, soit 3 ans de cours. Les fenêtres se recouvrent : ce ne sont pas des tirages indépendants.
+- Analystes : objectifs bas, moyen et haut de Trade Republic, en euros, comparés au cours en euros ; absents sans cours en euros.
+- Effet sur la ligne : quantité détenue × cours en euros × variation. Variation de prix uniquement ; le change d'une place étrangère n'est pas compris dans le passé.
 
 ## Radar (§ 5.4)
 

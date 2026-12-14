@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::{read_entries, Entry};
-use crate::db::{convictions, repo};
+use crate::db::repo;
 use crate::domain::bilan::paris_day;
 use crate::domain::compare::{self, Group, Passive};
 use crate::domain::costs::Charge;
@@ -184,17 +184,13 @@ fn compared(
         } else {
             Some(0.0)
         };
-        extra.push((
-            category(&entry.account_kind, kind.as_deref()),
-            value,
-            convictions::validations(conn, &entry.isin)?,
-        ));
+        extra.push((category(&entry.account_kind, kind.as_deref()), value));
     }
     let lines: Vec<compare::Line> = known
         .lines
         .iter()
         .zip(&extra)
-        .map(|(line, (category, value, convictions))| compare::Line {
+        .map(|(line, (category, value))| compare::Line {
             account: &line.account,
             isin: &line.isin,
             category,
@@ -203,7 +199,6 @@ fn compared(
             closes: &line.holding.closes,
             candles: &line.candles,
             value: *value,
-            convictions,
         })
         .collect();
     Ok((

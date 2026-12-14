@@ -12,7 +12,6 @@ pub const SHOWN: usize = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Kind {
-    Contradicted,
     Publication,
     Exposure,
     Macro,
@@ -76,18 +75,17 @@ mod tests {
             item("near", Kind::Deadline, "2026-12-15"),
             item("old", Kind::Publication, "2026-11-01"),
             item("new", Kind::Publication, "2026-12-01"),
-            item("broken", Kind::Contradicted, "2026-09-30"),
             item("macro", Kind::Macro, "2026-12-01"),
             item("expo", Kind::Exposure, "2026-12-02"),
         ];
         let (shown, waiting) = select(all.clone(), &HashSet::new());
         let keys: Vec<&str> = shown.iter().map(|one| one.key.as_str()).collect();
-        assert_eq!(keys, ["broken", "new", "old", "expo", "macro"]);
-        assert_eq!(waiting, 2);
+        assert_eq!(keys, ["new", "old", "expo", "macro", "near"]);
+        assert_eq!(waiting, 1);
         // Once read, the rest comes up and nothing returns.
         let seen: HashSet<String> = shown.iter().map(|one| one.key.clone()).collect();
         let (next, waiting) = select(all.clone(), &seen);
         let keys: Vec<&str> = next.iter().map(|one| one.key.as_str()).collect();
-        assert_eq!((keys, waiting), (vec!["near", "far"], 0));
+        assert_eq!((keys, waiting), (vec!["far"], 0));
     }
 }

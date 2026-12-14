@@ -34,8 +34,6 @@ pub struct Line<'a> {
     pub candles: &'a BTreeMap<NaiveDate, f64>,
     /// Value of what is held now; `None` when held and without a price.
     pub value: Option<f64>,
-    /// Instants a conviction was validated.
-    pub convictions: &'a [i64],
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -181,10 +179,10 @@ fn group(
 }
 
 /// Purchases after a rise, reinforcements under the average cost, other purchases and sales;
-/// then the purchases made in an agitated market and those a conviction preceded.
+/// then the purchases made in an agitated market.
 pub fn groups(lines: &[Line], index: &BTreeMap<NaiveDate, f64>, today: NaiveDate) -> Vec<Group> {
     let (mut risen, mut lower, mut other, mut sold) = (vec![], vec![], vec![], vec![]);
-    let (mut stormy, mut written) = (vec![], vec![]);
+    let mut stormy = vec![];
     let mut decisions = Vec::new();
     for line in lines {
         for movement in line.movements {
@@ -199,10 +197,10 @@ pub fn groups(lines: &[Line], index: &BTreeMap<NaiveDate, f64>, today: NaiveDate
                 continue;
             };
             let price = movement.amount / movement.shares;
-            decisions.push((Decision { line, day, price }, movement, bought));
+            decisions.push((Decision { line, day, price }, bought));
         }
     }
-    for (decision, movement, bought) in &decisions {
+    for (decision, bought) in &decisions {
         if !bought {
             sold.push(decision);
             continue;
@@ -226,10 +224,6 @@ pub fn groups(lines: &[Line], index: &BTreeMap<NaiveDate, f64>, today: NaiveDate
         if agitated(index, decision.day) {
             stormy.push(decision);
         }
-        // A conviction written afterwards says nothing of this purchase.
-        if line.convictions.iter().any(|at| *at <= movement.ts) {
-            written.push(decision);
-        }
     }
     [
         ("AFTER_RISE", risen),
@@ -237,7 +231,6 @@ pub fn groups(lines: &[Line], index: &BTreeMap<NaiveDate, f64>, today: NaiveDate
         ("OTHER_BUYS", other),
         ("SALES", sold),
         ("AGITATED", stormy),
-        ("CONVICTION", written),
     ]
     .into_iter()
     .map(|(key, found)| group(key, &found, index, today))
@@ -404,7 +397,6 @@ mod tests {
             closes,
             candles: closes,
             value: Some(value),
-            convictions: &[],
         }
     }
 
@@ -450,9 +442,7 @@ mod tests {
             at("2024-03-11", Kind::Buy, 1.0, 100.0),
             at("2026-10-05", Kind::Sell, 1.0, 210.0),
         ];
-        let conviction = [movements[1].ts - 10];
-        let mut one = line(&movements, &closes, 200.0);
-        one.convictions = &conviction;
+        let one = line(&movements, &closes, 200.0);
         let found = groups(&[one], &closes, today);
         let counts: Vec<(&str, usize)> = found.iter().map(|g| (g.key, g.operations)).collect();
         assert_eq!(
@@ -463,8 +453,6 @@ mod tests {
                 ("OTHER_BUYS", 1),
                 ("SALES", 1),
                 ("AGITATED", 0),
-                // Written before the second purchase only.
-                ("CONVICTION", 1),
             ]
         );
         let sales = &found[3].horizons;

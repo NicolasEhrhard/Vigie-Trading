@@ -15,7 +15,6 @@ const GROUPS = {
   OTHER_BUYS: "Autres achats",
   SALES: "Ventes",
   AGITATED: "dont achats en marché agité",
-  CONVICTION: "dont achats précédés d'une conviction validée",
 } as const;
 /** Below this number of operations, a median says nothing. */
 const ENOUGH = 5;
@@ -70,7 +69,7 @@ function result(found: Comparison): Node[] {
     node(
       "p",
       "aide",
-      `Apports rejoués : ${montant(passive.contributed)}${passive.since ? ` depuis le ${dateFr(passive.since)}` : ""}. Un achat payé par une vente ou un dividende n'est pas un nouvel apport. Ton compte inclut ce qui reste de ces ventes, sans intérêts ; les retraits ne sont pas vus. La référence ne paie aucun frais. Pas de rendement avant un an d'historique.`,
+      `Apports rejoués : ${montant(passive.contributed)}${passive.since ? ` depuis le ${dateFr(passive.since)}` : ""}.`,
     ),
     node("h3", "sur", "Par catégorie"),
     table(
@@ -89,7 +88,7 @@ function result(found: Comparison): Node[] {
     node(
       "p",
       "aide",
-      "Médiane de la variation du cours depuis le prix de l'opération, et écart à la référence sur les mêmes jours, à partir de cinq opérations. Marché agité : la référence à 10 % ou plus sous son plus haut des 60 séances précédentes. Des groupes différents ne prouvent aucune cause.",
+      "Variation médiane du cours après l'opération, et écart à la référence (dès cinq opérations).",
     ),
   );
   return parts;
@@ -139,7 +138,6 @@ export function createComparison(initial: () => string, redraw: () => void) {
       const made = node("section", "mesure");
       made.append(
         node("h2", "", "Tes décisions face à une référence"),
-        node("p", "aide", "Tes apports rejoués sur un indice, et ce que les cours ont fait après tes achats et tes ventes."),
       );
       const list = choix(REFERENCES, key as (typeof REFERENCES)[number][0]);
       list.addEventListener("change", () => {

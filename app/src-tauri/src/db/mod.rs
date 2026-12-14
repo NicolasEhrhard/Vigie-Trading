@@ -1,4 +1,3 @@
-pub mod convictions;
 pub mod expectations;
 pub mod funds;
 pub mod macro_data;
@@ -17,7 +16,8 @@ const MIGRATION_V3: &str = include_str!("migrate_v3.sql");
 const MIGRATION_V4: &str = include_str!("migrate_v4.sql");
 const MIGRATION_V5: &str = include_str!("migrate_v5.sql");
 const MIGRATION_V6: &str = include_str!("migrate_v6.sql");
-const SCHEMA_VERSION: i64 = 6;
+const MIGRATION_V7: &str = include_str!("migrate_v7.sql");
+const SCHEMA_VERSION: i64 = 7;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -60,6 +60,9 @@ impl Db {
             }
             if version < 6 {
                 tx.execute_batch(MIGRATION_V6)?;
+            }
+            if version < 7 {
+                tx.execute_batch(MIGRATION_V7)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -119,7 +122,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 6);
+                assert_eq!(version, 7);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -199,7 +202,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 6);
+            assert_eq!(version, 7);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -285,7 +288,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 6);
+        assert_eq!(version, 7);
     }
 
     #[tokio::test]
@@ -316,7 +319,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 6);
+        assert_eq!(version, 7);
         assert_eq!(
             alerts,
             [
@@ -396,7 +399,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 6);
+        assert_eq!(version, 7);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);

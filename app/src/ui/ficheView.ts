@@ -38,8 +38,7 @@ import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from 
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
 import { createContre } from "./contreView";
-import { createConviction } from "./convictionView";
-import { createScenarios } from "./scenariosView";
+import { createOutlook } from "./outlookView";
 import type { createClaudeDialogs } from "./claudeDialogs";
 import {
   coursesChart,
@@ -133,8 +132,7 @@ export function createFicheView(deps: {
   const root = find("#vueFiche");
   const scroller = find(".page-vue");
   const sections = [...root.querySelectorAll<HTMLElement>(".fiche-centre > section")];
-  const scenarios = createScenarios(find("#hypotheses"));
-  const conviction = createConviction(find("#conviction"));
+  const outlook = createOutlook(find("#projection"), find('#ficheMenu a[data-s="projection"]'));
   const contre = createContre(find("#contre"), deps.dialogs);
   const attentes = createAttentes(find("#attentes"), find('#ficheMenu a[data-s="attentes"]'));
 
@@ -1049,8 +1047,7 @@ export function createFicheView(deps: {
       )
       .catch(report);
     attentes.show(target);
-    scenarios.show(target);
-    conviction.show(target);
+    outlook.show(target);
     contre.show(target);
     newsList(target)
       .then((value) => current(value, () => {
@@ -1079,7 +1076,6 @@ export function createFicheView(deps: {
       if (!isin) return;
       renderAll();
       rebuildSeen();
-      scenarios.retheme();
     },
     /** A request to Claude started or ended. */
     aiRunning(event: AiRunningEvent): void {

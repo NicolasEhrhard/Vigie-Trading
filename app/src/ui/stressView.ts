@@ -188,8 +188,8 @@ export function createStress(host: HTMLElement) {
     );
     parts.push(summary);
     if (found.unvalued.length) parts.push(node("p", "baisse", `Sous-total seulement : sans valeur pour ${found.unvalued.join(", ")}.`));
-    if (found.identifiedOnly) parts.push(node("p", "aide", "Impact sur la part identifiée, reste inchangé par hypothèse. Ce n'est ni une perte maximale ni un risque probabilisé."));
-    if (found.unknown > 0) parts.push(node("p", "aide", `Part non ventilée pour cette question : ${montant(found.unknown)} (${share(found.unknown, found.capital)}). Elle peut être exposée.`));
+    if (found.identifiedOnly) parts.push(node("p", "aide", "Calculé sur la part identifiée seulement."));
+    if (found.unknown > 0) parts.push(node("p", "aide", `Non détaillé : ${montant(found.unknown)} (${share(found.unknown, found.capital)}).`));
     if (built.rules.length) {
       parts.push(
         table(
@@ -273,7 +273,7 @@ export function createStress(host: HTMLElement) {
       void compute();
     });
     block.append(champ("Variation en euros de la devise (%)", change).box);
-    block.append(node("p", "aide", "Coche les lignes que tu sais exposées à cette devise, sans couverture : la devise de cotation seule ne le prouve pas."));
+    block.append(node("p", "aide", "Coche les lignes exposées à cette devise."));
     const list = node("div", "stress-lignes");
     for (const line of exposure!.lines) {
       const label = node("label", "scenario-case");
@@ -341,13 +341,13 @@ export function createStress(host: HTMLElement) {
         draw();
       }),
     );
-    parts.push(tools, node("p", "aide", "Le plus précis remplace le général : ligne ou société, puis secteur, puis classe, puis tout. Les liquidités ne bougent que si un choc les vise."), output);
+    parts.push(tools, output);
     void compute();
     return parts;
   }
 
   function periodTab(): Node[] {
-    const parts: Node[] = [node("p", "lecture", "Qu'aurait donné la composition actuelle sur cette période ? Poids d'aujourd'hui figés au départ, cours sans dividendes, convertis au change de l'époque.")];
+    const parts: Node[] = [node("p", "lecture", "Les poids d'aujourd'hui, rejoués sur la période.")];
     const row = node("div", "stress-regle");
     const preset = choix(WINDOWS.map(([key, label]) => [key, label] as const), period.preset);
     preset.setAttribute("aria-label", "Période");
@@ -401,7 +401,7 @@ export function createStress(host: HTMLElement) {
     } else {
       const summary = node("div", "scenario-resultat");
       summary.append(figure("Couvert", `${covered} %`), figure("Apport des lignes couvertes", points), figure("Inconnu", `${nombre(100 - found.coveredPct)} %`));
-      parts.push(summary, node("p", "aide", "Couverture partielle : ce chiffre n'est pas ce que le portefeuille aurait fait."));
+      parts.push(summary, node("p", "aide", "Couverture partielle."));
     }
     if (found.livedPct !== undefined) parts.push(node("p", "num", `À part, ce que tes comptes ont réellement vécu sur cette période : ${pctPerso(found.livedPct)}.`));
     parts.push(
@@ -409,7 +409,6 @@ export function createStress(host: HTMLElement) {
         ["Ligne", "Poids", "Variation", "Apport (points)", "Exclue parce que"],
         found.lines.map((line) => [line.name, `${nombre(line.weightPct)} %`, line.returnPct === undefined ? "—" : `${nombre(line.returnPct)} %`, line.contribution === undefined ? "—" : estDiscret() ? MASQUE : nombre(line.contribution), line.reason ?? ""]),
       ),
-      node("p", "aide", "Les cours sont ceux de la place choisie, ajustés des divisions par la source ; fusions et scissions ne sont pas reconstituées. Une part de fonds est rejouée par son cours, sans sa composition d'aujourd'hui."),
     );
     return parts;
   }
@@ -457,7 +456,7 @@ export function createStress(host: HTMLElement) {
     for (const input of [file, source, day, kind]) input.addEventListener("change", () => void preview());
     const opened = dialogue(`Composition de ${name}`, (close) => [button("Annuler", close), apply]);
     opened.body.append(
-      node("p", "aide", "Fichier CSV « isin;name;weight;nature;sector;issuer_id », poids en % (4 = 4 %). Utilise un fichier que tu as le droit d'utiliser ; il reste sur cet ordinateur."),
+      node("p", "aide", "CSV « isin;name;weight;nature;sector;issuer_id », poids en %."),
       champ("D'où vient le fichier", source).box,
       champ("Date d'effet (vide si inconnue)", day).box,
       champ("Ce que dit le fichier", kind).box,
@@ -496,7 +495,7 @@ export function createStress(host: HTMLElement) {
     const inside = found.inside;
     parts.push(
       node("h4", "", "Sociétés identifiées"),
-      node("p", "aide", `Société connue pour ${nombre(inside.issuerCoverage * 100)} % de la valeur, secteur pour ${nombre(inside.sectorCoverage * 100)} %. Le reste n'est pas « sans exposition ».`),
+      node("p", "aide", `Société connue pour ${nombre(inside.issuerCoverage * 100)} % de la valeur, secteur pour ${nombre(inside.sectorCoverage * 100)} %.`),
       table(
         ["Société", "Direct", "Via les fonds", "Total", "Part"],
         inside.issuers.slice(0, 20).map((issuer) => [issuer.name, montant(issuer.direct), issuer.via.length ? issuer.via.map((v) => `${v.name} : ${montant(v.value)}`).join(" · ") : "—", montant(issuer.total), share(issuer.total, inside.capital)]),
@@ -515,7 +514,7 @@ export function createStress(host: HTMLElement) {
       else draw();
     });
     if (!open) {
-      host.replaceChildren(title, node("p", "aide", "Ce qu'une baisse changerait à tes lignes d'aujourd'hui. Rien n'est modifié."), toggle);
+      host.replaceChildren(title, node("p", "aide", "Ce qu'une baisse changerait à tes lignes."), toggle);
       return;
     }
     if (!exposure) {
@@ -535,7 +534,7 @@ export function createStress(host: HTMLElement) {
       choice.setAttribute("aria-pressed", String(tab === key));
       segments.append(choice);
     }
-    const dated = node("p", "aide", `Périmètre : ${scope === "ALL" ? "tous les comptes" : scope === "CRYPTO" ? "compte crypto" : scope}. Valeurs du ${dateFr(exposure.valuedOn)}.`);
+    const dated = node("p", "aide", `Valeurs du ${dateFr(exposure.valuedOn)}.`);
     const content = tab === "choc" ? buildTab() : tab === "periode" ? periodTab() : fundsTab();
     host.replaceChildren(title, toggle, segments, dated, ...content);
   }

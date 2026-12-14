@@ -1015,3 +1015,8 @@ Vérifié :
 **Pas fait** : installeur ni installé ni lancé ; recette de `publier.md` à faire avant de publier ; rien vu dans la vraie fenêtre ; aucune donnée du compte ; Claude réel non essayé pour la contre-analyse.
 
 Revenir en arrière : avant d'installer, fermer Vigie et copier `%APPDATA%\mon-suivi\mon-suivi.db` (avec `-wal` et `-shm` s'ils existent). Pour revenir à 0.7.3 ou 0.8.0 : fermer Vigie, réinstaller l'ancienne version, remettre la copie à sa place.
+
+## Après le premier essai (2026-12-14)
+
+- Les passages ci-dessus sur les scénarios saisis (lots 50 et 51), « Ma conviction » (lot 61) et le groupe « achats précédés d'une conviction » ne s'appliquent plus.
+- « Dans 12 mois » : à comparer sur quelques vrais titres (actions, fonds, crypto), en particulier après une division d'actions.

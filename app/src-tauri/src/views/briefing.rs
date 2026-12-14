@@ -9,13 +9,12 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::{convictions, funds, macro_data, repo};
+use crate::db::{funds, macro_data, repo};
 use crate::domain::bilan::paris_day;
 use crate::domain::briefing::{self, Item, Kind};
-use crate::domain::convictions::State as Verdict;
 use crate::error::AppError;
 use crate::state::AppState;
-use crate::views::{attentes, convictions as conviction_view, evenements};
+use crate::views::{attentes, evenements};
 
 const READ_AT: &str = "briefing.read_at";
 const SEEN: &str = "briefing.seen";
@@ -51,89 +50,8 @@ fn date(day: NaiveDate) -> String {
     day.format("%d/%m/%Y").to_string()
 }
 
-fn text_of(conn: &Connection, sql: &str) -> Result<Vec<String>, AppError> {
-    let mut statement = conn.prepare(sql)?;
-    let found = statement
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    Ok(found)
-}
-
 fn name_of(conn: &Connection, isin: &str) -> Result<String, AppError> {
     Ok(repo::instrument_get(conn, isin)?.map_or_else(|| isin.to_owned(), |row| row.name))
-}
-
-/// Contradicted checks, reviews and scenario horizons: what the user wrote.
-fn own_items(conn: &Connection, today: NaiveDate, found: &mut Vec<Item>) -> Result<(), AppError> {
-    let near = today.checked_add_days(Days::new(NEAR)).unwrap_or(today);
-    for isin in text_of(conn, "SELECT DISTINCT isin FROM conviction_versions")? {
-        let versions = convictions::list(conn, &isin)?;
-        let Some(version) = versions.iter().find(|one| one.validated_at.is_some()) else {
-            continue;
-        };
-        let name = name_of(conn, &isin)?;
-        let reported = attentes::read_known(conn, &isin)?.reported;
-        for check in &version.text.checks {
-            let Some(seen) = conviction_view::measured(check, &reported) else {
-                continue;
-            };
-            if seen.state != Verdict::Contradicted {
-                continue;
-            }
-            let latest = seen.values.first().map(|(end, _)| *end);
-            found.push(Item {
-                key: format!("crit:{isin}:{}:{latest:?}", check.key),
-                kind: Kind::Contradicted,
-                day: latest,
-                title: format!(
-                    "{name} : critère contredit par les publications, « {} »",
-                    check.text
-                ),
-                source: "résultats publiés et ta conviction".to_owned(),
-                isin: Some(isin.clone()),
-                private: true,
-            });
-        }
-        if let Some(day) = version.text.next_review.filter(|day| *day <= near) {
-            found.push(Item {
-                key: format!("review:{isin}:{day}"),
-                kind: Kind::Deadline,
-                day: Some(day),
-                title: format!("{name} : revue de ta conviction prévue le {}", date(day)),
-                source: "ta conviction".to_owned(),
-                isin: Some(isin.clone()),
-                private: true,
-            });
-        }
-    }
-    let mut statement = conn.prepare(
-        "SELECT s.isin, s.horizon FROM scenario_sets s
-         WHERE s.revision = (SELECT max(revision) FROM scenario_sets o WHERE o.isin = s.isin)",
-    )?;
-    let sets: Vec<(String, String)> = statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .collect::<Result<_, _>>()?;
-    for (isin, horizon) in sets {
-        let Ok(day) = horizon.parse::<NaiveDate>() else {
-            continue;
-        };
-        if day <= near {
-            found.push(Item {
-                key: format!("scenario:{isin}:{day}"),
-                kind: Kind::Deadline,
-                day: Some(day),
-                title: format!(
-                    "{} : tes scénarios arrivent à échéance le {}",
-                    name_of(conn, &isin)?,
-                    date(day)
-                ),
-                source: "tes scénarios".to_owned(),
-                isin: Some(isin),
-                private: true,
-            });
-        }
-    }
-    Ok(())
 }
 
 fn publications(
@@ -317,7 +235,6 @@ pub(crate) fn read(
     let since_at = read_at.unwrap_or(now - FIRST_VISIT as i64 * 86_400);
     let mut found = Vec::new();
     let mut coverage = Vec::new();
-    own_items(conn, today, &mut found)?;
     publications(conn, scope, since, today, &mut found)?;
     exposure(conn, scope, since_at, &mut found)?;
     let closes: Option<String> =
@@ -420,25 +337,9 @@ mod tests {
                    'PLANNED', 'DAY', 0, 0)",
                 [],
             )?;
-            convictions::save(
-                conn,
-                "X",
-                &convictions::Text {
-                    horizon: "h".into(),
-                    thesis: "t".into(),
-                    counter: "c".into(),
-                    falsifier: "f".into(),
-                    next_review: Some(today),
-                    ..Default::default()
-                },
-                0,
-                true,
-                now - 100,
-            )?;
             let first = read(conn, "ALL", today, now)?;
             assert!(first.first_visit);
-            assert_eq!(first.items.len(), 2);
-            assert!(first.items.iter().any(|item| item.private));
+            assert_eq!(first.items.len(), 1);
             assert_eq!(first.coverage.len(), 2);
             let keys = first.items.iter().map(|i| i.key.clone()).collect();
             mark(conn, "ALL", keys, today, now)?;

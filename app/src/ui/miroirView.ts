@@ -336,7 +336,7 @@ function cycles({ cycles: found }: Mirror, onSheet: (isin: string) => void, unfo
     node(
       "p",
       "aide",
-      `Un cycle va du premier titre détenu au dernier vendu, compte par compte. ${count(stats.count, "cycle compté", "cycles comptés")}, ${count(stats.open, "ouvert")}, ${count(stats.excluded, "exclu")}.`,
+      `${count(stats.count, "cycle compté", "cycles comptés")}, ${count(stats.open, "ouvert")}, ${count(stats.excluded, "exclu")}.`,
     ),
   );
   if (!stats.enough) {
@@ -365,11 +365,6 @@ function cycles({ cycles: found }: Mirror, onSheet: (isin: string) => void, unfo
           [label, ""],
           [value],
         ]),
-      ),
-      node(
-        "p",
-        "aide",
-        "Frais d\x27ordres compris, impôt personnel non déduit. Une moyenne passée sur un petit nombre de cycles est fragile et ne dit rien des suivants.",
       ),
     );
   }

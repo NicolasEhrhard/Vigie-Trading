@@ -10,7 +10,7 @@ import {
   errorText,
   type CounterAnswer,
   type CounterArgument,
-  type Dossier,
+  type CounterDossier,
   type Observation,
 } from "../api";
 import { dateFr } from "../format";
@@ -19,10 +19,10 @@ import { button, node } from "./outils";
 
 type Dialogs = ReturnType<typeof createClaudeDialogs>;
 
-const NOT_READY = "Claude n'est pas configuré : le dossier et « Ma conviction » restent utilisables sans lui.";
+const NOT_READY = "Claude n'est pas configuré.";
 
 interface Shown {
-  dossier?: Dossier;
+  dossier?: CounterDossier;
   answer?: CounterAnswer;
   running: boolean;
   failure?: string;
@@ -61,7 +61,7 @@ function answer(found: CounterAnswer): HTMLElement[] {
   return [
     ...block("Faits sourcés", found.facts.length ? observations(found.facts) : null),
     ...block("Calculs de Vigie", found.calculations.length ? observations(found.calculations) : null),
-    node("p", "aide", "Ce qui suit est une interprétation de Claude, à discuter : ce n'est ni un fait ni un conseil."),
+    node("p", "aide", "Interprétation de Claude, pas un conseil."),
     ...block("Arguments favorables", argued(found.pros)),
     ...block("Arguments contraires", argued(found.cons)),
     ...block("Ce qu'il faut supposer", argued(found.assumptions)),
@@ -69,7 +69,7 @@ function answer(found: CounterAnswer): HTMLElement[] {
     ...block("À vérifier", plain(found.toCheck)),
     ...block("Scénarios à discuter", plain(found.variants)),
     ...(found.unknownRefs
-      ? [node("p", "discret", `${found.unknownRefs} référence(s) à des observations qui n'existent pas ont été retirées.`)]
+      ? [node("p", "discret", `${found.unknownRefs} référence(s) inventée(s) retirée(s).`)]
       : []),
   ];
 }
@@ -130,7 +130,7 @@ export function createContre(host: HTMLElement, dialogs: Dialogs) {
       node(
         "p",
         "lecture",
-        "Claude cherche les arguments pour et contre à partir d'un dossier de données publiques sur ce titre. Ni tes montants, ni tes quantités, ni tes opérations, ni tes notes n'en font partie.",
+        "Arguments pour et contre, à partir de données publiques. Ni tes montants ni tes notes ne partent.",
       ),
     ];
     const actions = node("div", "attentes-actions");
@@ -145,10 +145,6 @@ export function createContre(host: HTMLElement, dialogs: Dialogs) {
     } else {
       actions.append(button("Demander à Claude", () => void ask(target), "bouton principal"));
     }
-    actions.append(
-      button("Noter mes contre-arguments", () =>
-        document.querySelector("#conviction")?.scrollIntoView({ behavior: "smooth", block: "start" }), "lien"),
-    );
     parts.push(actions);
     if (shown.running) parts.push(node("p", "discret", "Claude lit le dossier… (une à deux minutes)"));
     if (shown.failure) {
