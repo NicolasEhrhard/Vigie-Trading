@@ -1004,3 +1004,14 @@ Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-s
 - « Publication » = des résultats présents dans Vigie (saisis, importés ou relevés) pour les titres détenus ou suivis : une publication que Vigie n'a pas n'apparaît pas.
 - Les cinq horizons sont des raccourcis vers les vues existantes, pas cinq synthèses distinctes.
 - Mode discret : tes critères, tes revues, tes scénarios sont masqués ; l'activité d'achat et de vente aussi.
+
+## Lot 66 (0.9.0)
+
+Vérifié :
+- Mises à niveau v4 → v6 et v5 → v6 sur des bases **fictives** (alerte, préférence, document de marché, analyse, scénarios gardés ; annulation sur contrainte ; refus d'une base plus récente).
+- Confidentialité : la seule demande nouvelle à Claude (« Mal compris ? ») est simulée et contrôlée : aucun texte de conviction ni position. Les chiffres saisis comme personnels ne partent pas non plus. Aucun export, notification ou prompt existant ne lit les nouvelles tables. Vigie n'a pas d'export de diagnostic.
+- `fmt`, `clippy`, tests, `tsc`, `npm run build`, construction Windows, mesures.
+
+**Pas fait** : installeur ni installé ni lancé ; recette de `publier.md` à faire avant de publier ; rien vu dans la vraie fenêtre ; aucune donnée du compte ; Claude réel non essayé pour la contre-analyse.
+
+Revenir en arrière : avant d'installer, fermer Vigie et copier `%APPDATA%\mon-suivi\mon-suivi.db` (avec `-wal` et `-shm` s'ils existent). Pour revenir à 0.7.3 ou 0.8.0 : fermer Vigie, réinstaller l'ancienne version, remettre la copie à sa place.

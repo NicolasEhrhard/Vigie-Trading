@@ -10,6 +10,7 @@ use crate::ai::claude_code::Job;
 use crate::ai::{self, Access, Request, Tally};
 use crate::db::repo;
 use crate::domain::counter::{self, Checked, Dossier, Kind, Observation};
+use crate::domain::expectations::Origin;
 use crate::domain::mirror::close_at;
 use crate::error::AppError;
 use crate::market::candles::Interval;
@@ -133,6 +134,7 @@ pub(crate) async fn dossier(
     }
 
     let mut reported = known.reported;
+    reported.retain(|line| line.origin != Origin::Personal);
     reported.sort_by_key(|line| std::cmp::Reverse((line.period_end, line.stamp.observed_at)));
     let mut periods = Vec::new();
     for line in &reported {
@@ -172,7 +174,7 @@ pub(crate) async fn dossier(
     let mut seen = Vec::new();
     for line in &estimates {
         // The user's own estimate stays at home.
-        if line.origin == crate::domain::expectations::Origin::Personal
+        if line.origin == Origin::Personal
             || line.period_end <= today
             || seen.contains(&line.period_end)
         {

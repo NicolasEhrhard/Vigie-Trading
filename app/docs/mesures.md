@@ -182,3 +182,24 @@ Non mesurés : mémoire, lancement, temps d'écran (ils demandent l'application 
 |---|---|---|
 | `nsis\Vigie_0.8.0_x64-setup.exe` | 6 005 787 octets (5,73 Mio) | 5 523 916 octets (+8,7 %) |
 | `msi\Vigie_0.8.0_x64_en-US.msi` | 8 208 384 octets (7,83 Mio) | 7 487 488 octets (+9,6 %) |
+
+## Étape 5, seconde livraison (lot 66, 0.9.0)
+
+2026-12-14, même jeu fictif et même machine.
+
+| Mesure (calcul, sans l'écran) | Médiane | 95e centile | Cible |
+|---|---|---|---|
+| `bilan_get`, tous les comptes (lot 60 : 173,3 / 180,9 ms ; lot 47 : 192,5 / 242,1 ms) | 186,6 ms | 194,9 ms | sous la mesure du lot 47 |
+| Choc sur données en mémoire | 8,6 ms | 10,7 ms | < 250 ms : atteint |
+| Exposition par société et secteur | 14,3 ms | 17,6 ms | < 1 s : atteint |
+| Lecture avant un choc | 70,4 ms | 75,9 ms | — |
+| Synthèse « Depuis ta dernière visite » | 45,5 ms | 48,8 ms | < 1 s : atteint |
+
+Taille SQLite : 20,6 Mo. La synthèse n'est lue que si sa tuile est affichée.
+
+### Installeur (0.9.0)
+
+| Fichier (dans `app\src-tauri\target\release\bundle\`) | Taille | 0.8.0 |
+|---|---|---|
+| `nsis\Vigie_0.9.0_x64-setup.exe` | 6 138 849 octets (5,85 Mio) | 6 005 787 octets (+2,2 %) |
+| `msi\Vigie_0.9.0_x64_en-US.msi` | 8 413 184 octets (8,02 Mio) | 8 208 384 octets (+2,5 %) |

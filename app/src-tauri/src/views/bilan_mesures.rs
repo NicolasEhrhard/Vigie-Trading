@@ -193,6 +193,13 @@ fn measure_step5(conn: &mut rusqlite::Connection, today: NaiveDate) {
         std::hint::black_box(crate::views::bilan::portfolio_returns(conn, "ALL", today).unwrap());
     });
     println!("rendements du portefeuille : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+    let now = perf::end_of_day(today);
+    let (median, p95) = timed(|| {
+        std::hint::black_box(crate::views::briefing::read(conn, "ALL", today, now).unwrap());
+    });
+    println!(
+        "synthèse depuis la dernière visite : médiane {median:.1} ms, 95e centile {p95:.1} ms"
+    );
 }
 
 /// Median and 95th percentile of `RUNS` runs after a first one, in milliseconds.

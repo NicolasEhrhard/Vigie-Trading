@@ -27,6 +27,9 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 | Taux, EUR/USD | non | flux à activer dans Radar |
 | Calendrier macro | non | fichier CSV ou ICS à importer |
 | VIX, crédit, Brent, or | liens officiels seulement | droits non établis |
+| Ma conviction, cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |
+| « Mal compris ? » | le dossier local se lit sans Claude | clé API ou abonnement Claude pour la réponse |
+| Depuis ta dernière visite | oui, hors ligne | tuile à ajouter ; ne voit que ce que Vigie a déjà |
 
 ## Installer
 

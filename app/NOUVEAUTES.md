@@ -2,6 +2,17 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.9.0
+
+Autour de tes décisions. Rien ne donne de conseil, et rien ne part sans que tu le demandes.
+
+- **Ma conviction**, dans la fiche : pourquoi tu détiens ou suis un titre, ce qui te ferait changer d’avis, des critères que Vigie compare aux résultats publiés, et tes revues, version par version.
+- **Cycles clôturés** et **décisions par groupe**, dans le Miroir : tes achats revendus en entier, ce qu’ont donné tes achats et ventes à 1, 3, 6 et 12 mois face à un indice, et ce qu’auraient donné les mêmes versements placés simplement dans cet indice.
+- **Qu’est-ce que je pourrais avoir mal compris ?**, dans la fiche : Claude cherche les arguments pour et contre à partir de données publiques que tu peux lire avant l’envoi. Ni tes montants ni tes notes n’en font partie, et rien n’est gardé.
+- **Depuis ta dernière visite**, une tuile à ajouter au tableau de bord du Bilan : cinq faits datés au plus, lus sur ton ordinateur.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l’ouvrir.
+
 ## 0.8.0
 
 Quatre nouveautés. Aucune ne donne de conseil, et aucune n'envoie quoi que ce soit à Trade Republic.

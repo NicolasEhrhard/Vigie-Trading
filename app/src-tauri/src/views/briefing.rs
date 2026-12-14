@@ -303,7 +303,12 @@ fn seen(conn: &Connection) -> Result<Vec<String>, AppError> {
         .unwrap_or_default())
 }
 
-fn read(conn: &Connection, scope: &str, today: NaiveDate, now: i64) -> Result<Briefing, AppError> {
+pub(crate) fn read(
+    conn: &Connection,
+    scope: &str,
+    today: NaiveDate,
+    now: i64,
+) -> Result<Briefing, AppError> {
     let read_at = repo::setting_get(conn, READ_AT)?.and_then(|at| at.parse::<i64>().ok());
     let first = today
         .checked_sub_days(Days::new(FIRST_VISIT))
