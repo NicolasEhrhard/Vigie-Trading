@@ -9,16 +9,19 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::{read_entries, Entry};
-use crate::db::repo;
+use crate::db::{convictions, repo};
 use crate::domain::bilan::paris_day;
+use crate::domain::compare::{self, Group, Passive};
 use crate::domain::costs::Charge;
 use crate::domain::cycles::{self, Cycles};
 use crate::domain::mirror::{self, Line, Mirror};
 use crate::error::AppError;
 use crate::market::candles::Interval;
+use crate::market::YAHOO;
 use crate::state::AppState;
 use crate::sync::PriceBoard;
-use crate::views::fiche::series_of;
+use crate::views::bilan::BENCHMARKS;
+use crate::views::fiche::{daily_closes, series_of};
 
 const ALL_ACCOUNTS: &str = "ALL";
 const SCOPES: [&str; 4] = [ALL_ACCOUNTS, "PEA", "CTO", "CRYPTO"];
@@ -145,6 +148,110 @@ pub async fn mirror_get(state: State<'_, AppState>, scope: String) -> Result<Vie
     Ok(View {
         mirror: build(&known, &state.prices, today),
         cycles: closed_cycles(&known),
+    })
+}
+
+/// The decisions by group and the passive reference, against one index quoted in euros.
+#[derive(Debug, Serialize)]
+pub struct Comparison {
+    label: &'static str,
+    groups: Vec<Group>,
+    passive: Passive,
+}
+
+fn category(account: &str, kind: Option<&str>) -> &'static str {
+    match (account, kind) {
+        ("CRYPTO", _) => "Crypto",
+        (_, Some("STOCK")) => "Actions",
+        (_, Some("ETF")) => "Fonds",
+        _ => "Autres",
+    }
+}
+
+fn compared(
+    conn: &Connection,
+    known: &Known,
+    prices: &PriceBoard,
+    index: &BTreeMap<NaiveDate, f64>,
+    today: NaiveDate,
+    now: i64,
+) -> Result<(Vec<Group>, Passive), AppError> {
+    let mut extra = Vec::with_capacity(known.entries.len());
+    for entry in &known.entries {
+        let kind = repo::instrument_get(conn, &entry.isin)?.map(|row| row.kind);
+        let value = if entry.qty > 0.0 {
+            entry.price(prices).map(|(price, _)| price * entry.qty)
+        } else {
+            Some(0.0)
+        };
+        extra.push((
+            category(&entry.account_kind, kind.as_deref()),
+            value,
+            convictions::validations(conn, &entry.isin)?,
+        ));
+    }
+    let lines: Vec<compare::Line> = known
+        .lines
+        .iter()
+        .zip(&extra)
+        .map(|(line, (category, value, convictions))| compare::Line {
+            account: &line.account,
+            isin: &line.isin,
+            category,
+            movements: &line.holding.movements,
+            gifts: &line.gifts,
+            closes: &line.holding.closes,
+            candles: &line.candles,
+            value: *value,
+            convictions,
+        })
+        .collect();
+    Ok((
+        compare::groups(&lines, index, today),
+        compare::passive(&lines, index, now),
+    ))
+}
+
+#[tauri::command]
+pub async fn mirror_compare(
+    state: State<'_, AppState>,
+    scope: String,
+    key: String,
+) -> Result<Comparison, AppError> {
+    if !SCOPES.contains(&scope.as_str()) {
+        return Err(AppError::Invalid(format!("unknown scope: {scope}")));
+    }
+    let (_, label, symbol) = BENCHMARKS
+        .iter()
+        .find(|(name, _, _)| *name == key)
+        .copied()
+        .ok_or_else(|| AppError::Invalid(format!("unknown index: {key}")))?;
+    // A failure is recorded by the request; an older cache can still answer.
+    let refreshed = state
+        .market
+        .refresh(YAHOO, symbol, Interval::D1, false)
+        .await;
+    let candles = state.market.cached(YAHOO, symbol, Interval::D1).await?;
+    if candles.is_empty() {
+        return Err(refreshed.err().unwrap_or_else(|| {
+            AppError::Invalid("Aucun cours n'a été trouvé pour cette référence.".into())
+        }));
+    }
+    let index = daily_closes(&candles);
+    let prices = state.prices.clone();
+    let today = Utc::now().with_timezone(&Paris).date_naive();
+    let now = Utc::now().timestamp();
+    let (groups, passive) = state
+        .db
+        .call(move |conn| {
+            let known = read(conn, &scope)?;
+            compared(conn, &known, &prices, &index, today, now)
+        })
+        .await?;
+    Ok(Comparison {
+        label,
+        groups,
+        passive,
     })
 }
 

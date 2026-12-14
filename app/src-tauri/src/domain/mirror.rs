@@ -193,7 +193,7 @@ fn share(part: usize, whole: usize) -> Option<f64> {
 }
 
 /// The last close not after `day`, when it is recent enough.
-fn close_at(closes: &BTreeMap<NaiveDate, f64>, day: NaiveDate) -> Option<f64> {
+pub(crate) fn close_at(closes: &BTreeMap<NaiveDate, f64>, day: NaiveDate) -> Option<f64> {
     let (found, close) = closes.range(..=day).next_back()?;
     ((day - *found).num_days() <= STALE_DAYS).then_some(*close)
 }
@@ -326,7 +326,7 @@ fn purchases(line: &Line) -> impl Iterator<Item = &Movement> {
 }
 
 /// Change over the `RUN_UP` trading days before `day`.
-fn run_up(closes: &BTreeMap<NaiveDate, f64>, day: NaiveDate) -> Option<f64> {
+pub(crate) fn run_up(closes: &BTreeMap<NaiveDate, f64>, day: NaiveDate) -> Option<f64> {
     let mut before = closes.range(..day).rev();
     let (last_day, last) = before.next()?;
     if (day - *last_day).num_days() > STALE_DAYS {

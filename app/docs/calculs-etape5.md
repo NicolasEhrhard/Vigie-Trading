@@ -48,3 +48,9 @@ La migration se fait dans une seule transaction : en cas d'échec, la base reste
 - Règle la plus précise d'abord (ligne ou société, secteur, classe, tout) ; même niveau et valeurs différentes : calcul bloqué. Fonds entier et contenu visés ensemble : bloqué.
 - Change : `(1 + local) × (1 + devise) − 1` sur les lignes désignées par l'utilisateur.
 - Relecture : poids actuels, rendements de prix sans dividendes, conversion au change des deux bornes (`EURxxx=X`). Ligne exclue si la série commence après le début, si une borne manque à plus de 10 jours ou s'il y a un trou de plus de 15 jours. Sans couverture totale, seul l'apport des lignes couvertes est montré.
+
+## Miroir (§ 5.8)
+
+- Cycle : par compte et ISIN, de la quantité nulle au retour à zéro (1e-6 près). Résultat = produit des ventes (retenue fiscale rajoutée) − coût des achats, frais compris. Dividendes à part.
+- Référence passive : apports = achats non couverts par ce que les ventes et dividendes du compte ont rendu (les entrées d'argent d'un jour avant ses achats) ; titres reçus comptés à leur valeur. Parts = apport ÷ clôture de la référence (au plus 7 jours avant). Rendement : taux interne des apports datés et de la valeur finale, à partir d'un an.
+- Groupes : hausse de plus de 10 % sur 20 séances, sinon achat sous le prix de revient, sinon autre ; marché agité : clôture de la veille à 10 % ou plus sous le plus haut des 60 séances.

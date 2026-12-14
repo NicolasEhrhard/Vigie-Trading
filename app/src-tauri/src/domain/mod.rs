@@ -1,6 +1,7 @@
 pub mod bilan;
 pub mod calendar;
 pub mod classify;
+pub mod compare;
 pub mod convictions;
 pub mod costs;
 pub mod cycles;

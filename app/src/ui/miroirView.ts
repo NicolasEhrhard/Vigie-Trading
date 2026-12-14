@@ -9,6 +9,7 @@ import {
 } from "../api";
 import { dateFr, MOIS, montant, montantSigne, nombre, pct, sens, sensPerso } from "../format";
 import { remember, state } from "../state";
+import { createComparison } from "./comparaisonDecisions";
 
 const NOT_ENOUGH = "Pas encore assez d'opérations pour le dire.";
 const NO_CLAUDE = "Configure l'accès à Claude (« Demander à Claude », puis « Réglages »).";
@@ -452,8 +453,14 @@ export function createMiroirView(
         pace(data),
       ].map(draw),
       cycles(data, onSheet, unfolded),
+      comparison.section(state.miroirScope),
     );
   }
+
+  const comparison = createComparison(
+    () => state.bilanBenchmark,
+    () => render(),
+  );
 
   /** The button of Claude works with an access to Claude and something to comment. */
   function showButton(ready: boolean): void {

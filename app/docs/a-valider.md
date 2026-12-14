@@ -977,3 +977,10 @@ Avant d'installer par-dessus une base réelle, copier `%APPDATA%\mon-suivi\mon-s
 - Frais compris, retenue fiscale ajoutée au produit des ventes et aux dividendes.
 - Un cycle avec des titres reçus sans paiement est exclu, même si c'est une division : le fichier ne permet pas de les distinguer.
 - À vérifier avec le compte réel : le nombre de cycles exclus pour « quantité détenue » (une opération que Vigie ne lit pas, division par exemple).
+
+## Lot 63
+
+- Miroir → « Tes décisions face à une référence » : sur demande seulement (la référence demande ses cours, comme au Bilan).
+- Testé : un apport ne crée pas de performance ; une vente puis un rachat n'ajoutent rien à la référence ; horizons non échus laissés ouverts ; conviction comptée seulement si validée avant l'achat.
+- Choix à confirmer : un achat payé par une vente ou un dividende du même compte n'est pas un nouvel apport. Les retraits ne sont pas visibles dans le fichier de Trade Republic d'une façon fiable (le compte espèces paie aussi la carte) : l'argent sorti reste compté des deux côtés.
+- Cours Trade Republic après une division : le prix d'achat d'origine n'est pas retraité, comme dans les mesures déjà en place.

@@ -1059,6 +1059,37 @@ export interface MirrorCycleStats {
   excluded: number;
 }
 
+export interface ComparisonHorizon {
+  months: number;
+  count: number;
+  medianPct: number | null;
+  excessCount: number;
+  medianExcessPct: number | null;
+  open: number;
+  missing: number;
+}
+
+export interface Comparison {
+  label: string;
+  groups: {
+    key: "AFTER_RISE" | "LOWER" | "OTHER_BUYS" | "SALES" | "AGITATED" | "CONVICTION";
+    operations: number;
+    horizons: ComparisonHorizon[];
+  }[];
+  passive: {
+    contributed: number;
+    accountValue: number | null;
+    referenceValue: number | null;
+    accountRatePct: number | null;
+    referenceRatePct: number | null;
+    since: string | null;
+    missing: string | null;
+    categories: { name: string; bought: number; returned: number; value: number | null; ratePct: number | null }[];
+  };
+}
+
+export const mirrorCompare = (scope: Scope, key: string) => invoke<Comparison>("mirror_compare", { scope, key });
+
 export interface Mirror {
   cycles: { stats: MirrorCycleStats; rows: MirrorCycle[] };
   disposition: {

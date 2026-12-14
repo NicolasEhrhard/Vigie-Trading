@@ -375,17 +375,16 @@ pub fn list(conn: &Connection, isin: &str) -> Result<Vec<Version>, AppError> {
     Ok(found)
 }
 
-/// The validated version that existed at an instant: a conviction written later says
-/// nothing of an earlier decision.
-pub fn known_at(conn: &Connection, isin: &str, instant: i64) -> Result<Option<i64>, AppError> {
-    Ok(conn
-        .query_row(
-            "SELECT revision FROM conviction_versions
-             WHERE isin = ?1 AND validated_at <= ?2 ORDER BY revision DESC LIMIT 1",
-            params![isin, instant],
-            |row| row.get(0),
-        )
-        .optional()?)
+/// The instants the validated versions of an instrument were written.
+pub fn validations(conn: &Connection, isin: &str) -> Result<Vec<i64>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT validated_at FROM conviction_versions
+         WHERE isin = ?1 AND validated_at IS NOT NULL ORDER BY validated_at",
+    )?;
+    let found = statement
+        .query_map(params![isin], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(found)
 }
 
 /// What a check of a validated version measures.
@@ -494,10 +493,9 @@ mod tests {
             assert_eq!(versions[1].text.checks[0].key, "c1");
             // A check written anew does not take the key of an earlier one.
             assert_eq!(versions[0].text.checks[0].key, "c2");
-            assert_eq!(known_at(conn, "X", 15)?, None);
-            assert_eq!(known_at(conn, "X", 29)?, Some(1));
-            assert_eq!(known_at(conn, "X", 40)?, Some(3));
 
+            // What existed at a date: a later version says nothing of it.
+            assert_eq!(validations(conn, "X")?, [20, 30, 40]);
             let old = versions[2].text.checks[0].id;
             assert_eq!(check_of(conn, "X", old)?.periods, Some(2));
             assert!(check_of(conn, "Y", old).is_err());
