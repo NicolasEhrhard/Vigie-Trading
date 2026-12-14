@@ -36,3 +36,15 @@ L'essai comparatif du § 4.1 demande des clés, donc des comptes à créer : il 
 ## 3. Import local
 
 Fichier UTF-8, séparateur `;`, décimales au point, dates ISO. Exemple : [attentes.csv](exemples/attentes.csv). La date `observed_at` déclarée est gardée à part de la date d'import ; ces lignes s'affichent « importé ».
+
+## 4. Radar : flux publics (mesurés le 14/12/2026)
+
+Essais rejoués sans clé ni compte : Trésor américain, année 2026 (HTTP 200, Atom, 237 séances jusqu'au 11/12, une colonne `BC_1_5MONTH` en plus de l'étude, 0,4 s) ; BCE EUR/USD depuis le 1er novembre (HTTP 200, CSV, 2,7 s) ; BCE taux longs France et Allemagne depuis juin (HTTP 200, CSV, 2,1 s).
+
+| Flux | Requête | Droits et mention | Cadence dans Vigie |
+|---|---|---|---|
+| Courbe US | XML annuel au premier chargement, puis mois précédent et mois courant | Données publiques du gouvernement américain ; source citée | Après un succès, pas avant 24 h |
+| EUR/USD | `EXR/D.USD.EUR.SP00.A` depuis une date | [Politique de réutilisation du SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) : source citée, transformations signalées | idem |
+| France, Allemagne 10 ans | `IRS/M.FR+DE.L.L40.CI.0000.EUR.N.Z` depuis un mois | idem ; séries **mensuelles** | idem |
+
+Aucun flux n'est activé d'office : sans activation, aucun appel. Un document qui n'est pas celui attendu (page HTML, réponse tronquée, valeur hors bornes) n'écrit rien. 403 : pas de nouvel essai automatique avant 24 h ; 429 : le délai demandé est respecté, même au bouton.

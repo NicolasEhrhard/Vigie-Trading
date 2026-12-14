@@ -908,3 +908,8 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - « Scénarios · mes hypothèses » dans la fiche, vu dans un navigateur avec un faux cœur : exemple, versions, mode discret.
 - À essayer dans la vraie fenêtre : saisie, curseurs, « Enregistrer une nouvelle version », reprise d'une version, effacement.
 - En mode discret, toute la section est masquée (cibles, probabilités, résultats).
+
+## Lot 53
+
+- Adaptateurs Trésor et BCE, historique avec révisions, gestion des échecs ; tests sur réponses fictives (pente témoin 72 pb, fréquences distinctes).
+- Les trois requêtes ont été rejouées à la main le 14/12/2026 ; l'application elle-même ne les a pas encore lancées (à faire à la première activation).

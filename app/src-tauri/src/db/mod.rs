@@ -1,4 +1,5 @@
 pub mod expectations;
+pub mod macro_data;
 pub mod repo;
 
 use std::path::Path;
