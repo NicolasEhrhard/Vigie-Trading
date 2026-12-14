@@ -877,3 +877,9 @@ Vérifié par les tests et dans un navigateur avec de fausses données, pas dans
 - Droits Yahoo : aucune autorisation d'archivage. L'historique des attentes reçues de Yahoo sera un réglage **désactivé par défaut**. À toi de décider de l'activer.
 - Essai comparatif des fournisseurs à clé (FMP, Alpha Vantage) non fait : il demande de créer des comptes.
 - Chemins de collecte : `market/fundamentals.rs` (`update_fundamentals`), appelé par la synchronisation, la fiche, le graphique et l'outil de Claude.
+
+## Lot 48
+
+- Base en version 5. Tests : migration depuis la version 4, réouverture, échec sans changement de version, refus d'une base plus récente, mémoire conservée après redémarrage.
+- Ajout par rapport au plan : une table `guidance_observations` pour les perspectives (plusieurs par publication).
+- À voir avec le compte réel : la mise à niveau de ta base (faire la copie de `docs/calculs-etape5.md` avant).

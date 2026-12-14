@@ -4,7 +4,7 @@
 use chrono::{Days, NaiveDate, Utc};
 use serde_json::Value;
 
-use crate::db::repo;
+use crate::db::{expectations, repo};
 use crate::domain::bilan::paris_day;
 use crate::domain::earnings;
 use crate::error::AppError;
@@ -146,9 +146,38 @@ impl Market {
             Some((symbol, kept, _)) if new_score < kept_score => (symbol.clone(), kept.clone()),
             _ => (symbol, json),
         };
-        let changed = known.cached.is_none_or(|(_, kept, _)| kept != json);
+        let changed = known
+            .cached
+            .as_ref()
+            .is_none_or(|(_, kept, _)| *kept != json);
+        // Only what has just been received is a new observation.
+        let received = new_score >= kept_score;
+        let (isin, previous) = (isin.to_owned(), known.cached);
         self.db
-            .call(move |conn| repo::market_document_save(conn, YAHOO, &symbol, topic, &json, now))
+            .call(move |conn| {
+                let tx = conn.transaction()?;
+                if topic == EARNINGS {
+                    if expectations::archive_enabled(&tx)? {
+                        // What is about to be replaced is kept first.
+                        if let Some((symbol, json, at)) = &previous {
+                            expectations::archive_answer(&tx, &isin, symbol, json, *at)?;
+                        }
+                        if received {
+                            expectations::archive_answer(&tx, &isin, &symbol, &json, now)?;
+                        }
+                    }
+                    let code = if score(topic, &json) > 0 {
+                        "OK"
+                    } else {
+                        "EMPTY"
+                    };
+                    let dataset = format!("{topic}:{symbol}");
+                    expectations::source_status_set(&tx, YAHOO, &dataset, now, code)?;
+                }
+                repo::market_document_save(&tx, YAHOO, &symbol, topic, &json, now)?;
+                tx.commit()?;
+                Ok(())
+            })
             .await?;
         Ok(changed)
     }

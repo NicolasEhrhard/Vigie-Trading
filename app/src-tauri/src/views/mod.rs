@@ -2,6 +2,7 @@
 //! events of the chart and its comparison line.
 
 pub mod actualites;
+pub mod attentes;
 pub mod bilan;
 pub mod claude;
 pub mod comparaison;

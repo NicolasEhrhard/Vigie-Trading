@@ -1,3 +1,4 @@
+pub mod expectations;
 pub mod repo;
 
 use std::path::Path;
@@ -11,7 +12,8 @@ const SCHEMA: &str = include_str!("schema.sql");
 const MIGRATION_V2: &str = include_str!("migrate_v2.sql");
 const MIGRATION_V3: &str = include_str!("migrate_v3.sql");
 const MIGRATION_V4: &str = include_str!("migrate_v4.sql");
-const SCHEMA_VERSION: i64 = 4;
+const MIGRATION_V5: &str = include_str!("migrate_v5.sql");
+const SCHEMA_VERSION: i64 = 5;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -29,6 +31,12 @@ impl Db {
     fn init(mut conn: Connection) -> Result<Self, AppError> {
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        // A later version of Vigie may have changed what these tables mean.
+        if version > SCHEMA_VERSION {
+            return Err(AppError::Invalid(format!(
+                "La base de données vient d'une version plus récente de Vigie (version {version})."
+            )));
+        }
         if version < SCHEMA_VERSION {
             let tx = conn.transaction()?;
             if version == 0 {
@@ -42,6 +50,9 @@ impl Db {
             }
             if version < 4 {
                 tx.execute_batch(MIGRATION_V4)?;
+            }
+            if version < 5 {
+                tx.execute_batch(MIGRATION_V5)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -71,6 +82,96 @@ mod tests {
     use super::*;
     use crate::db::repo;
 
+    fn version_4() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        for script in [SCHEMA, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4] {
+            conn.execute_batch(script).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 4).unwrap();
+        conn.execute_batch(
+            "INSERT INTO alerts(id, isin, kind, params, rearm, armed, created_at)
+               VALUES(1, 'X', 'PRICE_ABOVE', '{\"price\":10}', 0, 1, 5);
+             INSERT INTO settings(key, value) VALUES('theme', 'dark');
+             INSERT INTO market_documents(source, symbol, topic, json, fetched_at)
+               VALUES('YAHOO', 'DEMO', 'earnings', '{}', 7);",
+        )
+        .unwrap();
+        conn
+    }
+
+    #[tokio::test]
+    async fn upgrades_a_version_4_database_and_opens_it_again() {
+        let path = std::env::temp_dir().join(format!("vigie-v4-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        version_4()
+            .execute("VACUUM INTO ?1", [path.to_string_lossy()])
+            .unwrap();
+        for _ in 0..2 {
+            let db = Db::open(&path).unwrap();
+            db.call(|conn| {
+                let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+                assert_eq!(version, 5);
+                let kept: i64 = conn.query_row(
+                    "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
+                          + (SELECT count(*) FROM market_documents)",
+                    [],
+                    |row| row.get(0),
+                )?;
+                assert_eq!(kept, 3);
+                let check: String =
+                    conn.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+                assert_eq!(check, "ok");
+                let broken = conn
+                    .prepare("PRAGMA foreign_key_check")?
+                    .query_map([], |_| Ok(()))?
+                    .count();
+                assert_eq!(broken, 0);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_failed_migration_leaves_the_base_at_its_version() {
+        let path = std::env::temp_dir().join(format!("vigie-echec-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            for script in [SCHEMA, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4] {
+                conn.execute_batch(script).unwrap();
+            }
+            conn.pragma_update(None, "user_version", 4).unwrap();
+            // A table of the same name makes the migration fail halfway.
+            conn.execute_batch("CREATE TABLE macro_events(x)").unwrap();
+        }
+        assert!(Db::open(&path).is_err());
+        let conn = Connection::open(&path).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 4);
+        let added: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name = 'estimate_observations'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(added, 0);
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn refuses_a_base_of_a_later_version() {
+        let conn = version_4();
+        conn.pragma_update(None, "user_version", 99).unwrap();
+        assert!(Db::init(conn).is_err());
+    }
+
     #[tokio::test]
     async fn creates_the_schema() {
         let db = Db::open_in_memory().unwrap();
@@ -99,11 +200,21 @@ mod tests {
                 "candles",
                 "chart_choice",
                 "chart_sources",
+                "estimate_observations",
+                "fund_components",
+                "fund_snapshots",
+                "guidance_observations",
                 "instrument_tags",
                 "instruments",
+                "macro_events",
+                "macro_observations",
                 "market_documents",
                 "news_feeds",
+                "reported_observations",
+                "scenario_cases",
+                "scenario_sets",
                 "settings",
+                "source_status",
                 "tr_daily_close",
                 "tr_documents",
                 "tr_positions",
@@ -111,7 +222,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
     }
 
     #[tokio::test]
@@ -142,7 +253,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
         assert_eq!(
             alerts,
             [
@@ -222,10 +333,10 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 20);
+        assert_eq!(tables, 30);
     }
 }

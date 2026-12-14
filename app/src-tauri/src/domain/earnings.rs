@@ -84,6 +84,8 @@ pub struct Next {
     pub eps_estimate: Option<f64>,
     pub revenue_estimate: Option<f64>,
     pub currency: Option<String>,
+    /// Whether Yahoo only supposes the date.
+    pub date_is_estimate: Option<bool>,
 }
 
 #[derive(Debug, Default)]
@@ -188,6 +190,9 @@ fn summary_figures(result: &Value) -> Figures {
                 eps_estimate: number(calendar, "earningsAverage"),
                 revenue_estimate: number(calendar, "revenueAverage"),
                 currency: currency.clone(),
+                date_is_estimate: calendar
+                    .get("isEarningsDateEstimate")
+                    .and_then(Value::as_bool),
             })
         });
     Figures { quarters, next }
@@ -696,6 +701,7 @@ mod tests {
             eps_estimate: Some(1.0),
             revenue_estimate: None,
             currency: None,
+            date_is_estimate: None,
         };
         let today = day("2026-10-22");
         // Published the day before, still announced for today.

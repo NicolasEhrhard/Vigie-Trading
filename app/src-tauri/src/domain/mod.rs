@@ -3,6 +3,7 @@ pub mod classify;
 pub mod costs;
 pub mod declaration;
 pub mod earnings;
+pub mod expectations;
 pub mod indicators;
 pub mod lookthrough;
 pub mod mirror;
