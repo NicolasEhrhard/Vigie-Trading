@@ -1,5 +1,6 @@
 pub mod expectations;
 pub mod funds;
+pub mod goals;
 pub mod repo;
 
 use std::path::Path;
@@ -16,7 +17,8 @@ const MIGRATION_V4: &str = include_str!("migrate_v4.sql");
 const MIGRATION_V5: &str = include_str!("migrate_v5.sql");
 const MIGRATION_V6: &str = include_str!("migrate_v6.sql");
 const MIGRATION_V7: &str = include_str!("migrate_v7.sql");
-const SCHEMA_VERSION: i64 = 7;
+const MIGRATION_V8: &str = include_str!("migrate_v8.sql");
+const SCHEMA_VERSION: i64 = 8;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -62,6 +64,9 @@ impl Db {
             }
             if version < 7 {
                 tx.execute_batch(MIGRATION_V7)?;
+            }
+            if version < 8 {
+                tx.execute_batch(MIGRATION_V8)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -121,7 +126,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 7);
+                assert_eq!(version, 8);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -201,7 +206,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 7);
+            assert_eq!(version, 8);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -257,6 +262,7 @@ mod tests {
                 "ai_usage",
                 "alert_log",
                 "alerts",
+                "allocation_targets",
                 "app_errors",
                 "candle_fetch",
                 "candles",
@@ -267,7 +273,10 @@ mod tests {
                 "conviction_versions",
                 "estimate_observations",
                 "fund_components",
+                "fund_equivalents_user",
                 "fund_snapshots",
+                "goal_revisions",
+                "goals",
                 "guidance_observations",
                 "instrument_tags",
                 "instruments",
@@ -287,7 +296,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
     }
 
     #[tokio::test]
@@ -318,7 +327,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
         assert_eq!(
             alerts,
             [
@@ -398,10 +407,10 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 33);
+        assert_eq!(tables, 37);
     }
 }

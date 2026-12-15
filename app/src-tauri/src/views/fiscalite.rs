@@ -64,6 +64,11 @@ struct Settings {
     tmi: Option<f64>,
 }
 
+/// The rates of the flat tax of `year`, as the user set them (PLAN-6 § 5.1).
+pub(crate) fn flat_rates(conn: &Connection, year: i32) -> Result<Rates, AppError> {
+    Ok(read_settings(conn, year)?.rates)
+}
+
 fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
     let number = |key: String| -> Result<Option<f64>, AppError> {
         Ok(repo::setting_get(conn, &key)?.and_then(|text| parse_number(&text)))

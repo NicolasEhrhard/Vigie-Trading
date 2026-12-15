@@ -57,10 +57,10 @@ pub struct TodayGain {
 
 #[derive(Serialize)]
 pub struct Allocation {
-    account: Vec<Group>,
-    kind: Vec<Group>,
-    sector: Vec<Group>,
-    country: Vec<Group>,
+    pub(crate) account: Vec<Group>,
+    pub(crate) kind: Vec<Group>,
+    pub(crate) sector: Vec<Group>,
+    pub(crate) country: Vec<Group>,
 }
 
 #[derive(Serialize)]
@@ -454,7 +454,7 @@ struct Quotes {
 }
 
 /// What the view reads besides the operations.
-struct Known {
+pub(crate) struct Known {
     metas: HashMap<String, Meta>,
     quotes: Quotes,
     spending: Spending,
@@ -791,6 +791,135 @@ fn build(
         countries_estimated: estimated_countries(&entries, metas),
         positions: position_rows(&entries, prices, year, today, now, total),
     }
+}
+
+// ---- For the views of step 6 (PLAN-6) ----
+
+/// Whether an account kind belongs to a scope: `ALL`, one kind, or kinds joined by commas.
+pub(crate) fn in_scope(scope: &str, kind: &str) -> bool {
+    scope == ALL_ACCOUNTS || scope.split(',').any(|part| part == kind)
+}
+
+/// A scope of the Bilan, or kinds of accounts joined by commas, each once.
+pub(crate) fn check_scope_set(scope: &str) -> Result<(), AppError> {
+    if SCOPES.contains(&scope) {
+        return Ok(());
+    }
+    let parts: Vec<&str> = scope.split(',').collect();
+    let mut seen = BTreeSet::new();
+    if parts.len() > 1
+        && parts
+            .iter()
+            .all(|part| SCOPES[1..].contains(part) && seen.insert(*part))
+    {
+        Ok(())
+    } else {
+        Err(AppError::Invalid(format!("unknown scope: {scope}")))
+    }
+}
+
+/// Every entry and what the views know of them, for any scope.
+pub(crate) fn read_everything(
+    conn: &mut rusqlite::Connection,
+    today: NaiveDate,
+) -> Result<(Vec<Entry>, Known), AppError> {
+    let entries = read_entries(conn)?;
+    let known = read_known(conn, &entries, ALL_ACCOUNTS, today)?;
+    Ok((entries, known))
+}
+
+/// A fund held, once per account.
+pub(crate) struct FundLine {
+    pub(crate) isin: String,
+    pub(crate) name: String,
+    pub(crate) account: String,
+    /// Yearly fees, in percent, when Trade Republic gives them.
+    pub(crate) ter: Option<f64>,
+    pub(crate) value: f64,
+    /// Value less the cost of the shares held.
+    pub(crate) latent: f64,
+}
+
+pub(crate) fn fund_lines(
+    entries: &[Entry],
+    known: &Known,
+    prices: &PriceBoard,
+    scope: &str,
+) -> Vec<FundLine> {
+    entries
+        .iter()
+        .filter(|entry| entry.qty > 0.0 && in_scope(scope, &entry.account_kind))
+        .filter_map(|entry| {
+            let ter = known.spending.funds.get(&entry.isin)?;
+            let value = entry.value(prices);
+            Some(FundLine {
+                isin: entry.isin.clone(),
+                name: entry.name.clone(),
+                account: entry.account_kind.clone(),
+                ter: *ter,
+                value,
+                latent: value - entry.cost(),
+            })
+        })
+        .collect()
+}
+
+/// The allocation of a scope, as the Bilan shows it.
+pub(crate) fn scope_allocation(
+    entries: &[Entry],
+    known: &Known,
+    prices: &PriceBoard,
+    scope: &str,
+) -> Allocation {
+    let kept: Vec<&Entry> = entries
+        .iter()
+        .filter(|entry| in_scope(scope, &entry.account_kind))
+        .collect();
+    let held: Vec<Entry> = kept
+        .into_iter()
+        .map(|entry| Entry {
+            account_kind: entry.account_kind.clone(),
+            isin: entry.isin.clone(),
+            name: entry.name.clone(),
+            qty: entry.qty,
+            // Only the last close serves, when no live price is known.
+            holding: Holding {
+                movements: Vec::new(),
+                closes: entry
+                    .holding
+                    .closes
+                    .iter()
+                    .next_back()
+                    .map(|(day, close)| (*day, *close))
+                    .into_iter()
+                    .collect(),
+            },
+        })
+        .collect();
+    allocation(&held, &known.metas, prices)
+}
+
+/// The labels of the allocation that tell what could not be spread.
+pub(crate) const NOT_SPREAD: [&str; 3] = [
+    "ETF (sans détail)",
+    "ETF (pays non communiqués)",
+    "Non classé",
+];
+
+/// The value and the money put in of a scope, day by day, with its total now.
+pub(crate) fn scope_curve(
+    entries: &[Entry],
+    prices: &PriceBoard,
+    scope: &str,
+    today: NaiveDate,
+) -> (Vec<CurvePoint>, f64, Vec<Holding>) {
+    let kept: Vec<&Entry> = entries
+        .iter()
+        .filter(|entry| in_scope(scope, &entry.account_kind))
+        .collect();
+    let total: f64 = kept.iter().map(|entry| entry.value(prices)).sum();
+    let holdings: Vec<Holding> = kept.iter().map(|entry| entry.holding.clone()).collect();
+    (bilan::curve(&holdings, today, total), total, holdings)
 }
 
 #[tauri::command]
