@@ -148,10 +148,9 @@ export function createProjectionView() {
   const chart = node("div", "objectif-courbe saisie-perso");
   const legend = node("div", "legende-objectif");
   for (const [className, label] of [
-    ["verse", "Ce que tu as versé (net des retraits)"],
-    ["gains", "Ce que les gains ont ajouté"],
-    ["sans", "Sans les retraits"],
-    ["fourchette", "Si le rendement était 2 points plus bas ou plus haut"],
+    ["verse", "Ce que tu as versé (départ compris)"],
+    ["gains", "Les gains"],
+    ["retraits", "Ce que tu as retiré"],
   ]) {
     const item = node("span");
     item.append(node("i", className), label);
@@ -287,32 +286,32 @@ export function createProjectionView() {
         found.main.exhausted ? `capital épuisé en ${found.main.exhausted}` : "",
       ),
     );
-    drawChart(found, plan);
+    drawChart(found);
     drawTable(found.main, found.coveredFrom);
   }
 
-  function drawChart(found: Projection, plan: ProjectionPlan): void {
+  /** Three running totals, and nothing else: what was paid in, the gains, what was taken out. */
+  function drawChart(found: Projection): void {
     const width = 820;
     const height = 300;
     const margin = { left: 60, right: 12, top: 14, bottom: 26 };
     const first = Number(found.today.slice(0, 4));
-    const points = [{ year: first, end: found.start, paidNet: found.start }, ...found.main.years];
-    const series = (run: ProjectionRun) => [{ year: first, end: found.start }, ...run.years];
+    const points = [{ year: first, paid: found.start, gains: 0, withdrawn: 0 }];
+    for (const year of found.main.years) {
+      const before = points[points.length - 1];
+      points.push({
+        year: year.year,
+        paid: before.paid + year.paid,
+        gains: before.gains + year.gains,
+        withdrawn: before.withdrawn + year.withdrawn,
+      });
+    }
     const lastYear = points[points.length - 1].year;
-    const top =
-      Math.max(
-        ...found.withoutWithdrawals.years.map((year) => year.end),
-        ...found.higher.years.map((year) => year.end),
-        plan.objective ?? 0,
-        found.start,
-        1,
-      ) * 1.05;
+    const top = Math.max(1, ...points.flatMap((point) => [point.paid, point.gains, point.withdrawn])) * 1.05;
     const x = (year: number) => margin.left + ((year - first) / Math.max(1, lastYear - first)) * (width - margin.left - margin.right);
     const y = (value: number) => height - margin.bottom - (Math.max(0, value) / top) * (height - margin.top - margin.bottom);
-    const pairs = (list: { year: number }[], pick: (item: never) => number) =>
-      list.map((item) => `${x(item.year).toFixed(1)},${y(pick(item as never)).toFixed(1)}`);
     const svg = svgNode("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" }) as SVGSVGElement;
-    svg.setAttribute("aria-label", estDiscret() ? "Courbe masquée" : `Projection jusqu'en ${lastYear}`);
+    svg.setAttribute("aria-label", estDiscret() ? "Courbe masquée" : `Versé, gains et retraits jusqu'en ${lastYear}`);
     const step = top > 800_000 ? 200_000 : top > 300_000 ? 100_000 : top > 120_000 ? 50_000 : top > 40_000 ? 20_000 : 5_000;
     for (let value = 0; value <= top; value += step) {
       svg.append(svgNode("line", { x1: margin.left, x2: width - margin.right, y1: y(value), y2: y(value), class: "grille" }));
@@ -322,30 +321,10 @@ export function createProjectionView() {
     for (let year = first; year <= lastYear; year += every) {
       svg.append(svgNode("text", { x: x(year), y: height - 8, "text-anchor": "middle" }, String(year)));
     }
-    if (plan.yearlyWithdrawal > 0 && plan.withdrawFrom <= lastYear) {
-      const from = x(Math.max(first, plan.withdrawFrom - 1));
-      svg.append(svgNode("rect", { x: from, y: margin.top, width: x(lastYear) - from, height: height - margin.top - margin.bottom, class: "zone-retraits" }));
-      svg.append(svgNode("text", { x: from + 4, y: margin.top + 12 }, "retraits"));
+    for (const [key, className] of [["paid", "verse"], ["gains", "gains"], ["withdrawn", "retraits"]] as const) {
+      const line = points.map((point) => `${x(point.year).toFixed(1)},${y(point[key]).toFixed(1)}`).join(" ");
+      svg.append(svgNode("polyline", { points: line, class: className }));
     }
-    const band = [...pairs(series(found.higher), (item: { end: number }) => item.end), ...pairs(series(found.lower), (item: { end: number }) => item.end).reverse()];
-    svg.append(svgNode("polygon", { points: band.join(" "), class: "fourchette" }));
-    const paid = (item: { end: number; paidNet: number }) => Math.min(item.end, Math.max(0, item.paidNet));
-    const top_ = pairs(points, (item: { end: number }) => item.end);
-    const paidLine = pairs(points, paid);
-    svg.append(svgNode("polygon", { points: [...top_, ...[...paidLine].reverse()].join(" "), class: "gains" }));
-    svg.append(svgNode("polygon", { points: [...paidLine, `${x(lastYear)},${y(0)}`, `${x(first)},${y(0)}`].join(" "), class: "verse" }));
-    svg.append(svgNode("polyline", { points: pairs(series(found.withoutWithdrawals), (item: { end: number }) => item.end).join(" "), class: "sans" }));
-    svg.append(svgNode("polyline", { points: top_.join(" "), class: "valeur" }));
-    if (plan.objective) {
-      svg.append(svgNode("line", { x1: margin.left, x2: width - margin.right, y1: y(plan.objective), y2: y(plan.objective), class: "cible" }));
-      svg.append(svgNode("text", { x: width - margin.right, y: y(plan.objective) - 5, "text-anchor": "end", class: "texte-cible" }, "objectif"));
-    }
-    const covered = found.main.years.find((year) => year.year === found.coveredFrom);
-    if (covered) {
-      svg.append(svgNode("circle", { cx: x(covered.year), cy: y(covered.end), r: 4.5, class: "point-couvert" }));
-      svg.append(svgNode("text", { x: x(covered.year) + 8, y: y(covered.end) + 16, class: "texte-couvert" }, "gains ≥ retraits"));
-    }
-    if (found.main.exhausted) svg.append(svgNode("circle", { cx: x(found.main.exhausted), cy: y(0), r: 4.5, class: "point-epuise" }));
     chart.replaceChildren(svg);
   }
 
