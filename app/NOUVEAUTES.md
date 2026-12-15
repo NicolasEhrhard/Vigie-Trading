@@ -2,6 +2,17 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.10.0
+
+Rien ne donne de conseil, et rien n'envoie quoi que ce soit à Trade Republic ni à Claude.
+
+- **Ce que tes frais coûteront**, dans « Ce que ça coûte » du Bilan : le coût des frais courants de tes ETF sur 10, 20 ou 30 ans, avec le rendement que tu choisis (0 % au départ, ou ton rendement passé, ou celui de la référence passive en un clic). Un clic sur un ETF montre les fonds connus qui suivent le même indice, triés par nom, avec tous leurs critères et ce que coûterait un changement. Tu peux en ajouter.
+- **Objectifs**, nouvel onglet (Ctrl+6) : un montant à une date, trois hypothèses de rendement, la valeur projetée, le versement mensuel qu'il faudrait, et la comparaison entre la trajectoire prévue et le réel, versements à part. Chaque modification garde la précédente.
+- **Ma cible**, dans la Répartition du Bilan : fixe la répartition que tu veux par compte, type, secteur ou pays, et vois l'écart en points et en euros. Le simulateur affiche aussi l'écart avant et après l'opération.
+- Trois tuiles à ajouter au tableau de bord : « Frais sur 30 ans », « Objectif » et « Écart à ma cible ».
+
+Ce sont des projections sur tes hypothèses, pas des prévisions. À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.9.0
 
 Rien ne donne de conseil, et rien n'envoie quoi que ce soit à Trade Republic.
