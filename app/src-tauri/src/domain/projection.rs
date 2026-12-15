@@ -194,8 +194,6 @@ pub struct Projection {
     pub today: NaiveDate,
     pub main: Run,
     pub without_withdrawals: Run,
-    pub lower: Run,
-    pub higher: Run,
     /// First year whose gains cover what is withdrawn that year.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub covered_from: Option<i32>,
@@ -204,9 +202,6 @@ pub struct Projection {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reached_in: Option<i32>,
 }
-
-/// The spread shown around the chosen rate, in points.
-pub const SPREAD: f64 = 2.0;
 
 pub fn check_plan(plan: &Plan, today: NaiveDate) -> Result<(), String> {
     let numbers = [plan.monthly, plan.yearly_withdrawal, plan.rate];
@@ -263,8 +258,6 @@ pub fn project(start: f64, plan: &Plan, today: NaiveDate) -> Projection {
         start,
         today,
         without_withdrawals: simulate(start, plan, plan.rate, false, today),
-        lower: simulate(start, plan, plan.rate - SPREAD, true, today),
-        higher: simulate(start, plan, plan.rate + SPREAD, true, today),
         covered_from,
         sustainable: before * plan.rate.max(0.0) / 100.0,
         reached_in,
@@ -305,8 +298,6 @@ mod plan_tests {
         let paid: f64 = found.main.years.iter().map(|year| year.paid).sum();
         assert!((paid - 28_800.0).abs() < 1e-6);
         assert!(found.reached_in.is_none());
-        assert!(found.lower.years.last().unwrap().end < last.end);
-        assert!(found.higher.years.last().unwrap().end > last.end);
     }
 
     #[test]

@@ -80,7 +80,6 @@ mockIPC((name, args) => {
       const covered = main.years.find((y) => y.withdrawn > 0 && y.gains >= y.withdrawn);
       const reached = p.objective ? main.years.find((y) => y.end >= p.objective) : undefined;
       return { start: 27000, today: "2026-12-15", main, withoutWithdrawals: run(27000, p, p.rate, false),
-        lower: run(27000, p, p.rate - 2, true), higher: run(27000, p, p.rate + 2, true),
         coveredFrom: covered?.year, sustainable: 27000 * p.rate / 100, reachedIn: reached?.year };
     }
     case "allocation_target": {

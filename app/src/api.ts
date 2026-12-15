@@ -1504,8 +1504,6 @@ export interface Projection {
   today: string;
   main: ProjectionRun;
   withoutWithdrawals: ProjectionRun;
-  lower: ProjectionRun;
-  higher: ProjectionRun;
   coveredFrom?: number;
   sustainable: number;
   reachedIn?: number;

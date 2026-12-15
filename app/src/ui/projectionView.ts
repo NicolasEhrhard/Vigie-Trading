@@ -208,8 +208,6 @@ export function createProjectionView() {
     start.textContent = euros(found.start);
     const main = found.main.years;
     const last = main[main.length - 1];
-    const lower = found.lower.years[found.lower.years.length - 1];
-    const higher = found.higher.years[found.higher.years.length - 1];
     const without = found.withoutWithdrawals.years[found.withoutWithdrawals.years.length - 1];
     const plan = planOf(settings);
     const items: HTMLLIElement[] = [];
@@ -221,7 +219,7 @@ export function createProjectionView() {
       sentence(
         `En ${last.year}, ton portefeuille vaudrait environ `,
         [euros(last.end)],
-        ` (entre ${euros(lower.end)} et ${euros(higher.end)} si le rendement était 2 points plus bas ou plus haut).`,
+        ".",
       ),
     );
     if (plan.yearlyWithdrawal > 0) {

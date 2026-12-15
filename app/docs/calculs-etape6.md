@@ -25,7 +25,6 @@ Mois par mois, du mois suivant aujourd'hui à décembre de l'horizon : gain du m
 - **Ce que les retraits enlèvent** : valeur finale sans retraits − valeur finale avec.
 - **Retraits couverts** : première année où les gains de l'année atteignent ce qui est retiré cette année-là.
 - **Retrait sans entamer le capital** : valeur au début des retraits × taux.
-- **Fourchette** : même calcul à taux − 2 et + 2 points.
 - **Moyennes proposées** : rendement annuel moyen du périmètre (Bilan), et cours en euros de l'iShares Core MSCI World (EUNL.DE) en cache, sur 10 ans, 20 ans et toute la série.
 
 Exemple testé : 27 000 €, 300 €/mois jusqu'en 2034, 3 000 €/an dès 2027, 6,8 %, horizon 2055 → 71 454 € (332 422 € sans retraits), gains ≥ retraits dès 2033, 1 836 €/an sans entamer le capital. Aucun taux n'est proposé par défaut : 0 % tant que rien n'est saisi. Les hypothèses restent sur l'ordinateur (stockage local de la fenêtre), hors base, exports et requêtes à Claude.
