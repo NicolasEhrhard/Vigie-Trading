@@ -9,6 +9,7 @@ import { costText } from "./claudeCard";
 import type { createClaudeDialogs } from "./claudeDialogs";
 import { renderMarkdown } from "./markdown";
 import { button, node } from "./outils";
+import { points, targetGaps } from "./repartitionView";
 
 const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 10 });
 export const unitsText = (n: number) => fmt.format(n);
@@ -40,6 +41,18 @@ export function renderImpact(output: HTMLElement, s: Snapshot, r: ReturnType<typ
       pct(weight(Math.max(0, sectorValue + r.delta), r.afterCapital)));
   }
   output.append(grid);
+  // The gap to the user's targets stays on this screen: it is not part of what Claude receives.
+  targetGaps(asset.kind, account, r.delta)
+    .then((gaps) => {
+      for (const gap of gaps) {
+        grid.append(
+          node("span", "sim-cible", `Écart à ta cible · ${gap.label}`),
+          node("span", "sim-cible", points(gap.before)),
+          node("strong", "sim-cible", points(gap.after)),
+        );
+      }
+    })
+    .catch(() => undefined);
 
   const warnings: string[] = [];
   if (r.shortage) warnings.push(`Il manque ${eur(-r.afterCash!)} sur les liquidités indiquées.`);

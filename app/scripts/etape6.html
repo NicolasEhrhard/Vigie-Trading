@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Test de l'étape 6 hors connexion</title>
+<body class="page-vue">
+<div id="result">En cours</div>
+<div class="page" style="max-width:1100px">
+  <section><h2>Frais</h2><div class="frais-futur" id="frais"></div></section>
+  <section><h2>Ma cible</h2><div class="cible" id="cible"></div></section>
+  <section><h2>Objectifs</h2><div class="objectifs-grille" id="objectifsPage"></div></section>
+</div>
+<script type="module">
+import "../src/styles/theme.css";
+import "../src/styles/app.css";
+import "../src/styles/etape2.css";
+import "../src/styles/etape5.css";
+import "../src/styles/etape6.css";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { createFeesSection } from "../src/ui/fraisView";
+import { createTargetPanel, targetGaps } from "../src/ui/repartitionView";
+import { createObjectifsView } from "../src/ui/objectifsView";
+import { setDiscret } from "../src/format";
+
+// Invented figures only (PLAN-6 § 7.1); the calculations themselves are tested in Rust.
+const $ = (s) => document.querySelector(s);
+// French figures use narrow no-break spaces: compared with plain ones.
+const text = (selector) => $(selector).textContent.replace(/\s/g, " ");
+const m = (rate) => Math.pow(1 + rate / 100, 1 / 12) - 1;
+const grow = (v, rate, c, n) => { let x = v; for (let i = 0; i < n; i++) x = x * (1 + m(rate)) + c; return x; };
+const fees = (v, ter, rate, years) => grow(v, rate, 0, years * 12) - grow(v, ((1 + rate / 100) * (1 - ter / 100) - 1) * 100, 0, years * 12);
+const funds = [
+  { isin: "IE00B4L5Y983", name: "ETF MSCI World fictif", account: "PEA", ter: 0.2, value: 10000, latent: 900 },
+  { isin: "IE00B5BMR087", name: "ETF S&P 500 fictif", account: "CTO", ter: 0.07, value: 10000, latent: 1200 },
+  { isin: "XX0000000001", name: "ETF Or fictif", account: "CTO", value: 5000, latent: 100 },
+];
+let target = null;
+let saves = 0;
+const writes = [];
+const goal = {
+  id: 1, name: "Apport maison", scope: "ALL", target: 100000, targetDay: "2034-12-15", archived: false,
+  createdAt: 0, startDay: "2024-12-15", startValue: 20000, startInvested: 18000,
+  revisions: [{ revision: 1, createdAt: 0, fromDay: "2024-12-15", monthly: 300, low: 2, mid: 5, high: 8, inflation: 2, midOrigin: "MANUAL" }],
+};
+function goalView(g, monthly = 300, mid = 5) {
+  const plan = [];
+  for (let k = 0; k <= 120; k++) {
+    const d = new Date(2024, 11 + k, 15);
+    plan.push({ day: d.toISOString().slice(0, 10), low: grow(20000, 2, monthly, k), mid: grow(20000, mid, monthly, k), high: grow(20000, 8, monthly, k) });
+  }
+  const value = 26949;
+  return {
+    goal: g, today: "2026-12-15",
+    real: Array.from({ length: 25 }, (_, k) => ({ day: plan[k].day, value: 20000 + k * 290 })),
+    evaluation: {
+      monthsLeft: 96,
+      cases: [2, mid, 8].map((rate) => ({ rate, value: grow(value, rate, monthly, 96), realValue: grow(value, rate, monthly, 96) / 1.02 ** 8 })),
+      neededMonthly: 513.55,
+      plan,
+      standing: { value, planned: plan[24].mid, paid: 4550, plannedPaid: 7200, gainPct: 10.8, plannedGainPct: 10.2 },
+    },
+  };
+}
+mockIPC((name, args) => {
+  switch (name) {
+    case "fees_projection": {
+      const known = funds.filter((f) => f.ter !== undefined);
+      const rows = funds.map((f) => ({ ...f, cost: f.ter === undefined ? undefined : fees(f.value, f.ter, args.ratePct, args.years), equivalents: f.ter ? 4 : 0, index: "MSCI World" }));
+      const without = known.reduce((s, f) => s + grow(f.value, args.ratePct, 0, args.years * 12), 0);
+      const cost = rows.reduce((s, r) => s + (r.cost ?? 0), 0);
+      rows.sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1));
+      return { years: args.years, ratePct: args.ratePct, monthly: args.monthly, rows, without, with: without - cost, cost,
+        coverage: { known: 2, funds: 3, knownValue: 20000, fundsValue: 25000 }, yearlyOrders: 12, ordersCost: args.withOrders ? 797 : undefined };
+    }
+    case "fund_equivalents":
+      return { index: "MSCI World", change: { account: args.asked.account, orderFee: 1, latent: args.asked.latent, tax: args.asked.account === "PEA" ? undefined : 314, taxRate: 31.4 },
+        rows: [
+          { isin: "IE00BFY0GT14", name: "Autre fonds B", ter: 0.12, cost: fees(args.asked.value, 0.12, args.asked.ratePct, args.asked.years), replication: "physique échantillonnée", distribution: "capitalisation", currency: "USD", pea: false, checked: "2026-12-15", url: "https://example.org", stale: false, held: false },
+          { isin: "IE00B4L5Y983", name: "ETF MSCI World fictif", ter: 0.2, cost: fees(args.asked.value, 0.2, args.asked.ratePct, args.asked.years), replication: "physique échantillonnée", distribution: "capitalisation", currency: "USD", pea: false, checked: "2026-12-15", stale: false, held: true },
+          { isin: "XX0000000009", name: "Fonds ancien", ter: 0.1, cost: 1, checked: "2025-09-01", stale: true, held: false, personalId: 3, note: "ajouté par toi" },
+        ] };
+    case "goal_rates":
+      return { portfolio: { rate: 6.8, from: "2021-03-02", to: "2026-12-15", label: "ton rendement annuel moyen" },
+        passive: [{ rate: 9.1, from: "2016-12-15", to: "2026-12-12", label: "référence passive MSCI World, 10 ans" }] };
+    case "goals_list": return [goalView(goal)];
+    case "goal_preview": return goalView({ ...goal, name: args.input.name }, args.input.monthly, args.input.mid);
+    case "goal_save": writes.push(["goal", args]); goal.revisions.push({ ...goal.revisions[0], revision: 2, fromDay: "2026-12-15", monthly: args.input.monthly }); return 1;
+    case "goal_archive": case "goal_delete": writes.push([name, args]); return;
+    case "allocation_target": {
+      const real = [["ETF et fonds", 30000], ["Actions", 12000], ["Crypto-monnaies", 8000]];
+      const total = 50000;
+      const rows = real.map(([label, value]) => {
+        const pct = value / total * 100;
+        const t = target?.find((r) => r.label === label)?.pct;
+        return { label, value, pct, outside: false, ...(t === undefined ? {} : { target: t, gapPts: pct - t, gapEur: (pct - t) / 100 * total }) };
+      });
+      if (args.axis === "sector") rows.push({ label: "ETF (sans détail)", value: 9000, pct: 18, outside: true });
+      return { comparison: { total, coverage: args.axis === "sector" ? 0.82 : 1, rows }, saved: target ? { revision: saves, savedAt: 1797300000, rows: target } : undefined };
+    }
+    case "allocation_target_save":
+      writes.push(["target", args]);
+      if (Math.abs(args.rows.reduce((s, r) => s + r.pct, 0) - 100) > 0.005) throw "La somme de la cible doit faire 100 %.";
+      target = args.rows; saves++; return saves;
+    default: throw Error(name);
+  }
+});
+
+const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+function check(ok, label) { if (!ok) throw Error(label); }
+function click(text, root = document) {
+  const b = [...root.querySelectorAll("button, summary")].find((b) => b.textContent.trim().startsWith(text) && b.offsetWidth);
+  check(b, "Bouton " + text);
+  b.click();
+}
+const forbidden = /\b(achète|achetez|vends|vendez|à acheter|à vendre|meilleur|recommand|à remplacer)/i;
+try {
+  localStorage.removeItem("vigie.frais");
+  // 1. Fees: no rate chosen for the user, then the example of the plan.
+  const feesSection = createFeesSection($("#frais"));
+  await feesSection.refresh("ALL");
+  await tick();
+  check($("#frais input.saisie-perso").value === "0", "Taux de départ à 0 %");
+  const rate = $("#frais input.saisie-perso");
+  rate.value = "5";
+  rate.dispatchEvent(new Event("change"));
+  await tick();
+  check(text("#frais .frais-table").includes("2 519"), "Coût à 0,20 % sur 30 ans");
+  check(text("#frais .frais-table").includes("hors total"), "Frais inconnus hors total");
+  check(text("#frais").includes("2 ETF sur 3"), "Couverture");
+  click("Reprendre mon rendement passé", $("#frais"));
+  await tick();
+  check(rate.value === "6,8", "Reprise du rendement passé");
+  rate.value = "5"; rate.dispatchEvent(new Event("change")); await tick();
+  click("10 ans", $("#frais")); await tick();
+  check(text("#frais .frais-table th:last-child").includes("10 ans"), "Horizon");
+  click("30 ans", $("#frais")); await tick();
+  $("#frais .frais-table tbody tr.clic").click();
+  await tick(40);
+  const drawer = $("#frais .tiroir-frais");
+  check(drawer, "Tiroir");
+  const names = [...drawer.querySelectorAll(".dedans table tbody tr td:first-child")].map((td) => td.firstChild.textContent);
+  check(JSON.stringify(names) === JSON.stringify([...names].sort((a, b) => a.localeCompare(b))), "Tri par nom");
+  check(drawer.textContent.includes("à vérifier") && drawer.textContent.includes("détenu"), "Étiquettes");
+  check(drawer.textContent.includes("pas d'impôt"), "PEA sans impôt");
+  check(!forbidden.test($("#frais").textContent), "Aucun conseil dans les frais");
+
+  // 3. Target: edit, wrong sum refused, saved, gaps told as gaps.
+  const panel = createTargetPanel($("#cible"));
+  await panel.show("ALL", "kind");
+  click("Fixer ma cible", $("#cible"));
+  const inputs = [...$("#cible").querySelectorAll("input.pct-cible")];
+  [70, 20, 5, 0].forEach((v, i) => { inputs[i].value = String(v); inputs[i].dispatchEvent(new Event("input")); });
+  check($("#cible .somme-cible").classList.contains("ko"), "Somme fausse signalée");
+  click("Enregistrer ma cible", $("#cible")); await tick();
+  check(text("#cible .erreur-frais").includes("100 %"), "Somme refusée");
+  inputs[2].value = "10"; inputs[2].dispatchEvent(new Event("input"));
+  click("Enregistrer ma cible", $("#cible")); await tick();
+  check(text("#cible").includes("−10,0 pts") && text("#cible").includes("+6,0 pts"), "Écarts en points");
+  check(text("#cible").includes("en dessous de ta cible") && text("#cible").includes("+ 3 000 €"), "Écart en euros");
+  check(!forbidden.test($("#cible").textContent), "Aucun conseil dans la cible");
+  await panel.show("ALL", "sector");
+  check(text("#cible").includes("82,0 % de la valeur") && text("#cible").includes("hors cible"), "Non ventilé à part");
+  await panel.show("ALL", "kind");
+  const gaps = await targetGaps("CRYPTO", "CTO", -2000);
+  check(gaps.length === 1 && Math.abs(gaps[0].before - 6) < 1e-9 && Math.abs(gaps[0].after - 2.5) < 1e-9, "Écart avant → après du simulateur");
+
+  // 2. Goals: preview writes nothing, saving adds a revision.
+  const goals = createObjectifsView();
+  await goals.refresh();
+  await tick();
+  check(text("#objectifsPage").includes("Apport maison"), "Liste");
+  check($("#objectifsPage svg polyline.reel"), "Courbe réelle");
+  check(text("#objectifsPage .lecture-objectif").includes("2 650 € de moins"), "Versements séparés");
+  const before = writes.length;
+  const monthly = [...$("#objectifsPage").querySelectorAll("label")].find((l) => l.textContent.startsWith("Versement mensuel")).querySelector("input");
+  monthly.value = "400"; monthly.dispatchEvent(new Event("input"));
+  await tick(400);
+  check(writes.length === before, "L'aperçu n'écrit rien");
+  check(text("#objectifsPage").includes("il faudrait"), "Versement nécessaire");
+  click("Enregistrer une révision", $("#objectifsPage")); await tick(40);
+  check(writes.at(-1)[0] === "goal" && writes.at(-1)[1].baseRevision === 1, "Révision avec sa base");
+  click("Révisions de l'objectif", $("#objectifsPage"));
+  check(!forbidden.test($("#objectifsPage").textContent), "Aucun conseil dans les objectifs");
+  click("Option : calculer", $("#objectifsPage"));
+  const freedom = [...$("#objectifsPage").querySelectorAll("details")].at(-1).querySelectorAll("input");
+  freedom[0].value = "30000"; freedom[0].dispatchEvent(new Event("input"));
+  freedom[1].value = "3,5"; freedom[1].dispatchEvent(new Event("input"));
+  check(text("#objectifsPage").includes("857 143"), "Liberté financière");
+
+  // Discreet mode hides amounts and shares.
+  setDiscret(true); await tick();
+  check(!/\d \d{3} €/.test(text("#cible") + text("#frais")), "Montants masqués");
+  check(!text("#cible").includes("+6,0 pts"), "Écarts masqués");
+  setDiscret(false); await tick();
+  check(document.documentElement.scrollWidth <= innerWidth + 1, "Largeur");
+  $("#result").textContent = "PASS";
+} catch (e) { $("#result").textContent = "FAIL " + (e.stack ?? e); }
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@
   <header class="barre">
     <span class="nom-app">Vigie<small id="versionApp"></small></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button><button type="button" data-vue="objectifs">Objectifs</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
@@ -146,11 +146,13 @@
 
         <section data-sommaire="Répartition">
           <div class="ligne-titres"><h2>Répartition</h2>
-            <div class="segments droite" id="bilanAxe"><button type="button" aria-pressed="true" data-a="account">Par compte</button><button type="button" aria-pressed="false" data-a="kind">Par type</button><button type="button" aria-pressed="false" data-a="sector">Par secteur</button><button type="button" aria-pressed="false" data-a="country">Par pays</button></div></div>
+            <div class="segments droite" id="bilanAxe"><button type="button" aria-pressed="true" data-a="account">Par compte</button><button type="button" aria-pressed="false" data-a="kind">Par type</button><button type="button" aria-pressed="false" data-a="sector">Par secteur</button><button type="button" aria-pressed="false" data-a="country">Par pays</button></div>
+            <div class="segments" id="bilanVueRepartition" role="group" aria-label="Affichage de la répartition"><button type="button" aria-pressed="true" data-v="camembert">Camembert</button><button type="button" aria-pressed="false" data-v="cible">Ma cible</button></div></div>
           <div class="rep-bloc">
             <div class="camembert" id="bilanRepartition"></div>
             <div class="rep-liste" id="bilanListeRepartition"></div>
           </div>
+          <div class="cible" id="bilanCible" hidden></div>
           <p class="aide" id="bilanNotePays" hidden></p>
           <div class="exposition" id="bilanExposition" hidden>
             <h3>Exposition réelle par société</h3>
@@ -190,6 +192,7 @@
             <tbody id="bilanCouts"></tbody>
           </table>
           <div id="bilanCoutsPhrases"></div>
+          <div class="frais-futur" id="bilanFraisFutur"></div>
         </section>
 
         <section data-sommaire="Mes positions">
@@ -419,6 +422,14 @@
         <p class="avertissement">Titres de presse trouvés par Google Actualités. Ils appartiennent à leurs éditeurs et ne constituent pas un conseil en investissement.</p>
       </div>
     </section>
+    <section id="vueObjectifs" hidden>
+      <div class="page objectifs-vue">
+        <h1>Objectifs</h1>
+        <p class="aide">Un montant à une date, et où te mène ton rythme selon tes hypothèses. Rien ici n'est une prévision ni un conseil.</p>
+        <div class="objectifs-grille" id="objectifsPage"></div>
+      </div>
+    </section>
+
     <section id="vueMiroir" hidden>
       <div class="page">
         <section class="tete-miroir">

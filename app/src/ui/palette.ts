@@ -21,6 +21,7 @@ export function createPalette(
   onOpen: (isin: string) => void,
   onAlerts: () => void,
   onMirror: () => void,
+  onGoals: () => void,
 ) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
@@ -57,6 +58,7 @@ export function createPalette(
   const COMMANDS = [
     { name: "Alertes", hint: "Mes alertes", run: onAlerts },
     { name: "Miroir", hint: "Ce que disent mes opérations", run: onMirror },
+    { name: "Objectifs", hint: "Mes objectifs et leur projection", run: onGoals },
   ];
   /** A command is offered above the instruments when the start of its name is typed. */
   const command = () => {

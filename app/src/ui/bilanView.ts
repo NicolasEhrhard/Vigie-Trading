@@ -49,6 +49,8 @@ import { createBriefCard } from "./claudeCard";
 import { correlationPhrases } from "./correlations";
 import { money } from "./evenements";
 import { costRows, costSentences, imprimerBilan } from "./rapport";
+import { createFeesSection } from "./fraisView";
+import { createTargetPanel } from "./repartitionView";
 import {
   BILAN_AXES,
   BILAN_BENCHMARKS,
@@ -181,6 +183,27 @@ export function createBilanView(
   const axes = find("#bilanAxe");
   const split = find("#bilanRepartition");
   const splitList = find("#bilanListeRepartition");
+  const splitBlock = split.parentElement!;
+  const splitViews = find("#bilanVueRepartition");
+  const targetHost = find("#bilanCible");
+  const target = createTargetPanel(targetHost);
+  let targetShown = localStorage.getItem("vigie.repartitionVue") === "cible";
+  /** The pie, or the gaps to the target of the user (PLAN-6 § 5.3); asked only when shown. */
+  function showTarget(): void {
+    for (const button of splitViews.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String((button.dataset.v === "cible") === targetShown));
+    }
+    splitBlock.hidden = targetShown;
+    targetHost.hidden = !targetShown;
+    if (targetShown) target.show(state.bilanScope, state.bilanAxis).catch(report);
+  }
+  splitViews.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    targetShown = button.dataset.v === "cible";
+    localStorage.setItem("vigie.repartitionVue", targetShown ? "cible" : "camembert");
+    showTarget();
+  });
   const splitTip = node("div", "tip");
   split.addEventListener("mouseleave", () => {
     splitTip.style.display = "none";
@@ -198,6 +221,7 @@ export function createBilanView(
   const correlationsTip = find("#bilanTipCorr");
   const costsYear = find("#bilanCoutsAnnee");
   const costsBody = find("#bilanCouts");
+  const fees = createFeesSection(find("#bilanFraisFutur"));
   const costsSentences = find("#bilanCoutsPhrases");
   const positionsHelp = find("#bilanAidePositions");
   const positionsHead = find("#bilanEnteteTable");
@@ -939,6 +963,8 @@ export function createBilanView(
     // The prices do not change the dates.
     if (full) loadAgenda().catch(report);
     if (full) loadDollar(scope).catch(report);
+    if (full) fees.refresh(scope).catch(report);
+    if (full) showTarget();
     const key = `${scope}|${state.bilanBenchmark}`;
     if (state.bilanBenchmark === "NONE" || benchmarkKey !== key) {
       benchmark = null;
@@ -984,6 +1010,7 @@ export function createBilanView(
     remember("bilanAxis", axis);
     renderControls();
     if (data) renderAllocation(data);
+    showTarget();
   });
   compare.addEventListener("change", () => {
     const choice = BILAN_BENCHMARKS.find((value) => value === compare.value) as BilanBenchmark;

@@ -1,16 +1,20 @@
 // The Bilan as dashboards: its templates, its choices of account and year, and what it asks the core.
 import {
   agenda,
+  allocationTarget,
   benchmarkCurve,
   bilanGet,
   briefingGet,
   briefingMarkRead,
+  feesProjection,
+  goalsList,
   portfolioSummary,
   type AiRunningEvent,
   type Scope,
 } from "../api";
 import { onDiscret, parisDay } from "../format";
-import { remember, state, type View } from "../state";
+import { BILAN_AXES, remember, state, type View } from "../state";
+import { readSettings as readFeeSettings } from "./fraisView";
 import { node } from "./bilanView";
 import { createBriefCard } from "./claudeCard";
 import { button, createGrid, createModeSwitch, keepDashboards, tile, type Template } from "./dashboardGrid";
@@ -154,6 +158,9 @@ export function createDashboardView(
       summary: kept?.summary,
       benchmark: kept?.benchmark,
       briefing: kept?.briefing,
+      fees: kept?.fees,
+      goals: kept?.goals,
+      targets: kept?.targets,
     };
     data = next;
     extraKey = key;
@@ -171,6 +178,18 @@ export function createDashboardView(
     if (grid.shows("agenda") && (full || !next.agenda)) ask(agenda(scope), (into, value) => (into.agenda = value));
     if (grid.shows("summary")) ask(portfolioSummary(scope), (into, value) => (into.summary = value));
     if (grid.shows("briefing") && (full || !next.briefing)) ask(briefingGet(scope), (into, value) => (into.briefing = value));
+    // Step 6 (PLAN-6): read again only at a full refresh, not at every price.
+    if (grid.shows("fees") && (full || !next.fees)) {
+      const hypotheses = readFeeSettings();
+      ask(feesProjection(scope, 30, hypotheses.rate, hypotheses.monthly, false), (into, value) => (into.fees = value));
+    }
+    if (grid.shows("goals") && (full || !next.goals)) ask(goalsList(), (into, value) => (into.goals = value));
+    if (grid.shows("targets") && (full || !next.targets)) {
+      ask(
+        Promise.all(BILAN_AXES.map((axis) => allocationTarget(scope, axis).then((view) => [axis, view] as const))),
+        (into, value) => (into.targets = Object.fromEntries(value)),
+      );
+    }
     if (state.bilanBenchmark === "NONE") next.benchmark = undefined;
     else if (grid.shows("benchmark") && (full || (!next.benchmark && failedKey !== key))) {
       ask(benchmarkCurve(scope, state.bilanBenchmark), (into, value) => (into.benchmark = value));

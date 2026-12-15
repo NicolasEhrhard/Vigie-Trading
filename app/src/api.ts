@@ -1393,3 +1393,201 @@ export interface Dollar {
 }
 
 export const dollarEffect = (scope: Scope) => invoke<Dollar | null>("dollar_effect", { scope });
+
+// ---- Step 6 (PLAN-6) ----
+
+/** A scope of the Bilan, or kinds of accounts joined by commas, such as "PEA,CTO". */
+export type ScopeSet = string;
+
+export interface FeeRow {
+  isin: string;
+  name: string;
+  account: AccountKind;
+  ter?: number;
+  value: number;
+  latent: number;
+  /** Absent when the fees are not known. */
+  cost?: number;
+  equivalents: number;
+  index?: string;
+}
+
+export interface FeesView {
+  years: number;
+  ratePct: number;
+  monthly: number;
+  rows: FeeRow[];
+  without: number;
+  with: number;
+  cost: number;
+  coverage: { known: number; funds: number; knownValue: number; fundsValue: number };
+  yearlyOrders: number;
+  ordersCost?: number;
+}
+
+export interface EquivalentRow {
+  isin: string;
+  name: string;
+  ter: number;
+  cost: number;
+  replication?: string;
+  distribution?: string;
+  currency?: string;
+  pea?: boolean;
+  checked?: string;
+  url?: string;
+  stale: boolean;
+  held: boolean;
+  personalId?: number;
+  note?: string;
+}
+
+export interface EquivalentsView {
+  index?: string;
+  rows: EquivalentRow[];
+  change: { account: AccountKind; orderFee?: number; latent: number; tax?: number; taxRate: number };
+}
+
+export interface UserFund {
+  id?: number;
+  isin: string;
+  otherIsin: string;
+  name: string;
+  ter: number;
+  asOf?: string | null;
+  note?: string | null;
+}
+
+export const feesProjection = (scope: ScopeSet, years: number, ratePct: number, monthly: number, withOrders: boolean) =>
+  invoke<FeesView>("fees_projection", { scope, years, ratePct, monthly, withOrders });
+export const fundEquivalents = (asked: {
+  isin: string;
+  account: AccountKind;
+  value: number;
+  latent: number;
+  ter?: number;
+  years: number;
+  ratePct: number;
+}) => invoke<EquivalentsView>("fund_equivalents", { asked });
+export const fundEquivalentSave = (fund: UserFund) => invoke<void>("fund_equivalent_save", { fund });
+export const fundEquivalentDelete = (id: number) => invoke<void>("fund_equivalent_delete", { id });
+
+export type RateOrigin = "MANUAL" | "PORTFOLIO_IRR" | "PASSIVE_REF";
+
+export interface GoalInput {
+  name: string;
+  scope: ScopeSet;
+  target: number;
+  targetDay: string;
+  monthly: number;
+  low: number;
+  mid: number;
+  high: number;
+  inflation: number;
+  midOrigin: RateOrigin;
+  midPeriod?: string | null;
+}
+
+export interface GoalRevision {
+  revision: number;
+  createdAt: number;
+  fromDay: string;
+  monthly: number;
+  low: number;
+  mid: number;
+  high: number;
+  inflation: number;
+  midOrigin: RateOrigin;
+  midPeriod?: string;
+}
+
+export interface Goal {
+  id: number;
+  name: string;
+  scope: ScopeSet;
+  target: number;
+  targetDay: string;
+  archived: boolean;
+  createdAt: number;
+  startDay: string;
+  startValue: number;
+  startInvested: number;
+  revisions: GoalRevision[];
+}
+
+export interface GoalCase {
+  rate: number;
+  value: number;
+  realValue: number;
+  reachedOn?: string;
+}
+
+export interface GoalEvaluation {
+  monthsLeft: number;
+  cases: [GoalCase, GoalCase, GoalCase];
+  neededMonthly?: number;
+  plan: { day: string; low: number; mid: number; high: number }[];
+  standing: {
+    value: number;
+    planned: number;
+    paid: number;
+    plannedPaid: number;
+    gainPct?: number;
+    plannedGainPct?: number;
+  };
+}
+
+export interface GoalView {
+  goal: Goal;
+  evaluation: GoalEvaluation;
+  real: { day: string; value: number }[];
+  today: string;
+}
+
+export interface PastRate {
+  rate: number;
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface PastRates {
+  portfolio?: PastRate;
+  portfolioNote?: string;
+  passive: PastRate[];
+}
+
+export const goalsList = () => invoke<GoalView[]>("goals_list");
+export const goalGet = (id: number) => invoke<GoalView>("goal_get", { id });
+export const goalPreview = (id: number | null, input: GoalInput) => invoke<GoalView>("goal_preview", { id, input });
+export const goalSave = (id: number | null, baseRevision: number | null, input: GoalInput) =>
+  invoke<number>("goal_save", { id, baseRevision, input });
+export const goalArchive = (id: number, archived: boolean) => invoke<void>("goal_archive", { id, archived });
+export const goalDelete = (id: number) => invoke<void>("goal_delete", { id });
+export const goalRates = (scope: ScopeSet) => invoke<PastRates>("goal_rates", { scope });
+
+export type AllocationAxis = "account" | "kind" | "sector" | "country";
+
+export interface TargetRow {
+  label: string;
+  value: number;
+  pct: number;
+  target?: number;
+  gapPts?: number;
+  gapEur?: number;
+  outside: boolean;
+}
+
+export interface TargetView {
+  comparison: { total: number; coverage: number; rows: TargetRow[] };
+  saved?: { revision: number; savedAt: number; rows: { label: string; pct: number }[] };
+}
+
+export const allocationTarget = (scope: Scope, axis: AllocationAxis) =>
+  invoke<TargetView>("allocation_target", { scope, axis });
+export const allocationTargetSave = (
+  scope: Scope,
+  axis: AllocationAxis,
+  rows: { label: string; pct: number }[],
+  baseRevision: number | null,
+) => invoke<number>("allocation_target_save", { scope, axis, rows, baseRevision });

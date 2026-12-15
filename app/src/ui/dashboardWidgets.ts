@@ -17,9 +17,12 @@ import type {
   Bilan,
   BilanPoint,
   Briefing,
+  FeesView,
+  GoalView,
   Group,
   PortfolioSummary,
   RiskStats,
+  TargetView,
 } from "../api";
 import {
   css,
@@ -64,6 +67,7 @@ import type { GridContext, GridWidget, Mounted } from "./dashboardGrid";
 import { bars, empty, figure, hideTip, hover, list, opens, simple, table, td, title, tr } from "./dashboardParts";
 import { money } from "./evenements";
 import { costRows } from "./rapport";
+import { points, side } from "./repartitionView";
 
 /** Everything the contents are drawn from. */
 export interface Data {
@@ -74,6 +78,9 @@ export interface Data {
   summary?: PortfolioSummary;
   benchmark?: BenchmarkCurve;
   briefing?: Briefing;
+  fees?: FeesView;
+  goals?: GoalView[];
+  targets?: Partial<Record<BilanAxis, TargetView>>;
 }
 
 export interface Context extends GridContext, BriefingContext {
@@ -83,7 +90,7 @@ export interface Context extends GridContext, BriefingContext {
 
 export interface Widget extends GridWidget<Data, Context> {
   /** What it needs beyond the Bilan itself. */
-  needs?: "agenda" | "summary" | "benchmark" | "brief" | "briefing";
+  needs?: "agenda" | "summary" | "benchmark" | "brief" | "briefing" | "fees" | "goals" | "targets";
 }
 
 function todayLine(bilan: Bilan): Node {
@@ -385,6 +392,93 @@ function indicators({ bilan }: Data, tile: Tile): Node[] {
       ),
     ),
   ];
+}
+
+// ---- Step 6: fees over time, goals, target (PLAN-6) ----
+
+const ONE = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function feesTile({ fees }: Data): Node[] {
+  if (!fees) return [empty("Lecture…")];
+  if (!fees.coverage.funds) return [empty("Aucun ETF dans ce périmètre.")];
+  const value = estDiscret() ? montant(fees.cost, 0) : `− ${montant(fees.cost, 0)}`;
+  const found = figure(value, `frais courants des ETF, à ${ONE.format(fees.ratePct)} % par an`, sensPerso(-1));
+  found.push(
+    node(
+      "div",
+      "tb-detail tres-discret",
+      `${fees.coverage.known} ETF sur ${fees.coverage.funds} · hypothèse modifiable dans « Ce que ça coûte ». Pas une prévision.`,
+    ),
+  );
+  return found;
+}
+
+function goalTile({ goals }: Data, tile: Tile, context: Context): Node[] {
+  if (!goals) return [empty("Lecture…")];
+  const active = goals.filter((view) => !view.goal.archived);
+  if (!active.length) return [empty("Aucun objectif. Crée-en un dans l'onglet Objectifs.")];
+  const view = active.find((found) => found.goal.id === tile.goal) ?? active[0];
+  const { goal, evaluation } = view;
+  const progress = Math.max(0, Math.min(1, evaluation.standing.value / goal.target));
+  const result: Node[] = [];
+  if (active.length > 1) {
+    const choice = node("select");
+    choice.setAttribute("aria-label", "Objectif montré");
+    for (const found of active) choice.add(new Option(found.goal.name, String(found.goal.id)));
+    choice.value = String(goal.id);
+    choice.addEventListener("change", () => {
+      tile.goal = Number(choice.value);
+      context.tileChanged();
+    });
+    result.push(choice);
+  } else result.push(node("div", "tb-detail", goal.name));
+  const bar = node("div", "barre-progres");
+  const filled = node("i");
+  filled.style.width = `${progress * 100}%`;
+  bar.appendChild(filled);
+  result.push(
+    ...figure(estDiscret() ? `${MASQUE} %` : `${Math.round(progress * 100)} %`, `${montant(evaluation.standing.value, 0)} sur ${montant(goal.target, 0)}`),
+    bar,
+    node("div", "tb-detail tres-discret", `Centrale : ${montant(evaluation.cases[1].value, 0)} le ${dateFr(goal.targetDay)}. Pas une prévision.`),
+  );
+  return result;
+}
+
+function targetTile({ targets }: Data, tile: Tile, context: Context): Node[] {
+  const chosen: BilanAxis = tile.axis ?? "kind";
+  const found = targets?.[chosen];
+  const result: Node[] = [];
+  if (tile.h >= 2) {
+    result.push(
+      segments(
+        BILAN_AXES.map((axis) => [axis, AXES[axis]] as const),
+        chosen,
+        (axis) => {
+          tile.axis = axis;
+          context.tileChanged();
+        },
+      ),
+    );
+  }
+  if (!found) return [...result, empty("Lecture…")];
+  if (!found.saved) return [...result, empty("Aucune cible pour cet axe. Fixe-la dans la Répartition du Bilan.")];
+  const rows = found.comparison.rows.filter((row) => !row.outside && row.gapPts !== undefined);
+  result.push(
+    table(
+      ["Libellé", "Écart"],
+      rows.map((row) => {
+        const line = tr(td(row.label, ""), td(points(row.gapPts!)));
+        line.title = side(row.gapPts!);
+        return line;
+      }),
+    ),
+  );
+  const biggest = rows.reduce<(typeof rows)[number] | undefined>(
+    (best, row) => (!best || Math.abs(row.gapPts!) > Math.abs(best.gapPts!) ? row : best),
+    undefined,
+  );
+  if (biggest && !estDiscret()) result.push(node("div", "tb-detail tres-discret", `Plus grand écart : ${biggest.label}`));
+  return result;
 }
 
 // ---- The catalogue ----
@@ -732,6 +826,30 @@ export const WIDGETS: Record<string, Widget> = {
         ),
       ];
     }),
+  },
+  fraisLong: {
+    title: "Frais sur 30 ans",
+    help: "Coût projeté des frais courants des ETF",
+    w: 1,
+    h: 2,
+    needs: "fees",
+    mount: simple(feesTile),
+  },
+  objectif: {
+    title: "Objectif",
+    help: "Où en est un de tes objectifs",
+    w: 1,
+    h: 2,
+    needs: "goals",
+    mount: simple(goalTile),
+  },
+  cible: {
+    title: "Écart à ma cible",
+    help: "Répartition réelle face à ta cible",
+    w: 1,
+    h: 2,
+    needs: "targets",
+    mount: simple(targetTile),
   },
   brief: {
     title: "Brief de Claude",
