@@ -59,15 +59,29 @@ body.discret .reponse-projection .hausse, body.discret .reponse-projection .bais
 .objectif-courbe text { fill: var(--texte-3); font-size: 11px; }
 .objectif-courbe .grille { stroke: var(--grille); }
 .objectif-courbe polyline { fill: none; stroke-linejoin: round; }
+.objectif-courbe { position: relative; }
 .objectif-courbe polyline { stroke-width: 2; }
+.objectif-courbe .surface { stroke: none; }
+.objectif-courbe .surface.verse { fill: var(--mm1); opacity: 0.22; }
+.objectif-courbe .surface.gains { fill: var(--hausse); opacity: 0.22; }
+.objectif-courbe .surface.retraits { fill: var(--baisse); opacity: 0.22; }
+.survol-trait { position: absolute; top: 0; left: 0; width: 1px; background: var(--texte-3); pointer-events: none; will-change: transform; }
+.survol-bulle { position: absolute; top: 8px; left: 0; min-width: 170px; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--bulle); box-shadow: 0 6px 18px var(--ombre); font-size: 12px; pointer-events: none; will-change: transform; }
+.survol-bulle .titre { font-weight: 600; margin-bottom: 4px; }
+.survol-bulle .ligne { display: flex; justify-content: space-between; gap: 14px; }
+.survol-bulle i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.survol-bulle i.verse { background: var(--mm1); }
+.survol-bulle i.gains { background: var(--hausse); }
+.survol-bulle i.retraits { background: var(--baisse); }
+.survol-trait[hidden], .survol-bulle[hidden] { display: none; }
 .objectif-courbe .verse { stroke: var(--mm1); }
 .objectif-courbe .gains { stroke: var(--hausse); }
 .objectif-courbe .retraits { stroke: var(--baisse); }
 .legende-objectif { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--texte-2); margin-top: 6px; }
-.legende-objectif i { display: inline-block; width: 14px; margin-right: 6px; vertical-align: middle; border-top: 2px solid; }
-.legende-objectif i.verse { border-color: var(--mm1); }
-.legende-objectif i.gains { border-color: var(--hausse); }
-.legende-objectif i.retraits { border-color: var(--baisse); }
+.legende-objectif i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border-top: 2px solid; }
+.legende-objectif i.verse { border-color: var(--mm1); background: color-mix(in srgb, var(--mm1) 22%, transparent); }
+.legende-objectif i.gains { border-color: var(--hausse); background: color-mix(in srgb, var(--hausse) 22%, transparent); }
+.legende-objectif i.retraits { border-color: var(--baisse); background: color-mix(in srgb, var(--baisse) 22%, transparent); }
 .revisions-objectif { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--trait); }
 .revisions-objectif summary { cursor: pointer; font-size: 13px; color: var(--texte-2); }
 .revisions-objectif table { margin-top: 8px; }

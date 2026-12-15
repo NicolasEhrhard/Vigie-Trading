@@ -140,12 +140,34 @@ export function createProjectionView() {
 
   const error = node("p", "erreur-frais");
   error.hidden = true;
-  const answer = node("ul", "reponse-projection saisie-perso");
+  const answer = node("ul", "reponse-projection");
   const figures = node("div", "frais-chiffres quatre");
   const result1 = node("div", "carte-projection");
   result1.append(node("h2", "", "Ce que ça donne"), error, answer, figures);
 
-  const chart = node("div", "objectif-courbe saisie-perso");
+  // No blur in discreet mode here: a filter on a large drawing makes every repaint slow.
+  const chart = node("div", "objectif-courbe");
+  const hoverLine = node("div", "survol-trait");
+  const hoverTip = node("div", "survol-bulle");
+  hoverLine.hidden = true;
+  hoverTip.hidden = true;
+  let hover: ((clientX: number) => void) | null = null;
+  let frame = 0;
+  let pointerX = 0;
+  chart.addEventListener("mousemove", (event) => {
+    pointerX = event.clientX;
+    // At most one update per frame, and nothing is drawn again.
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      hover?.(pointerX);
+    });
+  });
+  chart.addEventListener("mouseleave", () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    hoverLine.hidden = true;
+    hoverTip.hidden = true;
+  });
   const legend = node("div", "legende-objectif");
   for (const [className, label] of [
     ["verse", "Ce que tu as versé (départ compris)"],
@@ -158,7 +180,7 @@ export function createProjectionView() {
   }
   const tableBox = node("details", "revisions-objectif");
   tableBox.append(node("summary", "", "Voir le tableau année par année"));
-  const table = node("table", "donnees saisie-perso");
+  const table = node("table", "donnees");
   tableBox.append(table);
   const result2 = node("div", "carte-projection");
   result2.append(
@@ -319,11 +341,51 @@ export function createProjectionView() {
     for (let year = first; year <= lastYear; year += every) {
       svg.append(svgNode("text", { x: x(year), y: height - 8, "text-anchor": "middle" }, String(year)));
     }
+    const base = y(0).toFixed(1);
+    for (const [key, className] of [["paid", "verse"], ["gains", "gains"], ["withdrawn", "retraits"]] as const) {
+      const line = points.map((point) => `${x(point.year).toFixed(1)},${y(point[key]).toFixed(1)}`);
+      const area = [...line, `${x(lastYear).toFixed(1)},${base}`, `${x(first).toFixed(1)},${base}`];
+      svg.append(svgNode("polygon", { points: area.join(" "), class: `surface ${className}` }));
+    }
     for (const [key, className] of [["paid", "verse"], ["gains", "gains"], ["withdrawn", "retraits"]] as const) {
       const line = points.map((point) => `${x(point.year).toFixed(1)},${y(point[key]).toFixed(1)}`).join(" ");
       svg.append(svgNode("polyline", { points: line, class: className }));
     }
-    chart.replaceChildren(svg);
+    hover = (clientX: number) => {
+      const box = svg.getBoundingClientRect();
+      const scale = box.width / width;
+      const at = (clientX - box.left) / scale;
+      const ratio = (at - margin.left) / (width - margin.left - margin.right);
+      const index = Math.max(0, Math.min(points.length - 1, Math.round(ratio * (points.length - 1))));
+      const point = points[index];
+      const left = x(point.year) * scale;
+      hoverLine.hidden = false;
+      hoverLine.style.transform = `translateX(${left}px)`;
+      hoverLine.style.height = `${box.height - margin.bottom * scale}px`;
+      const value = point.paid + point.gains - point.withdrawn;
+      hoverTip.replaceChildren(
+        node("div", "titre", index === 0 ? "Aujourd'hui" : `Fin ${point.year}`),
+        tipRow("verse", "Versé", point.paid),
+        tipRow("gains", "Gains", point.gains),
+        tipRow("retraits", "Retiré", point.withdrawn),
+        tipRow("", "Valeur", value),
+      );
+      hoverTip.hidden = false;
+      const room = box.width - left;
+      hoverTip.style.transform = room > 190 ? `translateX(${left + 12}px)` : `translateX(${left - 12 - hoverTip.offsetWidth}px)`;
+    };
+    hoverLine.hidden = true;
+    hoverTip.hidden = true;
+    chart.replaceChildren(svg, hoverLine, hoverTip);
+  }
+
+  function tipRow(className: string, label: string, value: number): HTMLElement {
+    const row = node("div", "ligne");
+    const name = node("span");
+    if (className) name.append(node("i", className));
+    name.append(label);
+    row.append(name, node("b", "num", euros(value)));
+    return row;
   }
 
   function drawTable(run: ProjectionRun, covered: number | undefined): void {

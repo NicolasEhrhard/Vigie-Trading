@@ -178,7 +178,14 @@ try {
   check(text("#projectionPage .reponse-projection").includes("71 454 €"), "Valeur à l'horizon");
   check(text("#projectionPage .reponse-projection").includes("À partir de 2033"), "Année où les gains couvrent les retraits");
   check(text("#projectionPage .reponse-projection").includes("332 422 €"), "Sans les retraits");
-  check($("#projectionPage svg").querySelectorAll("polyline").length === 3 && !$("#projectionPage svg polygon"), "Trois courbes seulement");
+  check($("#projectionPage svg").querySelectorAll("polyline").length === 3 && $("#projectionPage svg").querySelectorAll("polygon.surface").length === 3, "Trois courbes remplies");
+  const drawing = $("#projectionPage .objectif-courbe");
+  const box = drawing.getBoundingClientRect();
+  drawing.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + box.width * 0.5, clientY: box.top + 50, bubbles: true }));
+  await tick(50);
+  check(!$("#projectionPage .survol-bulle").hidden && text("#projectionPage .survol-bulle").includes("Versé") && text("#projectionPage .survol-bulle").includes("Valeur"), "Bulle au survol");
+  drawing.dispatchEvent(new MouseEvent("mouseleave"));
+  check($("#projectionPage .survol-bulle").hidden, "Bulle fermée");
   click("Voir le tableau", $("#projectionPage"));
   check($("#projectionPage tr.repere").textContent.startsWith("2033"), "Ligne repère du tableau");
   set(field("Je retire")[0], "6000"); set(field("rendement moyen")[0], "3"); set(field("Je verse")[0], "0");
