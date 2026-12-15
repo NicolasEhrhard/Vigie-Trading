@@ -15,7 +15,7 @@ Lots 71 à 78 et 80 faits, lot 79 (Claude explique une projection) reporté comm
 
 Points ouverts :
 1. Catalogue d'ETF relevé sur justETF le 15/12/2026, pas sur les DIC des émetteurs : contrôler les frais courants avant publication (`docs/sources-etape6.md`).
-2. Rien n'a été lancé dans la vraie application : le build de développement aurait réutilisé la connexion Trade Republic du coffre Windows. Faire l'essai sur une copie de la base avec `VIGIE_DATA_DIR`.
+2. Essayé par l'utilisateur le 15/12/2026 en version de développement, sur une copie de la base (`VIGIE_DATA_DIR`) et avec le compte réel : frais et répartition validés, Projection refaite puis validée.
 3. La projection porte sur les comptes Trade Republic seulement ; « PEA + CTO » est le seul périmètre combiné proposé. Les tables d'objectifs créées par le premier essai restent dans la copie de test (`vigie-essai-0.10`), sans effet.
 4. Les mesures du § 7.2 de PLAN-6 n'ont pas été relevées en version compilée.
 
