@@ -288,10 +288,10 @@ export function createFeesSection(host: HTMLElement) {
         const tr = node("tr");
         const name = node("td");
         name.append(fund.name);
-        if (fund.held) name.append(" ", node("span", "etiquette detenu", "détenu"));
+        if (fund.held) name.append(" ", node("span", "etiquette-fonds detenu", "détenu"));
         if (fund.note) name.append(node("div", "tres-discret", fund.note));
         const day = node("td", "g", fund.checked ? dateFr(fund.checked) : "—");
-        if (fund.stale) day.append(" ", node("span", "etiquette verifier", "à vérifier"));
+        if (fund.stale) day.append(" ", node("span", "etiquette-fonds verifier", "à vérifier"));
         const source = node("td", "g");
         if (fund.url) {
           const link = node("a", "lien", "fiche");
