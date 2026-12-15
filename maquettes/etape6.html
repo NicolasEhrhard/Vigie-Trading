@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie 0.10.0 — maquettes à valider</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Couleurs reprises de app/src/styles/theme.css */
+:root {
+  color-scheme: dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --mm1:#3987e5; --mm2:#9085e9;
+  --part-1:#338ced; --part-2:#e76624; --part-3:#00a888; --part-4:#d28e05;
+  --pea:#3987e5; --cto:#d95926; --crypto:#199e70; --grille:rgba(43,54,68,.55);
+  --note:#2a2414; --note-trait:#6b5a2a;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#a37a1f;
+  --hausse:#1b8f57; --baisse:#cf3d34; --mm1:#2a6fc9; --mm2:#6d5fd6;
+  --part-1:#257de0; --part-2:#f47230; --part-3:#00b894; --part-4:#f2a600;
+  --pea:#2a6fc9; --cto:#c4501d; --crypto:#13865e; --grille:rgba(120,135,155,.22);
+  --note:#fbf3df; --note-trait:#d9bf7c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 14px/1.4 "Barlow", system-ui, sans-serif; background: var(--fond); color: var(--texte); }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+.hausse { color: var(--hausse); } .baisse { color: var(--baisse); }
+.discret-txt { color: var(--texte-3); font-size: 12px; }
+
+/* Bandeau de la maquette (ne fait pas partie de l'app) */
+.maquette { display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px dashed var(--note-trait); background: var(--note); font-size: 13px; }
+.maquette b { color: var(--laiton); }
+.maquette .sp { margin-left: auto; display: flex; gap: 8px; }
+.bouton { padding: 4px 10px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau); }
+.bouton:hover { border-color: var(--texte-3); }
+.bouton[aria-pressed="true"] { border-color: var(--laiton); color: var(--laiton); }
+
+/* Barre de l'app */
+.barre { display: flex; align-items: center; gap: 20px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); }
+.nom-app { font-weight: 600; } .nom-app small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--texte-3); }
+.onglets { display: flex; gap: 4px; }
+.onglets button { padding: 6px 12px; border-radius: 7px; color: var(--texte-2); }
+.onglets button[aria-selected="true"] { background: var(--panneau-2); color: var(--texte); }
+.total { margin-left: auto; text-align: right; line-height: 1.2; }
+.total .num:first-child { font-size: 18px; font-weight: 600; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
+.ecran[hidden] { display: none; }
+.carte { border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
+.carte > header { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--trait); }
+.carte > header h2 { font-size: 15px; font-weight: 600; margin-right: auto; }
+.carte .corps { padding: 14px 16px 16px; }
+.carte + .carte { margin-top: 16px; }
+h3 { font-size: 13px; font-weight: 600; margin: 14px 0 8px; color: var(--texte-2); }
+.mention { margin-top: 10px; font-size: 12px; color: var(--texte-3); }
+.avert { display: flex; gap: 8px; padding: 8px 10px; margin-bottom: 12px; border: 1px solid var(--trait); border-left: 3px solid var(--laiton); border-radius: 6px; font-size: 13px; color: var(--texte-2); background: var(--panneau-2); }
+
+/* Notes à valider (colonne de droite) */
+.notes { position: sticky; top: 20px; }
+.notes .carte { background: var(--note); border-color: var(--note-trait); }
+.notes h2 { color: var(--laiton); }
+.notes ol { padding-left: 18px; font-size: 13px; display: grid; gap: 8px; }
+.notes li span { color: var(--texte-2); }
+
+/* Contrôles */
+.hyp { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+.champ { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--texte-3); }
+.champ input, .champ select { width: 110px; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); font-size: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--trait); border-radius: 7px; overflow: hidden; }
+.seg button { padding: 5px 12px; color: var(--texte-2); }
+.seg button + button { border-left: 1px solid var(--trait); }
+.seg button[aria-pressed="true"] { background: var(--panneau-2); color: var(--texte); }
+.lien { color: var(--mm1); font-size: 12px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lien:hover { color: var(--texte); }
+.case { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--texte-2); }
+
+/* Tableaux */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { font-weight: 500; color: var(--texte-3); text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grille); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+tr.total td { font-weight: 600; border-top: 1px solid var(--trait); border-bottom: 0; }
+tr.inconnu td { color: var(--texte-3); }
+tr.ouvrable { cursor: pointer; } tr.ouvrable:hover td { background: var(--panneau-2); }
+.chev { display: inline-block; width: 14px; color: var(--texte-3); transition: transform .15s; }
+tr[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.tiroir td { padding: 0; background: var(--panneau-2); white-space: normal; }
+.tiroir .dedans { padding: 12px 16px 14px 30px; }
+.tiroir table { background: var(--panneau); border: 1px solid var(--trait); border-radius: 6px; }
+.etiq { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; border: 1px solid var(--trait); color: var(--texte-2); }
+.etiq.verif { border-color: var(--laiton); color: var(--laiton); }
+.etiq.detenu { border-color: var(--mm1); color: var(--mm1); }
+
+/* Grands chiffres */
+.chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.chiffre { padding: 12px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); }
+.chiffre .lib { font-size: 12px; color: var(--texte-3); }
+.chiffre .val { font-size: 20px; font-weight: 600; }
+.chiffre .sous { font-size: 12px; color: var(--texte-2); }
+.chiffre.central { border-color: var(--mm1); }
+
+/* Objectifs */
+.objectifs { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
+.liste-obj { list-style: none; display: grid; gap: 6px; align-content: start; }
+.liste-obj button { width: 100%; text-align: left; padding: 9px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); }
+.liste-obj button[aria-current="true"] { border-color: var(--mm1); background: var(--panneau-2); }
+.liste-obj .n { font-weight: 600; display: block; }
+.liste-obj .d { font-size: 12px; color: var(--texte-3); }
+.barre-prog { height: 5px; margin-top: 6px; border-radius: 3px; background: var(--trait); overflow: hidden; }
+.barre-prog i { display: block; height: 100%; background: var(--mm1); }
+.nouveau { color: var(--texte-2); border-style: dashed !important; }
+svg text { fill: var(--texte-3); font-size: 11px; font-family: inherit; }
+.legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--texte-2); margin-top: 4px; }
+.legende i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+.lecture { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--panneau-2); font-size: 13px; line-height: 1.5; }
+details { margin-top: 14px; border-top: 1px solid var(--trait); padding-top: 10px; }
+summary { cursor: pointer; font-size: 13px; color: var(--texte-2); }
+.revs { list-style: none; font-size: 13px; display: grid; gap: 4px; margin-top: 8px; }
+.revs li { display: flex; gap: 10px; } .revs .q { color: var(--texte-3); width: 120px; }
+
+/* Cible */
+.barre-cible { position: relative; height: 16px; width: 220px; border-radius: 4px; background: var(--panneau-2); }
+.barre-cible i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.barre-cible b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte); }
+td .input-pct { width: 64px; padding: 3px 6px; text-align: right; border: 1px solid var(--trait); border-radius: 5px; background: var(--panneau-2); }
+.somme { font-size: 13px; }
+.somme.ko { color: var(--baisse); }
+.sim { border: 1px dashed var(--trait); border-radius: 8px; padding: 12px; margin-top: 14px; font-size: 13px; }
+.sim .ligne { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--grille); }
+.sim .ligne:last-child { border: 0; }
+.sim .neuf { background: color-mix(in srgb, var(--laiton) 12%, transparent); margin: 0 -6px; padding: 4px 6px; border-radius: 4px; }
+
+/* Tuiles du tableau de bord */
+.tuiles { display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; }
+.tuile { height: 170px; padding: 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); display: flex; flex-direction: column; gap: 4px; }
+.tuile .t { font-size: 12px; color: var(--texte-3); }
+.tuile .v { font-size: 22px; font-weight: 600; }
+.tuile .bas { margin-top: auto; font-size: 12px; color: var(--texte-3); }
+
+@media (max-width: 1050px) { main { grid-template-columns: 1fr; } .notes { position: static; } .objectifs { grid-template-columns: 1fr; } .barre { flex-wrap: wrap; height: auto; padding: 8px 16px; } }
+/* Mode discret */
+body.discret .perso { filter: blur(6px); user-select: none; }
+</style>
+</head>
+<body>
+
+<div class="maquette">
+  <span><b>Maquette 0.10.0</b> · données fictives · rien n'est branché. Les encadrés jaunes listent ce qu'il faut valider.</span>
+  <div class="sp">
+    <button class="bouton" id="bTheme" aria-pressed="false">Thème clair</button>
+    <button class="bouton" id="bDiscret" aria-pressed="false">Mode discret</button>
+  </div>
+</div>
+
+<div class="barre">
+  <div class="nom-app">Vigie <small>0.10.0</small></div>
+  <div class="onglets" role="tablist">
+    <button role="tab" data-ecran="frais" aria-selected="true">1 · Frais dans le temps</button>
+    <button role="tab" data-ecran="objectifs" aria-selected="false">2 · Objectifs</button>
+    <button role="tab" data-ecran="cible" aria-selected="false">3 · Ma cible</button>
+    <button role="tab" data-ecran="tuiles" aria-selected="false">Tuiles</button>
+  </div>
+  <div class="total"><div class="num perso">50 000,00 €</div><div class="discret-txt">PEA + CTO + crypto</div></div>
+</div>
+
+<!-- ============ 1. FRAIS ============ -->
+<main class="ecran" id="frais">
+  <div>
+    <div class="carte">
+      <header><h2>Rapport · Ce que tes frais ont coûté</h2><span class="discret-txt">section existante, inchangée</span></header>
+      <div class="corps">
+        <table>
+          <tr><th></th><th>2026</th><th>Depuis l'origine</th></tr>
+          <tr><td>Frais courants des ETF</td><td class="num perso">57,40 €</td><td class="num perso">131,20 €</td></tr>
+          <tr><td>Frais d'ordres</td><td class="num perso">12,00 €</td><td class="num perso">38,00 €</td></tr>
+          <tr class="total"><td>Total des frais et impôts</td><td class="num perso">241,10 €</td><td class="num perso">702,50 €</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="carte">
+      <header><h2>Ce que tes frais coûteront</h2><span class="discret-txt">nouveau · sous le tableau des frais</span></header>
+      <div class="corps">
+        <div class="hyp">
+          <div class="champ">Horizon
+            <div class="seg" id="horizon">
+              <button data-h="10" aria-pressed="false">10 ans</button>
+              <button data-h="20" aria-pressed="false">20 ans</button>
+              <button data-h="30" aria-pressed="true">30 ans</button>
+            </div>
+          </div>
+          <label class="champ">Rendement brut supposé (% par an)<input id="taux" class="perso" type="number" step="0.1" value="5"></label>
+          <label class="champ">Versement mensuel sur les ETF (€)<input id="versement" class="perso" type="number" step="50" value="0"></label>
+          <div class="champ" style="gap:6px">
+            <button class="lien">Reprendre mon rendement passé (6,8 % / an depuis mars 2021)</button>
+            <button class="lien">Reprendre la référence passive (MSCI World, 9,1 % / an sur 10 ans)</button>
+          </div>
+        </div>
+        <label class="case" style="margin-top:10px"><input type="checkbox" id="ordres"> Ajouter les frais d'ordres au rythme des 12 derniers mois (12,00 € par an, ligne séparée)</label>
+
+        <div class="chiffres" style="margin-top:14px">
+          <div class="chiffre"><div class="lib">Sans frais</div><div class="val num perso" id="kSans"></div><div class="sous" id="kSansH"></div></div>
+          <div class="chiffre"><div class="lib">Avec les frais actuels</div><div class="val num perso" id="kAvec"></div><div class="sous">même rendement, frais déduits chaque année</div></div>
+          <div class="chiffre central"><div class="lib">Coût des frais courants</div><div class="val num baisse perso" id="kCout"></div><div class="sous" id="kPart"></div></div>
+        </div>
+
+        <h3>Par ETF · clique sur une ligne pour voir les fonds du même indice</h3>
+        <table id="tFrais"></table>
+        <p class="mention">Frais connus pour 4 ETF sur 5, soit 92 % de la valeur des ETF. Projection sur tes hypothèses, pas une prévision. Hors impôts et frais d'ordres, sauf mention.</p>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes"><div class="carte"><header><h2>À valider</h2></header><div class="corps"><ol>
+    <li>Emplacement : <span>sous le tableau des frais du Rapport, plutôt qu'un écran à part ?</span></li>
+    <li>Le rendement est vide de conseil : <span>5 % est ici une saisie de démo. Dans l'app, le champ part de 0 % et deux liens reprennent un rendement passé. OK ?</span></li>
+    <li>Tiroir des équivalents : <span>trié par nom, jamais par frais, avec tous les critères et la ligne « Changer a un coût ». Assez neutre, ou trop timide ?</span></li>
+    <li>ETF « frais inconnus » : <span>affiché en gris, hors total. OK ?</span></li>
+    <li>Option frais d'ordres : <span>utile, ou on la retire ?</span></li>
+  </ol></div></div></aside>
+</main>
+
+<!-- ============ 2. OBJECTIFS ============ -->
+<main class="ecran" id="objectifs" hidden>
+  <div class="carte">
+    <header><h2>Objectifs</h2><span class="discret-txt">Bilan › Objectifs · ou palette « objectif »</span></header>
+    <div class="corps objectifs">
+      <ul class="liste-obj">
+        <li><button aria-current="true"><span class="n">Apport maison</span><span class="d perso">100 000 € · déc. 2034 · PEA + CTO</span><div class="barre-prog"><i style="width:27%"></i></div></button></li>
+        <li><button><span class="n">Liberté financière</span><span class="d perso">857 143 € · déc. 2050 · tout</span><div class="barre-prog"><i style="width:6%"></i></div></button></li>
+        <li><button class="nouveau">+ Nouvel objectif</button></li>
+      </ul>
+
+      <div>
+        <div class="hyp">
+          <label class="champ">Montant cible (€)<input class="perso" value="100 000"></label>
+          <label class="champ">Date cible<input value="12/2034"></label>
+          <label class="champ">Périmètre<select><option>PEA + CTO</option><option>Tout</option><option>PEA</option><option>CTO</option><option>Crypto</option></select></label>
+          <label class="champ">Versement mensuel (€)<input id="oC" class="perso" type="number" value="300" step="50"></label>
+        </div>
+        <div class="hyp" style="margin-top:10px">
+          <label class="champ">Prudente (%)<input id="oR1" class="perso" type="number" value="2" step="0.5"></label>
+          <label class="champ">Centrale (%)<input id="oR2" class="perso" type="number" value="5" step="0.5"></label>
+          <label class="champ">Favorable (%)<input id="oR3" class="perso" type="number" value="8" step="0.5"></label>
+          <label class="champ">Inflation (%)<input id="oI" class="perso" type="number" value="2" step="0.5"></label>
+          <label class="case"><input type="checkbox" id="oReel"> En euros d'aujourd'hui</label>
+        </div>
+        <div style="display:flex; gap:16px; margin-top:8px">
+          <button class="lien">Centrale = mon rendement passé (6,8 %, mars 2021 → déc. 2026)</button>
+          <button class="lien">Centrale = référence passive (9,1 %, 10 ans)</button>
+        </div>
+
+        <div class="chiffres" style="margin-top:14px">
+          <div class="chiffre"><div class="lib">Prudente · <span class="perso" id="l1"></span></div><div class="val num perso" id="v1"></div><div class="sous perso" id="a1"></div></div>
+          <div class="chiffre central"><div class="lib">Centrale · <span class="perso" id="l2"></span></div><div class="val num perso" id="v2"></div><div class="sous perso" id="a2"></div></div>
+          <div class="chiffre"><div class="lib">Favorable · <span class="perso" id="l3"></span></div><div class="val num perso" id="v3"></div><div class="sous perso" id="a3"></div></div>
+        </div>
+        <p class="mention perso" id="besoin"></p>
+
+        <svg id="graphe" viewBox="0 0 760 260" style="width:100%; margin-top:10px" class="perso"></svg>
+        <div class="legende">
+          <span><i style="border-color:var(--hausse)"></i>Réel</span>
+          <span><i style="border-color:var(--mm1)"></i>Centrale prévue</span>
+          <span><i style="border-color:var(--texte-3); border-top-style:dashed"></i>Prudente et favorable</span>
+          <span><i style="border-color:var(--laiton)"></i>Cible</span>
+        </div>
+
+        <div class="lecture perso" id="lecture"></div>
+        <p class="mention">Projection sur tes hypothèses, pas une prévision. Hors impôts et frais d'ordres. Départ figé : 20 000 € le 15/12/2024.</p>
+
+        <details>
+          <summary>Révisions de l'objectif (2)</summary>
+          <ul class="revs">
+            <li><span class="q">15/12/2024</span><span>Création · versement 250 € · taux 2 / 5 / 8 %</span></li>
+            <li><span class="q">03/06/2025</span><span>Versement 250 → 300 € · la trajectoire de la révision 1 reste consultable</span></li>
+          </ul>
+        </details>
+        <details>
+          <summary>Option : calculer une cible de liberté financière</summary>
+          <div class="hyp" style="margin-top:8px">
+            <label class="champ">Dépenses annuelles (€)<input class="perso" value="30 000"></label>
+            <label class="champ">Taux de retrait (%)<input class="perso" value="3,5"></label>
+            <div class="perso" style="font-size:14px">30 000 € ÷ 3,5 % = <b>857 143 €</b></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes"><div class="carte"><header><h2>À valider</h2></header><div class="corps"><ol>
+    <li>Écran dédié avec la liste à gauche : <span>ou un tiroir dans le Bilan ?</span></li>
+    <li>Trois hypothèses saisies : <span>prudente, centrale, favorable. Trop ? Une seule suffirait-elle ?</span></li>
+    <li>Formulation du versement nécessaire : <span>« avec 5 % par an, il faudrait … par mois ». OK ?</span></li>
+    <li>Paragraphe de lecture : <span>il sépare les versements de la performance. Clair ?</span></li>
+    <li>Liberté financière en option repliée : <span>ou à retirer ?</span></li>
+  </ol></div></div></aside>
+</main>
+
+<!-- ============ 3. CIBLE ============ -->
+<main class="ecran" id="cible" hidden>
+  <div>
+    <div class="carte">
+      <header><h2>Bilan · Répartition</h2>
+        <div class="seg" id="axe">
+          <button data-axe="type" aria-pressed="true">Type</button>
+          <button data-axe="secteur" aria-pressed="false">Secteur</button>
+          <button data-axe="pays" aria-pressed="false">Pays</button>
+          <button data-axe="compte" aria-pressed="false">Compte</button>
+        </div>
+        <div class="seg" id="vue">
+          <button data-vue="camembert" aria-pressed="false">Camembert</button>
+          <button data-vue="cible" aria-pressed="true">Ma cible</button>
+        </div>
+      </header>
+      <div class="corps">
+        <div id="cibleAvert"></div>
+        <table id="tCible"></table>
+        <div style="display:flex; align-items:center; gap:12px; margin-top:12px">
+          <button class="bouton" id="bEditer">Modifier ma cible</button>
+          <span class="somme" id="somme"></span>
+          <span class="discret-txt" style="margin-left:auto">Cible du 02/11/2026 · révision 1</span>
+        </div>
+        <p class="mention">« Au-dessus » et « en dessous » de ta cible décrivent un écart. Vigie ne propose aucun montant à acheter ni à vendre.</p>
+      </div>
+    </div>
+
+    <div class="carte">
+      <header><h2>Simulateur (lot 70) · résultat</h2><span class="discret-txt">exemple : réduire la ligne Bitcoin de 2 000 €</span></header>
+      <div class="corps">
+        <div class="sim">
+          <div class="ligne"><span>Poids de la ligne</span><span class="num perso">10,0 % → 6,3 %</span></div>
+          <div class="ligne"><span>Prix de revient</span><span class="num perso">inchangé · 41 200 €</span></div>
+          <div class="ligne"><span>Plus-value réalisée estimée</span><span class="num perso">+ 640 €</span></div>
+          <div class="ligne neuf"><span>Écart à ta cible · Crypto</span><span class="num perso">+6,0 pts → +2,5 pts</span></div>
+        </div>
+        <p class="mention">Nouvelle ligne seulement quand une cible existe sur l'axe affiché. Sans liquidités saisies, le total passe de 50 000 € à 48 000 €, comme dans le simulateur actuel.</p>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes"><div class="carte"><header><h2>À valider</h2></header><div class="corps"><ol>
+    <li>Onglet « Ma cible » à côté du camembert : <span>ou une colonne « cible » directement dans la légende ?</span></li>
+    <li>Barre réel + trait de la cible : <span>lisible ?</span></li>
+    <li>Ligne « non ventilé » : <span>sur Secteur et Pays, elle reste à part, sans cible. OK ?</span></li>
+    <li>Ligne ajoutée au simulateur : <span>une seule ligne, pour le libellé touché. Suffisant ?</span></li>
+  </ol></div></div></aside>
+</main>
+
+<!-- ============ TUILES ============ -->
+<main class="ecran" id="tuiles" hidden>
+  <div class="carte">
+    <header><h2>Tableau de bord · nouvelles tuiles facultatives</h2><span class="discret-txt">aucune n'est ajoutée d'office</span></header>
+    <div class="corps">
+      <div class="tuiles">
+        <div class="tuile"><div class="t">Frais sur 30 ans</div><div class="v baisse num perso">− 7 236 €</div><div class="discret-txt">frais courants des ETF, à 5 % par an</div><div class="bas">4 ETF sur 5 · hypothèse modifiable</div></div>
+        <div class="tuile"><div class="t">Objectif · Apport maison</div><div class="v num perso">27 %</div><div class="barre-prog"><i style="width:27%"></i></div><div class="discret-txt perso">26 949 € sur 100 000 €</div><div class="bas perso">Centrale : 74 974 € en déc. 2034</div></div>
+        <div class="tuile"><div class="t">Écart à ma cible · Type</div>
+          <div style="font-size:13px; display:grid; gap:3px; margin-top:6px" class="perso">
+            <div style="display:flex;justify-content:space-between"><span>ETF</span><span class="num">−10,0 pts</span></div>
+            <div style="display:flex;justify-content:space-between"><span>Actions</span><span class="num">+4,0 pts</span></div>
+            <div style="display:flex;justify-content:space-between"><span>Crypto</span><span class="num">+6,0 pts</span></div>
+          </div><div class="bas">plus grand écart : ETF</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes"><div class="carte"><header><h2>À valider</h2></header><div class="corps"><ol>
+    <li>Les trois tuiles : <span>utiles toutes les trois ?</span></li>
+    <li>Tuile Objectif : <span>un seul objectif choisi par tuile. OK ?</span></li>
+  </ol></div></div></aside>
+</main>
+
+<script>
+const eur = (v, d = 0) => v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }) + " €";
+const pct = (v, d = 1) => v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %";
+const pts = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " pts";
+const $ = (id) => document.getElementById(id);
+
+/* Onglets, thème, mode discret */
+document.querySelectorAll("[data-ecran]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("[data-ecran]").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".ecran").forEach((e) => e.hidden = e.id !== b.dataset.ecran);
+});
+$("bTheme").onclick = (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); document.documentElement.dataset.theme = on ? "light" : ""; };
+$("bDiscret").onclick = (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); document.body.classList.toggle("discret", on); };
+
+/* ---------- 1. Frais ---------- */
+const etf = [
+  { nom: "ETF MSCI World · fonds A", compte: "PEA", ter: 0.20, v: 18000, eq: [
+    { nom: "ETF MSCI World · fonds A", ter: 0.20, rep: "physique échantillonnée", dist: "capitalisation", dev: "EUR", pea: "oui", date: "03/2026", detenu: true },
+    { nom: "ETF MSCI World · fonds B", ter: 0.12, rep: "physique échantillonnée", dist: "capitalisation", dev: "USD", pea: "non", date: "05/2026" },
+    { nom: "ETF MSCI World · fonds C", ter: 0.15, rep: "synthétique", dist: "capitalisation", dev: "EUR", pea: "oui", date: "02/2026" },
+    { nom: "ETF MSCI World · fonds D", ter: 0.10, rep: "physique complète", dist: "distribution", dev: "USD", pea: "non", date: "09/2025", verif: true },
+  ]},
+  { nom: "ETF S&P 500 · fonds E", compte: "CTO", ter: 0.07, v: 9000, eq: [] },
+  { nom: "ETF Stoxx Europe 600 · fonds F", compte: "PEA", ter: 0.19, v: 6000, eq: [] },
+  { nom: "ETF Marchés émergents · fonds G", compte: "CTO", ter: 0.18, v: 2000, eq: [] },
+  { nom: "ETF Or physique · fonds H", compte: "CTO", ter: null, v: 3000, eq: [] },
+];
+let H = 30, ouvert = 0;
+function projeter(v, t, r, h, c) {
+  const m = Math.pow(1 + r, 1 / 12) - 1, mf = Math.pow((1 + r) * (1 - t), 1 / 12) - 1;
+  let a = v, b = v;
+  for (let i = 0; i < h * 12; i++) { a = a * (1 + m) + c; b = b * (1 + mf) + c; }
+  return [a, b];
+}
+function frais() {
+  const r = (parseFloat($("taux").value) || 0) / 100, C = parseFloat($("versement").value) || 0;
+  const connus = etf.filter((e) => e.ter !== null), base = connus.reduce((s, e) => s + e.v, 0);
+  let sans = 0, avec = 0;
+  const lignes = etf.map((e) => {
+    if (e.ter === null) return { e };
+    const [a, b] = projeter(e.v, e.ter / 100, r, H, C * e.v / base);
+    sans += a; avec += b; return { e, cout: a - b };
+  });
+  let ordres = 0;
+  if ($("ordres").checked) { const m = Math.pow(1 + r, 1 / 12) - 1; for (let i = 0; i < H * 12; i++) ordres = ordres * (1 + m) + 1; ordres *= 12 / 12; }
+  $("kSans").textContent = eur(sans); $("kSansH").textContent = `dans ${H} ans, à ${pct(r * 100)} par an`;
+  $("kAvec").textContent = eur(avec);
+  $("kCout").textContent = "− " + eur(sans - avec + ordres);
+  $("kPart").textContent = `${pct((sans - avec) / sans * 100)} de la valeur sans frais` + (ordres ? ` · dont frais d'ordres ${eur(ordres)}` : "");
+  const t = $("tFrais"); t.textContent = "";
+  t.insertAdjacentHTML("beforeend", `<tr><th>ETF</th><th>Compte</th><th>Frais courants</th><th>Valeur</th><th>Coût sur ${H} ans</th></tr>`);
+  lignes.filter((l) => l.cout !== undefined).sort((a, b) => b.cout - a.cout).concat(lignes.filter((l) => l.cout === undefined)).forEach(({ e, cout }) => {
+    const idx = etf.indexOf(e), aEq = e.eq.length > 0;
+    const tr = document.createElement("tr");
+    if (cout === undefined) tr.className = "inconnu"; else tr.className = "ouvrable";
+    tr.setAttribute("aria-expanded", ouvert === idx);
+    tr.innerHTML = `<td><span class="chev">${cout === undefined ? "" : "›"}</span>${e.nom}</td><td>${e.compte}</td><td class="num">${e.ter === null ? "inconnus" : pct(e.ter, 2)}</td><td class="num perso">${eur(e.v)}</td><td class="num perso ${cout ? "baisse" : ""}">${cout === undefined ? "hors total" : "− " + eur(cout)}</td>`;
+    if (cout !== undefined) tr.onclick = () => { ouvert = ouvert === idx ? -1 : idx; frais(); };
+    t.append(tr);
+    if (ouvert === idx) {
+      const d = document.createElement("tr"); d.className = "tiroir";
+      let inner;
+      if (!aEq) inner = `<p class="discret-txt">Aucun autre fonds de cet indice dans le catalogue de Vigie. <button class="lien">Ajouter un fonds moi-même</button></p>`;
+      else {
+        const rows = e.eq.slice().sort((a, b) => a.nom.localeCompare(b.nom)).map((q) => {
+          const [a, b] = projeter(e.v, q.ter / 100, r, H, C * e.v / base);
+          return `<tr><td>${q.nom} ${q.detenu ? '<span class="etiq detenu">détenu</span>' : ""}</td><td class="num">${pct(q.ter, 2)}</td><td class="num perso">${"− " + eur(a - b)}</td><td>${q.rep}</td><td>${q.dist}</td><td>${q.dev}</td><td>${q.pea}</td><td>${q.date} ${q.verif ? '<span class="etiq verif">à vérifier</span>' : ""}</td></tr>`;
+        }).join("");
+        inner = `<div class="discret-txt" style="margin-bottom:6px">Fonds connus qui suivent le MSCI World · triés par nom · coût calculé sur ta valeur actuelle, ${H} ans, ${pct(r * 100)}</div>
+          <table><tr><th>Fonds</th><th>Frais courants</th><th>Coût sur ${H} ans</th><th>Réplication</th><th>Revenus</th><th>Devise</th><th>PEA</th><th>Donnée du</th></tr>${rows}</table>
+          <div class="avert" style="margin:10px 0 0">Même indice ne veut pas dire même résultat : réplication, écart de suivi, fiscalité et éligibilité au compte comptent aussi. Changer de fonds a un coût : sur cette ligne, frais d'ordres 1,00 €, écart entre les deux prix <span class="perso">&nbsp;9 €</span>, et sur un compte-titres l'impôt sur la plus-value. Ici la ligne est sur un PEA, pas d'impôt tant que tu ne retires rien.</div>
+          <div style="margin-top:8px"><button class="lien">Ajouter un fonds moi-même</button></div>`;
+      }
+      d.innerHTML = `<td colspan="5"><div class="dedans">${inner}</div></td>`;
+      t.append(d);
+    }
+  });
+  t.insertAdjacentHTML("beforeend", `<tr class="total"><td>Total des frais connus</td><td></td><td></td><td class="num perso">${eur(base)}</td><td class="num perso baisse">− ${eur(sans - avec)}</td></tr>`);
+}
+document.querySelectorAll("#horizon button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#horizon button").forEach((x) => x.setAttribute("aria-pressed", x === b)); H = +b.dataset.h; frais();
+});
+["taux", "versement", "ordres"].forEach((id) => $(id).addEventListener("input", frais));
+frais();
+
+/* ---------- 2. Objectifs ---------- */
+const V0 = 20000, CIBLE = 100000, NTOT = 120, ECOULE = 24;
+// Réel fictif sur 24 mois : versements irréguliers, marchés en dents de scie.
+const reel = [], verses = [];
+{ let v = V0, s = 0; const flux = [250,250,250,250,250,0, 300,300,0,300,300,0, 300,0,300,300,0,300, 0,300,300,0,300,0];
+  const ret = [0.012,-0.008,0.021,0.004,-0.031,0.018,0.009,0.015,-0.012,0.006,0.024,-0.004,0.011,-0.019,0.007,0.013,0.016,-0.006,0.003,0.009,-0.011,0.014,0.005,0.008];
+  reel.push(v); verses.push(0);
+  for (let i = 0; i < 24; i++) { v = v * (1 + ret[i]) + flux[i]; s += flux[i]; reel.push(v); verses.push(s); } }
+function chemin(r, C, n, v0 = V0) { const m = Math.pow(1 + r, 1 / 12) - 1, p = [v0]; let v = v0; for (let i = 0; i < n; i++) { v = v * (1 + m) + C; p.push(v); } return p; }
+function moisTxt(k) { const d = new Date(2024, 11 + k, 1); return d.toLocaleDateString("fr-FR", { month: "short", year: "numeric" }); }
+function objectifs() {
+  const C = +$("oC").value || 0, I = (+$("oI").value || 0) / 100, enReel = $("oReel").checked;
+  const rs = [+$("oR1").value, +$("oR2").value, +$("oR3").value].map((x) => (x || 0) / 100);
+  const vAuj = reel[ECOULE], reste = NTOT - ECOULE;
+  const defl = (v, k) => enReel ? v / Math.pow(1 + I, k / 12) : v;
+  rs.forEach((r, i) => {
+    const p = chemin(r, C, reste, vAuj), fin = defl(p[reste], NTOT);
+    $("l" + (i + 1)).textContent = pct(r * 100);
+    $("v" + (i + 1)).textContent = eur(fin);
+    const k = p.findIndex((v) => v >= CIBLE);
+    $("a" + (i + 1)).textContent = k < 0 ? `cible non atteinte en déc. 2034 (${pts((fin - CIBLE) / CIBLE * 100).replace(" pts", " %")})` : `cible atteinte en ${moisTxt(ECOULE + k)}`;
+  });
+  const m = Math.pow(1 + rs[1], 1 / 12) - 1, f = Math.pow(1 + m, reste);
+  const besoin = Math.max(0, (CIBLE - vAuj * f) * m / (f - 1));
+  $("besoin").innerHTML = `Avec ${pct(rs[1] * 100)} par an, il faudrait <b>${eur(besoin, 2)} par mois</b> pour atteindre 100 000 € en déc. 2034, à partir de ${eur(vAuj)} aujourd'hui.` + (enReel ? ` Valeurs en euros d'aujourd'hui, inflation ${pct(I * 100)}.` : "");
+
+  // Trajectoire prévue depuis le départ (révision 2 : 300 € dès le départ, pour simplifier la maquette)
+  const prevu = rs.map((r) => chemin(r, C, NTOT));
+  const prevuVerse = C * ECOULE, ecartVerse = verses[ECOULE] - prevuVerse;
+  const perfReel = (reel[ECOULE] - V0 - verses[ECOULE]) / (V0 + verses[ECOULE] / 2) * 100;
+  const perfPrevu = (prevu[1][ECOULE] - V0 - prevuVerse) / (V0 + prevuVerse / 2) * 100;
+  $("lecture").innerHTML = `Aujourd'hui : <b>${eur(reel[ECOULE])}</b>, contre <b>${eur(prevu[1][ECOULE])}</b> sur la trajectoire centrale prévue. ` +
+    `Tu as versé <b>${eur(Math.abs(ecartVerse))} ${ecartVerse < 0 ? "de moins" : "de plus"}</b> que prévu (${eur(verses[ECOULE])} au lieu de ${eur(prevuVerse)}). ` +
+    `À versements égaux, le portefeuille a fait <b>${pct(perfReel)}</b> contre <b>${pct(perfPrevu)}</b> prévus : <b>${pts(perfReel - perfPrevu)}</b> ${perfReel >= perfPrevu ? "au-dessus" : "en dessous"} de la trajectoire centrale.`;
+
+  // Graphe
+  const W = 760, Hh = 260, g = { l: 56, r: 12, t: 12, b: 26 };
+  const vals = prevu.flat().map((v, i) => v).concat([CIBLE]);
+  const max = Math.max(...prevu[2].map((v, k) => defl(v, k)), CIBLE) * 1.05, min = 0;
+  const x = (k) => g.l + k / NTOT * (W - g.l - g.r), y = (v) => Hh - g.b - (v - min) / (max - min) * (Hh - g.t - g.b);
+  const ligne = (p, n = p.length) => p.slice(0, n).map((v, k) => `${x(k).toFixed(1)},${y(defl(v, k)).toFixed(1)}`).join(" ");
+  let s = "";
+  for (let v = 0; v <= max; v += 20000) s += `<line x1="${g.l}" x2="${W - g.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grille)"/><text x="${g.l - 6}" y="${y(v) + 4}" text-anchor="end">${(v / 1000).toLocaleString("fr-FR")} k€</text>`;
+  for (let k = 0; k <= NTOT; k += 24) s += `<text x="${x(k)}" y="${Hh - 8}" text-anchor="middle">${2024 + k / 12 + 1 - 1 === 2024 ? "déc. 2024" : "déc. " + (2024 + k / 12)}</text>`;
+  const band = prevu[2].map((v, k) => `${x(k)},${y(defl(v, k))}`).join(" ") + " " + prevu[0].map((v, k) => `${x(k)},${y(defl(v, k))}`).reverse().join(" ");
+  s += `<polygon points="${band}" fill="var(--mm1)" opacity=".08"/>`;
+  s += `<polyline points="${ligne(prevu[0])}" fill="none" stroke="var(--texte-3)" stroke-dasharray="4 3"/>`;
+  s += `<polyline points="${ligne(prevu[2])}" fill="none" stroke="var(--texte-3)" stroke-dasharray="4 3"/>`;
+  s += `<polyline points="${ligne(prevu[1])}" fill="none" stroke="var(--mm1)" stroke-width="1.6"/>`;
+  s += `<line x1="${g.l}" x2="${W - g.r}" y1="${y(CIBLE)}" y2="${y(CIBLE)}" stroke="var(--laiton)" stroke-width="1.4"/><text x="${W - g.r}" y="${y(CIBLE) - 5}" text-anchor="end" style="fill:var(--laiton)">Cible 100 000 €</text>`;
+  s += `<line x1="${x(ECOULE)}" x2="${x(ECOULE)}" y1="${g.t}" y2="${Hh - g.b}" stroke="var(--texte-3)" stroke-dasharray="2 2"/><text x="${x(ECOULE) + 4}" y="${g.t + 10}">aujourd'hui</text>`;
+  s += `<polyline points="${ligne(reel)}" fill="none" stroke="var(--hausse)" stroke-width="2"/>`;
+  $("graphe").innerHTML = s;
+}
+["oC", "oR1", "oR2", "oR3", "oI", "oReel"].forEach((id) => $(id).addEventListener("input", objectifs));
+objectifs();
+
+/* ---------- 3. Cible ---------- */
+const AXES = {
+  type: { total: 50000, couv: 1, lignes: [["ETF", 30000, 70, "--part-1"], ["Actions", 12000, 20, "--part-2"], ["Crypto", 8000, 10, "--part-3"]] },
+  secteur: { total: 50000, couv: 0.82, lignes: [["Technologie", 13900, 25, "--part-1"], ["Finance", 6100, 15, "--part-2"], ["Santé", 4400, 10, "--part-3"], ["Industrie", 4100, 10, "--part-4"], ["Crypto", 8000, 10, "--part-5"], ["Autres secteurs", 4500, 30, "--part-7"], ["Non ventilé", 9000, null, "--texte-3"]] },
+  pays: { total: 50000, couv: 0.91, lignes: [["États-Unis", 24100, 50, "--part-1"], ["Europe", 9600, 25, "--part-2"], ["Émergents", 2100, 10, "--part-3"], ["Autres pays", 5700, 15, "--part-4"], ["Sans pays (crypto, or)", 4000, null, "--texte-3"], ["Non ventilé", 4500, null, "--texte-3"]] },
+  compte: { total: 50000, couv: 1, lignes: [["PEA", 26000, 60, "--pea"], ["CTO", 16000, 30, "--cto"], ["Crypto", 8000, 10, "--crypto"]] },
+};
+let axe = "type", edition = false;
+function cible() {
+  const a = AXES[axe], t = $("tCible");
+  $("cibleAvert").innerHTML = a.couv < 1 ? `<div class="avert">${pct(a.couv * 100, 0)} de la valeur est ventilée à travers les ETF. Le reste figure à part et n'entre dans aucune cible.${a.couv < 0.7 ? " Couverture faible : les écarts sont peu fiables." : ""}</div>` : "";
+  t.innerHTML = `<tr><th>${{ type: "Type", secteur: "Secteur", pays: "Pays", compte: "Compte" }[axe]}</th><th>Réel</th><th>Ma cible</th><th style="text-align:left">Réel et cible</th><th>Écart</th><th>Écart en €</th><th></th></tr>`;
+  let somme = 0;
+  a.lignes.forEach(([lib, v, c, col]) => {
+    const p = v / a.total * 100, tr = document.createElement("tr");
+    if (c === null) {
+      tr.className = "inconnu";
+      tr.innerHTML = `<td>${lib}</td><td class="num perso">${pct(p)}</td><td>—</td><td style="text-align:left"><div class="barre-cible"><i style="width:${p * 2}%; background:var(--trait)"></i></div></td><td colspan="3" style="text-align:left">hors cible</td>`;
+    } else {
+      somme += c;
+      const e = p - c, euros = e / 100 * a.total, sens = Math.abs(e) < 0.05 ? "sur ta cible" : e > 0 ? "au-dessus de ta cible" : "en dessous de ta cible";
+      tr.innerHTML = `<td>${lib}</td><td class="num perso">${pct(p)}</td><td class="num perso">${edition ? `<input class="input-pct" value="${c}">` : pct(c, 0)}</td>` +
+        `<td style="text-align:left"><div class="barre-cible perso"><i style="width:${Math.min(100, p * 2)}%; background:var(${col})"></i><b style="left:${Math.min(100, c * 2)}%"></b></div></td>` +
+        `<td class="num perso">${pts(e)}</td><td class="num perso">${(euros >= 0 ? "+ " : "− ") + eur(Math.abs(euros))}</td><td class="discret-txt" style="text-align:left">${sens}</td>`;
+    }
+    t.append(tr);
+  });
+  $("somme").textContent = edition ? `Somme : ${somme} % (doit faire 100 %)` : "";
+  $("somme").className = "somme" + (edition && somme !== 100 ? " ko" : "");
+  $("bEditer").textContent = edition ? "Enregistrer ma cible" : "Modifier ma cible";
+}
+document.querySelectorAll("#axe button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#axe button").forEach((x) => x.setAttribute("aria-pressed", x === b)); axe = b.dataset.axe; cible();
+});
+$("bEditer").onclick = () => { edition = !edition; cible(); };
+cible();
+</script>
+</body>
+</html>
