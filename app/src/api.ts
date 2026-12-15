@@ -1472,76 +1472,43 @@ export const fundEquivalents = (asked: {
 export const fundEquivalentSave = (fund: UserFund) => invoke<void>("fund_equivalent_save", { fund });
 export const fundEquivalentDelete = (id: number) => invoke<void>("fund_equivalent_delete", { id });
 
-export type RateOrigin = "MANUAL" | "PORTFOLIO_IRR" | "PASSIVE_REF";
-
-export interface GoalInput {
-  name: string;
-  scope: ScopeSet;
-  target: number;
-  targetDay: string;
+export interface ProjectionPlan {
   monthly: number;
-  low: number;
-  mid: number;
-  high: number;
-  inflation: number;
-  midOrigin: RateOrigin;
-  midPeriod?: string | null;
-}
-
-export interface GoalRevision {
-  revision: number;
-  createdAt: number;
-  fromDay: string;
-  monthly: number;
-  low: number;
-  mid: number;
-  high: number;
-  inflation: number;
-  midOrigin: RateOrigin;
-  midPeriod?: string;
-}
-
-export interface Goal {
-  id: number;
-  name: string;
-  scope: ScopeSet;
-  target: number;
-  targetDay: string;
-  archived: boolean;
-  createdAt: number;
-  startDay: string;
-  startValue: number;
-  startInvested: number;
-  revisions: GoalRevision[];
-}
-
-export interface GoalCase {
+  payUntil: number;
+  yearlyWithdrawal: number;
+  withdrawFrom: number;
   rate: number;
-  value: number;
-  realValue: number;
-  reachedOn?: string;
+  horizon: number;
+  objective?: number | null;
 }
 
-export interface GoalEvaluation {
-  monthsLeft: number;
-  cases: [GoalCase, GoalCase, GoalCase];
-  neededMonthly?: number;
-  plan: { day: string; low: number; mid: number; high: number }[];
-  standing: {
-    value: number;
-    planned: number;
-    paid: number;
-    plannedPaid: number;
-    gainPct?: number;
-    plannedGainPct?: number;
-  };
+export interface ProjectionYear {
+  year: number;
+  months: number;
+  start: number;
+  paid: number;
+  withdrawn: number;
+  gains: number;
+  end: number;
+  paidNet: number;
 }
 
-export interface GoalView {
-  goal: Goal;
-  evaluation: GoalEvaluation;
-  real: { day: string; value: number }[];
+export interface ProjectionRun {
+  rate: number;
+  years: ProjectionYear[];
+  exhausted?: number;
+}
+
+export interface Projection {
+  start: number;
   today: string;
+  main: ProjectionRun;
+  withoutWithdrawals: ProjectionRun;
+  lower: ProjectionRun;
+  higher: ProjectionRun;
+  coveredFrom?: number;
+  sustainable: number;
+  reachedIn?: number;
 }
 
 export interface PastRate {
@@ -1557,14 +1524,8 @@ export interface PastRates {
   passive: PastRate[];
 }
 
-export const goalsList = () => invoke<GoalView[]>("goals_list");
-export const goalGet = (id: number) => invoke<GoalView>("goal_get", { id });
-export const goalPreview = (id: number | null, input: GoalInput) => invoke<GoalView>("goal_preview", { id, input });
-export const goalSave = (id: number | null, baseRevision: number | null, input: GoalInput) =>
-  invoke<number>("goal_save", { id, baseRevision, input });
-export const goalArchive = (id: number, archived: boolean) => invoke<void>("goal_archive", { id, archived });
-export const goalDelete = (id: number) => invoke<void>("goal_delete", { id });
-export const goalRates = (scope: ScopeSet) => invoke<PastRates>("goal_rates", { scope });
+export const projectionRun = (scope: ScopeSet, plan: ProjectionPlan) => invoke<Projection>("projection_run", { scope, plan });
+export const pastRates = (scope: ScopeSet) => invoke<PastRates>("past_rates", { scope });
 
 export type AllocationAxis = "account" | "kind" | "sector" | "country";
 

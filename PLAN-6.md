@@ -13,6 +13,8 @@ Point de départ produit : étude de Finary du 15 décembre 2026. Ses pages publ
 
 Les trois chantiers fonctionnent hors ligne, sans clé et sans Claude. Ils réutilisent des calculs existants : `domain/costs.rs`, `domain/perf.rs`, `domain/lookthrough.rs`, la référence passive et le simulateur du lot 70.
 
+**Révision du 15 décembre 2026, après essai** — Le chantier 2 « Objectifs » est remplacé par une **Projection** : versements mensuels, retraits annuels, rendement moyen repris du passé, année à partir de laquelle les gains couvrent les retraits ou année d’épuisement du capital (maquette validée : `maquettes/projection.html`). Les tables `goals` et `goal_revisions` sont retirées de la migration v8 avant toute publication ; les hypothèses sont gardées localement. Le reste du § 5.2 et les lots 75 et 76 sont remplacés par ce chantier. Le lot 79 reste reporté.
+
 ---
 
 ## 0. Règles pour l’exécutant

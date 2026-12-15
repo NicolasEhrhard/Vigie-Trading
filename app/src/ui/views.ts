@@ -7,7 +7,7 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   fiscalite: "#vueFiscalite",
   actualites: "#vueActualites",
   miroir: "#vueMiroir",
-  objectifs: "#vueObjectifs",
+  projection: "#vueProjection",
 };
 
 /** Switches between the seven views. Only Marchés keeps the layout of step 1. */

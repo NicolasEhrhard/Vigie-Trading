@@ -7,7 +7,7 @@ import {
   fundEquivalentDelete,
   fundEquivalents,
   fundEquivalentSave,
-  goalRates,
+  pastRates,
   type EquivalentsView,
   type FeeRow,
   type FeesView,
@@ -138,7 +138,7 @@ export function createFeesSection(host: HTMLElement) {
       take(`Reprendre mon rendement passé (${pctText(value, 1)} par an depuis ${dateFr(from)})`, value);
     }
     const passive = rates?.passive.find((found) => found.label.endsWith("10 ans")) ?? rates?.passive[0];
-    if (passive) take(`Reprendre la ${passive.label} (${pctText(passive.rate, 1)} par an)`, passive.rate);
+    if (passive) take(`Reprendre la moyenne ${passive.label} (${pctText(passive.rate, 1)} par an)`, passive.rate);
   }
 
   function show(problem: unknown): void {
@@ -427,7 +427,7 @@ export function createFeesSection(host: HTMLElement) {
       const changed = next !== scope || !rates;
       scope = next;
       if (changed) {
-        goalRates(next)
+        pastRates(next)
           .then((found) => {
             if (scope !== next) return;
             rates = found;

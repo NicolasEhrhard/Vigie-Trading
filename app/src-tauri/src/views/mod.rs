@@ -13,7 +13,7 @@ pub mod fiche;
 pub mod fiscalite;
 pub mod frais;
 pub mod miroir;
-pub mod objectifs;
 pub mod outlook;
+pub mod projection;
 pub mod repartition;
 pub mod stress;

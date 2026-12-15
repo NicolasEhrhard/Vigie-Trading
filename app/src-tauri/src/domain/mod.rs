@@ -10,7 +10,6 @@ pub mod dossier;
 pub mod earnings;
 pub mod equivalents;
 pub mod expectations;
-pub mod goals;
 pub mod indicators;
 pub mod lookthrough;
 pub mod mirror;

@@ -14,7 +14,7 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 - Les chiffres (gains, fiscalité) sont calculés par l'application et peuvent différer des relevés officiels. L'estimation fiscale est indicative.
 - Claude décrit et explique ; il ne donne pas de conseil d'investissement.
 - Les cas à 12 mois et les simulations décrivent le passé ou tes hypothèses ; ce ne sont pas des prévisions.
-- Les projections des frais et des objectifs reposent sur les taux que tu saisis : Vigie n'en choisit aucun. La liste des ETF d'un même indice compare des faits publics datés ; elle ne désigne aucun fonds.
+- Les projections des frais et du portefeuille reposent sur les taux que tu saisis : Vigie n'en choisit aucun. La liste des ETF d'un même indice compare des faits publics datés ; elle ne désigne aucun fonds.
 
 ## Ce qui marche, et à quelles conditions
 
@@ -26,7 +26,7 @@ Vigie est une application de bureau pour Windows qui suit et analyse un compte T
 | Cycles, décisions par groupe | oui, hors ligne | référence passive : cours de l'indice disponibles |
 | Depuis ta dernière visite | oui, hors ligne | tuile à ajouter ; ne voit que ce que Vigie a déjà |
 | Ce que tes frais coûteront | oui, hors ligne | frais courants donnés par Trade Republic ; équivalents pour 5 indices courants (catalogue daté) |
-| Objectifs | oui, hors ligne | rendements passés proposés : 1 an d'historique, ou cours de l'indice déjà chargés |
+| Projection | oui, hors ligne | rendements passés proposés : 1 an d'historique, ou cours de l'indice déjà chargés |
 | Ma cible | oui, hors ligne | secteur et pays : seulement la part des ETF que Vigie sait ventiler |
 
 ## Simuler une opération

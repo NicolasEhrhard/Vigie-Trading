@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::today;
-use crate::db::goals::{self as store, SavedTarget};
+use crate::db::choices::{self as store, SavedTarget};
 use crate::domain::allocation::{self, Comparison, Target};
 use crate::error::AppError;
 use crate::state::AppState;

@@ -8,7 +8,7 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::commands::today;
-use crate::db::goals::{self as store, UserFund};
+use crate::db::choices::{self as store, UserFund};
 use crate::db::repo;
 use crate::domain::equivalents::{self, Fund};
 use crate::domain::projection::{with_and_without_fees, yearly_outflow_cost};

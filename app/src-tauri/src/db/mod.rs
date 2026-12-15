@@ -1,6 +1,6 @@
+pub mod choices;
 pub mod expectations;
 pub mod funds;
-pub mod goals;
 pub mod repo;
 
 use std::path::Path;
@@ -275,8 +275,6 @@ mod tests {
                 "fund_components",
                 "fund_equivalents_user",
                 "fund_snapshots",
-                "goal_revisions",
-                "goals",
                 "guidance_observations",
                 "instrument_tags",
                 "instruments",
@@ -411,6 +409,6 @@ mod tests {
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 37);
+        assert_eq!(tables, 35);
     }
 }

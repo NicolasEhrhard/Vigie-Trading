@@ -55,7 +55,7 @@ import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
 import { createLoginView } from "./ui/loginView";
 import { createMiroirView } from "./ui/miroirView";
-import { createObjectifsView } from "./ui/objectifsView";
+import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
@@ -78,7 +78,7 @@ const VIEW_KEYS: Record<string, View> = {
   "3": "fiscalite",
   "4": "actualites",
   "5": "miroir",
-  "6": "objectifs",
+  "6": "projection",
 };
 
 const report = (error: unknown) => console.error(error);
@@ -190,12 +190,12 @@ async function start(): Promise<void> {
     (isin) => views.openSheet(isin),
     (question) => void assistant.comment(question).catch(report),
   );
-  const objectifs = createObjectifsView();
+  const projection = createProjectionView();
   const palette = createPalette(
     showInstrument,
     () => alertes.open(),
     () => views.show("miroir"),
-    () => views.show("objectifs"),
+    () => views.show("projection"),
   );
   const views = createViews((view) => {
     dayPanel.close();
@@ -213,7 +213,7 @@ async function start(): Promise<void> {
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "miroir") miroir.refresh().catch(report);
-    if (view === "objectifs") objectifs.refresh();
+    if (view === "projection") projection.refresh().catch(report);
   });
 
   // Light, dark or as the system; the charts draw their colours themselves.
@@ -248,7 +248,7 @@ async function start(): Promise<void> {
     if (state.view === "bilan") bilan.refresh(false).catch(report);
     if (state.view === "fiscalite") fiscalite.refresh().catch(report);
     if (state.view === "miroir") miroir.refresh().catch(report);
-    if (state.view === "objectifs") objectifs.refresh();
+    if (state.view === "projection") projection.refresh().catch(report);
     if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
   }
 

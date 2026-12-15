@@ -18,7 +18,7 @@ import type {
   BilanPoint,
   Briefing,
   FeesView,
-  GoalView,
+  Projection,
   Group,
   PortfolioSummary,
   RiskStats,
@@ -79,7 +79,7 @@ export interface Data {
   benchmark?: BenchmarkCurve;
   briefing?: Briefing;
   fees?: FeesView;
-  goals?: GoalView[];
+  projection?: Projection;
   targets?: Partial<Record<BilanAxis, TargetView>>;
 }
 
@@ -90,7 +90,7 @@ export interface Context extends GridContext, BriefingContext {
 
 export interface Widget extends GridWidget<Data, Context> {
   /** What it needs beyond the Bilan itself. */
-  needs?: "agenda" | "summary" | "benchmark" | "brief" | "briefing" | "fees" | "goals" | "targets";
+  needs?: "agenda" | "summary" | "benchmark" | "brief" | "briefing" | "fees" | "projection" | "targets";
 }
 
 function todayLine(bilan: Bilan): Node {
@@ -413,34 +413,20 @@ function feesTile({ fees }: Data): Node[] {
   return found;
 }
 
-function goalTile({ goals }: Data, tile: Tile, context: Context): Node[] {
-  if (!goals) return [empty("Lecture…")];
-  const active = goals.filter((view) => !view.goal.archived);
-  if (!active.length) return [empty("Aucun objectif. Crée-en un dans l'onglet Objectifs.")];
-  const view = active.find((found) => found.goal.id === tile.goal) ?? active[0];
-  const { goal, evaluation } = view;
-  const progress = Math.max(0, Math.min(1, evaluation.standing.value / goal.target));
-  const result: Node[] = [];
-  if (active.length > 1) {
-    const choice = node("select");
-    choice.setAttribute("aria-label", "Objectif montré");
-    for (const found of active) choice.add(new Option(found.goal.name, String(found.goal.id)));
-    choice.value = String(goal.id);
-    choice.addEventListener("change", () => {
-      tile.goal = Number(choice.value);
-      context.tileChanged();
-    });
-    result.push(choice);
-  } else result.push(node("div", "tb-detail", goal.name));
-  const bar = node("div", "barre-progres");
-  const filled = node("i");
-  filled.style.width = `${progress * 100}%`;
-  bar.appendChild(filled);
-  result.push(
-    ...figure(estDiscret() ? `${MASQUE} %` : `${Math.round(progress * 100)} %`, `${montant(evaluation.standing.value, 0)} sur ${montant(goal.target, 0)}`),
-    bar,
-    node("div", "tb-detail tres-discret", `Centrale : ${montant(evaluation.cases[1].value, 0)} le ${dateFr(goal.targetDay)}. Pas une prévision.`),
-  );
+function projectionTile({ projection }: Data): Node[] {
+  if (!projection) return [empty("Lecture…")];
+  const years = projection.main.years;
+  const last = years[years.length - 1];
+  if (!last) return [empty("Règle la projection dans l'onglet Projection.")];
+  const result: Node[] = figure(montant(last.end, 0), `en ${last.year}, à ${ONE.format(projection.main.rate)} % par an`);
+  const covered = projection.main.exhausted
+    ? `Capital épuisé en ${projection.main.exhausted}`
+    : projection.coveredFrom
+      ? `Retraits couverts par les gains dès ${projection.coveredFrom}`
+      : years.some((year) => year.withdrawn > 0)
+        ? "Les gains ne couvrent jamais les retraits"
+        : "Sans retrait";
+  result.push(node("div", "tb-detail", covered), node("div", "tb-detail tres-discret", "Tes hypothèses de l'onglet Projection. Pas une prévision."));
   return result;
 }
 
@@ -835,13 +821,13 @@ export const WIDGETS: Record<string, Widget> = {
     needs: "fees",
     mount: simple(feesTile),
   },
-  objectif: {
-    title: "Objectif",
-    help: "Où en est un de tes objectifs",
+  projection: {
+    title: "Projection",
+    help: "Valeur à l'horizon de tes hypothèses",
     w: 1,
     h: 2,
-    needs: "goals",
-    mount: simple(goalTile),
+    needs: "projection",
+    mount: simple(projectionTile),
   },
   cible: {
     title: "Écart à ma cible",

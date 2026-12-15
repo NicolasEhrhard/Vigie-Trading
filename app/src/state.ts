@@ -2,7 +2,7 @@ import { settingsGet, settingsSet, type Scope, type Unit } from "./api";
 import { isKnown, loadCatalog } from "./indicatorCatalog";
 
 export type Mode = "desk" | "focus";
-export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir" | "objectifs";
+export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir" | "projection";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -206,7 +206,7 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "miroir", "objectifs")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "miroir", "projection")),
     read("miroirScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),

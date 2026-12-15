@@ -35,39 +35,51 @@ body.discret .saisie-perso { filter: blur(5px); }
 .etiquette.detenu { border-color: var(--mm1); color: var(--mm1); }
 .ajout-fonds summary { cursor: pointer; display: inline; font-size: 13px; }
 
-/* 2. Goals */
-.objectifs-vue { max-width: 1240px; }
-.objectifs-grille { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
-.liste-objectifs { list-style: none; display: grid; gap: 6px; }
-.objectif-ligne { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 9px 10px; text-align: left; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); }
-.objectif-ligne .nom { font-weight: 600; }
-.objectif-ligne[aria-current="true"] { border-color: var(--mm1); background: var(--panneau-2); }
-.objectif-ligne.nouveau { color: var(--texte-2); border-style: dashed; }
-.barre-progres { height: 5px; margin-top: 4px; border-radius: 3px; background: var(--trait); overflow: hidden; }
-.barre-progres i { display: block; height: 100%; background: var(--mm1); }
-body.discret .barre-progres i { visibility: hidden; }
-.objectif-detail { min-width: 0; }
+/* 2. Projection */
+.projection-vue { max-width: 1100px; }
+.projection-grille { display: grid; gap: 16px; }
+.carte-projection { padding: 16px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
+.carte-projection h2 { font-size: 15px; margin-bottom: 10px; }
+.phrase-projection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 15px; }
+.phrase-projection input:not([type="checkbox"]), .phrase-projection select { width: 100px; height: 30px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font: inherit; text-align: right; }
+.phrase-projection select { width: auto; text-align: left; }
+.phrase-projection .case-frais { margin-left: 12px; }
+.pastille { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--panneau-2); color: var(--texte-2); font-size: 12px; font-weight: 600; }
+.choix-moyennes { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px 30px; }
+.choix-moyennes button { padding: 4px 10px; border: 1px solid var(--trait); border-radius: 999px; color: var(--texte-2); font-size: 13px; }
+.choix-moyennes button[aria-pressed="true"] { border-color: var(--mm1); color: var(--texte); background: color-mix(in srgb, var(--mm1) 14%, transparent); }
+.choix-moyennes small { color: var(--texte-3); }
+.reponse-projection { margin-left: 18px; display: grid; gap: 6px; font-size: 15px; line-height: 1.55; }
+.reponse-projection b { font-weight: 600; }
+.reponse-projection .hausse { color: var(--hausse); }
+.reponse-projection .baisse { color: var(--baisse); }
+body.discret .reponse-projection .hausse, body.discret .reponse-projection .baisse { color: inherit; }
+.frais-chiffres.quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .objectif-courbe svg { width: 100%; height: auto; display: block; margin-top: 8px; }
 .objectif-courbe text { fill: var(--texte-3); font-size: 11px; }
 .objectif-courbe .grille { stroke: var(--grille); }
 .objectif-courbe polyline { fill: none; stroke-linejoin: round; }
-.objectif-courbe .bande { fill: var(--mm1); opacity: 0.08; }
-.objectif-courbe .prudent { stroke: var(--texte-3); stroke-dasharray: 4 3; }
-.objectif-courbe .central { stroke: var(--mm1); stroke-width: 1.6; }
-.objectif-courbe .reel { stroke: var(--hausse); stroke-width: 2; }
+.objectif-courbe .verse { fill: var(--mm1); opacity: 0.4; }
+.objectif-courbe .gains { fill: var(--hausse); opacity: 0.35; }
+.objectif-courbe .fourchette { fill: var(--mm1); opacity: 0.08; stroke: var(--texte-3); stroke-dasharray: 3 3; stroke-opacity: 0.5; }
+.objectif-courbe .sans { stroke: var(--texte-3); stroke-dasharray: 5 4; }
+.objectif-courbe .valeur { stroke: var(--texte); stroke-width: 1.8; }
+.objectif-courbe .zone-retraits { fill: var(--baisse); opacity: 0.05; }
 .objectif-courbe .cible { stroke: var(--laiton); stroke-width: 1.4; }
-.objectif-courbe .aujourdhui { stroke: var(--texte-3); stroke-dasharray: 2 2; }
-.legende-objectif { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--texte-2); margin-top: 4px; }
-.legende-objectif i { display: inline-block; width: 14px; margin-right: 5px; vertical-align: middle; border-top: 2px solid; }
-.legende-objectif i.reel { border-color: var(--hausse); }
-.legende-objectif i.central { border-color: var(--mm1); }
-.legende-objectif i.prudent { border-color: var(--texte-3); border-top-style: dashed; }
-.legende-objectif i.cible { border-color: var(--laiton); }
-.lecture-objectif { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--panneau-2); font-size: 13px; line-height: 1.5; }
-.lecture-objectif[hidden] { display: none; }
+.objectif-courbe .texte-cible { fill: var(--laiton); }
+.objectif-courbe .point-couvert { fill: var(--hausse); }
+.objectif-courbe .texte-couvert { fill: var(--hausse); }
+.objectif-courbe .point-epuise { fill: var(--baisse); }
+.legende-objectif { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--texte-2); margin-top: 6px; }
+.legende-objectif i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+.legende-objectif i.verse { background: color-mix(in srgb, var(--mm1) 45%, transparent); }
+.legende-objectif i.gains { background: color-mix(in srgb, var(--hausse) 40%, transparent); }
+.legende-objectif i.sans { height: 0; border-top: 2px dashed var(--texte-3); border-radius: 0; }
+.legende-objectif i.fourchette { background: color-mix(in srgb, var(--mm1) 10%, transparent); border: 1px dashed var(--texte-3); }
 .revisions-objectif { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--trait); }
 .revisions-objectif summary { cursor: pointer; font-size: 13px; color: var(--texte-2); }
-.revisions-objectif ul { list-style: none; display: grid; gap: 4px; margin-top: 8px; font-size: 13px; }
+.revisions-objectif table { margin-top: 8px; }
+.revisions-objectif tr.repere td { background: color-mix(in srgb, var(--laiton) 10%, transparent); }
 
 /* 3. Target allocation */
 .cible[hidden] { display: none; }
@@ -87,6 +99,6 @@ body.discret .barre-progres i { visibility: hidden; }
 
 @media (max-width: 900px) {
   .frais-chiffres { grid-template-columns: 1fr; }
-  .objectifs-grille { grid-template-columns: 1fr; }
+  .frais-chiffres.quatre { grid-template-columns: 1fr 1fr; }
   .barre-cible { width: 120px; }
 }

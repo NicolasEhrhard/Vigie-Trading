@@ -16,20 +16,19 @@ Le versement mensuel est réparti entre les ETF dont les frais sont connus, au p
 
 Le changement de fonds affiche les frais du dernier ordre payé et, hors PEA, l'impôt d'une vente immédiate au taux forfaitaire réglé dans Fiscalité (12,8 % + 18,6 % par défaut en 2026) sur le gain latent positif.
 
-## Objectifs (`domain/goals.rs`)
+## Projection (`projection::simulate`, `projection::project`)
 
-```
-valeur projetée      = V0 × (1+m)^N + C × ((1+m)^N − 1) / m
-versement nécessaire = (cible − V0 × (1+m)^N) × m / ((1+m)^N − 1), au moins 0
-date d'atteinte      = premier mois où la valeur atteint la cible, 60 ans au plus
-euros d'aujourd'hui  = valeur ÷ (1 + inflation)^(N/12)
-```
+Remplace les objectifs prévus au départ, à la demande de l'utilisateur après essai (15/12/2026, maquette `maquettes/projection.html`).
 
-Exemple testé : 20 000 €, 300 €/mois, 10 ans → 64 158,93 € (2 %), 78 886,84 € (5 %), 97 215,78 € (8 %) ; 64 714,69 € d'aujourd'hui à 2 % d'inflation ; 436,78 €/mois pour 100 000 € à 5 %.
+Mois par mois, du mois suivant aujourd'hui à décembre de l'horizon : gain du mois `valeur × m`, puis versement mensuel jusqu'à l'année choisie incluse, puis un douzième du retrait annuel à partir de l'année choisie, jamais plus que ce qui reste. L'année en cours est partielle.
 
-La trajectoire prévue part de la valeur figée à la création. Chaque révision s'applique à partir de son jour, en repartant des valeurs prévues, si bien qu'elle ne réécrit jamais ce qu'une révision antérieure avait prévu. La projection affichée part de la valeur réelle d'aujourd'hui.
+- **Ce que les retraits enlèvent** : valeur finale sans retraits − valeur finale avec.
+- **Retraits couverts** : première année où les gains de l'année atteignent ce qui est retiré cette année-là.
+- **Retrait sans entamer le capital** : valeur au début des retraits × taux.
+- **Fourchette** : même calcul à taux − 2 et + 2 points.
+- **Moyennes proposées** : rendement annuel moyen du périmètre (Bilan), et cours en euros de l'iShares Core MSCI World (EUNL.DE) en cache, sur 10 ans, 20 ans et toute la série.
 
-Versements réels : argent investi du Bilan (achats moins ventes) depuis la création. Rendement approché : `(valeur − départ − versements) ÷ (départ + versements ÷ 2)`, comparé au même calcul sur la trajectoire centrale.
+Exemple testé : 27 000 €, 300 €/mois jusqu'en 2034, 3 000 €/an dès 2027, 6,8 %, horizon 2055 → 71 454 € (332 422 € sans retraits), gains ≥ retraits dès 2033, 1 836 €/an sans entamer le capital. Aucun taux n'est proposé par défaut : 0 % tant que rien n'est saisi. Les hypothèses restent sur l'ordinateur (stockage local de la fenêtre), hors base, exports et requêtes à Claude.
 
 ## Répartition cible (`domain/allocation.rs`)
 

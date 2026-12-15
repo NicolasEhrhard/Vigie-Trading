@@ -10,13 +10,13 @@ Lots 71 à 78 et 80 faits, lot 79 (Claude explique une projection) reporté comm
 
 À voir dans la vraie fenêtre, avec le compte réel, en premier :
 1. Bilan › Ce que ça coûte › « Ce que tes frais coûteront » : les frais courants donnés par Trade Republic pour chaque ETF, et le tiroir des équivalents d'un ETF MSCI World ou S&P 500.
-2. Onglet Objectifs : créer un objectif, vérifier la valeur de départ figée et le paragraphe « versements à part » quelques jours plus tard.
+2. Onglet Projection (refait après essai) : versements, retraits, moyenne reprise du passé, phrase « à partir de … les gains couvrent tes retraits ».
 3. Bilan › Répartition › Ma cible, puis un simulateur sur une ligne crypto : ligne « Écart à ta cible ».
 
 Points ouverts :
 1. Catalogue d'ETF relevé sur justETF le 15/12/2026, pas sur les DIC des émetteurs : contrôler les frais courants avant publication (`docs/sources-etape6.md`).
 2. Rien n'a été lancé dans la vraie application : le build de développement aurait réutilisé la connexion Trade Republic du coffre Windows. Faire l'essai sur une copie de la base avec `VIGIE_DATA_DIR`.
-3. Les objectifs portent sur les comptes Trade Republic seulement ; « PEA + CTO » est le seul périmètre combiné proposé.
+3. La projection porte sur les comptes Trade Republic seulement ; « PEA + CTO » est le seul périmètre combiné proposé. Les tables d'objectifs créées par le premier essai restent dans la copie de test (`vigie-essai-0.10`), sans effet.
 4. Les mesures du § 7.2 de PLAN-6 n'ont pas été relevées en version compilée.
 
 ### 0.4.0 (étape 4)

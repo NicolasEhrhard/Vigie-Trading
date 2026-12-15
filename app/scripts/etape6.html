@@ -7,7 +7,7 @@
 <div class="page" style="max-width:1100px">
   <section><h2>Frais</h2><div class="frais-futur" id="frais"></div></section>
   <section><h2>Ma cible</h2><div class="cible" id="cible"></div></section>
-  <section><h2>Objectifs</h2><div class="objectifs-grille" id="objectifsPage"></div></section>
+  <section><h2>Projection</h2><div class="projection-grille" id="projectionPage"></div></section>
 </div>
 <script type="module">
 import "../src/styles/theme.css";
@@ -18,7 +18,7 @@ import "../src/styles/etape6.css";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { createFeesSection } from "../src/ui/fraisView";
 import { createTargetPanel, targetGaps } from "../src/ui/repartitionView";
-import { createObjectifsView } from "../src/ui/objectifsView";
+import { createProjectionView } from "../src/ui/projectionView";
 import { setDiscret } from "../src/format";
 
 // Invented figures only (PLAN-6 § 7.1); the calculations themselves are tested in Rust.
@@ -36,30 +36,23 @@ const funds = [
 let target = null;
 let saves = 0;
 const writes = [];
-const goal = {
-  id: 1, name: "Apport maison", scope: "ALL", target: 100000, targetDay: "2034-12-15", archived: false,
-  createdAt: 0, startDay: "2024-12-15", startValue: 20000, startInvested: 18000,
-  revisions: [{ revision: 1, createdAt: 0, fromDay: "2024-12-15", monthly: 300, low: 2, mid: 5, high: 8, inflation: 2, midOrigin: "MANUAL" }],
-};
-function goalView(g, monthly = 300, mid = 5) {
-  const plan = [];
-  for (let k = 0; k <= 120; k++) {
-    const d = new Date(2024, 11 + k, 15);
-    plan.push({ day: d.toISOString().slice(0, 10), low: grow(20000, 2, monthly, k), mid: grow(20000, mid, monthly, k), high: grow(20000, 8, monthly, k) });
+// The same month-by-month rule as domain/projection.rs, for the mocked core.
+function run(start, plan, rate, withdrawals) {
+  const mm = m(rate); let v = start, paidNet = start, exhausted; const years = [];
+  for (let year = 2027; year <= plan.horizon; year++) {
+    const row = { year, months: 12, start: v, paid: 0, withdrawn: 0, gains: 0, end: v, paidNet };
+    for (let k = 0; k < 12; k++) {
+      const g = v * mm; v += g; row.gains += g;
+      const paid = year <= plan.payUntil ? plan.monthly : 0; v += paid; row.paid += paid;
+      let taken = 0;
+      if (withdrawals && year >= plan.withdrawFrom && plan.yearlyWithdrawal > 0) { taken = Math.min(v, plan.yearlyWithdrawal / 12); v -= taken; row.withdrawn += taken; if (v <= 0.005 && !exhausted) exhausted = year; }
+      v = Math.max(0, v); paidNet += paid - taken;
+    }
+    row.end = v; row.paidNet = paidNet; years.push(row);
   }
-  const value = 26949;
-  return {
-    goal: g, today: "2026-12-15",
-    real: Array.from({ length: 25 }, (_, k) => ({ day: plan[k].day, value: 20000 + k * 290 })),
-    evaluation: {
-      monthsLeft: 96,
-      cases: [2, mid, 8].map((rate) => ({ rate, value: grow(value, rate, monthly, 96), realValue: grow(value, rate, monthly, 96) / 1.02 ** 8 })),
-      neededMonthly: 513.55,
-      plan,
-      standing: { value, planned: plan[24].mid, paid: 4550, plannedPaid: 7200, gainPct: 10.8, plannedGainPct: 10.2 },
-    },
-  };
+  return { rate, years, exhausted };
 }
+let projections = 0;
 mockIPC((name, args) => {
   switch (name) {
     case "fees_projection": {
@@ -78,13 +71,18 @@ mockIPC((name, args) => {
           { isin: "IE00B4L5Y983", name: "ETF MSCI World fictif", ter: 0.2, cost: fees(args.asked.value, 0.2, args.asked.ratePct, args.asked.years), replication: "physique échantillonnée", distribution: "capitalisation", currency: "USD", pea: false, checked: "2026-12-15", stale: false, held: true },
           { isin: "XX0000000009", name: "Fonds ancien", ter: 0.1, cost: 1, checked: "2025-09-01", stale: true, held: false, personalId: 3, note: "ajouté par toi" },
         ] };
-    case "goal_rates":
-      return { portfolio: { rate: 6.8, from: "2021-03-02", to: "2026-12-15", label: "ton rendement annuel moyen" },
-        passive: [{ rate: 9.1, from: "2016-12-15", to: "2026-12-12", label: "référence passive MSCI World, 10 ans" }] };
-    case "goals_list": return [goalView(goal)];
-    case "goal_preview": return goalView({ ...goal, name: args.input.name }, args.input.monthly, args.input.mid);
-    case "goal_save": writes.push(["goal", args]); goal.revisions.push({ ...goal.revisions[0], revision: 2, fromDay: "2026-12-15", monthly: args.input.monthly }); return 1;
-    case "goal_archive": case "goal_delete": writes.push([name, args]); return;
+    case "past_rates":
+      return { portfolio: { rate: 6.8, from: "2021-03-02", to: "2026-12-15", label: "Mon portefeuille" },
+        passive: [{ rate: 9.1, from: "2016-12-15", to: "2026-12-12", label: "MSCI World, 10 ans" }] };
+    case "projection_run": {
+      projections++;
+      const p = args.plan, main = run(27000, p, p.rate, true);
+      const covered = main.years.find((y) => y.withdrawn > 0 && y.gains >= y.withdrawn);
+      const reached = p.objective ? main.years.find((y) => y.end >= p.objective) : undefined;
+      return { start: 27000, today: "2026-12-15", main, withoutWithdrawals: run(27000, p, p.rate, false),
+        lower: run(27000, p, p.rate - 2, true), higher: run(27000, p, p.rate + 2, true),
+        coveredFrom: covered?.year, sustainable: 27000 * p.rate / 100, reachedIn: reached?.year };
+    }
     case "allocation_target": {
       const real = [["ETF et fonds", 30000], ["Actions", 12000], ["Crypto-monnaies", 8000]];
       const total = 50000;
@@ -163,28 +161,32 @@ try {
   const gaps = await targetGaps("CRYPTO", "CTO", -2000);
   check(gaps.length === 1 && Math.abs(gaps[0].before - 6) < 1e-9 && Math.abs(gaps[0].after - 2.5) < 1e-9, "Écart avant → après du simulateur");
 
-  // 2. Goals: preview writes nothing, saving adds a revision.
-  const goals = createObjectifsView();
-  await goals.refresh();
+  // 2. Projection: no rate chosen for the user, then the example of the mock-up.
+  localStorage.removeItem("vigie.projection");
+  const projection = createProjectionView();
+  await projection.refresh();
   await tick();
-  check(text("#objectifsPage").includes("Apport maison"), "Liste");
-  check($("#objectifsPage svg polyline.reel"), "Courbe réelle");
-  check(text("#objectifsPage .lecture-objectif").includes("2 650 € de moins"), "Versements séparés");
-  const before = writes.length;
-  const monthly = [...$("#objectifsPage").querySelectorAll("label")].find((l) => l.textContent.startsWith("Versement mensuel")).querySelector("input");
-  monthly.value = "400"; monthly.dispatchEvent(new Event("input"));
+  const field = (label) => [...$("#projectionPage").querySelectorAll(".phrase-projection")].find((p) => p.textContent.includes(label)).querySelectorAll("input");
+  check(field("rendement moyen")[0].value === "0", "Rendement de départ à 0 %");
+  check(text("#projectionPage").includes("27 000 €"), "Valeur de départ");
+  const set = (input, value) => { input.value = value; input.dispatchEvent(new Event("input")); };
+  set(field("Je verse")[0], "300"); set(field("Je verse")[1], "2034");
+  set(field("Je retire")[0], "3000"); set(field("Je retire")[1], "2027");
+  set(field("Jusqu'en")[0], "2055");
+  click("Mon portefeuille", $("#projectionPage"));
   await tick(400);
-  check(writes.length === before, "L'aperçu n'écrit rien");
-  check(text("#objectifsPage").includes("il faudrait"), "Versement nécessaire");
-  click("Enregistrer une révision", $("#objectifsPage")); await tick(40);
-  check(writes.at(-1)[0] === "goal" && writes.at(-1)[1].baseRevision === 1, "Révision avec sa base");
-  click("Révisions de l'objectif", $("#objectifsPage"));
-  check(!forbidden.test($("#objectifsPage").textContent), "Aucun conseil dans les objectifs");
-  click("Option : calculer", $("#objectifsPage"));
-  const freedom = [...$("#objectifsPage").querySelectorAll("details")].at(-1).querySelectorAll("input");
-  freedom[0].value = "30000"; freedom[0].dispatchEvent(new Event("input"));
-  freedom[1].value = "3,5"; freedom[1].dispatchEvent(new Event("input"));
-  check(text("#objectifsPage").includes("857 143"), "Liberté financière");
+  check(field("rendement moyen")[0].value === "6,8", "Moyenne reprise");
+  check(text("#projectionPage .reponse-projection").includes("71 454 €"), "Valeur à l'horizon");
+  check(text("#projectionPage .reponse-projection").includes("À partir de 2033"), "Année où les gains couvrent les retraits");
+  check(text("#projectionPage .reponse-projection").includes("332 422 €"), "Sans les retraits");
+  check($("#projectionPage svg .point-couvert") && $("#projectionPage svg .sans"), "Graphique");
+  click("Voir le tableau", $("#projectionPage"));
+  check($("#projectionPage tr.repere").textContent.startsWith("2033"), "Ligne repère du tableau");
+  set(field("Je retire")[0], "6000"); set(field("rendement moyen")[0], "3"); set(field("Je verse")[0], "0");
+  await tick(400);
+  check(text("#projectionPage .reponse-projection").includes("épuisé en"), "Capital épuisé");
+  check(JSON.parse(localStorage.getItem("vigie.projection")).yearlyWithdrawal === 6000, "Hypothèses retenues");
+  check(!forbidden.test($("#projectionPage").textContent), "Aucun conseil dans la projection");
 
   // Discreet mode hides amounts and shares.
   setDiscret(true); await tick();

@@ -7,7 +7,7 @@ import {
   briefingGet,
   briefingMarkRead,
   feesProjection,
-  goalsList,
+  projectionRun,
   portfolioSummary,
   type AiRunningEvent,
   type Scope,
@@ -15,6 +15,7 @@ import {
 import { onDiscret, parisDay } from "../format";
 import { BILAN_AXES, remember, state, type View } from "../state";
 import { readSettings as readFeeSettings } from "./fraisView";
+import { planOf, readProjection } from "./projectionView";
 import { node } from "./bilanView";
 import { createBriefCard } from "./claudeCard";
 import { button, createGrid, createModeSwitch, keepDashboards, tile, type Template } from "./dashboardGrid";
@@ -159,7 +160,7 @@ export function createDashboardView(
       benchmark: kept?.benchmark,
       briefing: kept?.briefing,
       fees: kept?.fees,
-      goals: kept?.goals,
+      projection: kept?.projection,
       targets: kept?.targets,
     };
     data = next;
@@ -183,7 +184,10 @@ export function createDashboardView(
       const hypotheses = readFeeSettings();
       ask(feesProjection(scope, 30, hypotheses.rate, hypotheses.monthly, false), (into, value) => (into.fees = value));
     }
-    if (grid.shows("goals") && (full || !next.goals)) ask(goalsList(), (into, value) => (into.goals = value));
+    if (grid.shows("projection") && (full || !next.projection)) {
+      const saved = readProjection();
+      ask(projectionRun(saved.scope, planOf(saved)), (into, value) => (into.projection = value));
+    }
     if (grid.shows("targets") && (full || !next.targets)) {
       ask(
         Promise.all(BILAN_AXES.map((axis) => allocationTarget(scope, axis).then((view) => [axis, view] as const))),
