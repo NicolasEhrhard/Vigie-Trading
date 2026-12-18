@@ -1,5 +1,4 @@
 import {
-  authLogout,
   errorsRecent,
   settingsGet,
   settingsSet,
@@ -115,12 +114,10 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
   const panel = node("div", "panneau-etat");
   panel.hidden = true;
   const list = node("ul");
-  const logout = node("button", "", "Se déconnecter et oublier mes identifiants");
   const close = node("button", "bascule", "Fermer");
-  logout.type = "button";
   close.type = "button";
   const foot = node("div", "pied");
-  foot.append(logout, close);
+  foot.append(close);
   panel.append(list);
   if (extra) panel.append(extra);
   panel.append(windowSection(), foot);
@@ -154,7 +151,6 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
         return line;
       }),
     );
-    logout.hidden = !view?.connections.length;
   }
 
   function renderList(): void {
@@ -208,10 +204,6 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
   manage.addEventListener("click", () => {
     panel.hidden = true;
     onManage();
-  });
-  logout.addEventListener("click", async () => {
-    panel.hidden = true;
-    await authLogout();
   });
   document.addEventListener("click", (event) => {
     if (!panel.contains(event.target as Node)) panel.hidden = true;

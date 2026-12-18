@@ -24,14 +24,19 @@ const FAMILY: Record<Capabilities["families"][number], string> = {
 /** The order of the groups of the list of brokers to add. */
 const ACCESS_ORDER: Capabilities["access"][] = ["OFFICIAL_API", "UNOFFICIAL", "FILE_IMPORT", "MANUAL"];
 
-const STATE_TEXT: Record<ConnectionCard["status"], string> = {
+const STATE_TEXT: Record<Exclude<ConnectionCard["status"], "ACTION_NEEDED">, string> = {
   NOT_SET_UP: "",
   UP_TO_DATE: "À jour",
   CONNECTING: "Reconnexion…",
-  ACTION_NEEDED: "Action demandée",
   FAILING: "Ne répond plus",
   DISCONNECTED: "Déconnecté",
 };
+
+/** What the connection says of itself, in words. */
+function stateText(card: ConnectionCard): string {
+  if (card.status !== "ACTION_NEEDED") return STATE_TEXT[card.status];
+  return card.action === "CODE" ? "Code demandé" : "Confirmation attendue";
+}
 const STATE_COLOUR: Record<ConnectionCard["status"], string> = {
   NOT_SET_UP: "gris",
   UP_TO_DATE: "ok",
@@ -220,7 +225,7 @@ export function createConnexionsView() {
     tags.append(node("span", "badge", ACCESS[card.capabilities.access]));
     for (const family of card.capabilities.families) tags.append(node("span", "badge", FAMILY[family]));
 
-    const state = node("span", "etat-carte", STATE_TEXT[card.status]);
+    const state = node("span", "etat-carte", stateText(card));
     state.dataset.etat = STATE_COLOUR[card.status];
 
     const worth = node("div", "valeur-carte");
@@ -349,13 +354,11 @@ export function createConnexionsView() {
 
   return {
     /**
-     * The view was opened by the person: a connection that waits for a code shows its form
+     * The view was opened by the person: a connection that waits for something shows its form
      * already on that step. It never opens by itself (PLAN-8 § 5.2).
      */
     reveal(): void {
-      const waiting = connectionsNow()?.connections.find(
-        (card) => card.status === "ACTION_NEEDED" && card.action === "CODE",
-      );
+      const waiting = connectionsNow()?.connections.find((card) => card.status === "ACTION_NEEDED");
       if (waiting) open(waiting.broker);
       refreshConnections().catch(report);
     },

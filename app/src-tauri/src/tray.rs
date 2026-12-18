@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
+use chrono_tz::Europe::Paris;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Window, WindowEvent, Wry};
@@ -13,7 +14,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::alerts;
 use crate::commands::{read_entries, summarise, today, Entry};
-use crate::db::repo;
+use crate::db::{connections, repo};
 use crate::events;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
@@ -244,13 +245,23 @@ async fn follow(app: AppHandle) {
         tray.check_discreet(discreet);
         let connected =
             state.session.subscribe_status().borrow().state == ConnectionState::Connected;
+        // Nothing is connected: the tooltip says how old the figures Vigie holds are.
+        let as_of = if connected {
+            None
+        } else {
+            state
+                .db
+                .call(|conn| Ok(last_data(&connections::list(conn)?)))
+                .await
+                .unwrap_or(None)
+        };
         let day = entries
             .as_deref()
             .and_then(|entries| gain_of_the_day(entries, &state.prices));
         if connected {
             check_portfolio(&state, entries.as_deref(), day).await;
         }
-        let texts = texts(discreet, connected, day);
+        let texts = texts(discreet, connected, as_of, day);
         if written.as_ref() == Some(&texts) {
             continue;
         }
@@ -316,11 +327,27 @@ struct Texts {
     title: Option<String>,
 }
 
-fn texts(discreet: bool, connected: bool, day: Option<Day>) -> Texts {
+/// The latest moment that the data of any connection describe.
+fn last_data(rows: &[connections::ConnectionRow]) -> Option<i64> {
+    rows.iter().filter_map(|row| row.data_as_of).max()
+}
+
+/// What the tooltip says when nothing is connected (PLAN-8 § 5.3).
+fn offline_text(as_of: Option<i64>) -> String {
+    match as_of.and_then(|ts| DateTime::from_timestamp(ts, 0)) {
+        Some(moment) => format!(
+            "Données du {}",
+            moment.with_timezone(&Paris).format("%d/%m à %H:%M")
+        ),
+        None => "Aucun courtier".to_owned(),
+    }
+}
+
+fn texts(discreet: bool, connected: bool, as_of: Option<i64>, day: Option<Day>) -> Texts {
     let text = if discreet {
         "Mode discret".to_owned()
     } else if !connected {
-        "Hors ligne".to_owned()
+        offline_text(as_of)
     } else if let Some(day) = day {
         let pct = day.pct.map_or_else(
             || "—".to_owned(),
@@ -388,8 +415,11 @@ mod tests {
         })
     }
 
+    /// The 15 December 2026 at 18:02 in Paris.
+    const SYNCED: i64 = 1_797_354_120;
+
     fn tooltip(discreet: bool, connected: bool, day: Option<Day>) -> String {
-        texts(discreet, connected, day).tooltip
+        texts(discreet, connected, Some(SYNCED), day).tooltip
     }
 
     #[test]
@@ -419,18 +449,47 @@ mod tests {
     #[test]
     fn the_tooltip_tells_why_there_is_no_figure() {
         assert_eq!(tooltip(false, true, None), "Vigie · En attente des cours");
-        assert_eq!(tooltip(false, false, day(1.0, 1.0)), "Vigie · Hors ligne");
+        assert_eq!(
+            tooltip(false, false, day(1.0, 1.0)),
+            "Vigie · Données du 15/12 à 18:02"
+        );
+        // Without any data, nothing was ever connected.
+        assert_eq!(
+            texts(false, false, None, None).tooltip,
+            "Vigie · Aucun courtier"
+        );
         assert_eq!(tooltip(true, true, day(1.0, 1.0)), "Vigie · Mode discret");
         assert_eq!(tooltip(true, false, None), "Vigie · Mode discret");
     }
 
     #[test]
+    fn the_date_of_the_figures_is_the_latest_of_all_connections() {
+        let row = |data_as_of| connections::ConnectionRow {
+            id: "x".to_owned(),
+            broker: "FICTIF".to_owned(),
+            label: "x".to_owned(),
+            environment: "LIVE".to_owned(),
+            colour: None,
+            created_at: None,
+            last_sync_at: data_as_of,
+            data_as_of,
+        };
+        assert_eq!(last_data(&[]), None);
+        assert_eq!(last_data(&[row(None)]), None);
+        assert_eq!(
+            last_data(&[row(Some(10)), row(None), row(Some(30))]),
+            Some(30)
+        );
+        assert_eq!(offline_text(None), "Aucun courtier");
+    }
+
+    #[test]
     fn the_menu_bar_of_the_mac_has_the_text_alone_and_nothing_in_discreet_mode() {
         assert_eq!(
-            texts(false, true, day(1.0, 0.5)).title.as_deref(),
+            texts(false, true, None, day(1.0, 0.5)).title.as_deref(),
             Some("Aujourd'hui +1,00 € (+0,50 %)")
         );
-        assert_eq!(texts(true, true, day(1.0, 0.5)).title, None);
+        assert_eq!(texts(true, true, None, day(1.0, 0.5)).title, None);
     }
 
     #[test]
