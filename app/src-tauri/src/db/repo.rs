@@ -1,6 +1,6 @@
 //! Every SQL query of the application, always with bound parameters.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -103,6 +103,34 @@ pub fn accounts(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
     let mut statement = conn.prepare("SELECT id, kind FROM accounts ORDER BY kind, id")?;
     let rows = statement
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// The connection of every account, by account identifier.
+pub fn account_connections(conn: &Connection) -> Result<HashMap<String, String>, AppError> {
+    let mut statement = conn.prepare("SELECT id, connection_id FROM accounts")?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<HashMap<_, _>, _>>()?;
+    Ok(rows)
+}
+
+/// The kind of each account, by connection: `(connection, kind)`.
+pub fn account_kinds_by_connection(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement =
+        conn.prepare("SELECT connection_id, kind FROM accounts ORDER BY connection_id, id")?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// The failures written since `since` (unix seconds): `(source, topic)`.
+pub fn app_errors_since(conn: &Connection, since: i64) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement = conn.prepare("SELECT source, topic FROM app_errors WHERE ts > ?1")?;
+    let rows = statement
+        .query_map(params![since], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }

@@ -1246,3 +1246,22 @@ Aucun de ces appels n'écrit au journal des erreurs quand la connexion manque. L
 Ce qui reste à faire, pour les lots suivants : le tableau du § 5.4 est complet (rien ajouté) ; les captures de la dernière colonne sont prises au lot 92.
 
 Écart au plan : l'inventaire « avec capture » n'est pas fait au lot 89 pour la raison ci-dessus. Il n'y a aucun moyen d'afficher ces vues sans l'écran de connexion avant le lot 92.
+
+## Étape 8 — Lot 90 : état des connexions
+
+Rien de visible : l'écran n'appelle encore rien de nouveau. 438 tests passent (7 ignorés), photographie identique, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` et `npx tsc --noEmit` propres.
+
+Fait (voir `docs/connecteurs.md`, section « Lire les connexions ») :
+- `ConnectionStatus` (six valeurs), `status_of`, `ConnectionsView` (`connections`, `marketLive`, `toReview`) et `connections_list()` qui le rend. La règle des dix minutes et l'exclusion des écarts de quantité de `statusPanel.ts` sont reprises en Rust ; l'écran ne les perd qu'au lot 94.
+- Valeur par connexion : `Entry` porte `connection_id` ; la valeur d'une connexion est la somme de `Entry::value` de ses comptes. Test sur la base figée : la somme des valeurs des connexions égale le total de `portfolio_summary_at("ALL")` à 0,005 € près, avec cours en direct et avec dernières clôtures. Avec le courtier fictif, chaque valeur ne compte que ses comptes comptants.
+- `catalogue_list()` ; couleur de Trade Republic `#c3cad5`, à vérifier dans les deux thèmes au lot 94.
+- Événement `connections-changed` : à `mark_synced` (donc à chaque lecture de positions ou d'opérations), à chaque changement de statut de la session, à chaque erreur écrite sous la source d'un courtier ; pas à une erreur de Yahoo (tests).
+- `Request::Now`, `connection_sync(id)` et `connections_sync_all()` ; deux demandes rapprochées n'en font qu'une (`NowGate`). Sans connexion vivante : `NotConnected`, rien au journal (test).
+- Identifiants présents : lus une fois au démarrage (`prepare_resume`), suivis à la connexion et à la déconnexion (`TrSession::credentials_saved`).
+- `VIGIE_ESSAI_ETAT` (`code`, `attente`, `reconnexion`) : force l'état annoncé par la session, en développement et avec `VIGIE_DATA_DIR` seulement (test : sans effet sans `VIGIE_DATA_DIR`).
+
+Écarts au plan, à confirmer :
+1. **Trois champs de plus** que ceux du § 2, nécessaires aux lots suivants : `action` (`CODE` ou `CONFIRMATION`, sur `ConnectionView`) pour distinguer « Code demandé » de « Confirme sur ton téléphone » quand `authStatus` ne sera plus lu ; `serviceFailing` (sur `ConnectionsView`) pour que l'indicateur dise « un service ne répond plus » sans la règle des dix minutes de `statusPanel.ts` ; et `NOT_SET_UP` n'a pas de carte, donc n'est jamais rendu dans `connections`.
+2. **`available` suit l'état, pas la ligne.** La ligne `tr` existe dans toute base v9 (D6). Un courtier est donc `available` tant que sa connexion est `NOT_SET_UP`. `catalogue_list` calcule pour cela les mêmes cartes que `connections_list`.
+3. **`store_holdings` et `store_operations` reçoivent l'`Emit`** pour dire `connections-changed` au moment où elles datent la connexion ; leurs appelants de test passent `sync::silent()`.
+4. **`photographie.rs`** : le fichier temporaire de la base figée porte maintenant un compteur, parce que trois tests l'ouvrent côte à côte.

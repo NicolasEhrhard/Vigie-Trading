@@ -3,6 +3,7 @@
 //! Nothing here may write the phone number, the PIN or a cookie anywhere but in the
 //! Windows Credential Manager.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -112,6 +113,34 @@ struct Inner {
     securities_account: Option<String>,
 }
 
+/// The state a trial forces (PLAN-8 D10), from `VIGIE_ESSAI_ETAT`. Only with `VIGIE_DATA_DIR`,
+/// that is on a copy of the data: the published version never reads it, and nothing is sent.
+fn trial_state(copy_of_the_data: bool, wanted: Option<&str>) -> Option<ConnectionState> {
+    if !copy_of_the_data {
+        return None;
+    }
+    match wanted? {
+        "code" => Some(ConnectionState::NeedsAuthenticatorCode),
+        "attente" => Some(ConnectionState::WaitingConfirmation),
+        "reconnexion" => Some(ConnectionState::Reconnecting),
+        _ => None,
+    }
+}
+
+#[cfg(debug_assertions)]
+fn forced_state() -> Option<ConnectionState> {
+    let wanted = std::env::var("VIGIE_ESSAI_ETAT").ok();
+    trial_state(
+        std::env::var_os("VIGIE_DATA_DIR").is_some(),
+        wanted.as_deref(),
+    )
+}
+
+#[cfg(not(debug_assertions))]
+fn forced_state() -> Option<ConnectionState> {
+    None
+}
+
 impl Inner {
     fn status(&self) -> AuthStatus {
         let state = match self.phase {
@@ -122,6 +151,7 @@ impl Inner {
             Phase::Authenticated if self.link_up => ConnectionState::Connected,
             Phase::Authenticated => ConnectionState::Reconnecting,
         };
+        let state = forced_state().unwrap_or(state);
         let seconds_left = self
             .deadline
             .map(|deadline| deadline.saturating_duration_since(Instant::now()).as_secs());
@@ -139,6 +169,9 @@ pub struct TrSession {
     errors: ErrorLog,
     inner: Mutex<Inner>,
     status: watch::Sender<AuthStatus>,
+    /// Whether secrets of the connection are saved: read once at the start, then followed at
+    /// each login and logout, never read again (PLAN-8 D6).
+    credentials_saved: AtomicBool,
     refresh_lock: tokio::sync::Mutex<()>,
     refused: Notify,
 }
@@ -168,6 +201,7 @@ impl TrSession {
             errors,
             inner: Mutex::new(inner),
             status,
+            credentials_saved: AtomicBool::new(false),
             refresh_lock: tokio::sync::Mutex::new(()),
             refused: Notify::new(),
         }
@@ -179,6 +213,11 @@ impl TrSession {
 
     pub fn subscribe_status(&self) -> watch::Receiver<AuthStatus> {
         self.status.subscribe()
+    }
+
+    /// Whether identifiers or a session are saved in the vault.
+    pub fn credentials_saved(&self) -> bool {
+        self.credentials_saved.load(Ordering::Relaxed)
     }
 
     pub fn is_authenticated(&self) -> bool {
@@ -248,16 +287,19 @@ impl TrSession {
 
     /// Disconnects and forgets the credentials.
     pub fn logout(&self) -> Result<(), AppError> {
+        // Before the status changes, which makes the screen read this again.
+        self.credentials_saved.store(false, Ordering::Relaxed);
         self.begin(Phase::LoggedOut);
         self.update(|inner| inner.securities_account = None);
         self.clear_cookie_jar();
-        secrets::clear_all()
+        secrets::clear_all().inspect_err(|_| self.credentials_saved.store(true, Ordering::Relaxed))
     }
 
     /// Returns the attempt to give to `resume` when something was saved by a previous run.
     pub fn prepare_resume(&self) -> Option<u64> {
         let saved = matches!(secrets::load_cookies(), Ok(Some(_)))
             || matches!(secrets::load_credentials(), Ok(Some(_)));
+        self.credentials_saved.store(saved, Ordering::Relaxed);
         saved.then(|| self.begin(Phase::Resuming))
     }
 
@@ -296,6 +338,7 @@ impl TrSession {
         let credentials = match secrets::load_credentials() {
             Ok(Some(credentials)) => credentials,
             _ => {
+                self.credentials_saved.store(false, Ordering::Relaxed);
                 let _ = self.advance(attempt, abandon);
                 return;
             }
@@ -467,6 +510,7 @@ impl TrSession {
             self.record("login", &error.to_string()).await;
             return Err(CallError::Local);
         }
+        self.credentials_saved.store(true, Ordering::Relaxed);
         self.persist_cookies();
         self.advance(attempt, |inner| {
             authenticate(inner);
@@ -727,6 +771,21 @@ mod tests {
     use chrono::TimeZone;
 
     use super::*;
+
+    #[test]
+    fn a_trial_forces_the_announced_state_only_on_a_copy_of_the_data() {
+        for (wanted, state) in [
+            ("code", ConnectionState::NeedsAuthenticatorCode),
+            ("attente", ConnectionState::WaitingConfirmation),
+            ("reconnexion", ConnectionState::Reconnecting),
+        ] {
+            assert_eq!(trial_state(true, Some(wanted)), Some(state));
+            // Without `VIGIE_DATA_DIR`, it has no effect.
+            assert_eq!(trial_state(false, Some(wanted)), None);
+        }
+        assert_eq!(trial_state(true, Some("autre")), None);
+        assert_eq!(trial_state(true, None), None);
+    }
 
     #[test]
     fn login_window_reads_every_format_of_expires_at() {

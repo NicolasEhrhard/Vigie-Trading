@@ -124,7 +124,7 @@ pub struct DayLine {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PortfolioSummary {
-    total: f64,
+    pub(crate) total: f64,
     total_is_close: bool,
     pub(crate) today: TodayGain,
     /// The gain of the day line by line; the lines add up to `today`.
@@ -161,6 +161,8 @@ pub struct PositionDetail {
 /// What one account holds, or held, of one instrument.
 pub(crate) struct Entry {
     pub(crate) account_kind: String,
+    /// The connection the account belongs to (`connections.id`).
+    pub(crate) connection_id: String,
     pub(crate) isin: String,
     pub(crate) name: String,
     /// Quantity given by Trade Republic.
@@ -196,6 +198,7 @@ impl Entry {
 /// Every instrument held or traded, by account.
 pub(crate) fn read_entries(conn: &mut Connection) -> Result<Vec<Entry>, AppError> {
     let kinds: HashMap<String, String> = repo::accounts(conn)?.into_iter().collect();
+    let connections = repo::account_connections(conn)?;
     let mut found: BTreeMap<(String, String), (Holding, f64)> = BTreeMap::new();
     for (account, isin, movement) in repo::movements(conn)? {
         let entry = found.entry((account, isin)).or_default();
@@ -209,6 +212,7 @@ pub(crate) fn read_entries(conn: &mut Connection) -> Result<Vec<Entry>, AppError
         holding.closes = repo::closes(conn, &isin)?;
         entries.push(Entry {
             account_kind: kinds.get(&account).cloned().unwrap_or_default(),
+            connection_id: connections.get(&account).cloned().unwrap_or_default(),
             name: repo::instrument_get(conn, &isin)?.map_or_else(|| isin.clone(), |row| row.name),
             isin,
             qty,
@@ -1502,6 +1506,7 @@ mod day_curve_tests {
         movements.extend(today);
         Entry {
             account_kind: "CTO".into(),
+            connection_id: "tr".into(),
             isin: ISIN.into(),
             name: "Titre".into(),
             qty,

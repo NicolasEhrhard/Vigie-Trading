@@ -9,7 +9,7 @@ use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-use super::{paris_day, Done, Event, Synchroniser};
+use super::{paris_day, Done, Emit, Event, Synchroniser};
 use crate::broker::model::{AccountKind, BrokerOperation, Holdings, KnownAccount};
 use crate::broker::{Access, Links};
 use crate::db::{connections, repo, Db};
@@ -90,7 +90,14 @@ impl Synchroniser {
                 "portfolio read"
             );
             let now = Utc::now().timestamp();
-            store_holdings(&self.context.db, &self.context.connection, holdings, now).await?;
+            store_holdings(
+                &self.context.db,
+                &self.context.connection,
+                holdings,
+                now,
+                &self.context.emit,
+            )
+            .await?;
         }
         Ok(())
     }
@@ -170,6 +177,7 @@ impl Synchroniser {
             broker,
             operations,
             now,
+            &self.context.emit,
         )
         .await?;
         let missing: HashSet<&str> = operations
@@ -194,6 +202,7 @@ pub(crate) async fn store_holdings(
     connection: &str,
     holdings: Holdings,
     now: i64,
+    emit: &Emit,
 ) -> Result<(), AppError> {
     // An empty read replaces nothing and says nothing about the connection.
     if holdings.covers.is_empty() {
@@ -221,7 +230,9 @@ pub(crate) async fn store_holdings(
         repo::positions_replace_for(conn, &connection, &replaced, &rows, now)?;
         connections::mark_synced(conn, &connection, now)
     })
-    .await
+    .await?;
+    emit(Event::ConnectionsChanged);
+    Ok(())
 }
 
 /// Writes the operations a connector read, and stamps the connection. A line that names only
@@ -233,21 +244,25 @@ pub(crate) async fn store_operations(
     broker: &'static str,
     mut operations: Vec<BrokerOperation>,
     now: i64,
+    emit: &Emit,
 ) -> Result<Vec<BrokerOperation>, AppError> {
     let connection = connection.to_owned();
-    db.call(move |conn| {
-        for instrument in operations
-            .iter_mut()
-            .filter_map(|o| o.instrument.as_mut())
-            .filter(|i| i.isin.is_none())
-        {
-            instrument.isin = repo::isin_by_alias(conn, broker, &instrument.code)?;
-        }
-        repo::transactions_upsert_for(conn, &connection, &operations)?;
-        connections::mark_synced(conn, &connection, now)?;
-        Ok(operations)
-    })
-    .await
+    let operations = db
+        .call(move |conn| {
+            for instrument in operations
+                .iter_mut()
+                .filter_map(|o| o.instrument.as_mut())
+                .filter(|i| i.isin.is_none())
+            {
+                instrument.isin = repo::isin_by_alias(conn, broker, &instrument.code)?;
+            }
+            repo::transactions_upsert_for(conn, &connection, &operations)?;
+            connections::mark_synced(conn, &connection, now)?;
+            Ok(operations)
+        })
+        .await?;
+    emit(Event::ConnectionsChanged);
+    Ok(operations)
 }
 
 /// A quantity gap, kept between synchronisations and between launches.
@@ -441,9 +456,16 @@ mod tests {
         ];
         let read = crate::broker::trade_republic::parse_csv(&sample_text("export.csv"), &accounts)
             .unwrap();
-        let written = store_operations(&db, "tr", "TRADE_REPUBLIC", read.operations, NOW)
-            .await
-            .unwrap();
+        let written = store_operations(
+            &db,
+            "tr",
+            "TRADE_REPUBLIC",
+            read.operations,
+            NOW,
+            &crate::sync::silent(),
+        )
+        .await
+        .unwrap();
         assert_eq!(written.len(), 29);
         let count = db
             .call(|conn| {
@@ -490,9 +512,16 @@ mod tests {
             .unwrap()
             .isin
             .is_none());
-        let written = store_operations(&db, "tr", "TRADE_REPUBLIC", read.operations, NOW)
-            .await
-            .unwrap();
+        let written = store_operations(
+            &db,
+            "tr",
+            "TRADE_REPUBLIC",
+            read.operations,
+            NOW,
+            &crate::sync::silent(),
+        )
+        .await
+        .unwrap();
         assert_eq!(
             written[0].instrument.as_ref().unwrap().isin.as_deref(),
             Some("XF000BTC0017")
@@ -514,7 +543,9 @@ mod tests {
             portfolio,
         );
         let announced = holdings.positions.len();
-        store_holdings(&db, "tr", holdings, NOW).await.unwrap();
+        store_holdings(&db, "tr", holdings, NOW, &crate::sync::silent())
+            .await
+            .unwrap();
         let held = db
             .call(|conn| {
                 Ok(
@@ -531,7 +562,7 @@ mod tests {
         // The account of the crypto-currencies has no read of its own: nothing is written, and
         // the connection is not stamped by a read that did not happen.
         let db = base_with_accounts().await;
-        store_holdings(&db, "tr", Holdings::default(), NOW)
+        store_holdings(&db, "tr", Holdings::default(), NOW, &crate::sync::silent())
             .await
             .unwrap();
         assert_eq!(last_sync(&db).await, None);

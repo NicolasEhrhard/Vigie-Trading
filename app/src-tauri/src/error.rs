@@ -42,11 +42,16 @@ impl Serialize for AppError {
     }
 }
 
+/// Told the source of each failure written.
+type SourceHook = Arc<dyn Fn(&str) + Send + Sync>;
+
 /// Journal of failed calls, stored in `app_errors`.
 #[derive(Clone)]
 pub struct ErrorLog {
     db: Db,
     on_change: Arc<dyn Fn() + Send + Sync>,
+    /// Told the source of each failure written.
+    on_source: Option<SourceHook>,
 }
 
 impl ErrorLog {
@@ -54,7 +59,15 @@ impl ErrorLog {
         Self {
             db,
             on_change: Arc::new(on_change),
+            on_source: None,
         }
+    }
+
+    /// Tells `hook` the source of every failure written, once it is.
+    #[must_use]
+    pub fn on_source(mut self, hook: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        self.on_source = Some(Arc::new(hook));
+        self
     }
 
     /// `message` must never contain a secret.
@@ -73,12 +86,18 @@ impl ErrorLog {
             )
         };
         let message: String = message.chars().take(ERROR_MESSAGE_MAX_CHARS).collect();
+        let written_source = source.clone();
         let written = self
             .db
             .call(move |conn| repo::app_error_insert(conn, ts, &source, &topic, &message))
             .await;
         match written {
-            Ok(()) => (self.on_change)(),
+            Ok(()) => {
+                (self.on_change)();
+                if let Some(hook) = &self.on_source {
+                    hook(&written_source);
+                }
+            }
             Err(error) => tracing::error!(%error, "could not write to app_errors"),
         }
     }

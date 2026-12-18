@@ -1,13 +1,90 @@
-//! The connections, read only (PLAN-7 § 2). The screen does not call it yet: it serves the
-//! tests and the screen of the connections of the next step.
+//! The connections, read by the screen of the connections and the top bar (PLAN-8 D3 to D6).
+//!
+//! Everything the screen says of a connection is worked out here: its state, the date of its
+//! data, its value and what it can do. The screen never asks whether a broker is connected.
 
+use std::collections::{HashMap, HashSet};
+
+use chrono::Utc;
 use serde::Serialize;
 use tauri::State;
 
-use crate::broker::{catalogue, Capabilities, Connector};
-use crate::db::{connections, Db};
+use crate::broker::catalogue::{self, Entry as BrokerEntry};
+use crate::broker::{Capabilities, Connector};
+use crate::commands::read_entries;
+use crate::db::{connections, repo, Db};
 use crate::error::AppError;
-use crate::state::AppState;
+use crate::state::{AppState, ConnectionState};
+use crate::sync::PriceBoard;
+
+/// A failure this recent makes a connection fail (PLAN-8 D3): ten minutes.
+const RECENT_SECS: i64 = 10 * 60;
+const DISCREET_KEY: &str = "ui.discret";
+
+/// The state of a connection: a closed list, the same everywhere the screen shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ConnectionStatus {
+    /// Nothing saved, no account, never read: the connection has no card.
+    NotSetUp,
+    UpToDate,
+    Connecting,
+    /// The broker waits for a confirmation or a code (see [`Action`]).
+    ActionNeeded,
+    /// Connected, but its source failed in the last ten minutes.
+    Failing,
+    /// Not connected, but set up: identifiers, accounts or a past synchronisation.
+    Disconnected,
+}
+
+impl ConnectionStatus {
+    /// Whether the connection needs a look from the user.
+    pub fn to_review(self) -> bool {
+        matches!(
+            self,
+            Self::ActionNeeded | Self::Failing | Self::Disconnected
+        )
+    }
+}
+
+/// What an `ActionNeeded` connection waits for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Action {
+    Code,
+    Confirmation,
+}
+
+/// What the session of a connection says. Only a connection with a live session has one.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionFacts {
+    pub state: ConnectionState,
+    /// Whether identifiers or a session are saved in the vault.
+    pub credentials: bool,
+}
+
+/// The state of a connection from what is known of it (PLAN-8 D3). `has_data`: an account is
+/// attached, or it was read once. `failing`: its source failed recently.
+pub fn status_of(session: Option<SessionFacts>, has_data: bool, failing: bool) -> ConnectionStatus {
+    let (state, credentials) = session.map_or((ConnectionState::LoggedOut, false), |facts| {
+        (facts.state, facts.credentials)
+    });
+    match state {
+        ConnectionState::Connected if failing => ConnectionStatus::Failing,
+        ConnectionState::Connected => ConnectionStatus::UpToDate,
+        ConnectionState::Reconnecting => ConnectionStatus::Connecting,
+        ConnectionState::WaitingConfirmation | ConnectionState::NeedsAuthenticatorCode => {
+            ConnectionStatus::ActionNeeded
+        }
+        ConnectionState::LoggedOut if credentials || has_data => ConnectionStatus::Disconnected,
+        ConnectionState::LoggedOut => ConnectionStatus::NotSetUp,
+    }
+}
+
+/// A quantity gap is listed but says nothing of a service that stopped answering.
+fn service_failed(source: &str, topic: &str) -> bool {
+    !(source == "APP" && topic == "positions")
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,78 +103,484 @@ pub struct ConnectionView {
     pub last_sync_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_as_of: Option<i64>,
+    pub status: ConnectionStatus,
+    /// What the connection waits for, when its status is `ACTION_NEEDED`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action: Option<Action>,
+    /// The accounts attached: « PEA », « CTO », « Crypto ».
+    pub accounts: Vec<String>,
+    /// What its accounts are worth; absent in discreet mode, and for a connection without account.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// The value counts a last close, not a price now.
+    pub value_is_close: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionsView {
+    /// The connections that are set up, in the order they were created.
+    pub connections: Vec<ConnectionView>,
+    /// Whether a source of prices in real time answers (PLAN-8 D5).
+    pub market_live: bool,
+    /// How many connections have a state to look at.
+    pub to_review: usize,
+    /// A service that is not a connection failed in the last ten minutes.
+    pub service_failing: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogueEntryView {
+    pub code: String,
+    pub name: String,
+    pub country: String,
+    pub colour: String,
+    pub capabilities: Capabilities,
+    /// False when a connection of this broker already exists (PLAN-8 D8).
+    pub available: bool,
 }
 
 #[tauri::command]
-pub async fn connections_list(state: State<'_, AppState>) -> Result<Vec<ConnectionView>, AppError> {
-    connections_at(&state.db).await
+pub async fn connections_list(state: State<'_, AppState>) -> Result<ConnectionsView, AppError> {
+    connections_at(
+        &state.db,
+        &state.prices,
+        &state.sessions(),
+        state.market_live(),
+        Utc::now().timestamp(),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn catalogue_list(
+    state: State<'_, AppState>,
+) -> Result<Vec<CatalogueEntryView>, AppError> {
+    catalogue_at(&state.db, &state.sessions(), Utc::now().timestamp()).await
+}
+
+#[tauri::command]
+pub async fn connection_sync(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    state.sync_now(&id)
+}
+
+#[tauri::command]
+pub async fn connections_sync_all(state: State<'_, AppState>) -> Result<(), AppError> {
+    state.sync_all_now()
+}
+
+/// What is read in the database for the connections, in one call.
+struct Read {
+    rows: Vec<connections::ConnectionRow>,
+    entries: Vec<crate::commands::Entry>,
+    accounts: Vec<(String, String)>,
+    failures: Vec<(String, String)>,
+    discreet: bool,
+}
+
+/// The label of an account kind on a card.
+fn account_label(kind: &str) -> String {
+    match kind {
+        "PEA" | "CTO" => kind.to_owned(),
+        "CRYPTO" => "Crypto".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+/// The order the accounts are listed in: « PEA · CTO · Crypto ».
+fn account_rank(kind: &str) -> u8 {
+    match kind {
+        "PEA" => 0,
+        "CTO" => 1,
+        "CRYPTO" => 2,
+        _ => 3,
+    }
 }
 
 /// A connection whose broker the catalogue does not know is left out: it was written by a
-/// later version, and nothing could read it.
-pub(crate) async fn connections_at(db: &Db) -> Result<Vec<ConnectionView>, AppError> {
-    let rows = db.call(|conn| connections::list(conn)).await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|row| {
-            let entry = catalogue::find(&row.broker)?;
-            let connector = Connector::of_broker(&row.broker)?;
-            Some(ConnectionView {
-                colour: row.colour.unwrap_or_else(|| entry.colour.to_owned()),
-                capabilities: connector.capabilities(),
-                id: row.id,
-                broker: row.broker,
-                broker_name: entry.name.to_owned(),
-                country: entry.country.to_owned(),
-                label: row.label,
-                environment: row.environment,
-                last_sync_at: row.last_sync_at,
-                data_as_of: row.data_as_of,
+/// later version, and nothing could read it. So is one that is not set up (D6).
+pub(crate) async fn connections_at(
+    db: &Db,
+    prices: &PriceBoard,
+    sessions: &HashMap<String, SessionFacts>,
+    market_live: bool,
+    now: i64,
+) -> Result<ConnectionsView, AppError> {
+    let read = db
+        .call(move |conn| {
+            Ok(Read {
+                rows: connections::list(conn)?,
+                entries: read_entries(conn)?,
+                accounts: repo::account_kinds_by_connection(conn)?,
+                failures: repo::app_errors_since(conn, now - RECENT_SECS)?,
+                discreet: repo::setting_get(conn, DISCREET_KEY)?.as_deref() == Some("1"),
             })
         })
+        .await?;
+
+    let mut kinds: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (connection, kind) in &read.accounts {
+        kinds.entry(connection).or_default().push(kind);
+    }
+    let mut views = Vec::new();
+    for row in &read.rows {
+        let Some(entry) = catalogue::find(&row.broker) else {
+            continue;
+        };
+        let Some(connector) = Connector::of_broker(&row.broker) else {
+            continue;
+        };
+        let mine = kinds.get(row.id.as_str());
+        let failing = read
+            .failures
+            .iter()
+            .any(|(source, topic)| source == entry.error_source && service_failed(source, topic));
+        let session = sessions.get(&row.id).copied();
+        let has_data = mine.is_some() || row.last_sync_at.is_some();
+        let status = status_of(session, has_data, failing);
+        if status == ConnectionStatus::NotSetUp {
+            continue;
+        }
+        let mut labels: Vec<&str> = mine.cloned().unwrap_or_default();
+        labels.sort_by_key(|kind| account_rank(kind));
+        let mut accounts: Vec<String> = Vec::new();
+        for kind in labels {
+            let label = account_label(kind);
+            if !accounts.contains(&label) {
+                accounts.push(label);
+            }
+        }
+        let held: Vec<&crate::commands::Entry> = read
+            .entries
+            .iter()
+            .filter(|held| held.connection_id == row.id)
+            .collect();
+        let value = (mine.is_some() && !read.discreet)
+            .then(|| held.iter().map(|held| held.value(prices)).sum::<f64>());
+        let value_is_close = held
+            .iter()
+            .filter(|held| held.qty > 0.0)
+            .any(|held| held.price(prices).is_none_or(|(_, is_close)| is_close));
+        views.push(ConnectionView {
+            colour: row
+                .colour
+                .clone()
+                .unwrap_or_else(|| entry.colour.to_owned()),
+            capabilities: connector.capabilities(),
+            id: row.id.clone(),
+            broker: row.broker.clone(),
+            broker_name: entry.name.to_owned(),
+            country: entry.country.to_owned(),
+            label: row.label.clone(),
+            environment: row.environment.clone(),
+            last_sync_at: row.last_sync_at,
+            data_as_of: row.data_as_of,
+            status,
+            action: action_of(session),
+            accounts,
+            value,
+            value_is_close,
+        });
+    }
+    let to_review = views.iter().filter(|view| view.status.to_review()).count();
+    let service_failing = read.failures.iter().any(|(source, topic)| {
+        !catalogue::is_broker_source(source) && service_failed(source, topic)
+    });
+    Ok(ConnectionsView {
+        connections: views,
+        market_live,
+        to_review,
+        service_failing,
+    })
+}
+
+fn action_of(session: Option<SessionFacts>) -> Option<Action> {
+    match session?.state {
+        ConnectionState::NeedsAuthenticatorCode => Some(Action::Code),
+        ConnectionState::WaitingConfirmation => Some(Action::Confirmation),
+        _ => None,
+    }
+}
+
+/// The catalogue, with what each broker can do and whether it can still be added.
+pub(crate) async fn catalogue_at(
+    db: &Db,
+    sessions: &HashMap<String, SessionFacts>,
+    now: i64,
+) -> Result<Vec<CatalogueEntryView>, AppError> {
+    // A connection that is not set up has no card, so it does not hold its broker (D6, D8).
+    let view = connections_at(db, &PriceBoard::default(), sessions, false, now).await?;
+    let configured: HashSet<&str> = view
+        .connections
+        .iter()
+        .map(|card| card.broker.as_str())
+        .collect();
+    Ok(catalogue::CATALOGUE
+        .iter()
+        .filter_map(|entry| Some((entry, Connector::of_broker(entry.code)?)))
+        .map(
+            |(entry, connector): (&BrokerEntry, Connector)| CatalogueEntryView {
+                code: entry.code.to_owned(),
+                name: entry.name.to_owned(),
+                country: entry.country.to_owned(),
+                colour: entry.colour.to_owned(),
+                capabilities: connector.capabilities(),
+                available: !configured.contains(entry.code),
+            },
+        )
         .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::ConnectionState as S;
+
+    const NOW: i64 = 1_797_339_600;
+
+    fn facts(state: S, credentials: bool) -> Option<SessionFacts> {
+        Some(SessionFacts { state, credentials })
+    }
+
+    #[test]
+    fn works_out_the_state_of_a_connection_from_every_combination() {
+        use ConnectionStatus::*;
+        let states = [
+            S::LoggedOut,
+            S::WaitingConfirmation,
+            S::NeedsAuthenticatorCode,
+            S::Connected,
+            S::Reconnecting,
+        ];
+        for state in states {
+            for credentials in [false, true] {
+                for has_data in [false, true] {
+                    for failing in [false, true] {
+                        let expected = match state {
+                            S::Connected if failing => Failing,
+                            S::Connected => UpToDate,
+                            S::Reconnecting => Connecting,
+                            S::WaitingConfirmation | S::NeedsAuthenticatorCode => ActionNeeded,
+                            S::LoggedOut if credentials || has_data => Disconnected,
+                            S::LoggedOut => NotSetUp,
+                        };
+                        assert_eq!(
+                            status_of(facts(state, credentials), has_data, failing),
+                            expected,
+                            "{state:?} credentials={credentials} data={has_data} failing={failing}"
+                        );
+                    }
+                }
+            }
+        }
+        // A connection without a session is never connected.
+        assert_eq!(status_of(None, false, false), NotSetUp);
+        assert_eq!(status_of(None, true, true), Disconnected);
+    }
+
+    #[test]
+    fn counts_the_states_to_look_at_and_only_them() {
+        use ConnectionStatus::*;
+        let to_review: Vec<_> = [
+            NotSetUp,
+            UpToDate,
+            Connecting,
+            ActionNeeded,
+            Failing,
+            Disconnected,
+        ]
+        .into_iter()
+        .filter(|status| status.to_review())
+        .collect();
+        assert_eq!(to_review, [ActionNeeded, Failing, Disconnected]);
+    }
+
+    #[test]
+    fn writes_the_states_the_way_the_screen_reads_them() {
+        let json = serde_json::to_value([
+            ConnectionStatus::NotSetUp,
+            ConnectionStatus::UpToDate,
+            ConnectionStatus::ActionNeeded,
+        ])
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!(["NOT_SET_UP", "UP_TO_DATE", "ACTION_NEEDED"])
+        );
+    }
+
+    async fn insert_error(db: &Db, ts: i64, source: &'static str, topic: &'static str) {
+        db.call(move |conn| repo::app_error_insert(conn, ts, source, topic, "message"))
+            .await
+            .unwrap();
+    }
+
+    async fn view(db: &Db, sessions: &HashMap<String, SessionFacts>) -> ConnectionsView {
+        connections_at(db, &PriceBoard::default(), sessions, false, NOW)
+            .await
+            .unwrap()
+    }
+
+    fn only(state: S, credentials: bool) -> HashMap<String, SessionFacts> {
+        HashMap::from([("tr".to_owned(), SessionFacts { state, credentials })])
+    }
+
+    #[tokio::test]
+    async fn a_new_base_has_no_card_and_trade_republic_can_be_added() {
+        let db = Db::open_in_memory().unwrap();
+        let view = view(&db, &only(S::LoggedOut, false)).await;
+        assert!(view.connections.is_empty());
+        assert_eq!(view.to_review, 0);
+        assert!(!view.market_live);
+        let catalogue = catalogue_at(&db, &only(S::LoggedOut, false), NOW)
+            .await
+            .unwrap();
+        let tr = catalogue
+            .iter()
+            .find(|e| e.code == "TRADE_REPUBLIC")
+            .unwrap();
+        assert!(tr.available);
+        assert_eq!(tr.colour, "#c3cad5");
+    }
 
     #[tokio::test]
     async fn lists_the_connection_of_trade_republic_with_what_it_can_do() {
         let db = Db::open_in_memory().unwrap();
-        let views = connections_at(&db).await.unwrap();
-        assert_eq!(views.len(), 1);
-        let view = &views[0];
-        assert_eq!(view.id, "tr");
-        assert_eq!(view.broker, "TRADE_REPUBLIC");
-        assert_eq!(view.broker_name, "Trade Republic");
-        assert_eq!(view.environment, "LIVE");
-        assert_eq!(view.colour, "#2b2b2b");
-        assert_eq!(view.capabilities, catalogue::TRADE_REPUBLIC_CAPABILITIES);
-        assert_eq!(view.capabilities.families, [crate::broker::Family::Cash]);
-        let json = serde_json::to_value(view).unwrap();
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW - 3600))
+            .await
+            .unwrap();
+        let view = view(&db, &only(S::LoggedOut, true)).await;
+        assert_eq!(view.connections.len(), 1);
+        let card = &view.connections[0];
+        assert_eq!(card.id, "tr");
+        assert_eq!(card.broker, "TRADE_REPUBLIC");
+        assert_eq!(card.broker_name, "Trade Republic");
+        assert_eq!(card.environment, "LIVE");
+        assert_eq!(card.colour, "#c3cad5");
+        assert_eq!(card.status, ConnectionStatus::Disconnected);
+        assert_eq!(card.data_as_of, Some(NOW - 3600));
+        assert_eq!(card.capabilities, catalogue::TRADE_REPUBLIC_CAPABILITIES);
+        assert_eq!(view.to_review, 1);
+        let json = serde_json::to_value(card).unwrap();
         assert_eq!(json["capabilities"]["access"], "UNOFFICIAL");
         assert_eq!(json["capabilities"]["livePrices"], true);
         assert_eq!(json["brokerName"], "Trade Republic");
+        assert_eq!(json["status"], "DISCONNECTED");
+        assert!(json.get("action").is_none());
     }
 
     #[tokio::test]
-    async fn leaves_out_a_connection_of_a_broker_it_does_not_know() {
+    async fn no_card_is_kept_for_a_connection_of_a_broker_unknown_here() {
         let db = Db::open_in_memory().unwrap();
         db.call(|conn| {
             conn.execute(
-                "INSERT INTO connections(id, broker, label, environment)
-                 VALUES('x', 'COURTIER_FUTUR', 'Futur', 'LIVE')",
+                "INSERT INTO connections(id, broker, label, environment, last_sync_at)
+                 VALUES('x', 'COURTIER_FUTUR', 'Futur', 'LIVE', 1)",
                 [],
             )?;
             Ok(())
         })
         .await
         .unwrap();
-        let views = connections_at(&db).await.unwrap();
+        let view = view(&db, &only(S::LoggedOut, false)).await;
+        assert!(view.connections.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_failure_of_its_own_source_fails_a_connection_for_ten_minutes_only() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW - 60))
+            .await
+            .unwrap();
+        let connected = only(S::Connected, true);
         assert_eq!(
-            views.iter().map(|v| v.id.as_str()).collect::<Vec<_>>(),
-            ["tr"]
+            view(&db, &connected).await.connections[0].status,
+            ConnectionStatus::UpToDate
         );
+        // A quantity gap, and a failure of another service, do not fail Trade Republic.
+        insert_error(&db, NOW - 10, "APP", "positions").await;
+        insert_error(&db, NOW - 10, "YAHOO", "chart").await;
+        let seen = view(&db, &connected).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::UpToDate);
+        assert!(seen.service_failing, "Yahoo is a service that failed");
+        // An old failure of its own source does not either; a recent one does.
+        insert_error(&db, NOW - 601, "TRADE_REPUBLIC", "export").await;
+        assert_eq!(
+            view(&db, &connected).await.connections[0].status,
+            ConnectionStatus::UpToDate
+        );
+        insert_error(&db, NOW - 599, "TRADE_REPUBLIC", "export").await;
+        let seen = view(&db, &connected).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::Failing);
+        assert_eq!(seen.to_review, 1);
+        // Not connected, the failure changes nothing.
+        let off = view(&db, &only(S::LoggedOut, true)).await;
+        assert_eq!(off.connections[0].status, ConnectionStatus::Disconnected);
+    }
+
+    #[tokio::test]
+    async fn only_the_quantity_gaps_leave_the_services_unaccused() {
+        let db = Db::open_in_memory().unwrap();
+        insert_error(&db, NOW - 10, "APP", "positions").await;
+        let seen = view(&db, &only(S::Connected, true)).await;
+        assert!(!seen.service_failing);
+        insert_error(&db, NOW - 10, "APP", "accountPairs").await;
+        assert!(view(&db, &only(S::Connected, true)).await.service_failing);
+    }
+
+    #[tokio::test]
+    async fn says_what_the_connection_waits_for() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW))
+            .await
+            .unwrap();
+        for (state, action) in [
+            (S::NeedsAuthenticatorCode, Some(Action::Code)),
+            (S::WaitingConfirmation, Some(Action::Confirmation)),
+            (S::Reconnecting, None),
+        ] {
+            let seen = view(&db, &only(state, true)).await;
+            assert_eq!(seen.connections[0].action, action);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_available_brokers_are_those_without_a_connection_set_up() {
+        let db = Db::open_in_memory().unwrap();
+        let state = |list: &[CatalogueEntryView], code: &str| {
+            list.iter().find(|e| e.code == code).unwrap().available
+        };
+        let off = only(S::LoggedOut, false);
+        // The row of `tr` exists in every base, but it is not set up: it holds nothing.
+        let before = catalogue_at(&db, &off, NOW).await.unwrap();
+        assert!(before.iter().all(|entry| entry.available));
+        db.call(|conn| {
+            conn.execute(
+                "INSERT INTO connections(id, broker, label, environment, last_sync_at)
+                 VALUES('autre', ?1, 'Fictif', 'DEMO', 1)",
+                [crate::broker::fictif::FICTIF],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let after = catalogue_at(&db, &off, NOW).await.unwrap();
+        assert!(state(&after, "TRADE_REPUBLIC"));
+        assert!(!state(&after, crate::broker::fictif::FICTIF));
+        // Identifiers saved make Trade Republic set up, and no longer available.
+        let saved = catalogue_at(&db, &only(S::LoggedOut, true), NOW)
+            .await
+            .unwrap();
+        assert!(!state(&saved, "TRADE_REPUBLIC"));
+    }
+
+    #[test]
+    fn a_closed_list_of_account_labels() {
+        assert_eq!(account_label("PEA"), "PEA");
+        assert_eq!(account_label("CTO"), "CTO");
+        assert_eq!(account_label("CRYPTO"), "Crypto");
+        assert!(account_rank("PEA") < account_rank("CTO"));
+        assert!(account_rank("CTO") < account_rank("CRYPTO"));
     }
 }

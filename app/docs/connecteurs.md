@@ -54,7 +54,42 @@ Tout ce qu'une connexion garde dans le coffre porte le nom `<identifiant de la c
 
 ### Lire les connexions
 
-`connections_list()` (`views/connexions.rs`) rend les connexions avec leurs capacités, en lecture seule. L'écran ne l'appelle pas encore.
+`connections_list()` (`views/connexions.rs`) rend un `ConnectionsView` : les connexions configurées, `marketLive`, `toReview` et `serviceFailing`. `catalogue_list()` rend le catalogue, avec `available` (étape 8, lot 90). L'écran lit ces deux commandes et ne déduit rien lui-même.
+
+#### L'état d'une connexion (`ConnectionStatus`)
+
+Une liste fermée, calculée en Rust par `status_of` à partir de la session, des identifiants enregistrés, des données et des erreurs récentes :
+
+| Valeur | Quand |
+|---|---|
+| `NOT_SET_UP` | Aucun identifiant enregistré, aucun compte rattaché, jamais synchronisée. Pas de carte : la connexion n'est pas dans `connections`, et son courtier est dans « Ajouter un courtier » |
+| `UP_TO_DATE` | Connectée, aucune erreur de sa source dans les 10 dernières minutes |
+| `CONNECTING` | Reconnexion en cours |
+| `ACTION_NEEDED` | Le courtier attend un code ou une confirmation ; `action` vaut alors `CODE` ou `CONFIRMATION` |
+| `FAILING` | Connectée, mais une erreur de sa source (`error_source` du catalogue) dans les 10 dernières minutes. Les écarts de quantité (`APP`, `positions`) n'en sont pas une |
+| `DISCONNECTED` | Pas connectée, mais configurée : des identifiants, des comptes ou une synchronisation passée |
+
+Une connexion est **à revoir** (`toReview`) quand son état est `ACTION_NEEDED`, `FAILING` ou `DISCONNECTED`. `serviceFailing` dit qu'un service qui n'est pas un courtier (Yahoo, Binance, Claude, `APP` sauf les écarts de quantité) a échoué dans les 10 dernières minutes : la barre du haut le dit à part.
+
+La présence d'identifiants est lue une fois au démarrage dans le coffre (`TrSession::prepare_resume`), puis suivie à chaque connexion et déconnexion. Elle n'est jamais relue à l'affichage. Aucune migration : la ligne `tr` de `connections` existe dans toute base v9, mais sans identifiant, compte ni synchronisation elle est `NOT_SET_UP` et n'a pas de carte.
+
+La valeur d'une connexion est la somme de `Entry::value` de ses comptes (`Entry` porte `connection_id`) : aucun calcul nouveau. Elle est absente en mode discret (réglage `ui.discret`) et `valueIsClose` dit qu'elle compte une dernière clôture.
+
+#### `marketLive`
+
+Un seul booléen que l'écran lit à la place de « Trade Republic est-il connecté ? » : vrai quand la source de marché en temps réel répond. Aujourd'hui, il vaut l'état `Connected` de la session `tr` (`AppState::market_live`). Quand Yahoo prendra le relais, seul ce calcul changera.
+
+#### L'événement `connections-changed`
+
+Émis (`sync::Event::ConnectionsChanged`) à chaque `mark_synced` (`store_holdings`, `store_operations`), à chaque changement de statut de la session, et à chaque erreur écrite sous la source d'un courtier du catalogue (`ErrorLog::on_source`). Pas à une erreur de Yahoo. L'écran relit alors `connections_list`. L'événement `status` reste pour le formulaire de connexion de Trade Republic.
+
+#### Synchroniser maintenant
+
+`connection_sync(id)` et `connections_sync_all()` envoient `Request::Now` à la synchronisation : elle relit les positions, puis les opérations, par les lectures qui existent déjà (aucun appel nouveau). Deux demandes rapprochées n'en font qu'une (`NowGate`). Une connexion qui n'est pas vivante répond `NotConnected`, sans rien écrire au journal.
+
+#### Aucun nom de courtier dans les écrans
+
+La vue Connexions, l'indicateur et le panneau d'état de la barre du haut, le démarrage, les états vides et l'entrée de la palette ne nomment aucun courtier : ils lisent le catalogue, les capacités et l'état rendus par Rust. Seule exception, le formulaire de connexion propre à chaque courtier (`src/ui/connexions/`), choisi par `formulaires.ts` à partir du code du catalogue.
 
 ## Le connecteur de Trade Republic (lot 84)
 

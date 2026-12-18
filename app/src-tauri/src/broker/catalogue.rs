@@ -39,7 +39,7 @@ pub const CATALOGUE: &[Entry] = &[
         access: TRADE_REPUBLIC_CAPABILITIES.access,
         families: TRADE_REPUBLIC_CAPABILITIES.families,
         error_source: "TRADE_REPUBLIC",
-        colour: "#2b2b2b",
+        colour: "#c3cad5",
     },
     #[cfg(test)]
     super::fictif::ENTRY,
@@ -59,6 +59,11 @@ const OTHER_ERROR_SOURCES: [&str; 8] = [
 
 pub fn find(code: &str) -> Option<&'static Entry> {
     CATALOGUE.iter().find(|entry| entry.code == code)
+}
+
+/// Whether `source` is the one a broker of the catalogue writes its failures under.
+pub fn is_broker_source(source: &str) -> bool {
+    CATALOGUE.iter().any(|entry| entry.error_source == source)
 }
 
 /// Whether `source` may be written in `app_errors`: the sources of the brokers of the

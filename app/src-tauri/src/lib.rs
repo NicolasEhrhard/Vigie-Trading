@@ -133,6 +133,9 @@ pub fn run() {
             views::frais::fund_equivalent_save,
             views::frais::fund_equivalent_delete,
             views::connexions::connections_list,
+            views::connexions::catalogue_list,
+            views::connexions::connection_sync,
+            views::connexions::connections_sync_all,
             views::projection::projection_run,
             views::projection::past_rates,
             views::repartition::allocation_target,
@@ -174,6 +177,7 @@ fn start_connection(app: AppHandle) {
             let current = status.borrow_and_update().clone();
             app.state::<AppState>().follow_connection(current.state);
             events::status(&app, current);
+            events::connections_changed(&app);
             if status.changed().await.is_err() {
                 break;
             }

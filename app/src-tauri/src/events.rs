@@ -13,6 +13,7 @@ pub const AI_RUNNING: &str = "ai-running";
 pub const ASSISTANT_STEP: &str = "assistant-step";
 pub const ALERT_TRIGGERED: &str = "alert-triggered";
 pub const CANDLES_UPDATED: &str = "candles-updated";
+pub const CONNECTIONS_CHANGED: &str = "connections-changed";
 pub const DISCREET_CHANGED: &str = "discret-changed";
 pub const ERRORS_CHANGED: &str = "errors-changed";
 pub const EVENTS_UPDATED: &str = "events-updated";
@@ -126,6 +127,11 @@ pub fn status(app: &AppHandle, status: AuthStatus) {
     emit(app, STATUS, status);
 }
 
+/// The state of a connection changed (PLAN-8 D4): the screen reads the connections again.
+pub fn connections_changed(app: &AppHandle) {
+    emit(app, CONNECTIONS_CHANGED, ());
+}
+
 pub fn synchronisation(app: &AppHandle, event: Event) {
     match event {
         Event::Done(what) => {
@@ -135,6 +141,7 @@ pub fn synchronisation(app: &AppHandle, event: Event) {
         Event::Prices(prices) => emit(app, PRICES, prices),
         Event::Alert(alert) => alert_triggered(app, alert),
         Event::EventsUpdated(isin) => events_updated(app, isin),
+        Event::ConnectionsChanged => connections_changed(app),
     }
 }
 

@@ -893,6 +893,7 @@ pub(crate) fn scope_allocation(
         .into_iter()
         .map(|entry| Entry {
             account_kind: entry.account_kind.clone(),
+            connection_id: entry.connection_id.clone(),
             isin: entry.isin.clone(),
             name: entry.name.clone(),
             qty: entry.qty,
@@ -1375,6 +1376,7 @@ mod tests {
         };
         let entry = |qty, movements| Entry {
             account_kind: "PEA".into(),
+            connection_id: "tr".into(),
             isin: ISIN.into(),
             name: "Société".into(),
             qty,

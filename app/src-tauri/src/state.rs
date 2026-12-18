@@ -17,9 +17,10 @@ use crate::db::Db;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Displayed;
 use crate::market::Market;
-use crate::sync::{self, Context, Emit, PriceBoard, Request};
+use crate::sync::{self, Context, Emit, Event, NowGate, PriceBoard, Request};
 use crate::tr::auth::TrSession;
 use crate::tr::ws::{Channel, Kind};
+use crate::views::connexions::SessionFacts;
 
 /// Folder under `%APPDATA%` holding the database and the logs.
 pub const APP_DIR_NAME: &str = "mon-suivi";
@@ -38,6 +39,17 @@ pub enum ConnectionState {
     Reconnecting,
 }
 
+/// What tells the screen that a connection changed when a broker's source writes a failure:
+/// a failure of a data provider, such as Yahoo, says nothing of the connections.
+fn broker_error_hook(emit: &Emit) -> impl Fn(&str) + Send + Sync + 'static {
+    let emit = Arc::clone(emit);
+    move |source| {
+        if catalogue::is_broker_source(source) {
+            emit(Event::ConnectionsChanged);
+        }
+    }
+}
+
 /// The searches of headlines: those in progress, and when each was last tried.
 #[derive(Default)]
 pub struct NewsRequests {
@@ -52,6 +64,18 @@ struct Live {
     history: Channel,
     synchronisation: JoinHandle<()>,
     requests: mpsc::UnboundedSender<Request>,
+    /// Merges the requests to read again now.
+    now: NowGate,
+}
+
+impl Live {
+    /// Asks to read the positions and the operations again, unless that is already asked.
+    fn sync_now(&self) {
+        if self.now.ask() {
+            // Fails only when the synchronisation has just been stopped.
+            let _ = self.requests.send(Request::Now);
+        }
+    }
 }
 
 /// The connections that are alive, by identifier (PLAN-7 § 2): one per broker account that is
@@ -96,8 +120,7 @@ impl<T> Connections<T> {
     }
 
     /// The identifiers of the live connections, in alphabetical order.
-    #[cfg(test)]
-    fn ids(&self) -> Vec<String> {
+    fn ids_alive(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.lock().keys().cloned().collect();
         ids.sort();
         ids
@@ -136,7 +159,8 @@ impl AppState {
         emit: Emit,
     ) -> Result<Self, AppError> {
         let db = Db::open(&data_dir.join(DATABASE_FILE))?;
-        let errors = ErrorLog::new(db.clone(), on_errors_changed);
+        let errors =
+            ErrorLog::new(db.clone(), on_errors_changed).on_source(broker_error_hook(&emit));
         let cookies = Arc::new(CookieStoreMutex::default());
         let http = reqwest::Client::builder()
             .cookie_provider(Arc::clone(&cookies))
@@ -202,6 +226,44 @@ impl AppState {
             .ok_or(AppError::NotConnected)
     }
 
+    /// Asks the connection to read its positions and operations again. `NotConnected` when it
+    /// is not alive; that is not a failure, and nothing is written to the journal.
+    pub fn sync_now(&self, id: &str) -> Result<(), AppError> {
+        self.connections
+            .with(id, Live::sync_now)
+            .ok_or(AppError::NotConnected)
+    }
+
+    /// The same for every connection that is alive. `NotConnected` when there is none.
+    pub fn sync_all_now(&self) -> Result<(), AppError> {
+        let ids = self.connections.ids_alive();
+        if ids.is_empty() {
+            return Err(AppError::NotConnected);
+        }
+        for id in ids {
+            let _ = self.sync_now(&id);
+        }
+        Ok(())
+    }
+
+    /// What the sessions say, by connection (PLAN-8 D3). A connection without a session here has
+    /// none to be connected through.
+    pub fn sessions(&self) -> HashMap<String, SessionFacts> {
+        HashMap::from([(
+            TRADE_REPUBLIC_CONNECTION.to_owned(),
+            SessionFacts {
+                state: self.session.status().state,
+                credentials: self.session.credentials_saved(),
+            },
+        )])
+    }
+
+    /// Whether the real time source of the market answers (PLAN-8 D5). Today, that is the
+    /// session of the connection `tr`.
+    pub fn market_live(&self) -> bool {
+        self.session.status().state == ConnectionState::Connected
+    }
+
     pub fn request_sync(&self, request: Request) {
         self.connections.with(TRADE_REPUBLIC_CONNECTION, |live| {
             // Fails only when the synchronisation has just been stopped.
@@ -233,6 +295,7 @@ impl AppState {
     }
 
     fn go_live(&self) -> Live {
+        let now = NowGate::default();
         let channel = Channel::open(Kind::Main, Arc::clone(&self.session), self.errors.clone());
         let history = Channel::open(
             Kind::History,
@@ -254,8 +317,9 @@ impl AppState {
         Live {
             channel,
             history: history.clone(),
-            synchronisation: tokio::spawn(sync::run(context, history, receiver)),
+            synchronisation: tokio::spawn(sync::run(context, history, receiver, now.clone())),
             requests,
+            now,
         }
     }
 }
@@ -263,6 +327,53 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How many times the screen is told a connection changed, and the log that tells it.
+    fn counted() -> (Arc<std::sync::atomic::AtomicUsize>, Emit) {
+        let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let for_emit = Arc::clone(&count);
+        let emit: Emit = Arc::new(move |event| {
+            if matches!(event, Event::ConnectionsChanged) {
+                for_emit.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+        (count, emit)
+    }
+
+    #[tokio::test]
+    async fn a_failure_of_a_broker_changes_the_connections_but_not_one_of_yahoo() {
+        let (count, emit) = counted();
+        let db = Db::open_in_memory().unwrap();
+        let log = ErrorLog::new(db, || {}).on_source(broker_error_hook(&emit));
+        let told = || count.load(std::sync::atomic::Ordering::Relaxed);
+        log.record_error("YAHOO", "chart", "pas de réponse").await;
+        log.record_error("ANTHROPIC", "messages", "refusé").await;
+        log.record_error("INCONNU", "x", "écrit sous APP").await;
+        assert_eq!(told(), 0);
+        log.record_error("TRADE_REPUBLIC", "export", "pas de réponse")
+            .await;
+        assert_eq!(told(), 1);
+    }
+
+    #[tokio::test]
+    async fn asking_to_read_a_connection_that_is_not_alive_writes_nothing_to_the_journal() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let folder = std::env::temp_dir().join(format!("vigie-etat-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (_, emit) = counted();
+        let state = AppState::new(&folder, || {}, emit).unwrap();
+        assert!(matches!(state.sync_now("tr"), Err(AppError::NotConnected)));
+        assert!(matches!(state.sync_all_now(), Err(AppError::NotConnected)));
+        let rows = state
+            .db
+            .call(|conn| crate::db::repo::app_errors_recent(conn, 10))
+            .await
+            .unwrap();
+        assert!(rows.is_empty());
+        assert!(!state.market_live());
+        drop(state);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     #[test]
     fn a_connection_is_opened_once_and_closed_by_the_one_who_takes_it() {
@@ -282,9 +393,9 @@ mod tests {
         let registry: Connections<&str> = Connections::default();
         registry.open_if_absent("b", || "second");
         registry.open_if_absent("a", || "first");
-        assert_eq!(registry.ids(), ["a", "b"]);
+        assert_eq!(registry.ids_alive(), ["a", "b"]);
         assert_eq!(registry.take("a"), Some("first"));
         assert_eq!(registry.with("b", |name| *name), Some("second"));
-        assert_eq!(registry.ids(), ["b"]);
+        assert_eq!(registry.ids_alive(), ["b"]);
     }
 }

@@ -239,7 +239,10 @@ fn first_lines(expected: &str, got: &str) -> String {
 
 /// La base v8 figée, copiée dans un fichier temporaire puis ouverte (donc migrée).
 fn open_frozen() -> (Db, PathBuf) {
-    let path = std::env::temp_dir().join(format!("vigie-photo-{}.db", std::process::id()));
+    // One file per call: the tests run side by side.
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("vigie-photo-{}-{number}.db", std::process::id()));
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
     }
@@ -492,6 +495,176 @@ async fn photographie_des_ecrans() {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
     }
     shots.finish();
+}
+
+// ---- Valeur par connexion (PLAN-8 § 7.1) ---------------------------------------------------
+
+fn sessions_of(
+    state: crate::state::ConnectionState,
+) -> HashMap<String, crate::views::connexions::SessionFacts> {
+    HashMap::from([(
+        "tr".to_owned(),
+        crate::views::connexions::SessionFacts {
+            state,
+            credentials: true,
+        },
+    )])
+}
+
+/// Sur la base figée migrée, la valeur des connexions est le total du portefeuille.
+#[tokio::test]
+async fn la_valeur_des_connexions_est_le_total_du_portefeuille() {
+    use crate::state::ConnectionState;
+    use crate::views::connexions::connections_at;
+    let (db, path) = open_frozen();
+    let prices = price_board();
+    let total = portfolio_summary_at(&db, &prices, "ALL", today(), NOW)
+        .await
+        .unwrap()
+        .total;
+    let sessions = sessions_of(ConnectionState::Connected);
+    let view = connections_at(&db, &prices, &sessions, true, NOW)
+        .await
+        .unwrap();
+    let sum: f64 = view.connections.iter().filter_map(|c| c.value).sum();
+    assert!(total > 0.0);
+    assert!(
+        (sum - total).abs() < 0.005,
+        "connexions : {sum}, portefeuille : {total}"
+    );
+    assert_eq!(view.connections.len(), 1);
+    assert_eq!(view.connections[0].accounts, ["PEA", "CTO", "Crypto"]);
+    assert!(
+        !view.connections[0].value_is_close,
+        "tous les cours sont en direct"
+    );
+
+    // Sans cours en direct, ce sont les dernières clôtures, et la carte le dit.
+    let closes = connections_at(&db, &PriceBoard::default(), &sessions, false, NOW)
+        .await
+        .unwrap();
+    assert!(closes.connections[0].value_is_close);
+    let closes_total = portfolio_summary_at(&db, &PriceBoard::default(), "ALL", today(), NOW)
+        .await
+        .unwrap()
+        .total;
+    let value = closes.connections[0].value.unwrap();
+    assert!((value - closes_total).abs() < 0.005);
+
+    // Le mode discret retire la valeur, pas la carte.
+    db.call(|conn| repo::setting_set(conn, "ui.discret", "1"))
+        .await
+        .unwrap();
+    let hidden = connections_at(&db, &prices, &sessions, true, NOW)
+        .await
+        .unwrap();
+    assert_eq!(hidden.connections[0].value, None);
+    assert_eq!(
+        serde_json::to_value(&hidden.connections[0])
+            .unwrap()
+            .get("value"),
+        None
+    );
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}
+
+/// Avec la connexion fictive, chaque valeur ne compte que ses comptes comptants.
+#[tokio::test]
+async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
+    use crate::broker::fictif::{CONNECTION, FICTIF};
+    use crate::broker::{account_id, Access};
+    use crate::state::ConnectionState;
+    use crate::views::connexions::connections_at;
+    let (db, path) = open_frozen();
+    db.call(|conn| {
+        conn.execute(
+            "INSERT INTO connections(id, broker, label, environment)
+             VALUES(?1, ?2, 'Fictif', 'DEMO')",
+            [CONNECTION, FICTIF],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let access = Access::Fictif(crate::broker::fictif::Fictif);
+    let read = access.accounts().await.unwrap();
+    let accounts = read.accounts.clone();
+    db.call(move |conn| {
+        for account in &accounts {
+            repo::account_save(conn, CONNECTION, account)?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let mut known = Vec::new();
+    for (id, kind) in db
+        .call(|conn| repo::accounts_of(conn, CONNECTION))
+        .await
+        .unwrap()
+    {
+        known.push(crate::broker::model::KnownAccount {
+            external_id: id,
+            kind: crate::broker::model::AccountKind::of(&kind).unwrap(),
+        });
+    }
+    for account in &known {
+        let holdings = access.positions(account).await.unwrap();
+        crate::sync::store_holdings(&db, CONNECTION, holdings, NOW, &crate::sync::silent())
+            .await
+            .unwrap();
+    }
+    let prices = price_board();
+    let mut sessions = sessions_of(ConnectionState::Connected);
+    sessions.insert(
+        CONNECTION.to_owned(),
+        crate::views::connexions::SessionFacts {
+            state: ConnectionState::Connected,
+            credentials: true,
+        },
+    );
+    let view = connections_at(&db, &prices, &sessions, true, NOW)
+        .await
+        .unwrap();
+    assert_eq!(view.connections.len(), 2);
+    let entries = db.call(read_entries).await.unwrap();
+    let cash = account_id(CONNECTION, crate::broker::fictif::CASH_ACCOUNT);
+    for card in &view.connections {
+        let expected: f64 = entries
+            .iter()
+            .filter(|entry| entry.connection_id == card.id)
+            .map(|entry| entry.value(&prices))
+            .sum();
+        assert!(
+            (card.value.unwrap() - expected).abs() < 0.005,
+            "{}",
+            card.id
+        );
+    }
+    // Les calculs ne voient que le compte comptant du courtier fictif.
+    assert!(entries
+        .iter()
+        .filter(|entry| entry.connection_id == CONNECTION)
+        .all(|entry| !entry.isin.is_empty()));
+    let leveraged = account_id(CONNECTION, crate::broker::fictif::LEVERAGED_ACCOUNT);
+    let held: Vec<String> = db
+        .call(|conn| {
+            Ok(repo::held(conn)?
+                .into_iter()
+                .map(|row| row.account_id)
+                .collect())
+        })
+        .await
+        .unwrap();
+    assert!(held.contains(&cash));
+    assert!(!held.contains(&leveraged));
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
 }
 
 // ---- Base de démonstration (PLAN-8 lot 89) ------------------------------------------------

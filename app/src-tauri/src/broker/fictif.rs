@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(known.len(), 2);
         for account in &known {
             let holdings = access.positions(account).await.unwrap();
-            store_holdings(&db, CONNECTION, holdings, NOW)
+            store_holdings(&db, CONNECTION, holdings, NOW, &crate::sync::silent())
                 .await
                 .unwrap();
         }
@@ -214,9 +214,16 @@ mod tests {
             .unwrap()
             .operations;
         assert_eq!(operations.len(), 3);
-        store_operations(&db, CONNECTION, FICTIF, operations, NOW)
-            .await
-            .unwrap();
+        store_operations(
+            &db,
+            CONNECTION,
+            FICTIF,
+            operations,
+            NOW,
+            &crate::sync::silent(),
+        )
+        .await
+        .unwrap();
 
         let cash = account_id(CONNECTION, CASH_ACCOUNT);
         let leveraged = account_id(CONNECTION, LEVERAGED_ACCOUNT);

@@ -4,6 +4,7 @@
 //! this module plans them and holds what they share.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -52,9 +53,17 @@ pub enum Event {
     Alert(Triggered),
     /// The results of an instrument changed.
     EventsUpdated(String),
+    /// The state of a connection changed: what it holds, when it was read, or how it answers.
+    ConnectionsChanged,
 }
 
 pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// An `Emit` that tells nobody, for the tests.
+#[cfg(test)]
+pub(crate) fn silent() -> Emit {
+    Arc::new(|_| {})
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LivePrice {
@@ -128,6 +137,24 @@ pub enum Request {
     Display(String),
     /// Instruments with an alert are followed too.
     AlertsChanged,
+    /// The user asks to read the positions and the operations again, now.
+    Now,
+}
+
+/// Merges the requests to synchronise now: one asked while another waits or runs is that one.
+#[derive(Clone, Default)]
+pub struct NowGate(Arc<AtomicBool>);
+
+impl NowGate {
+    /// Whether the request must be sent: not when one is already waiting or running.
+    pub fn ask(&self) -> bool {
+        !self.0.swap(true, Ordering::AcqRel)
+    }
+
+    /// The synchronisation asked for just ended.
+    fn done(&self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 #[derive(Clone)]
@@ -149,6 +176,7 @@ pub async fn run(
     context: Context,
     history: Channel,
     mut requests: mpsc::UnboundedReceiver<Request>,
+    now: NowGate,
 ) {
     // Dropping the set stops the price subscriptions with the synchronisation.
     let mut tasks = JoinSet::new();
@@ -208,6 +236,10 @@ pub async fn run(
                     sync.follow_prices().await;
                 }
                 Some(Request::AlertsChanged) => sync.follow_prices().await,
+                Some(Request::Now) => {
+                    sync.now().await;
+                    now.done();
+                }
                 None => break,
             },
         }
@@ -254,6 +286,12 @@ impl Synchroniser {
                 false
             }
         }
+    }
+
+    /// What the user asks to read again: the positions, then the operations.
+    async fn now(&self) {
+        self.portfolio().await;
+        self.transactions().await;
     }
 
     /// The source the failures of the broker are written under (`app_errors.source`).
@@ -321,6 +359,123 @@ fn paris_day(ts: i64) -> Option<NaiveDate> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::broker::fictif::{CASH_ACCOUNT, CONNECTION};
+    use crate::broker::{account_id, Connector};
+    use crate::db::repo;
+    use crate::tr::ws::Kind;
+    use reqwest_cookie_store::CookieStoreMutex;
+
+    #[test]
+    fn two_requests_close_together_make_one_and_a_later_one_makes_another() {
+        let gate = NowGate::default();
+        assert!(gate.ask());
+        // Asked while the first waits or runs: it is that one.
+        assert!(!gate.ask());
+        assert!(!gate.ask());
+        gate.done();
+        assert!(gate.ask());
+    }
+
+    /// Reads the fictitious broker as the request does, with no network: the session is not
+    /// authenticated, so the channels never connect.
+    #[tokio::test]
+    async fn the_request_now_reads_the_positions_then_the_operations() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let db = Db::open_in_memory().unwrap();
+        let errors = ErrorLog::new(db.clone(), || {});
+        let session = Arc::new(TrSession::new(
+            reqwest::Client::new(),
+            Arc::new(CookieStoreMutex::default()),
+            db.clone(),
+            errors.clone(),
+        ));
+        let channel = Channel::open(Kind::Main, Arc::clone(&session), errors.clone());
+        let history = Channel::open(Kind::History, Arc::clone(&session), errors.clone());
+        db.call(|conn| {
+            conn.execute(
+                "INSERT INTO connections(id, broker, label, environment)
+                 VALUES(?1, ?2, 'Fictif', 'DEMO')",
+                [CONNECTION, crate::broker::fictif::FICTIF],
+            )?;
+            let read = fictive_accounts();
+            for account in &read {
+                repo::account_save(conn, CONNECTION, account)?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let told: Arc<Mutex<Vec<String>>> = Arc::default();
+        let for_events = Arc::clone(&told);
+        let emit: Emit = Arc::new(move |event| {
+            for_events.lock().unwrap().push(format!("{event:?}"));
+        });
+        let context = Context {
+            db: db.clone(),
+            connection: CONNECTION.to_owned(),
+            connector: Connector::Fictif,
+            errors: errors.clone(),
+            session,
+            channel,
+            prices: PriceBoard::default(),
+            market: Arc::new(Market::new(db.clone(), errors).unwrap()),
+            emit,
+        };
+        let sync = Synchroniser {
+            context,
+            history,
+            tickers: HashMap::new(),
+            displayed: None,
+            tasks: JoinSet::new(),
+        };
+        sync.now().await;
+
+        let told = told.lock().unwrap().clone();
+        let position = |name: &str| told.iter().position(|event| event == name);
+        let portfolio = position("Done(Portfolio)").expect("positions read");
+        let transactions = position("Done(Transactions)").expect("operations read");
+        assert!(portfolio < transactions, "{told:?}");
+        // Each read stamps the connection, and says so.
+        assert_eq!(
+            told.iter().filter(|e| *e == "ConnectionsChanged").count(),
+            2,
+            "{told:?}"
+        );
+        let cash = account_id(CONNECTION, CASH_ACCOUNT);
+        let (held, operations, stamp) = db
+            .call(move |conn| {
+                let held: i64 = conn.query_row(
+                    "SELECT COUNT(*) FROM broker_positions WHERE account_id = ?1",
+                    [&cash],
+                    |row| row.get(0),
+                )?;
+                let operations: i64 =
+                    conn.query_row("SELECT COUNT(*) FROM transactions", [], |row| row.get(0))?;
+                let stamp = crate::db::connections::list(conn)?
+                    .into_iter()
+                    .find(|row| row.id == CONNECTION)
+                    .and_then(|row| row.last_sync_at);
+                Ok((held, operations, stamp))
+            })
+            .await
+            .unwrap();
+        assert_eq!(held, 1);
+        assert!(operations >= 2);
+        assert!(stamp.is_some());
+    }
+
+    fn fictive_accounts() -> Vec<crate::broker::model::BrokerAccount> {
+        use crate::broker::model::{AccountKind, BrokerAccount};
+        use crate::broker::Family;
+        let account = |id: &str, family| BrokerAccount {
+            external_id: id.into(),
+            kind: AccountKind::Cto,
+            family,
+            currency: "EUR".into(),
+            label: id.into(),
+        };
+        vec![account(CASH_ACCOUNT, Family::Cash)]
+    }
 
     #[test]
     fn publishes_only_the_prices_that_changed() {
