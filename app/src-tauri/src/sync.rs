@@ -13,6 +13,9 @@ use tokio::task::{AbortHandle, JoinSet};
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
 
 use crate::alerts::{self, Triggered};
+use crate::broker::model::{AccountKind, KnownAccount};
+use crate::broker::trade_republic::TradeRepublic;
+use crate::broker::Access;
 use crate::db::{repo, Db};
 use crate::domain::classify::Kind as OperationKind;
 use crate::domain::lookthrough;
@@ -21,10 +24,7 @@ use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Interval;
 use crate::market::Market;
 use crate::tr::auth::TrSession;
-use crate::tr::export::{self, AccountIds};
-use crate::tr::models::{
-    self, AccountPairs, CompactPortfolio, Instrument, PriceHistory, Ticker, WatchEntry,
-};
+use crate::tr::models::{self, Instrument, PriceHistory, Ticker, WatchEntry};
 use crate::tr::topics;
 use crate::tr::ws::{Channel, Subscription};
 use crate::views::fiche::series_of;
@@ -237,31 +237,32 @@ struct Synchroniser {
 }
 
 impl Synchroniser {
+    /// The connector of the connection, with the links of the account that is connected.
+    fn link(&self) -> Access<'_> {
+        Access::TradeRepublic(TradeRepublic {
+            channel: &self.context.channel,
+            session: &self.context.session,
+        })
+    }
+
     async fn accounts(&self) {
         let result = async {
-            let answer = topics::account_pairs(&self.context.channel).await?;
-            let pairs: AccountPairs = models::read(answer)?;
-            let mut accounts = Vec::new();
-            for pair in pairs.accounts {
-                match pair.product_type.as_str() {
-                    "TAX_WRAPPER" => {
-                        accounts.push((pair.securities_account_number, "PEA", "PEA"));
-                    }
-                    "DEFAULT" => {
-                        accounts.push((pair.securities_account_number, "CTO", "CTO"));
-                        accounts.push((CRYPTO_ACCOUNT.to_owned(), "CRYPTO", "Crypto"));
-                    }
-                    other => {
-                        let message = format!("Type de compte inconnu : {other}");
-                        self.record("APP", "accountPairs", &message).await;
-                    }
-                }
+            let read = self.link().accounts().await?;
+            for other in &read.unknown {
+                let message = format!("Type de compte inconnu : {other}");
+                self.record("APP", "accountPairs", &message).await;
             }
+            let accounts = read.accounts;
             self.context
                 .db
                 .call(move |conn| {
-                    for (id, kind, label) in &accounts {
-                        repo::account_upsert(conn, id, kind, label)?;
+                    for account in &accounts {
+                        repo::account_upsert(
+                            conn,
+                            &account.external_id,
+                            account.kind.as_str(),
+                            &account.label,
+                        )?;
                     }
                     Ok(())
                 })
@@ -280,33 +281,35 @@ impl Synchroniser {
 
     async fn read_portfolios(&self) -> Result<(), AppError> {
         let accounts = self.context.db.call(|conn| repo::accounts(conn)).await?;
-        for (id, kind) in accounts.iter().filter(|(_, kind)| kind != "CRYPTO") {
-            let answer = topics::compact_portfolio_by_type(&self.context.channel, id).await?;
-            let portfolio: CompactPortfolio = models::read(answer)?;
-            let mut replaced = vec![id.clone()];
-            // Cryptos are listed in the portfolio of the main account.
-            if kind == "CTO" {
-                replaced.push(CRYPTO_ACCOUNT.to_owned());
+        for (id, kind) in accounts {
+            let Some(kind) = AccountKind::of(&kind) else {
+                continue;
+            };
+            let account = KnownAccount {
+                external_id: id,
+                kind,
+            };
+            let holdings = self.link().positions(&account).await?;
+            // The account of the crypto-currencies has nothing of its own to read.
+            if holdings.covers.is_empty() {
+                continue;
             }
             let mut rows = Vec::new();
             let mut instruments = Vec::new();
-            for category in portfolio.categories {
-                let account = if category.category_type == "cryptos" {
-                    CRYPTO_ACCOUNT
-                } else {
-                    id.as_str()
+            for position in holdings.positions {
+                let Some(isin) = position.instrument.isin else {
+                    continue;
                 };
-                for position in category.positions {
-                    rows.push((account.to_owned(), position.isin.clone(), position.net_size));
-                    instruments.push((
-                        position.isin,
-                        position.name,
-                        models::instrument_kind(&position.instrument_type),
-                    ));
-                }
+                rows.push((position.account, isin.clone(), position.quantity));
+                instruments.push((
+                    isin,
+                    position.instrument.name,
+                    position.instrument.nature.as_str(),
+                ));
             }
-            tracing::info!(kind = %kind, positions = rows.len(), "portfolio read");
+            tracing::info!(kind = %kind.as_str(), positions = rows.len(), "portfolio read");
             let now = Utc::now().timestamp();
+            let replaced = holdings.covers;
             self.context
                 .db
                 .call(move |conn| {
@@ -556,47 +559,50 @@ impl Synchroniser {
             .db
             .call(|conn| Ok((repo::accounts(conn)?, repo::last_transaction_ts(conn)?)))
             .await?;
-        let mut ids = AccountIds::default();
-        for (id, kind) in accounts {
-            match kind.as_str() {
-                "PEA" => ids.pea = Some(id),
-                "CTO" => ids.cto = Some(id),
-                _ => {}
-            }
-        }
+        let known: Vec<KnownAccount> = accounts
+            .into_iter()
+            .filter_map(|(id, kind)| {
+                Some(KnownAccount {
+                    external_id: id,
+                    kind: AccountKind::of(&kind)?,
+                })
+            })
+            .collect();
         let today = Utc::now().with_timezone(&Paris).date_naive();
         let (year, month, day) = FIRST_EXPORT_DAY;
         let from = last
             .and_then(|ts| paris_day(ts - EXPORT_OVERLAP_SECS))
             .or_else(|| NaiveDate::from_ymd_opt(year, month, day))
             .unwrap_or(today);
-        let csv = export::download(&self.context.session, from, today).await?;
-        let mut parsed = export::parse_csv(&csv, &ids)?;
-        for problem in parsed.problems.iter().take(10) {
+        let mut read = self.link().operations(&known, from, today).await?;
+        for problem in read.problems.iter().take(10) {
             self.record("TRADE_REPUBLIC", "export", problem).await;
         }
-        for unknown in &parsed.unknown_types {
+        for unknown in &read.unknown_types {
             let message = format!("Type d'opération inconnu : {unknown}");
             self.record("APP", "classify", &message).await;
         }
 
         tracing::info!(
             %from,
-            lines = parsed.operations.len(),
-            unreadable = parsed.problems.len(),
+            lines = read.operations.len(),
+            unreadable = read.problems.len(),
             "operations exported"
         );
 
         // A crypto line may name only the ticker: its sheet is already known.
-        let mut operations = std::mem::take(&mut parsed.operations);
+        let broker = self.link().connector().broker();
+        let mut operations = std::mem::take(&mut read.operations);
         operations = self
             .context
             .db
             .call(move |conn| {
-                for operation in operations.iter_mut().filter(|o| o.isin.is_none()) {
-                    if let Some(symbol) = &operation.symbol {
-                        operation.isin = repo::crypto_isin_by_symbol(conn, symbol)?;
-                    }
+                for instrument in operations
+                    .iter_mut()
+                    .filter_map(|o| o.instrument.as_mut())
+                    .filter(|i| i.isin.is_none())
+                {
+                    instrument.isin = repo::isin_by_alias(conn, broker, &instrument.code)?;
                 }
                 repo::transactions_upsert(conn, &operations)?;
                 Ok(operations)
@@ -604,8 +610,10 @@ impl Synchroniser {
             .await?;
         let missing: HashSet<&str> = operations
             .iter()
-            .filter(|o| o.kind != OperationKind::Ignore && o.isin.is_none())
-            .filter_map(|o| o.symbol.as_deref())
+            .filter(|o| o.kind != OperationKind::Ignore)
+            .filter_map(|o| o.instrument.as_ref())
+            .filter(|i| i.isin.is_none())
+            .map(|i| i.code.as_str())
             .collect();
         for symbol in missing {
             let message = format!("ISIN introuvable pour une opération sur {symbol}");

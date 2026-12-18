@@ -10,8 +10,13 @@
 
 pub mod catalogue;
 pub mod model;
+pub mod trade_republic;
 
+use chrono::NaiveDate;
 use serde::Serialize;
+
+use crate::error::AppError;
+use model::{AccountsRead, Holdings, KnownAccount, OperationsRead};
 
 /// How Vigie reaches the data of a broker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -86,6 +91,48 @@ impl Connector {
     pub fn capabilities(self) -> Capabilities {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC_CAPABILITIES,
+        }
+    }
+}
+
+/// A connector with its links open: what the synchronisation of one connection holds while the
+/// account is connected. It is the only place that chooses what to call from the variant; the
+/// rest of Vigie asks the contract below and never names a broker (PLAN-7 D2).
+#[derive(Clone, Copy)]
+pub enum Access<'a> {
+    TradeRepublic(trade_republic::TradeRepublic<'a>),
+}
+
+impl Access<'_> {
+    pub fn connector(&self) -> Connector {
+        match self {
+            Access::TradeRepublic(_) => Connector::TradeRepublic,
+        }
+    }
+
+    /// The accounts of the connection, as the broker names them.
+    pub async fn accounts(&self) -> Result<AccountsRead, AppError> {
+        match self {
+            Access::TradeRepublic(link) => link.accounts().await,
+        }
+    }
+
+    /// What the broker says one account holds.
+    pub async fn positions(&self, account: &KnownAccount) -> Result<Holdings, AppError> {
+        match self {
+            Access::TradeRepublic(link) => link.positions(account).await,
+        }
+    }
+
+    /// The operations between two days.
+    pub async fn operations(
+        &self,
+        accounts: &[KnownAccount],
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<OperationsRead, AppError> {
+        match self {
+            Access::TradeRepublic(link) => link.operations(accounts, from, to).await,
         }
     }
 }

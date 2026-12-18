@@ -416,9 +416,9 @@ pub(crate) mod test_data {
     //! A database with one held instrument and 400 days of candles, for the tests.
 
     use super::*;
+    use crate::broker::model::BrokerOperation;
     use crate::domain::classify::Kind;
     use crate::error::ErrorLog;
-    use crate::tr::export::Operation;
 
     pub const SECRET_ACCOUNT: &str = "ACC-SECRET-4242424242";
     pub const ISIN: &str = "FR0000120271";
@@ -427,22 +427,22 @@ pub(crate) mod test_data {
         NaiveDate::from_ymd_opt(year, month, number).unwrap()
     }
 
-    fn operation(kind: Kind, tr_type: &str, ts: i64, shares: f64, amount: f64) -> Operation {
-        Operation {
-            id: format!("{tr_type}-{ts}"),
-            account_id: SECRET_ACCOUNT.to_owned(),
-            ts,
-            kind,
-            tr_type: tr_type.to_owned(),
-            isin: Some(ISIN.to_owned()),
-            symbol: None,
-            shares: Some(shares),
+    fn operation(kind: Kind, tr_type: &str, ts: i64, shares: f64, amount: f64) -> BrokerOperation {
+        BrokerOperation {
+            quantity: Some(shares),
             price: Some(100.0),
             amount,
             fee: 1.0,
-            tax: 0.0,
             // The raw line would carry the number of the account.
             raw: format!("{{\"account\":\"{SECRET_ACCOUNT}\"}}"),
+            ..BrokerOperation::sample(
+                &format!("{tr_type}-{ts}"),
+                SECRET_ACCOUNT,
+                ts,
+                kind,
+                tr_type,
+            )
+            .on(Some(ISIN))
         }
     }
 

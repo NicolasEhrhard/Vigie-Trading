@@ -662,7 +662,8 @@ mod tests {
 
     #[test]
     fn every_type_seen_gets_the_flow_the_code_gives_it() {
-        use crate::domain::classify::{classify, flow_of, Flow};
+        use crate::broker::trade_republic::{classify, flow_of};
+        use crate::domain::classify::Flow;
         let types = types_seen();
         // The types of the table of correspondences and of the export are all there.
         for expected in [

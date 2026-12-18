@@ -1,10 +1,10 @@
 use chrono::TimeZone;
 
 use super::*;
+use crate::broker::model::BrokerOperation;
 use crate::db::repo::SourceRow;
 use crate::domain::classify::Kind;
 use crate::market::YAHOO;
-use crate::tr::export::Operation;
 
 const ISIN: &str = "US0000000001";
 
@@ -272,20 +272,11 @@ async fn hold(db: &Db) {
         repo::account_upsert(conn, "A", "CTO", "CTO")?;
         repo::transactions_upsert(
             conn,
-            &[Operation {
-                id: "1".into(),
-                account_id: "A".into(),
-                ts: 1,
-                kind: Kind::Buy,
-                tr_type: "BUY".into(),
-                isin: Some(ISIN.into()),
-                symbol: None,
-                shares: Some(10.0),
+            &[BrokerOperation {
+                quantity: Some(10.0),
                 price: Some(100.0),
                 amount: 1000.0,
-                fee: 0.0,
-                tax: 0.0,
-                raw: "{}".into(),
+                ..BrokerOperation::sample("1", "A", 1, Kind::Buy, "BUY").on(Some(ISIN))
             }],
         )?;
         repo::positions_replace(conn, &["A".into()], &[("A".into(), ISIN.into(), 10.0)], 1)

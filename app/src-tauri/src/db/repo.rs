@@ -6,13 +6,15 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
-use crate::domain::classify::{flow_of, Kind, FREE_RECEIPT};
+use crate::broker::catalogue;
+use crate::broker::model::BrokerOperation;
+use crate::broker::trade_republic::FREE_RECEIPT;
+use crate::domain::classify::Kind;
 use crate::domain::costs::Charge;
 use crate::domain::positions::Movement;
 use crate::domain::tax::{Account, Op};
 use crate::error::AppError;
 use crate::market::candles::Candle;
-use crate::tr::export::Operation;
 
 const APP_ERRORS_KEPT: i64 = 500;
 
@@ -151,6 +153,15 @@ pub fn instrument_save(conn: &Connection, row: &InstrumentRow) -> Result<(), App
             row.updated_at
         ],
     )?;
+    // A crypto-currency is named by its symbol: the alias is what finds its sheet again.
+    if let (Some(symbol), "CRYPTO") = (row.tr_symbol.as_deref(), row.kind.as_str()) {
+        if !symbol.is_empty() {
+            conn.execute(
+                "INSERT OR REPLACE INTO instrument_aliases(broker, code, isin) VALUES(?1, ?2, ?3)",
+                params![catalogue::TRADE_REPUBLIC, symbol, row.isin],
+            )?;
+        }
+    }
     Ok(())
 }
 
@@ -400,11 +411,16 @@ pub fn tag_name(conn: &Connection, isin: &str, kind: &str) -> Result<Option<Stri
     Ok(name)
 }
 
-pub fn crypto_isin_by_symbol(conn: &Connection, symbol: &str) -> Result<Option<String>, AppError> {
+/// The sheet of an instrument a broker names by its own code (a crypto-currency by its symbol).
+pub fn isin_by_alias(
+    conn: &Connection,
+    broker: &str,
+    code: &str,
+) -> Result<Option<String>, AppError> {
     let isin = conn
         .query_row(
-            "SELECT isin FROM instruments WHERE kind = 'CRYPTO' AND tr_symbol = ?1",
-            params![symbol],
+            "SELECT isin FROM instrument_aliases WHERE broker = ?1 AND code = ?2",
+            params![broker, code],
             |row| row.get(0),
         )
         .optional()?;
@@ -460,7 +476,7 @@ pub fn last_transaction_ts(conn: &Connection) -> Result<Option<i64>, AppError> {
 /// Inserts or replaces by identifier.
 pub fn transactions_upsert(
     conn: &mut Connection,
-    operations: &[Operation],
+    operations: &[BrokerOperation],
 ) -> Result<(), AppError> {
     let tx = conn.transaction()?;
     for operation in operations {
@@ -470,13 +486,13 @@ pub fn transactions_upsert(
              VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 operation.id,
-                operation.account_id,
+                operation.account,
                 operation.ts,
                 operation.kind.as_str(),
-                operation.tr_type,
-                flow_of(&operation.tr_type).as_str(),
-                operation.isin,
-                operation.shares,
+                operation.broker_type,
+                operation.flow.as_str(),
+                operation.instrument.as_ref().and_then(|i| i.isin.as_deref()),
+                operation.quantity,
                 operation.price,
                 operation.amount,
                 operation.fee,

@@ -590,8 +590,8 @@ pub async fn run(
 mod tests {
     use super::*;
     use crate::ai::context::test_data::{database, day, ISIN, SECRET_ACCOUNT};
+    use crate::broker::model::BrokerOperation;
     use crate::domain::classify::Kind;
-    use crate::tr::export::Operation;
 
     const NOW: i64 = 1_796_000_000;
 
@@ -661,21 +661,13 @@ mod tests {
         ts: i64,
         isin: Option<&str>,
         amount: f64,
-    ) -> Operation {
-        Operation {
-            id: id.to_owned(),
-            account_id: SECRET_ACCOUNT.to_owned(),
-            ts,
-            kind,
-            tr_type: tr_type.to_owned(),
-            isin: isin.map(str::to_owned),
-            symbol: None,
-            shares: isin.map(|_| 1.0),
-            price: None,
+    ) -> BrokerOperation {
+        BrokerOperation {
+            quantity: isin.map(|_| 1.0),
             amount,
-            fee: 0.0,
             tax: 1.5,
             raw: format!("{{\"account\":\"{SECRET_ACCOUNT}\"}}"),
+            ..BrokerOperation::sample(id, SECRET_ACCOUNT, ts, kind, tr_type).on(isin)
         }
     }
 

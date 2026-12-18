@@ -737,9 +737,9 @@ pub fn open_folder(app: AppHandle, path: String) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::broker::model::BrokerOperation;
     use crate::domain::classify::Kind;
     use crate::domain::perf::end_of_day;
-    use crate::tr::export::Operation;
 
     const ISIN: &str = "US0378331005";
 
@@ -747,21 +747,11 @@ mod tests {
         NaiveDate::from_ymd_opt(year, month, number).unwrap()
     }
 
-    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> Operation {
-        Operation {
-            id: id.to_owned(),
-            account_id: account.to_owned(),
-            ts,
-            kind,
-            tr_type: tr_type.to_owned(),
-            isin: Some(ISIN.to_owned()),
-            symbol: None,
-            shares: Some(10.0),
-            price: None,
+    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> BrokerOperation {
+        BrokerOperation {
+            quantity: Some(10.0),
             amount: 1000.0,
-            fee: 0.0,
-            tax: 0.0,
-            raw: "{}".to_owned(),
+            ..BrokerOperation::sample(id, account, ts, kind, tr_type).on(Some(ISIN))
         }
     }
 
@@ -773,18 +763,18 @@ mod tests {
             let mut buy = operation("1", "CTO1", at(1, 12), Kind::Buy, "BUY");
             buy.amount = 1001.0;
             let mut sale = operation("2", "CTO1", at(3, 10), Kind::Sell, "SELL");
-            sale.shares = Some(4.0);
+            sale.quantity = Some(4.0);
             sale.amount = 520.0;
             let mut dividend = operation("3", "CTO1", at(4, 1), Kind::Dividend, "DIVIDEND");
             dividend.amount = 6.43;
             dividend.tax = 3.77;
             let mut deposit = operation("4", "PEA1", at(1, 3), Kind::Ignore, "TRANSFER_IN");
-            deposit.isin = None;
-            deposit.shares = None;
+            deposit.instrument = None;
+            deposit.quantity = None;
             deposit.amount = 2000.0;
             let mut interest = operation("5", "PEA1", at(5, 1), Kind::Ignore, "INTEREST_PAYMENT");
-            interest.isin = None;
-            interest.shares = None;
+            interest.instrument = None;
+            interest.quantity = None;
             interest.amount = 0.5;
             repo::account_upsert(conn, "PEA1", "PEA", "PEA")?;
             repo::account_upsert(conn, "CTO1", "CTO", "CTO")?;

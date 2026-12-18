@@ -235,3 +235,17 @@ Suite de tests : 383 passent, 5 ignorés ; la photographie (`cargo test photogra
 | Synchronisation rejouée, lecture et écriture seules (total moins création) | 5,4 ms | 5,4 ms | 0 % |
 
 Lecture : la migration coûte une cinquantaine de millisecondes, une fois. Les 6,3 ms de plus du total de la synchronisation rejouée sont ceux de la création d'une base vierge (la 9e migration ajoute des renommages et une reconstruction de `app_errors`), qui n'a lieu qu'au premier lancement. La lecture et l'écriture des opérations n'ont pas bougé. La mesure du lot 81 (15,6 ms) a été prise avant ce découpage ; 16,1 ms est la remesure du même code.
+
+## Étape 7, lot 84 (connecteur)
+
+2026-12-18, même jeu, même machine, `cargo test --release mesures_etape7 -- --ignored --nocapture`.
+
+| Mesure | Lot 82 | Lot 84 |
+|---|---|---|
+| `bilan_get`, médiane | 166,1 ms | 163,6 ms |
+| Fiscalité 2026, médiane | 17,5 ms | 17,9 ms |
+| Migration v8 → v9 (ouverture comprise) | 45 à 52 ms | 43,6 ms |
+| Synchronisation rejouée (création de base comprise) | 22,4 ms | 22,5 ms |
+| Création d'une base vierge | 17,0 ms | 17,6 ms |
+
+La lecture et l'écriture de la synchronisation rejouée passent donc par le connecteur en 4,9 ms (5,4 ms avant) : le détour par `BrokerOperation` ne coûte rien de mesurable.

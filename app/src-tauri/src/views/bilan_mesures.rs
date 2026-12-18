@@ -5,10 +5,10 @@
 use std::time::Instant;
 
 use super::*;
+use crate::broker::model::BrokerOperation;
 use crate::commands::read_entries;
 use crate::db::Db;
 use crate::market::candles::Candle;
-use crate::tr::export::Operation;
 
 pub(crate) const LINES: usize = 100;
 pub(crate) const FUNDS: usize = 30;
@@ -74,7 +74,7 @@ pub(crate) fn fill(conn: &mut rusqlite::Connection, today: NaiveDate) -> Result<
             repo::market_document_save(conn, YAHOO, &symbol(line), fundamentals::FUND, &json, end)?;
         }
     }
-    let operations: Vec<Operation> = (0..MOVEMENTS)
+    let operations: Vec<BrokerOperation> = (0..MOVEMENTS)
         .map(|index| {
             let line = index % LINES;
             // Older first; one sale of a single share for four purchases.
@@ -84,20 +84,13 @@ pub(crate) fn fill(conn: &mut rusqlite::Connection, today: NaiveDate) -> Result<
             } else {
                 Kind::Buy
             };
-            Operation {
-                id: format!("demo-{index}"),
-                account_id: "DEMO".into(),
-                ts,
-                kind,
-                tr_type: "TRADE".into(),
-                isin: Some(isin(line)),
-                symbol: None,
-                shares: Some(1.0),
+            BrokerOperation {
+                quantity: Some(1.0),
                 price: Some(100.0),
                 amount: 100.0,
                 fee: 1.0,
-                tax: 0.0,
-                raw: "{}".into(),
+                ..BrokerOperation::sample(&format!("demo-{index}"), "DEMO", ts, kind, "TRADE")
+                    .on(Some(&isin(line)))
             }
         })
         .collect();
@@ -218,7 +211,8 @@ async fn mesures_etape5() {
 #[tokio::test]
 #[ignore = "a measure, not a test"]
 async fn mesures_etape7() {
-    use crate::tr::export::{parse_csv, AccountIds};
+    use crate::broker::model::{AccountKind, KnownAccount};
+    use crate::broker::trade_republic::parse_csv;
     let today: NaiveDate = "2026-12-14".parse().unwrap();
     let work = std::env::temp_dir().join(format!("vigie-mesures7-{}.db", std::process::id()));
     let saved = std::env::var_os("VIGIE_MESURES_V8").map(std::path::PathBuf::from);
@@ -312,10 +306,16 @@ async fn mesures_etape7() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/tr-samples/export.csv"),
     )
     .unwrap();
-    let ids = AccountIds {
-        pea: Some("SAMPLE-PEA".into()),
-        cto: Some("SAMPLE-CTO".into()),
-    };
+    let ids = [
+        KnownAccount {
+            external_id: "SAMPLE-PEA".into(),
+            kind: AccountKind::Pea,
+        },
+        KnownAccount {
+            external_id: "SAMPLE-CTO".into(),
+            kind: AccountKind::Cto,
+        },
+    ];
     let fresh = std::env::temp_dir().join(format!("vigie-mesures7b-{}.db", std::process::id()));
     let remove_fresh = || {
         for suffix in ["", "-wal", "-shm"] {

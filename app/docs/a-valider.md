@@ -1097,3 +1097,19 @@ Décisions prises seul :
 - Source d'erreur inconnue : au lieu d'un échec silencieux du `CHECK` d'avant, elle est écrite sous `APP` (voir `docs/connecteurs.md`). Ce cas n'arrivait pas dans le code existant.
 - `secrets.rs` : seules des visibilités changent (`pub(crate)`), pour le test de la règle.
 - `connections_list()` laisse de côté une connexion dont le courtier est inconnu du catalogue (écrite par une version plus récente).
+
+## Étape 7 — Lot 84 : connecteur Trade Republic
+
+À regarder :
+- Rien de visible. `broker/trade_republic.rs` enveloppe `account_pairs`, `compact_portfolio_by_type` et l'export officiel, et rend les types normalisés (`BrokerAccount`, `Holdings`, `BrokerOperation`). `sync.rs` ne parle plus du vocabulaire de Trade Republic pour les comptes, les positions et les opérations : il appelle `Access::accounts`, `positions` et `operations`.
+- `domain/classify.rs` ne contient plus que `Kind` et `Flow`. `classify`, `flow_of`, `FREE_RECEIPT` et le compte `CRYPTO` vivent dans `broker/trade_republic.rs`.
+- Preuve de l'identité des lignes : `tests/photographie/export-csv-attendu.txt` contient les lignes que l'ancien code (fin du lot 83) écrivait en base à partir de `docs/tr-samples/export.csv` ; le test `the_sample_writes_the_rows_it_wrote_before_the_connector` rejoue l'échantillon à travers le connecteur et compare octet par octet. Essai volontaire : `TRANSFER_INSTANT_INBOUND` placé en `PEA_DEPOSIT` dans `flow_of` fait échouer ce test (annulé).
+- 406 tests passent ; photographie identique ; clippy et `cargo fmt --check` propres.
+
+Décisions prises seul :
+- **`Connector` reste sans contenu**, et un second type `Access<'a>` porte les liens ouverts (`channel`, `session`). Le plan parlait d'une variante qui porte la session ; mais `Connector` doit rester `Copy` et utilisable sans connexion (catalogue, capacités, écran Connexions). Le `match` sur la variante est à un seul endroit (`Access`), ce qui garde l'esprit de D2.
+- `tr::export` ne garde que `download`. La lecture du fichier (`parse_csv`) est dans le connecteur, car elle traduit les types de Trade Republic ; le type `Operation` disparaît au profit de `BrokerOperation` (écrit par `repo::transactions_upsert`, qui écrit désormais `flow` tel que le connecteur le donne).
+- Le rapprochement des cryptos passe par `instrument_aliases` (`repo::isin_by_alias`), au lieu de `instruments.tr_symbol`. `instrument_save` écrit l'alias d'une crypto qui a un symbole ; sans cela une crypto ajoutée après la migration ne serait pas retrouvée. `tr_symbol` reste lue par le résolveur de sources (lot 86).
+- Une ligne du fichier qui ne donne qu'un code (une crypto) devient un `InstrumentRef` sans nom et de nature `Other` (ou `Crypto` sur le compte crypto) : le fichier ne dit rien de plus.
+- `positions` d'un compte crypto rend une lecture vide : Trade Republic range les cryptos dans le portefeuille du CTO, et cette lecture remplace aussi le compte `CRYPTO` (`Holdings::covers`). Le moteur ne le sait plus.
+- Hors périmètre : les champs `tr_type` des fonctions de calcul et les `FREE_RECEIPT` des requêtes SQL de `db/repo.rs` restent (lot 86).

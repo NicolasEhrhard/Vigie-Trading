@@ -285,28 +285,20 @@ pub(crate) async fn compare_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::broker::model::BrokerOperation;
+    use crate::broker::trade_republic::FREE_RECEIPT;
     use crate::db::Db;
-    use crate::domain::classify::{Kind, FREE_RECEIPT};
+    use crate::domain::classify::Kind;
     use crate::domain::perf::end_of_day;
-    use crate::tr::export::Operation;
 
     const ISIN: &str = "FR0000120271";
 
-    fn operation(id: &str, account: &str, ts: i64, tr_type: &str) -> Operation {
-        Operation {
-            id: id.to_owned(),
-            account_id: account.to_owned(),
-            ts,
-            kind: Kind::Buy,
-            tr_type: tr_type.to_owned(),
-            isin: Some(ISIN.to_owned()),
-            symbol: None,
-            shares: Some(10.0),
-            price: None,
+    fn operation(id: &str, account: &str, ts: i64, tr_type: &str) -> BrokerOperation {
+        BrokerOperation {
+            quantity: Some(10.0),
             amount: 1000.0,
             fee: 1.0,
-            tax: 0.0,
-            raw: "{}".to_owned(),
+            ..BrokerOperation::sample(id, account, ts, Kind::Buy, tr_type).on(Some(ISIN))
         }
     }
 

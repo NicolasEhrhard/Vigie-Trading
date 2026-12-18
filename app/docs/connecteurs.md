@@ -55,3 +55,16 @@ Tout ce qu'une connexion garde dans le coffre porte le nom `<identifiant de la c
 ### Lire les connexions
 
 `connections_list()` (`views/connexions.rs`) rend les connexions avec leurs capacités, en lecture seule. L'écran ne l'appelle pas encore.
+
+## Le connecteur de Trade Republic (lot 84)
+
+`broker/trade_republic.rs`. `Access::TradeRepublic` porte les deux liens ouverts pendant que le compte est connecté ; le reste de Vigie appelle le contrat (`accounts`, `positions`, `operations`) sans nommer le courtier.
+
+| Contrat | Ce que fait Trade Republic |
+|---|---|
+| `accounts()` | `accountPairs` : un compte titres `TAX_WRAPPER` est le PEA ; un compte `DEFAULT` est le CTO et amène le compte `CRYPTO`. Un autre type est rendu dans `unknown`, jamais créé. |
+| `positions(compte)` | `compactPortfolioByType` du compte titres. Les cryptos du portefeuille du CTO appartiennent au compte `CRYPTO`, et la lecture du CTO remplace aussi ce compte (`Holdings::covers`). Le compte `CRYPTO` n'a pas de lecture propre. |
+| `operations(comptes, du, au)` | L'export officiel (`tr::export::download`), lu par `parse_csv`. |
+
+Ce que le fichier de l'export dit d'un instrument : un symbole (`code`), qui est un ISIN pour un titre et un ticker pour une crypto, l'ISIN d'une crypto étant dans la description. Le rapprochement d'un ticker avec la fiche passe par `instrument_aliases` (courtier `TRADE_REPUBLIC`).
+

@@ -992,8 +992,8 @@ pub fn open_link(app: AppHandle, url: String) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::broker::model::BrokerOperation;
     use crate::db::Db;
-    use crate::tr::export::Operation;
 
     fn details(name: &str) -> StockDetails {
         let text = match name {
@@ -1137,21 +1137,13 @@ mod tests {
         assert_eq!(lines[4].fee, 1.0);
     }
 
-    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> Operation {
-        Operation {
-            id: id.to_owned(),
-            account_id: account.to_owned(),
-            ts,
-            kind,
-            tr_type: tr_type.to_owned(),
-            isin: Some("FR0000120271".to_owned()),
-            symbol: None,
-            shares: Some(10.0),
+    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> BrokerOperation {
+        BrokerOperation {
+            quantity: Some(10.0),
             price: Some(100.1),
             amount: 1001.0,
             fee: 1.0,
-            tax: 0.0,
-            raw: "{}".to_owned(),
+            ..BrokerOperation::sample(id, account, ts, kind, tr_type).on(Some("FR0000120271"))
         }
     }
 

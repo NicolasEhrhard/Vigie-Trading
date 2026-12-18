@@ -14,6 +14,16 @@ pub enum AccountKind {
 }
 
 impl AccountKind {
+    /// The kind written in `accounts.kind`; `None` for a value this version does not know.
+    pub fn of(text: &str) -> Option<Self> {
+        match text {
+            "PEA" => Some(AccountKind::Pea),
+            "CTO" => Some(AccountKind::Cto),
+            "CRYPTO" => Some(AccountKind::Crypto),
+            _ => None,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             AccountKind::Pea => "PEA",
@@ -54,6 +64,42 @@ pub struct BrokerAccount {
     pub label: String,
 }
 
+/// An account Vigie already knows: what a connector needs to ask for its positions or to place
+/// an operation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KnownAccount {
+    /// `BrokerAccount::external_id`.
+    pub external_id: String,
+    pub kind: AccountKind,
+}
+
+/// The accounts a connector found.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct AccountsRead {
+    pub accounts: Vec<BrokerAccount>,
+    /// Account types of the broker this version does not know, to report.
+    pub unknown: Vec<String>,
+}
+
+/// What the broker says one read of its positions holds.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Holdings {
+    /// The accounts this read replaces: some brokers list the positions of several accounts
+    /// together (the crypto-currencies of Trade Republic come with the securities account).
+    pub covers: Vec<String>,
+    pub positions: Vec<BrokerPosition>,
+}
+
+/// The operations a connector read, and what it could not make of some lines.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct OperationsRead {
+    pub operations: Vec<BrokerOperation>,
+    /// Types of operation this version does not know: they are kept, and reported.
+    pub unknown_types: std::collections::BTreeSet<String>,
+    /// Lines that could not be read, with the reason.
+    pub problems: Vec<String>,
+}
+
 /// An instrument, as far as the broker tells it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InstrumentRef {
@@ -61,7 +107,9 @@ pub struct InstrumentRef {
     pub isin: Option<String>,
     /// The code the broker uses (`instrument_aliases.code`).
     pub code: String,
+    /// Empty when the line does not tell it (an operation).
     pub name: String,
+    /// `Other` when the line does not tell it (an operation).
     pub nature: Nature,
 }
 
@@ -96,4 +144,46 @@ pub struct BrokerOperation {
     pub tax: f64,
     /// The line as the broker gave it, as JSON.
     pub raw: String,
+}
+
+#[cfg(test)]
+impl InstrumentRef {
+    /// An instrument known by its ISIN alone.
+    pub fn of_isin(isin: &str) -> Self {
+        InstrumentRef {
+            isin: Some(isin.to_owned()),
+            code: isin.to_owned(),
+            name: String::new(),
+            nature: Nature::Other,
+        }
+    }
+}
+
+#[cfg(test)]
+impl BrokerOperation {
+    /// An operation of Trade Republic for the tests, with nothing but what identifies it: the
+    /// `flow` is the one of its type, and the amounts are for the test to set.
+    pub fn sample(id: &str, account: &str, ts: i64, kind: Kind, broker_type: &str) -> Self {
+        BrokerOperation {
+            id: id.to_owned(),
+            account: account.to_owned(),
+            ts,
+            kind,
+            flow: super::trade_republic::flow_of(broker_type),
+            broker_type: broker_type.to_owned(),
+            instrument: None,
+            quantity: None,
+            price: None,
+            amount: 0.0,
+            fee: 0.0,
+            tax: 0.0,
+            raw: "{}".to_owned(),
+        }
+    }
+
+    /// The same operation on an instrument, or on none.
+    pub fn on(mut self, isin: Option<&str>) -> Self {
+        self.instrument = isin.map(InstrumentRef::of_isin);
+        self
+    }
 }

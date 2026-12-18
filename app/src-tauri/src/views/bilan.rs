@@ -1054,26 +1054,16 @@ pub(crate) async fn benchmark_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::broker::model::BrokerOperation;
     use crate::db::Db;
-    use crate::tr::export::Operation;
 
     const ISIN: &str = "FR0000120271";
 
-    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> Operation {
-        Operation {
-            id: id.to_owned(),
-            account_id: account.to_owned(),
-            ts,
-            kind,
-            tr_type: tr_type.to_owned(),
-            isin: Some(ISIN.to_owned()),
-            symbol: None,
-            shares: Some(10.0),
-            price: None,
+    fn operation(id: &str, account: &str, ts: i64, kind: Kind, tr_type: &str) -> BrokerOperation {
+        BrokerOperation {
+            quantity: Some(10.0),
             amount: 1000.0,
-            fee: 0.0,
-            tax: 0.0,
-            raw: "{}".to_owned(),
+            ..BrokerOperation::sample(id, account, ts, kind, tr_type).on(Some(ISIN))
         }
     }
 
@@ -1206,10 +1196,7 @@ mod tests {
             ];
             for (isin, name, kind, close, symbol) in lines {
                 repo::instrument_seed(conn, isin, name, kind)?;
-                let buy = Operation {
-                    isin: Some(isin.to_owned()),
-                    ..operation(isin, "PEA1", bought, Kind::Buy, "BUY")
-                };
+                let buy = operation(isin, "PEA1", bought, Kind::Buy, "BUY").on(Some(isin));
                 repo::transactions_upsert(conn, &[buy])?;
                 repo::closes_upsert(conn, isin, &[("2026-02-11".to_owned(), close)])?;
                 repo::sources_replace(
@@ -1335,17 +1322,16 @@ mod tests {
         db.call(move |conn| {
             let ts = perf::end_of_day(first) - 3600;
             // The first purchase of Apple had a fee; a dividend had tax withheld.
-            let buy = Operation {
-                isin: Some("US0378331005".to_owned()),
+            let buy = BrokerOperation {
                 fee: 1.0,
-                ..operation("US0378331005", "PEA1", ts, Kind::Buy, "BUY")
+                ..operation("US0378331005", "PEA1", ts, Kind::Buy, "BUY").on(Some("US0378331005"))
             };
-            let dividend = Operation {
-                isin: Some("US0378331005".to_owned()),
-                shares: None,
+            let dividend = BrokerOperation {
+                quantity: None,
                 amount: 10.0,
                 tax: 4.0,
                 ..operation("dividend", "PEA1", ts, Kind::Dividend, "DIVIDEND")
+                    .on(Some("US0378331005"))
             };
             repo::transactions_upsert(conn, &[buy, dividend])?;
             // One fund gives its yearly fees, the other does not.
