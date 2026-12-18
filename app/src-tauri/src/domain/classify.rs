@@ -59,6 +59,12 @@ impl Flow {
         Flow::Other,
     ];
 
+    /// The flow written in the `transactions.flow` column; `None` for a value this version does
+    /// not know.
+    pub fn of(text: &str) -> Option<Self> {
+        Flow::ALL.into_iter().find(|flow| flow.as_str() == text)
+    }
+
     /// Value of the `transactions.flow` column.
     pub fn as_str(self) -> &'static str {
         match self {

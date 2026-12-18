@@ -707,6 +707,99 @@ mod tests {
     }
 
     #[test]
+    fn the_flows_the_queries_name_are_those_of_the_code() {
+        use crate::domain::classify::Flow;
+        // The queries write these values as text: one of them out of step would silently
+        // select nothing.
+        assert_eq!(Flow::SharesIn.as_str(), "SHARES_IN");
+        assert_eq!(Flow::Interest.as_str(), "INTEREST");
+        for flow in Flow::ALL {
+            assert_eq!(Flow::of(flow.as_str()), Some(flow));
+        }
+        assert_eq!(Flow::of("PEA-DEPOSIT"), None);
+    }
+
+    /// An account of a broker that is not a cash account (PLAN-7 D7): none of what Vigie
+    /// computes may read it, whatever it holds.
+    #[tokio::test]
+    async fn a_leveraged_account_is_read_by_no_calculation() {
+        use crate::broker::model::BrokerOperation;
+        use crate::domain::classify::Kind;
+        const ISIN: &str = "FR0000120271";
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            repo::account_upsert(conn, "CASHACC", "CTO", "CTO")?;
+            repo::account_upsert(conn, "LEVACC", "CTO", "Levier")?;
+            conn.execute(
+                "UPDATE accounts SET family = 'LEVERAGED' WHERE id = 'LEVACC'",
+                [],
+            )?;
+            repo::instrument_seed(conn, ISIN, "Alpha", "STOCK")?;
+            let mut operations = Vec::new();
+            for account in ["CASHACC", "LEVACC"] {
+                let sample = |id: &str, kind, broker_type: &str| BrokerOperation {
+                    quantity: Some(1.0),
+                    amount: 100.0,
+                    fee: 1.0,
+                    tax: 2.0,
+                    ..BrokerOperation::sample(
+                        &format!("{account}-{id}"),
+                        account,
+                        100,
+                        kind,
+                        broker_type,
+                    )
+                    .on(Some(ISIN))
+                };
+                operations.push(sample("buy", Kind::Buy, "BUY"));
+                operations.push(sample("div", Kind::Dividend, "DIVIDEND"));
+                operations.push(sample("gift", Kind::Buy, "FREE_RECEIPT"));
+                operations.push(sample("int", Kind::Ignore, "INTEREST_PAYMENT"));
+                repo::positions_replace(
+                    conn,
+                    &[account.into()],
+                    &[(account.into(), ISIN.into(), 3.0)],
+                    1,
+                )?;
+            }
+            repo::transactions_upsert(conn, &operations)
+        })
+        .await
+        .unwrap();
+        let (movements, history, held, charges, gifts, withheld, tax, listed) = db
+            .call(|conn| {
+                let filter = repo::TransactionFilter {
+                    kind: "ALL".into(),
+                    ..Default::default()
+                };
+                Ok((
+                    repo::movements(conn)?.len(),
+                    repo::history(conn, ISIN)?.len(),
+                    repo::held(conn)?,
+                    repo::charges(conn)?.len(),
+                    repo::gifts(conn)?.len(),
+                    repo::withheld(conn)?.len(),
+                    repo::tax_operations(conn)?.len(),
+                    repo::transactions_filtered(conn, &filter, 50)?.len(),
+                ))
+            })
+            .await
+            .unwrap();
+        // The cash account alone: a purchase, a dividend and shares received; its four
+        // operations for the charges, the tax estimate and the assistant; one gift; the tax
+        // withheld on its dividend.
+        assert_eq!(movements, 3);
+        assert_eq!(history, 3);
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].account_id, "CASHACC");
+        assert_eq!(charges, 4);
+        assert_eq!(gifts, 1);
+        assert_eq!(withheld, 1);
+        assert_eq!(tax, 4);
+        assert_eq!(listed, 4);
+    }
+
+    #[test]
     fn the_flows_of_the_code_are_those_the_table_accepts() {
         use crate::domain::classify::Flow;
         let db = Db::open_in_memory().unwrap();

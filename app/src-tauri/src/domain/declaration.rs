@@ -341,9 +341,10 @@ pub fn declare(tax: &TaxYear, year: i32) -> Declaration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::classify::Flow;
     use crate::domain::classify::Kind;
     use crate::domain::tax::tests::{at, crypto_closes, crypto_ops, day, near, op};
-    use crate::domain::tax::{estimate, Account, Inputs, Op, PeaInput, Rates, INTEREST};
+    use crate::domain::tax::{estimate, Account, Inputs, Op, PeaInput, Rates};
 
     /// The fictitious year of the tests of `tax.rs`, in 2026: its two sales of crypto-assets,
     /// its sale of the CTO, a loss of 2025, a dividend of each account and an interest.
@@ -361,7 +362,7 @@ mod tests {
         );
         let mut interest = cto("", Kind::Ignore, at(2026, 9, 1), 0.0, 0.50);
         interest.isin = None;
-        interest.tr_type = INTEREST.to_owned();
+        interest.flow = Flow::Interest;
         interest.tax = 0.15;
         let mut ops = vec![
             cto("FR9", Kind::Buy, at(2025, 1, 5), 1.0, 300.0),

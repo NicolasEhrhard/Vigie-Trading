@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use chrono::{Datelike, Months, NaiveDate};
 use serde::Serialize;
 
+use crate::broker::model::AccountKind;
 use crate::domain::bilan::paris_day;
-use crate::domain::classify::Kind;
+use crate::domain::classify::{Flow, Kind};
 use crate::domain::positions::{position, Movement};
 
 /// Ceiling of the payments into a PEA.
@@ -16,10 +17,6 @@ pub const PEA_CEILING: f64 = 150_000.0;
 pub const CRYPTO_THRESHOLD: f64 = 305.0;
 /// Losses of the CTO can be set off for this many years after their own.
 const CARRY_YEARS: i32 = 10;
-/// `tr_type` of the interest on cash.
-pub const INTEREST: &str = "INTEREST_PAYMENT";
-/// `tr_type` of the cash that arrives on the PEA.
-pub const PEA_DEPOSIT: &str = "TRANSFER_IN";
 const EPSILON: f64 = 1e-9;
 
 pub const DIVIDENDS_CTO: &str = "Dividendes du CTO";
@@ -34,12 +31,13 @@ pub enum Account {
 }
 
 impl Account {
-    /// From the `accounts.kind` column.
-    pub fn from_kind(kind: &str) -> Self {
+    /// What a kind of account is for the calculations. Every kind is named: a new one does not
+    /// compile until it is placed here (PLAN-7 D7).
+    pub fn from_kind(kind: AccountKind) -> Self {
         match kind {
-            "PEA" => Account::Pea,
-            "CTO" => Account::Cto,
-            _ => Account::Crypto,
+            AccountKind::Pea => Account::Pea,
+            AccountKind::Cto => Account::Cto,
+            AccountKind::Crypto => Account::Crypto,
         }
     }
 }
@@ -52,8 +50,8 @@ pub struct Op {
     pub isin: Option<String>,
     pub name: String,
     pub kind: Kind,
-    /// Raw Trade Republic type.
-    pub tr_type: String,
+    /// What the operation is for, whatever the broker calls it.
+    pub flow: Flow,
     pub shares: f64,
     /// In euros, as stored: net of fees for a sale, net of tax for a dividend.
     pub amount: f64,
@@ -312,7 +310,7 @@ pub fn income(ops: &[Op], year: i32) -> Vec<IncomeLine> {
             .map(|label| (label, 0.0, 0.0, 0.0, 0))
             .collect();
     for op in ops.iter().filter(|op| year_of(op.ts) == Some(year)) {
-        let (index, gross, net) = if op.tr_type == INTEREST {
+        let (index, gross, net) = if op.flow == Flow::Interest {
             (2, op.amount, op.amount - op.tax)
         } else if op.kind == Kind::Dividend {
             let index = usize::from(op.account == Account::Pea);
@@ -446,7 +444,7 @@ pub fn pea(ops: &[Op], input: &PeaInput, today: NaiveDate, rates: Rates) -> Pea 
     let before_five_years = five_years.is_none_or(|day| today < day);
     let deposits = ops
         .iter()
-        .filter(|op| op.account == Account::Pea && op.tr_type == PEA_DEPOSIT)
+        .filter(|op| op.account == Account::Pea && op.flow == Flow::PeaDeposit)
         .map(|op| op.amount)
         .sum::<f64>()
         + input.prior_deposits;
@@ -866,7 +864,7 @@ pub struct Inputs<'a> {
 /// Years with a purchase, a sale, a dividend or an interest.
 fn years_with_operations(ops: &[Op]) -> Vec<i32> {
     ops.iter()
-        .filter(|op| op.kind != Kind::Ignore || op.tr_type == INTEREST)
+        .filter(|op| op.kind != Kind::Ignore || op.flow == Flow::Interest)
         .filter_map(|op| year_of(op.ts))
         .collect::<BTreeSet<_>>()
         .into_iter()
@@ -937,13 +935,10 @@ pub(crate) mod tests {
             isin: Some(isin.to_owned()),
             name: isin.to_owned(),
             kind,
-            tr_type: match kind {
-                Kind::Buy => "BUY",
-                Kind::Sell => "SELL",
-                Kind::Dividend => "DIVIDEND",
-                Kind::Ignore => "TRANSFER_IN",
-            }
-            .to_owned(),
+            flow: match kind {
+                Kind::Buy | Kind::Sell | Kind::Dividend => Flow::None,
+                Kind::Ignore => Flow::PeaDeposit,
+            },
             shares,
             amount,
             fee: 0.0,
@@ -1140,7 +1135,7 @@ pub(crate) mod tests {
         pea_dividend.tax = 0.0;
         let mut interest = op(Account::Cto, "", Kind::Ignore, at(2026, 9, 1), 0.0, 0.08);
         interest.isin = None;
-        interest.tr_type = INTEREST.to_owned();
+        interest.flow = Flow::Interest;
         interest.tax = 0.03;
         let old = op(
             Account::Cto,

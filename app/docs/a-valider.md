@@ -1128,3 +1128,17 @@ Décisions prises seul :
 - `Context` reçoit l'identifiant de la connexion et son `Connector`. `link()` fait un `match` exhaustif sur le connecteur : ajouter un courtier fait échouer la compilation à cet endroit. La source des erreurs d'un courtier vient du catalogue (`error_source`) et non plus d'un texte écrit en dur.
 - Les colonnes `connection_id` des tables écrites gardent leur valeur par défaut (`tr`) : aucune écriture ne la fixe encore, puisqu'il n'y a qu'une connexion. Le premier second connecteur devra la passer à `transactions_upsert`, `account_upsert` et `positions_replace` (le plan d'IG).
 - `quantity_gaps` n'est plus exportée que pour les tests (la photographie).
+
+## Étape 7 — Lot 86 : calculs sans vocabulaire de Trade Republic
+
+À regarder :
+- Rien de visible. Aucune lecture de calcul ne nomme plus un type de Trade Republic : les requêtes de `db/repo.rs` lisent `flow` (`SHARES_IN` pour les parts reçues sans paiement, `INTEREST` pour les intérêts), `domain/tax.rs` lit `Op.flow` (`Flow::Interest`, `Flow::PeaDeposit`) et les constantes `tax::INTEREST` et `tax::PEA_DEPOSIT` n'existent plus. L'outil `INTEREST` de Claude lit `flow = 'INTEREST'`.
+- Toutes les requêtes de calcul filtrent `accounts.family = 'CASH'` : positions détenues, mouvements, historique d'un titre, frais et retenues, cadeaux, estimation fiscale, opérations vues par Claude, frais payés (écran Frais) et alerte « opérations récentes » du briefing. Le test `a_leveraged_account_is_read_by_no_calculation` pose un compte à effet de levier garni de toutes sortes d'opérations et vérifie qu'aucune lecture ne le voit.
+- `Account::from_kind` prend un `AccountKind` et nomme chaque cas, sans cas par défaut : un nouveau type de compte ne compile pas tant qu'on ne l'a pas placé.
+- 414 tests passent, la photographie est **identique** sans nouvel enregistrement (c'est la preuve que `flow` redit exactement ce que disaient les types), clippy et `cargo fmt --check` sont propres.
+
+Décisions prises seul :
+- `broker_type` subsiste en deux endroits hors des tests : le champ `BrokerOperation.broker_type` du contrat (le type tel que le courtier l'écrit, gardé pour l'audit) et l'`INSERT` de `repo::transactions_upsert` qui l'écrit dans la colonne. Aucune lecture n'en dépend. Le plan demandait une recherche vide « sauf l'affichage brut de l'audit s'il existe » : cet affichage n'existe pas, et ces deux endroits sont l'écriture de l'audit.
+- Une ligne de `transactions` dont le `flow` n'est pas connu de cette version (écrite par une version plus récente) fait échouer l'estimation fiscale avec une erreur de lecture plutôt que d'être comptée de travers. Le `CHECK` de la table l'empêche aujourd'hui.
+- `accounts.kind` inconnu : même traitement dans l'estimation fiscale (avant : traité comme crypto). Le `CHECK` de la table l'empêche aussi. Un périmètre d'écran inconnu (`bilan`) est une erreur `Compte inconnu`, plus un silence.
+- Les lectures qui ne sont pas des calculs gardent tous les comptes : `accounts` pour la synchronisation, `tracked_isins` et `isins_held_since` pour savoir quels cours suivre et quelles clôtures lire.

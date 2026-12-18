@@ -9,6 +9,7 @@ use chrono_tz::Europe::Paris;
 use serde::Serialize;
 use tauri::State;
 
+use crate::broker::model::AccountKind;
 use crate::commands::{read_entries, Entry};
 use crate::db::funds;
 use crate::db::repo;
@@ -499,7 +500,13 @@ fn read_spending(
         .filter(|(account, _)| all || account == scope)
         .map(|(_, charge)| charge)
         .collect();
-    let account = (!all).then(|| Account::from_kind(scope));
+    let account = if all {
+        None
+    } else {
+        let kind = AccountKind::of(scope)
+            .ok_or_else(|| AppError::Invalid(format!("Compte inconnu : {scope}")))?;
+        Some(Account::from_kind(kind))
+    };
     let mut funds = HashMap::new();
     for entry in entries {
         if funds.contains_key(&entry.isin)

@@ -96,7 +96,7 @@ fn exposure(
             "SELECT count(DISTINCT t.isin), max(t.ts) FROM transactions t
              JOIN accounts a ON a.id = t.account_id
              WHERE t.ts > ?1 AND t.kind IN ('BUY', 'SELL') AND t.isin IS NOT NULL
-               AND (?2 = 'ALL' OR a.kind = ?2)
+               AND a.family = 'CASH' AND (?2 = 'ALL' OR a.kind = ?2)
              HAVING count(*) > 0",
             rusqlite::params![since_at, scope],
             |row| Ok((row.get(0)?, row.get(1)?)),

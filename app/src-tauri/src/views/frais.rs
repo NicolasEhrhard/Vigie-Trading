@@ -100,7 +100,7 @@ fn underlying(conn: &Connection, isin: &str) -> Result<Option<String>, AppError>
 fn yearly_orders(conn: &Connection, scope: &str, now: i64) -> Result<f64, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.fee FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.ts > ?1 AND t.fee <> 0",
+         WHERE t.ts > ?1 AND t.fee <> 0 AND a.family = 'CASH'",
     )?;
     let rows = statement
         .query_map(params![now - 365 * 86_400], |row| {
@@ -333,8 +333,9 @@ pub struct LineAsked {
 fn last_order_fee(conn: &Connection) -> Result<Option<f64>, AppError> {
     Ok(conn
         .query_row(
-            "SELECT abs(fee) FROM transactions WHERE kind IN ('BUY', 'SELL') AND fee <> 0
-             ORDER BY ts DESC LIMIT 1",
+            "SELECT abs(t.fee) FROM transactions t JOIN accounts a ON a.id = t.account_id
+             WHERE t.kind IN ('BUY', 'SELL') AND t.fee <> 0 AND a.family = 'CASH'
+             ORDER BY t.ts DESC LIMIT 1",
             [],
             |row| row.get(0),
         )

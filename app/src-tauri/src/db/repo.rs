@@ -7,9 +7,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 use crate::broker::catalogue;
-use crate::broker::model::BrokerOperation;
-use crate::broker::trade_republic::FREE_RECEIPT;
-use crate::domain::classify::Kind;
+use crate::broker::model::{AccountKind, BrokerOperation};
+use crate::domain::classify::{Flow, Kind};
 use crate::domain::costs::Charge;
 use crate::domain::positions::Movement;
 use crate::domain::tax::{Account, Op};
@@ -102,7 +101,7 @@ pub fn held(conn: &Connection) -> Result<Vec<HeldRow>, AppError> {
         "SELECT p.isin, a.kind, p.qty, p.account_id FROM broker_positions p
          JOIN accounts a ON a.id = p.account_id
          LEFT JOIN instruments i ON i.isin = p.isin
-         WHERE p.qty > 0
+         WHERE p.qty > 0 AND a.family = 'CASH'
          ORDER BY CASE a.kind WHEN 'PEA' THEN 0 WHEN 'CTO' THEN 1 ELSE 2 END,
                   i.name COLLATE NOCASE, p.isin",
     )?;
@@ -330,9 +329,9 @@ pub struct HistoryRow {
 pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts,
-                CASE WHEN t.broker_type = ?2 THEN 'BUY' ELSE t.kind END,
+                CASE WHEN t.flow = 'SHARES_IN' THEN 'BUY' ELSE t.kind END,
                 t.shares,
-                CASE WHEN t.broker_type = ?2 THEN t.shares * COALESCE(
+                CASE WHEN t.flow = 'SHARES_IN' THEN t.shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),
@@ -342,11 +341,12 @@ pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppErro
                 ELSE t.amount END,
                 t.price, t.fee
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.isin = ?1 AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.broker_type = ?2)
+         WHERE t.isin = ?1 AND a.family = 'CASH'
+           AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'SHARES_IN')
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map(params![isin, FREE_RECEIPT], |row| {
+        .query_map(params![isin], |row| {
             let kind: String = row.get(2)?;
             Ok(HistoryRow {
                 account_kind: row.get(0)?,
@@ -461,10 +461,10 @@ pub fn isins_held_since(conn: &Connection, since: i64) -> Result<Vec<String>, Ap
         conn,
         "SELECT isin FROM broker_positions WHERE qty > 0
          UNION SELECT isin FROM transactions
-               WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR broker_type = ?2)
+               WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR flow = 'SHARES_IN')
                  AND ts >= ?1
          ORDER BY 1",
-        params![since, FREE_RECEIPT],
+        params![since],
     )
 }
 
@@ -616,25 +616,26 @@ pub fn source_currency(
 /// Shares received without a payment count as bought at the Trade Republic close of
 /// that day, else at the oldest close known.
 pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, AppError> {
-    // The type is tested too: such lines may have been saved before they counted.
+    // The flow is tested too: such lines may have been saved before they counted.
     let mut statement = conn.prepare(
-        "SELECT account_id, isin, ts,
-                CASE WHEN broker_type = ?1 THEN 'BUY' ELSE kind END,
-                shares,
-                CASE WHEN broker_type = ?1 THEN shares * COALESCE(
+        "SELECT t.account_id, t.isin, t.ts,
+                CASE WHEN t.flow = 'SHARES_IN' THEN 'BUY' ELSE t.kind END,
+                t.shares,
+                CASE WHEN t.flow = 'SHARES_IN' THEN t.shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
                     0)
-                ELSE amount END
-         FROM transactions t
-         WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL', 'DIVIDEND') OR broker_type = ?1)
-         ORDER BY ts, id",
+                ELSE t.amount END
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE t.isin IS NOT NULL AND a.family = 'CASH'
+           AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'SHARES_IN')
+         ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map(params![FREE_RECEIPT], |row| {
+        .query_map([], |row| {
             let kind: String = row.get(3)?;
             Ok((
                 row.get(0)?,
@@ -1337,15 +1338,15 @@ pub fn transactions_filtered(
         "BUY" => "t.kind = 'BUY'",
         "SELL" => "t.kind = 'SELL'",
         "DIVIDEND" => "t.kind = 'DIVIDEND'",
-        "INTEREST" => "t.broker_type = 'INTEREST_PAYMENT'",
-        _ => "(t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.broker_type = 'INTEREST_PAYMENT')",
+        "INTEREST" => "t.flow = 'INTEREST'",
+        _ => "(t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'INTEREST')",
     };
     let mut sql = format!(
-        "SELECT t.ts, a.kind, t.kind, t.broker_type, i.name, t.isin, t.shares, t.amount, t.fee, t.tax
+        "SELECT t.ts, a.kind, t.kind, t.flow, i.name, t.isin, t.shares, t.amount, t.fee, t.tax
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
-         WHERE {kind_clause}"
+         WHERE a.family = 'CASH' AND {kind_clause}"
     );
     let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
     if let Some(isin) = &filter.isin {
@@ -1369,11 +1370,11 @@ pub fn transactions_filtered(
     let rows = statement
         .query_map(rusqlite::params_from_iter(values.iter()), |row| {
             let kind: String = row.get(2)?;
-            let tr_type: String = row.get(3)?;
+            let flow: String = row.get(3)?;
             Ok(ToolTransaction {
                 ts: row.get(0)?,
                 account_kind: row.get(1)?,
-                kind: if tr_type == "INTEREST_PAYMENT" {
+                kind: if flow == Flow::Interest.as_str() {
                     "INTEREST".to_owned()
                 } else {
                     kind
@@ -1395,9 +1396,10 @@ pub fn transactions_filtered(
 pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts, t.fee,
-                CASE WHEN t.kind = 'DIVIDEND' OR t.broker_type = 'INTEREST_PAYMENT'
+                CASE WHEN t.kind = 'DIVIDEND' OR t.flow = 'INTEREST'
                      THEN t.tax ELSE 0 END
-         FROM transactions t JOIN accounts a ON a.id = t.account_id",
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE a.family = 'CASH'",
     )?;
     let rows = statement
         .query_map([], |row| {
@@ -1419,12 +1421,10 @@ pub fn gifts(conn: &Connection) -> Result<Vec<(String, String, i64)>, AppError> 
     let mut statement = conn.prepare(
         "SELECT a.kind, t.isin, t.ts
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.broker_type = ?1 AND t.isin IS NOT NULL",
+         WHERE t.flow = 'SHARES_IN' AND t.isin IS NOT NULL AND a.family = 'CASH'",
     )?;
     let rows = statement
-        .query_map(params![FREE_RECEIPT], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-        })?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -1434,7 +1434,8 @@ pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, Ap
     let mut statement = conn.prepare(
         "SELECT a.kind, t.isin, t.ts, t.tax
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.kind IN ('SELL', 'DIVIDEND') AND t.tax <> 0 AND t.isin IS NOT NULL",
+         WHERE t.kind IN ('SELL', 'DIVIDEND') AND t.tax <> 0 AND t.isin IS NOT NULL
+           AND a.family = 'CASH'",
     )?;
     let rows = statement
         .query_map([], |row| {
@@ -1451,9 +1452,9 @@ pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, Ap
 pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
     let mut statement = conn.prepare(
         "SELECT t.ts, a.kind, t.isin, COALESCE(i.name, t.isin, ''),
-                CASE WHEN t.broker_type = ?1 THEN 'BUY' ELSE t.kind END,
-                t.broker_type, t.shares,
-                CASE WHEN t.broker_type = ?1 THEN t.shares * COALESCE(
+                CASE WHEN t.flow = 'SHARES_IN' THEN 'BUY' ELSE t.kind END,
+                t.flow, t.shares,
+                CASE WHEN t.flow = 'SHARES_IN' THEN t.shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),
@@ -1465,15 +1466,26 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
+         WHERE a.family = 'CASH'
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map(params![FREE_RECEIPT], |row| {
+        .query_map([], |row| {
             let kind: String = row.get(4)?;
             let account: String = row.get(1)?;
+            let flow: String = row.get(5)?;
+            let unknown = |what: &str, value: &str| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    format!("{what} inconnu : {value}").into(),
+                )
+            };
             Ok(Op {
                 ts: row.get(0)?,
-                account: Account::from_kind(&account),
+                account: Account::from_kind(
+                    AccountKind::of(&account).ok_or_else(|| unknown("compte", &account))?,
+                ),
                 isin: row.get(2)?,
                 name: row.get(3)?,
                 kind: match kind.as_str() {
@@ -1482,7 +1494,7 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
                     "DIVIDEND" => Kind::Dividend,
                     _ => Kind::Ignore,
                 },
-                tr_type: row.get(5)?,
+                flow: Flow::of(&flow).ok_or_else(|| unknown("flux", &flow))?,
                 shares: row.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
                 amount: row.get(7)?,
                 tax: row.get(8)?,
