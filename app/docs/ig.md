@@ -31,7 +31,7 @@ Jamais appelés (PLAN-9 D8) : tout ce qui ouvre, modifie ou ferme une position, 
 
 Version 2 d'abord (jetons `CST` et `X-SECURITY-TOKEN`). Si le compte par défaut n'est pas un compte à levier, la version 2 peut échouer : le client libre bascule alors sur la version 3 (jetons OAuth de 60 secondes, avec l'en-tête `IG-ACCOUNT-ID`), que le lot 97 prévoit en secours.
 
-**Question ouverte, à ne pas trancher seul.** `GET /positions` lit le compte « préféré » de la session. Pour lire un autre compte, le client libre change le compte de la session par `PUT /session` : ce n'est pas un ordre et cela ne modifie rien au compte, mais c'est une écriture, que la règle du PLAN-9 § 0.4 (seulement `GET` et `POST /session`) n'autorise pas. Tant que l'utilisateur n'a pas dit oui, Vigie ne lit **que le compte préféré** de la session (ou le compte de l'`IG-ACCOUNT-ID` en version 3, qui se passe en en-tête, sans écriture).
+**`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026.** `GET /positions` lit le compte « préféré » de la session. Pour lire un autre compte, Vigie change le compte de la session par `PUT /session` (corps : `accountId`) : ce n'est pas un ordre et cela ne modifie rien au compte. C'est une écriture, ajoutée à la règle du PLAN-9 § 0.4 (`GET` et `POST /session`), écrite dans la liste autorisée avec sa raison et vérifiée par le test de lecture seule. Vigie lit chaque compte à tour de rôle, puis remet le compte préféré. Aucun autre `PUT`, `POST` ni `DELETE` n'est permis.
 
 Le mot de passe peut devoir être chiffré (`GET /session/encryptionKey`, clé publique RSA) dans certaines régions. À confirmer (§ ci-dessous) : si le compte démo de l'utilisateur ne le demande pas, ce n'est pas écrit.
 
