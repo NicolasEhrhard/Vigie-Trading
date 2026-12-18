@@ -1,4 +1,4 @@
-import { remember, state, type View } from "../state";
+import { remember, showForNow, state, type View } from "../state";
 import { createTabs } from "./topbar";
 
 const PAGES: Record<Exclude<View, "marches">, string> = {
@@ -8,9 +8,10 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   actualites: "#vueActualites",
   miroir: "#vueMiroir",
   projection: "#vueProjection",
+  connexions: "#vueConnexions",
 };
 
-/** Switches between the seven views. Only Marchés keeps the layout of step 1. */
+/** Switches between the views. Only Marchés keeps the layout of step 1. */
 export function createViews(onShown: (view: View) => void) {
   const app = document.querySelector<HTMLElement>("#app")!;
   const tabs = createTabs((view) => show(view));
@@ -33,7 +34,9 @@ export function createViews(onShown: (view: View) => void) {
     if (view === "fiche" && !state.ficheIsin) return;
     if (view === state.view) return;
     if (view !== "fiche") before = view;
-    remember("view", view);
+    // « Connexions » has no tab: it is not the view Vigie opens on next time.
+    if (view === "connexions") showForNow(view);
+    else remember("view", view);
     render();
   }
 

@@ -3,22 +3,17 @@ import {
   errorsRecent,
   settingsGet,
   settingsSet,
-  type AuthStatus,
+  type ConnectionCard,
+  type ConnectionsView,
   type ErrorRow,
 } from "../api";
 import { dateFr, parisDay, parisParts } from "../format";
+import { connectionsNow, onConnectionsView, refreshConnections } from "../marche";
 
-/** An error this recent turns the indicator red. */
-const RECENT_SECS = 10 * 60;
 const CHECK_EVERY_MS = 15_000;
 
-/** A quantity gap is listed but says nothing of a service that stopped answering. */
-function serviceFailed(row: ErrorRow): boolean {
-  return !(row.source === "APP" && row.topic === "positions");
-}
-
+/** The services that are not a connection; a connection is named by its card. */
 const SERVICES: Record<string, string> = {
-  TRADE_REPUBLIC: "Trade Republic",
   YAHOO: "Yahoo",
   BINANCE: "Binance",
   OPENFIGI: "OpenFIGI",
@@ -26,6 +21,12 @@ const SERVICES: Record<string, string> = {
   ANTHROPIC: "Claude",
   GOOGLE_NEWS: "Google Actualités",
 };
+
+/** The name of the source of a failure: the broker of a connection, else the service. */
+function serviceName(source: string): string {
+  const card = connectionsNow()?.connections.find((one) => one.broker === source);
+  return card?.brokerName ?? SERVICES[source] ?? source;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -67,8 +68,48 @@ function windowSection(): HTMLElement {
   return section;
 }
 
+/** What a connection says of itself in a few words. */
+function shortState(card: ConnectionCard): string {
+  switch (card.status) {
+    case "UP_TO_DATE":
+      return "à jour";
+    case "CONNECTING":
+      return "reconnexion…";
+    case "ACTION_NEEDED":
+      return card.action === "CODE" ? "code demandé" : "confirme sur ton téléphone";
+    case "FAILING":
+      return "ne répond plus";
+    default:
+      return "déconnecté";
+  }
+}
+
+/** The worst state sets the colour: red, amber, grey, then green. */
+const WORST: Record<ConnectionCard["status"], number> = {
+  NOT_SET_UP: 0,
+  UP_TO_DATE: 1,
+  DISCONNECTED: 2,
+  CONNECTING: 3,
+  ACTION_NEEDED: 3,
+  FAILING: 4,
+};
+const COLOUR_OF = ["gris", "ok", "gris", "attente", "erreur"];
+
+/** The summary of the connections for the top bar and the ribbon (PLAN-8 § 5.3). */
+export function summary(view: ConnectionsView | null): { etat: string; text: string } {
+  const cards = view?.connections ?? [];
+  const failing = view?.serviceFailing === true;
+  let text: string;
+  if (cards.length === 0) text = "Aucun courtier";
+  else if (cards.length === 1) text = `${cards[0].brokerName} · ${shortState(cards[0])}`;
+  else text = `${cards.length} courtiers · ${view!.toReview ? `${view!.toReview} à revoir` : "à jour"}`;
+  const worst = Math.max(0, ...cards.map((card) => WORST[card.status]));
+  if (failing) text += " · un service ne répond plus";
+  return { etat: failing ? "erreur" : COLOUR_OF[worst], text };
+}
+
 /** State of the connections, shown in the top bar and in the full screen ribbon. */
-export function createStatusPanel(extra?: HTMLElement) {
+export function createStatusPanel(extra: HTMLElement | undefined, onManage: () => void) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
 
   const panel = node("div", "panneau-etat");
@@ -85,32 +126,35 @@ export function createStatusPanel(extra?: HTMLElement) {
   panel.append(windowSection(), foot);
   document.body.appendChild(panel);
 
-  let status: AuthStatus = { state: "reconnecting" };
   let errors: ErrorRow[] = [];
 
+  /** One line per connection, above the failures: dot, name, state. */
+  const lines = node("ul", "etat-connexions");
+  panel.insertBefore(lines, list);
+  const manage = node("button", "bascule", "Gérer les connexions");
+  manage.type = "button";
+  panel.insertBefore(manage, list);
+
   function render(): void {
-    const failing = errors.some(
-      (row) => serviceFailed(row) && row.ts > Date.now() / 1000 - RECENT_SECS,
-    );
-    // A lost or pending connection is said first: it explains the errors.
-    const shown: [string, string] | null =
-      status.state === "waitingConfirmation"
-        ? ["attente", "Confirme la connexion sur ton téléphone"]
-        : status.state === "reconnecting"
-          ? ["attente", "Reconnexion…"]
-          : status.state !== "connected"
-            ? null
-            : failing
-              ? ["erreur", "Un service ne répond plus"]
-              : ["ok", "Trade Republic connecté"];
+    const view = connectionsNow();
+    const shown = summary(view);
     for (const indicator of indicators) {
-      indicator.hidden = shown === null;
-      indicator.dataset.etat = shown?.[0] ?? "";
-      indicator.textContent = shown?.[1] ?? "";
+      indicator.hidden = false;
+      indicator.dataset.etat = shown.etat;
+      indicator.textContent = shown.text;
       // In a narrow window only the dot stays; the title says what it means.
-      indicator.title = shown?.[1] ?? "";
+      indicator.title = shown.text;
     }
-    if (shown === null) panel.hidden = true;
+    lines.replaceChildren(
+      ...(view?.connections ?? []).map((card) => {
+        const line = node("li");
+        const dot = node("i", "rond");
+        dot.style.background = card.colour;
+        line.append(dot, node("span", "", card.label), node("span", "discret", shortState(card)));
+        return line;
+      }),
+    );
+    logout.hidden = !view?.connections.length;
   }
 
   function renderList(): void {
@@ -119,7 +163,7 @@ export function createStatusPanel(extra?: HTMLElement) {
         const line = node("li");
         line.append(
           node("span", "num", time(row.ts)),
-          node("span", "", SERVICES[row.source] ?? row.source),
+          node("span", "", serviceName(row.source)),
           node("span", "discret", row.topic),
           node("div", "message tres-discret", row.message),
         );
@@ -161,6 +205,10 @@ export function createStatusPanel(extra?: HTMLElement) {
   close.addEventListener("click", () => {
     panel.hidden = true;
   });
+  manage.addEventListener("click", () => {
+    panel.hidden = true;
+    onManage();
+  });
   logout.addEventListener("click", async () => {
     panel.hidden = true;
     await authLogout();
@@ -171,14 +219,10 @@ export function createStatusPanel(extra?: HTMLElement) {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") panel.hidden = true;
   });
-  // The red state ends by itself ten minutes after the last error.
-  setInterval(render, CHECK_EVERY_MS);
+  onConnectionsView(render);
+  render();
+  // A failure ends by itself ten minutes after the last one, with no event to say so.
+  setInterval(() => void refreshConnections().catch((error) => console.error(error)), CHECK_EVERY_MS);
 
-  return {
-    errorsChanged,
-    update(next: AuthStatus): void {
-      status = next;
-      render();
-    },
-  };
+  return { errorsChanged };
 }

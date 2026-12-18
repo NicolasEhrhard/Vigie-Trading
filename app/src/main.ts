@@ -39,7 +39,7 @@ import {
   type AuthStatus,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
-import { loadState, remember, state, type Mode, type View } from "./state";
+import { loadState, remember, showForNow, state, type Mode, type View } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
@@ -54,7 +54,8 @@ import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDa
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
-import { marketLive, onMarketChange, startMarket } from "./marche";
+import { connectionsNow, marketLive, onMarketChange, startMarket } from "./marche";
+import { createEtatVide } from "./ui/etatVide";
 import { createLoginView } from "./ui/loginView";
 import { createMiroirView } from "./ui/miroirView";
 import { createProjectionView } from "./ui/projectionView";
@@ -100,18 +101,16 @@ function throttled(task: () => Promise<void>, delay: number): () => void {
 
 async function start(): Promise<void> {
   adaptShortcuts();
-  const login = createLoginView();
+  // The form of the connection lives in the view of the connections; nothing covers the rest.
+  const login = createLoginView(document.querySelector<HTMLElement>("#connexionsPanneau")!);
   const updates = createMiseAJour();
-  const indicator = createStatusPanel(updates.section);
+  const indicator = createStatusPanel(updates.section, () => views.show("connexions"));
   updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
   indicator.errorsChanged();
-  const apply = (status: AuthStatus) => {
-    login.update(status);
-    indicator.update(status);
-  };
-  await onStatus(apply);
-  apply(await authStatus());
+  // The form follows the session step by step; the rest reads the connections.
+  await onStatus((status: AuthStatus) => login.update(status));
+  login.update(await authStatus());
   // Before anything is drawn: the screens ask it what the source of the market allows.
   await startMarket();
 
@@ -339,8 +338,6 @@ async function start(): Promise<void> {
   document.addEventListener(
     "keydown",
     (event) => {
-      // The login screen covers everything.
-      if (document.querySelector(".ecran-connexion:not([hidden])")) return;
       const key = event.key.toLowerCase();
       if (simulation.active()) {
         if (dialogs.isOpen()) {
@@ -550,6 +547,9 @@ async function start(): Promise<void> {
     if (!dayPanel.reveal(isin)) showInstrument(isin);
   });
 
+  createEtatVide(() => views.show("connexions"));
+  // The first start: nothing is set up yet, and Vigie opens on the connections (D7).
+  if (connectionsNow()?.connections.length === 0) showForNow("connexions");
   // Everything shows at once from the cache.
   views.render();
   if (state.isin) open(state.isin);

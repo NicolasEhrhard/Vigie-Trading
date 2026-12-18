@@ -2,7 +2,15 @@ import { settingsGet, settingsSet, type Scope, type Unit } from "./api";
 import { isKnown, loadCatalog } from "./indicatorCatalog";
 
 export type Mode = "desk" | "focus";
-export type View = "marches" | "bilan" | "fiche" | "fiscalite" | "actualites" | "miroir" | "projection";
+export type View =
+  | "marches"
+  | "bilan"
+  | "fiche"
+  | "fiscalite"
+  | "actualites"
+  | "miroir"
+  | "projection"
+  | "connexions";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -301,6 +309,14 @@ function parseDashboards(text: string): Dashboards | null {
 let writing: Promise<void> = Promise.resolve();
 
 /** Changes the state and remembers it for the next start. */
+/**
+ * Shows a view for now, without keeping it as the one Vigie opens on (PLAN-8 D2): « Connexions »
+ * has no tab, and Vigie opens again on the last other view.
+ */
+export function showForNow(view: View): void {
+  (state as State).view = view;
+}
+
 export function remember<K extends keyof State>(key: K, value: NonNullable<State[K]>): void {
   (state as State)[key] = value;
   const text = typeof value === "string" ? value : JSON.stringify(value);

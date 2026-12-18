@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 8 : Vigie sans Trade Republic (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page (`index.html`) et le vrai `main.ts`, avec un cœur simulé : `mockIPC` répond
+  à la place de Rust, avec des chiffres inventés. Rien ne sort de la machine.
+
+  `npx vite --port 1420`, puis `http://localhost:1420/scripts/etape8.html#<scénario>` avec :
+    vierge        base vierge, aucun identifiant
+    demo          base de démonstration, aucun identifiant (données du 15/12 à 18:02)
+    connecte      connecté, à jour
+    code          code de l'application d'authentification demandé
+    attente       confirmation attendue sur le téléphone
+    reconnexion   reconnexion en cours
+    panne         connecté, mais la source du courtier ne répond plus
+    discret       comme `connecte`, avec le mode discret
+-->
+<script type="module">
+import { mockIPC } from "@tauri-apps/api/mocks";
+
+const scenario = location.hash.slice(1) || "vierge";
+const NOW = Math.floor(Date.now() / 1000);
+const SYNCED = 1_797_354_120; // 15/12/2026 18:02, Paris
+const trCaps = { access: "UNOFFICIAL", families: ["CASH"], livePrices: true, taxDocument: false, watchlist: true };
+const trEntry = { code: "TRADE_REPUBLIC", name: "Trade Republic", country: "DE", colour: "#c3cad5", capabilities: trCaps };
+const card = (status, extra = {}) => ({
+  id: "tr", broker: "TRADE_REPUBLIC", brokerName: "Trade Republic", country: "DE", label: "Trade Republic",
+  environment: "LIVE", colour: "#c3cad5", capabilities: trCaps, lastSyncAt: SYNCED, dataAsOf: SYNCED, status,
+  accounts: ["PEA", "CTO", "Crypto"], value: 41250.37, valueIsClose: false, ...extra,
+});
+const scenarios = {
+  vierge: { connections: [], marketLive: false, toReview: 0, serviceFailing: false },
+  demo: { connections: [card("DISCONNECTED", { valueIsClose: true })], marketLive: false, toReview: 1, serviceFailing: false },
+  connecte: { connections: [card("UP_TO_DATE", { lastSyncAt: NOW, dataAsOf: NOW })], marketLive: true, toReview: 0, serviceFailing: false },
+  code: { connections: [card("ACTION_NEEDED", { action: "CODE" })], marketLive: false, toReview: 1, serviceFailing: false },
+  attente: { connections: [card("ACTION_NEEDED", { action: "CONFIRMATION" })], marketLive: false, toReview: 1, serviceFailing: false },
+  reconnexion: { connections: [card("CONNECTING")], marketLive: false, toReview: 0, serviceFailing: false },
+  panne: { connections: [card("FAILING")], marketLive: true, toReview: 1, serviceFailing: false },
+  discret: { connections: [card("UP_TO_DATE", { value: undefined })], marketLive: true, toReview: 0, serviceFailing: false },
+};
+const authStates = {
+  code: { state: "needsAuthenticatorCode" },
+  attente: { state: "waitingConfirmation", secondsLeft: 90 },
+  reconnexion: { state: "reconnecting" },
+  connecte: { state: "connected" },
+  panne: { state: "connected" },
+  discret: { state: "connected" },
+};
+const empty = { total: 0, totalIsClose: false, today: { gain: 0, pct: 0 }, todayLines: [], periods: [], curve: [], positions: [] };
+const calls = [];
+window.__calls = calls;
+mockIPC((name, args) => {
+  calls.push(name);
+  switch (name) {
+    case "connections_list": return scenarios[scenario] ?? scenarios.vierge;
+    case "catalogue_list": return [{ ...trEntry, available: !(scenarios[scenario] ?? scenarios.vierge).connections.length }];
+    case "auth_status": return authStates[scenario] ?? { state: "loggedOut" };
+    case "settings_get": return scenario === "discret" && args.key === "ui.discret" ? "1" : null;
+    case "app_version": return "0.11.0";
+    case "portfolio_summary": return empty;
+    case "search": return { hits: [{ isin: "FR0000130809", name: "Société Générale" }], limited: !(scenarios[scenario]?.marketLive) };
+    case "watchlist_get": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "day_sparks_list":
+      return [];
+    case "day_curve": case "day_sparks": return name === "day_sparks" ? {} : [];
+    case "update_check": return null;
+    default: return null;
+  }
+});
+
+// The real page, without its script: the body of `index.html`.
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

@@ -3,8 +3,7 @@ import { secretStore } from "../platform";
 
 const MARKUP = `
   <div class="carte">
-    <h1>Connexion à Trade Republic</h1>
-    <p class="devise">Vigie. Elle veille, sans agir.</p>
+    <h2>Connexion à Trade Republic</h2>
     <p class="erreur" role="alert"></p>
     <form data-etape="identifiants">
       <label>Numéro de téléphone<input name="phone" type="tel" value="+33" autocomplete="off" required></label>
@@ -21,6 +20,7 @@ const MARKUP = `
       <button type="submit" class="principal">Valider</button>
     </form>
     <button type="button" class="principal" data-etape="reessayer">Réessayer</button>
+    <p class="note">Accès non officiel : Trade Republic ne documente pas cette interface, elle peut cesser de fonctionner à tout moment. Vigie ne passe aucun ordre.</p>
   </div>
 `;
 
@@ -53,12 +53,13 @@ function remainingText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function createLoginView(): { update(status: AuthStatus): void } {
+/** The form of the connection, in `host`. It shows only when a step is waiting. */
+export function createLoginView(host: HTMLElement): { update(status: AuthStatus): void } {
   const screen = document.createElement("div");
-  screen.className = "ecran-connexion";
+  screen.className = "form-connexion";
   screen.hidden = true;
   screen.innerHTML = MARKUP;
-  document.body.appendChild(screen);
+  host.appendChild(screen);
 
   const find = <T extends HTMLElement>(selector: string) => screen.querySelector<T>(selector)!;
   const errorLine = find<HTMLParagraphElement>(".erreur");

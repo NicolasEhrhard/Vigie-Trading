@@ -3,3 +3,20 @@
 /* La phrase de tête d'une recherche sans source de marché, et celle du panneau des alertes. */
 .palette li.limite { padding: 10px 16px 4px; }
 .panneau-alertes p.attente-cours { padding: 8px 16px 0; margin: 0; }
+
+/* L'état vide commun : une base sans compte. Le reste de la vue ne montrerait que des zéros. */
+.etat-vide { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; color: var(--texte-2); }
+.etat-vide[hidden] { display: none; }
+.etat-vide button { padding: 8px 14px; border: 1px solid var(--laiton); border-radius: 7px; }
+.etat-vide button:hover { background: var(--panneau-2); }
+.sans-compte > :not(.etat-vide) { display: none; }
+
+/* La vue Connexions. */
+.connexions { display: flex; flex-direction: column; gap: 16px; padding: 24px; max-width: 920px; }
+.connexions h1 { font-size: 22px; font-weight: 600; line-height: 1.1; }
+
+/* Le panneau d'état : une ligne par connexion. */
+.panneau-etat .etat-connexions { display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0 0 8px; list-style: none; }
+.panneau-etat .etat-connexions li { display: flex; align-items: center; gap: 8px; }
+.panneau-etat .etat-connexions .rond { width: 8px; height: 8px; border-radius: 50%; }
+.panneau-etat > button.bascule { margin-bottom: 8px; }

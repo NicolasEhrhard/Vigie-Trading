@@ -1286,3 +1286,26 @@ Fait, ligne par ligne du tableau du § 5.4 (l'inventaire du lot 89 n'a rien ajou
 Écarts au plan :
 1. `search` change de forme de réponse (`{ hits, limited }`) : il fallait que le cœur dise à l'écran que la liste est limitée, sans que l'écran teste l'état d'un courtier.
 2. Le critère « sans connexion » de la recherche est la présence du canal (`state.channel()`), pas l'état `Connected` : entre `Connected` et l'ouverture du canal, la recherche locale répond au lieu d'une erreur.
+
+## Étape 8 — Lot 92 : ouvrir sans écran de connexion
+
+Vigie s'ouvre toujours : plus aucun écran ne recouvre l'application au démarrage.
+
+- `loginView.ts` n'est plus un écran plein cadre : `createLoginView(host)` monte le formulaire (`.form-connexion`) dans la vue Connexions. Le titre devient « Connexion à Trade Republic » (le formulaire reste le seul endroit propre à un courtier) et la note « Accès non officiel : Trade Republic ne documente pas cette interface, elle peut cesser de fonctionner à tout moment. Vigie ne passe aucun ordre. » s'y ajoute.
+- La garde clavier `.ecran-connexion:not([hidden])` de `main.ts` est supprimée. Revue des raccourcis : les lettres seules (D, F, L, G, I, S) sont gardées par `plain` (pas de saisie en cours dans input, select ou textarea) ; les Ctrl + chiffre par `!typing`. Aucun raccourci n'agit donc dans le formulaire.
+- Vue `"connexions"` (D2) : sans onglet ni Ctrl + chiffre, jamais mémorisée comme vue de départ (`showForNow`, et la liste de `read("view", oneOf(...))` ne change pas).
+- États vides (`src/ui/etatVide.ts`) : « Aucun compte pour l'instant. » et le bouton « Ajouter un courtier » en tête de Marchés, Bilan, Fiscalité, Miroir et Projection, sans nom de courtier. Le reste de la vue se masque tant qu'il n'y a aucun compte (`.sans-compte`).
+- Premier lancement (D7) : sans connexion configurée, Vigie s'ouvre sur Connexions.
+- L'indicateur de la barre du haut (`statusPanel.ts`) est déjà réécrit sur `connections_list` : « Aucun courtier » / « {courtier} · {état} » / « N courtiers · à jour ou k à revoir », suivi de « · un service ne répond plus » au besoin. Le panneau liste une ligne par connexion et porte « Gérer les connexions ». Le nom de courtier vient des cartes, jamais du code (il fallait cela dès ce lot pour le critère de grep du lot 93).
+- `scripts/etape8.html` : banc d'essai qui charge le vrai `index.html` et `src/main.ts` avec `mockIPC`, sans cœur Rust. Scénarios `#vierge`, `#demo`, `#connecte`, `#code`, `#attente`, `#reconnexion`, `#panne`, `#discret` (changer de scénario demande de recharger la page). Lancement : `npx vite --port 1420` puis `http://127.0.0.1:1420/scripts/etape8.html#vierge`.
+
+Vérifié dans le volet navigateur, sur ce banc d'essai : `#vierge` s'ouvre sur Connexions (formulaire et note), indicateur « Aucun courtier », états vides sur Marchés et Bilan ; `#demo` s'ouvre sur Marchés, indicateur « Trade Republic · déconnecté » (gris) ; `#code` : indicateur ambre, panneau avec la ligne de connexion, « Gérer les connexions » ouvre Connexions à l'étape du code.
+
+Vérifié sur la vraie application (cœur Rust compilé, base de démonstration, coffre d'essai, proxy mort `HTTPS_PROXY=http://127.0.0.1:9`) : elle démarre et reste ouverte plus de deux minutes, le journal de sortie ne contient aucune erreur. Je n'ai pas piloté la fenêtre native.
+
+**Pas vérifié dans la vraie fenêtre** : le parcours « Formulaire hors réseau » (ouvrir le formulaire et lire son erreur) et le critère « journal vide pendant cinq minutes d'usage » du lot 91. Ils restent à faire à la main ; le cœur est couvert par les tests Rust.
+
+Écarts au plan :
+1. La vue Connexions existe dès le lot 92, réduite au formulaire, pour que D7 (premier lancement) fonctionne ; le lot 93 la complète.
+2. `statusPanel.ts` est réécrit dès ce lot, pas au lot 94 (le lot 93 doit pouvoir satisfaire son critère de grep) ; le lot 94 reprend le texte de la barre, le bandeau plein écran et la barre d'état du plateau.
+3. `serviceName(source)` retrouve le courtier par `broker === source` dans les cartes.
