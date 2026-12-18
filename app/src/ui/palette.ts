@@ -30,6 +30,7 @@ export function createPalette(
   onAlerts: () => void,
   onMirror: () => void,
   onGoals: () => void,
+  onConnections: () => void,
 ) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
@@ -69,6 +70,7 @@ export function createPalette(
     { name: "Alertes", hint: "Mes alertes", run: onAlerts },
     { name: "Miroir", hint: "Ce que disent mes opérations", run: onMirror },
     { name: "Projection", hint: "Versements, retraits et rendement moyen", run: onGoals },
+    { name: "Connexions", hint: "Courtiers et état des connexions", run: onConnections },
   ];
   /** A command is offered above the instruments when the start of its name is typed. */
   const command = () => {

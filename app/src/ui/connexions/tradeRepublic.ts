@@ -1,5 +1,6 @@
-import { authLogin, authSubmitCode, type AuthStatus } from "../api";
-import { secretStore } from "../platform";
+import { authLogin, authStatus, authSubmitCode, onStatus, type AuthStatus } from "../../api";
+import { secretStore } from "../../platform";
+import type { ConnectionForm, FormHooks } from "./formulaires";
 
 const MARKUP = `
   <div class="carte">
@@ -53,13 +54,15 @@ function remainingText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** The form of the connection, in `host`. It shows only when a step is waiting. */
-export function createLoginView(host: HTMLElement): { update(status: AuthStatus): void } {
+/**
+ * The form of the connection of this broker: its steps, its texts and its error codes. It shows
+ * only when a step is waiting; the view of the connections decides when it is offered.
+ */
+export function createTradeRepublicForm(hooks: FormHooks): ConnectionForm {
   const screen = document.createElement("div");
   screen.className = "form-connexion";
   screen.hidden = true;
   screen.innerHTML = MARKUP;
-  host.appendChild(screen);
 
   const find = <T extends HTMLElement>(selector: string) => screen.querySelector<T>(selector)!;
   const errorLine = find<HTMLParagraphElement>(".erreur");
@@ -85,8 +88,7 @@ export function createLoginView(host: HTMLElement): { update(status: AuthStatus)
       case "needsAuthenticatorCode":
         return "code";
       case "waitingConfirmation":
-        // A background reconnection only shows in the status indicator.
-        return pending ? "attente" : null;
+        return "attente";
       case "loggedOut":
         return "identifiants";
       default:
@@ -104,6 +106,7 @@ export function createLoginView(host: HTMLElement): { update(status: AuthStatus)
     errorLine.textContent = error === null ? "" : errorText(error);
     credentials.querySelector("button")!.disabled = pending;
     showRemaining();
+    hooks.onChange();
   }
 
   function showRemaining(): void {
@@ -156,16 +159,22 @@ export function createLoginView(host: HTMLElement): { update(status: AuthStatus)
 
   setInterval(showRemaining, 1000);
 
-  return {
-    update(next: AuthStatus): void {
-      status = next;
-      deadline = next.secondsLeft === undefined ? null : Date.now() + next.secondsLeft * 1000;
-      if (next.state === "connected") {
-        error = null;
-        pending = false;
-        phone.value = "+33";
-      }
-      render();
-    },
-  };
+  function update(next: AuthStatus): void {
+    status = next;
+    deadline = next.secondsLeft === undefined ? null : Date.now() + next.secondsLeft * 1000;
+    if (next.state === "connected") {
+      error = null;
+      pending = false;
+      phone.value = "+33";
+    }
+    render();
+  }
+
+  // The form follows the session step by step.
+  onStatus(update).catch((reason) => console.error(reason));
+  authStatus()
+    .then(update)
+    .catch((reason) => console.error(reason));
+
+  return { element: screen, hasStep: () => !screen.hidden };
 }

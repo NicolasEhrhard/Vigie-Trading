@@ -1309,3 +1309,29 @@ Vérifié sur la vraie application (cœur Rust compilé, base de démonstration,
 1. La vue Connexions existe dès le lot 92, réduite au formulaire, pour que D7 (premier lancement) fonctionne ; le lot 93 la complète.
 2. `statusPanel.ts` est réécrit dès ce lot, pas au lot 94 (le lot 93 doit pouvoir satisfaire son critère de grep) ; le lot 94 reprend le texte de la barre, le bandeau plein écran et la barre d'état du plateau.
 3. `serviceName(source)` retrouve le courtier par `broker === source` dans les cartes.
+
+## Étape 8 — Lot 93 : écran Connexions
+
+La vue du § 5.2, entière : `src/ui/connexionsView.ts`.
+
+- Titre, phrase de tête et bouton « Tout synchroniser » (inactif sans connexion « à jour »).
+- Une carte par connexion, dans l'ordre de `connections_list` : pastille aux initiales (texte noir ou blanc selon la couleur), libellé, comptes (« PEA · CTO · Crypto »), type d'accès et familles, valeur (masquée en mode discret ; « cours de clôture » si `valueIsClose`), date des données, état en couleur, bouton principal (« Se connecter » si déconnectée, « Saisir le code » si le code est demandé) et menu « ••• ».
+- Menu : « Synchroniser maintenant » (si à jour), « Ce que donne cette connexion » (descend au tableau), « Se déconnecter et oublier mes identifiants », avec la confirmation « Vigie garde tes données, mais ne les mettra plus à jour. » dans la carte même (pas de boîte de dialogue : Vigie n'en a pas hors de celles de Claude).
+- Panneau de connexion à droite de la carte, dessous en fenêtre étroite (`flex-wrap`). Il montre le formulaire du courtier tant qu'une étape attend, puis se ferme de lui-même quand la connexion est à jour ou se reconnecte.
+- « Ajouter un courtier » : les entrées `available` du catalogue, groupées par type d'accès. Sans formulaire connu : « Pas encore disponible », inactif. Aucune entrée : « Vigie ne sait lire que ces courtiers pour l'instant. »
+- Tableau « Ce que donne cette connexion » : Positions, Opérations, Cours en direct, Liste de suivi, Document fiscal, « oui » ou « non », et la phrase du bas.
+- Une base sans connexion n'a que le titre, l'ajout et, si on en ouvre un, le panneau.
+- Le formulaire part dans `src/ui/connexions/tradeRepublic.ts` (étapes, textes et codes d'erreur inchangés) ; `formulaires.ts` est la seule table code du catalogue → formulaire. `loginView.ts` disparaît.
+- Entrée « Connexions » dans la palette (Ctrl K, dès « con »).
+- Une reconnexion en arrière-plan n'ouvre plus rien d'elle-même : `reveal()` n'ouvre le panneau sur l'étape du code que lorsque la personne ouvre la vue (indicateur, « Gérer les connexions », palette, bouton des états vides).
+
+Critère du § 0.5 : « Trade Republic » et `TRADE_REPUBLIC` ne figurent plus ni dans `connexionsView.ts`, ni dans `statusPanel.ts`, `etatVide.ts`, `main.ts`, ni dans l'entrée de la palette. Le code `TRADE_REPUBLIC` n'apparaît dans `src` que dans `formulaires.ts`. `npx tsc --noEmit` et `npm run build` passent.
+
+Vérifié dans le volet navigateur, sur le banc d'essai à cœur simulé : `#demo` (carte déconnectée, panneau du formulaire à droite, menu, confirmation de déconnexion), `#vierge` (ajout, panneau ouvert depuis la liste), `#code` (indicateur → « Gérer les connexions » → panneau déjà sur l'étape du code), palette.
+
+Pas vérifié dans la vraie fenêtre : le formulaire contre le vrai cœur (connexion réelle, jamais tentée par moi) ; « Synchroniser maintenant » n'a été vu que par ses tests Rust (lot 90).
+
+Écarts au plan :
+1. **« Se déconnecter » appelle `auth_logout`**, la seule déconnexion du cœur. Elle agit sur la session unique ; tant que Trade Republic est le seul connecteur réel, c'est exact. Un deuxième courtier demandera une commande `connection_logout(id)` (hors de cette étape, qui n'ajoute aucune commande de ce genre).
+2. « Positions » et « Opérations » sont « oui » pour toute connexion : le contrat du connecteur les impose, `Capabilities` n'en porte pas de drapeau.
+3. Le panneau se ferme quand l'état devient « à jour » **ou** « reconnexion », pas seulement « à jour » : le formulaire n'a plus rien à demander dans les deux cas.
