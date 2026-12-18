@@ -44,6 +44,9 @@ pub fn run() {
         .on_window_event(tray::window_event)
         .setup(|app| {
             let data_dir = app.path().data_dir()?.join(state::APP_DIR_NAME);
+            // Development builds only: try a version on a copy, never on the real database.
+            #[cfg(debug_assertions)]
+            let data_dir = std::env::var_os("VIGIE_DATA_DIR").map_or(data_dir, Into::into);
             std::fs::create_dir_all(&data_dir)?;
             init_logging(&data_dir.join("logs"))?;
             let for_errors = app.handle().clone();

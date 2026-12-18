@@ -7,7 +7,7 @@ use std::time::Duration;
 use chrono::{DateTime, Months, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinSet};
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
@@ -37,6 +37,10 @@ const HELD_WINDOW_MONTHS: u32 = 13;
 const EXPORT_OVERLAP_SECS: i64 = 7 * 86_400;
 /// Start of the first export: older than any account.
 const FIRST_EXPORT_DAY: (i32, u32, u32) = (2019, 1, 1);
+/// How long a quantity gap must last before it is reported: an order shows in the
+/// positions at once, in the export of the operations only later.
+const GAP_GRACE_SECS: i64 = 2 * 3600;
+const GAPS_KEY: &str = "positions.gaps";
 pub(crate) const DEFAULT_EXCHANGE: &str = "LSX";
 pub const CRYPTO_ACCOUNT: &str = "CRYPTO";
 
@@ -534,7 +538,12 @@ impl Synchroniser {
 
     /// Reports the instruments whose computed quantity differs from Trade Republic's.
     async fn check_positions(&self) -> Result<(), AppError> {
-        let gaps = self.context.db.call(|conn| quantity_gaps(conn)).await?;
+        let now = Utc::now().timestamp();
+        let gaps = self
+            .context
+            .db
+            .call(move |conn| quantity_gaps(conn, now))
+            .await?;
         for message in gaps {
             self.record("APP", "positions", &message).await;
         }
@@ -803,8 +812,57 @@ fn missing_references(
     Ok(missing)
 }
 
-/// One message per instrument and account whose quantities disagree.
-fn quantity_gaps(conn: &Connection) -> Result<Vec<String>, AppError> {
+/// A quantity gap, kept between synchronisations and between launches.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Gap {
+    computed: f64,
+    trade_republic: f64,
+    /// Unix seconds: when these two quantities were first seen apart.
+    since: i64,
+    reported: bool,
+}
+
+/// The gaps seen at the last check, by account and ISIN.
+type Gaps = BTreeMap<(String, String), Gap>;
+
+/// Updates the kept gaps with those `found` now, as (computed, Trade Republic). Returns
+/// the new gaps to keep, and those to report now: seen for `GAP_GRACE_SECS` at least,
+/// and not reported yet. Other quantities on either side start the wait again.
+fn follow_gaps(
+    kept: &Gaps,
+    found: BTreeMap<(String, String), (f64, f64)>,
+    now: i64,
+) -> (Gaps, Vec<(String, String)>) {
+    let mut gaps = Gaps::new();
+    let mut to_report = Vec::new();
+    for (key, (computed, trade_republic)) in found {
+        let mut gap = match kept.get(&key) {
+            Some(gap)
+                if !quantities_differ(gap.computed, computed)
+                    && !quantities_differ(gap.trade_republic, trade_republic) =>
+            {
+                gap.clone()
+            }
+            _ => Gap {
+                computed,
+                trade_republic,
+                since: now,
+                reported: false,
+            },
+        };
+        if !gap.reported && now - gap.since >= GAP_GRACE_SECS {
+            gap.reported = true;
+            to_report.push(key.clone());
+        }
+        gaps.insert(key, gap);
+    }
+    (gaps, to_report)
+}
+
+/// One message per instrument and account whose quantities have disagreed for a while,
+/// once. Trade Republic shows a new position at once but its export only later: a gap
+/// that soon closes is that delay, not a mistake.
+fn quantity_gaps(conn: &Connection, now: i64) -> Result<Vec<String>, AppError> {
     let mut quantities: BTreeMap<(String, String), (Vec<Movement>, f64)> = BTreeMap::new();
     for (account, isin, movement) in repo::movements(conn)? {
         quantities
@@ -817,19 +875,35 @@ fn quantity_gaps(conn: &Connection) -> Result<Vec<String>, AppError> {
         quantities.entry((row.account_id, row.isin)).or_default().1 = row.qty;
     }
     let rounded = |qty: f64| (qty * 1e6).round() / 1e6;
-    let mut gaps = Vec::new();
-    for ((_, isin), (movements, trade_republic)) in quantities {
-        let computed = position(&movements).qty;
-        if quantities_differ(computed, trade_republic) {
-            let name = repo::instrument_get(conn, &isin)?.map_or(isin, |row| row.name);
-            gaps.push(format!(
-                "Écart de quantité sur {name} : calcul {}, Trade Republic {}",
-                rounded(computed),
-                rounded(trade_republic)
-            ));
-        }
+    let found = quantities
+        .into_iter()
+        .map(|(key, (movements, trade_republic))| {
+            (
+                key,
+                (rounded(position(&movements).qty), rounded(trade_republic)),
+            )
+        })
+        .filter(|(_, (computed, trade_republic))| quantities_differ(*computed, *trade_republic))
+        .collect();
+    // Unreadable (written by another version): every gap waits again.
+    let kept: Vec<((String, String), Gap)> = repo::setting_get(conn, GAPS_KEY)?
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default();
+    let (gaps, to_report) = follow_gaps(&kept.into_iter().collect(), found, now);
+    let json = serde_json::to_string(&gaps.iter().collect::<Vec<_>>())
+        .map_err(|error| AppError::Invalid(error.to_string()))?;
+    repo::setting_set(conn, GAPS_KEY, &json)?;
+    let mut messages = Vec::new();
+    for key in to_report {
+        let gap = &gaps[&key];
+        let isin = key.1;
+        let name = repo::instrument_get(conn, &isin)?.map_or(isin, |row| row.name);
+        messages.push(format!(
+            "Écart de quantité sur {name} : calcul {}, Trade Republic {}",
+            gap.computed, gap.trade_republic
+        ));
     }
-    Ok(gaps)
+    Ok(messages)
 }
 
 /// Reads the sheet of an instrument and saves it.
@@ -957,6 +1031,54 @@ mod tests {
         board.update("FR0000120271", price);
         assert!(board.take_changes().is_empty());
         assert_eq!(board.get("FR0000120271"), Some(price));
+    }
+
+    fn found(computed: f64, trade_republic: f64) -> BTreeMap<(String, String), (f64, f64)> {
+        BTreeMap::from([(
+            ("CTO".into(), "IE000TZ4SIN6".into()),
+            (computed, trade_republic),
+        )])
+    }
+
+    #[test]
+    fn reports_a_gap_once_after_it_lasted() {
+        let start = 1_000_000;
+        let (kept, reported) = follow_gaps(&Gaps::new(), found(640.0, 720.0), start);
+        assert!(reported.is_empty());
+        let (kept, reported) = follow_gaps(&kept, found(640.0, 720.0), start + 3600);
+        assert!(reported.is_empty());
+        let (kept, reported) = follow_gaps(&kept, found(640.0, 720.0), start + GAP_GRACE_SECS);
+        assert_eq!(reported.len(), 1);
+        let (_, reported) = follow_gaps(&kept, found(640.0, 720.0), start + 3 * GAP_GRACE_SECS);
+        assert!(reported.is_empty());
+    }
+
+    #[test]
+    fn forgets_a_gap_that_closed_and_waits_again_when_it_changes() {
+        let start = 1_000_000;
+        let (kept, _) = follow_gaps(&Gaps::new(), found(640.0, 720.0), start);
+        // The purchase reached the export: nothing is kept any more.
+        let (closed, _) = follow_gaps(&kept, BTreeMap::new(), start + 600);
+        assert!(closed.is_empty());
+        // Another order before the export: the wait starts again.
+        let (kept, _) = follow_gaps(&kept, found(640.0, 800.0), start + 3600);
+        let (_, reported) = follow_gaps(&kept, found(640.0, 800.0), start + GAP_GRACE_SECS);
+        assert!(reported.is_empty());
+        let (_, reported) = follow_gaps(&kept, found(640.0, 800.0), start + 3600 + GAP_GRACE_SECS);
+        assert_eq!(reported.len(), 1);
+    }
+
+    #[test]
+    fn keeps_the_gaps_between_launches() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT);")
+            .unwrap();
+        let (gaps, _) = follow_gaps(&Gaps::new(), found(640.0, 720.0), 5);
+        let json = serde_json::to_string(&gaps.iter().collect::<Vec<_>>()).unwrap();
+        repo::setting_set(&conn, GAPS_KEY, &json).unwrap();
+        let read: Vec<((String, String), Gap)> =
+            serde_json::from_str(&repo::setting_get(&conn, GAPS_KEY).unwrap().unwrap()).unwrap();
+        assert_eq!(read.into_iter().collect::<Gaps>(), gaps);
     }
 
     #[test]

@@ -12,6 +12,11 @@ import { dateFr, parisDay, parisParts } from "../format";
 const RECENT_SECS = 10 * 60;
 const CHECK_EVERY_MS = 15_000;
 
+/** A quantity gap is listed but says nothing of a service that stopped answering. */
+function serviceFailed(row: ErrorRow): boolean {
+  return !(row.source === "APP" && row.topic === "positions");
+}
+
 const SERVICES: Record<string, string> = {
   TRADE_REPUBLIC: "Trade Republic",
   YAHOO: "Yahoo",
@@ -84,7 +89,9 @@ export function createStatusPanel(extra?: HTMLElement) {
   let errors: ErrorRow[] = [];
 
   function render(): void {
-    const failing = errors.some((row) => row.ts > Date.now() / 1000 - RECENT_SECS);
+    const failing = errors.some(
+      (row) => serviceFailed(row) && row.ts > Date.now() / 1000 - RECENT_SECS,
+    );
     // A lost or pending connection is said first: it explains the errors.
     const shown: [string, string] | null =
       status.state === "waitingConfirmation"

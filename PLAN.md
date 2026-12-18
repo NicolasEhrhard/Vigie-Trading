@@ -497,7 +497,7 @@ Méthode du prix moyen pondéré, par compte et par titre, opérations triées p
 - Si `qte` revient à moins de 1e-9 : `qte = 0`, `pru = 0`.
 - Dividendes reçus = somme des `DIVIDEND` du titre dans ce compte.
 
-**Contrôle** : après chaque synchronisation, comparer `qte` calculée et `tr_positions.qty`. Si l'écart dépasse 1e-6 : ligne dans `app_errors` (source `APP`, topic `positions`, message `Écart de quantité sur <nom> : calcul <a>, Trade Republic <b>`). La valeur actuelle utilise toujours la quantité Trade Republic.
+**Contrôle** : après chaque synchronisation, comparer `qte` calculée et `tr_positions.qty`. Si l'écart dépasse 1e-6 : ligne dans `app_errors` (source `APP`, topic `positions`, message `Écart de quantité sur <nom> : calcul <a>, Trade Republic <b>`). La valeur actuelle utilise toujours la quantité Trade Republic. Un ordre passé apparaît tout de suite dans les positions mais plus tard dans l'export : l'écart n'est signalé que s'il dure depuis 2 heures au moins, et une seule fois tant que les deux quantités ne changent pas. Les écarts vus et l'heure de leur apparition sont gardés dans `settings` (clé `positions.gaps`), d'un lancement à l'autre. Cette ligne ne rend pas rouge le voyant « Un service ne répond plus » : elle ne dit rien d'un service.
 
 **Test obligatoire** : achat 10 pour 1001 € → pru 100,10 ; achat 10 pour 1201 € → pru 110,10, qte 20 ; vente 5 → pru 110,10, qte 15.
 
