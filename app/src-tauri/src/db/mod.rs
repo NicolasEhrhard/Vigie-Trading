@@ -2,6 +2,7 @@ pub mod choices;
 pub mod connections;
 pub mod expectations;
 pub mod funds;
+pub mod leverage;
 pub mod repo;
 
 use std::path::Path;
@@ -20,7 +21,8 @@ const MIGRATION_V6: &str = include_str!("migrate_v6.sql");
 const MIGRATION_V7: &str = include_str!("migrate_v7.sql");
 const MIGRATION_V8: &str = include_str!("migrate_v8.sql");
 const MIGRATION_V9: &str = include_str!("migrate_v9.sql");
-const SCHEMA_VERSION: i64 = 9;
+const MIGRATION_V10: &str = include_str!("migrate_v10.sql");
+const SCHEMA_VERSION: i64 = 10;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -72,6 +74,9 @@ impl Db {
             }
             if version < 9 {
                 tx.execute_batch(MIGRATION_V9)?;
+            }
+            if version < 10 {
+                tx.execute_batch(MIGRATION_V10)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -131,7 +136,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 9);
+                assert_eq!(version, 10);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -211,7 +216,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 9);
+            assert_eq!(version, 10);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -286,6 +291,12 @@ mod tests {
                 "instrument_aliases",
                 "instrument_tags",
                 "instruments",
+                "lev_accounts",
+                "lev_balances",
+                "lev_instruments",
+                "lev_operations",
+                "lev_positions",
+                "lev_prices",
                 "macro_events",
                 "macro_observations",
                 "market_documents",
@@ -301,7 +312,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
     }
 
     #[tokio::test]
@@ -332,7 +343,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(
             alerts,
             [
@@ -412,11 +423,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 37);
+        assert_eq!(tables, 43);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -454,7 +465,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 9, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 10, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -621,10 +632,127 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_10_base() {
+    fn refuses_a_version_11_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 10).unwrap();
+        conn.pragma_update(None, "user_version", 11).unwrap();
         assert!(Db::init(conn).is_err());
+    }
+
+    /// The structure and the number of rows of every table of a base, by name.
+    fn snapshot(conn: &Connection) -> std::collections::BTreeMap<String, (String, i64)> {
+        let mut statement = conn
+            .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .unwrap();
+        let tables: Vec<(String, String)> = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        tables
+            .into_iter()
+            .map(|(name, sql)| {
+                let rows = count(conn, &format!("SELECT count(*) FROM \"{name}\""));
+                (name, (sql, rows))
+            })
+            .collect()
+    }
+
+    const LEVERAGED_TABLES: [&str; 6] = [
+        "lev_accounts",
+        "lev_balances",
+        "lev_instruments",
+        "lev_operations",
+        "lev_positions",
+        "lev_prices",
+    ];
+
+    #[test]
+    fn version_10_only_adds_its_tables() {
+        // The base as version 9 leaves it, then version 10 (PLAN-9 § 3).
+        let mut conn = frozen_v8();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V9).unwrap();
+        tx.commit().unwrap();
+        let before = snapshot(&conn);
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V10).unwrap();
+        tx.commit().unwrap();
+        let after = snapshot(&conn);
+        // Every table that existed has the same structure and the same rows.
+        for (name, kept) in &before {
+            assert_eq!(after.get(name), Some(kept), "{name} changed");
+        }
+        // The new ones are exactly the six, and empty.
+        let added: Vec<&String> = after
+            .keys()
+            .filter(|name| !before.contains_key(*name))
+            .collect();
+        assert_eq!(added, LEVERAGED_TABLES);
+        for name in LEVERAGED_TABLES {
+            assert_eq!(after[name].1, 0, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_leveraged_account_and_its_figures_are_stored() {
+        let mut conn = frozen_v8();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V9).unwrap();
+        tx.execute_batch(MIGRATION_V10).unwrap();
+        tx.commit().unwrap();
+        conn.execute_batch(
+            "INSERT INTO lev_accounts VALUES('ig:AAAAA', 'ig', 'AAAAA', 'SPREADBET', 'Spread bet', 'EUR');
+             INSERT INTO lev_balances VALUES('ig:AAAAA', 1000, 10000, 1250.5, -180.25, 8569.25);
+             INSERT INTO lev_instruments VALUES('XX.D.FICTIF.A.IP', 'Marché fictif A', 'INDICES', 'EUR', 1000);
+             INSERT INTO lev_positions VALUES('ig:AAAAA', 'D1', 'XX.D.FICTIF.A.IP', 'BUY', 2, 7500, 'EUR', 1, 900);
+             INSERT INTO lev_prices VALUES('XX.D.FICTIF.A.IP', 7600, 7601, 'TRADEABLE', 1000);
+             INSERT INTO lev_operations VALUES('ig:AAAAA:R1', 'ig:AAAAA', 900, 'DEAL', 'NONE',
+               'Marché fictif A', 'XX.D.FICTIF.A.IP', 5, 7480, 7505.1, 125.5, 'EUR', '{}');",
+        )
+        .unwrap();
+        // What the tables refuse: an unknown kind, a direction other than BUY or SELL, a position
+        // on a market or an account nobody knows, a flow outside the list.
+        for refused in [
+            "INSERT INTO lev_accounts VALUES('x', 'ig', 'X', 'PEA', 'x', 'EUR')",
+            "INSERT INTO lev_positions VALUES('ig:AAAAA', 'D2', 'XX.D.FICTIF.A.IP', 'LONG', 1, 1, 'EUR', 1, 1)",
+            "INSERT INTO lev_positions VALUES('ig:AAAAA', 'D3', 'INCONNU', 'BUY', 1, 1, 'EUR', 1, 1)",
+            "INSERT INTO lev_positions VALUES('ig:ZZZZZ', 'D4', 'XX.D.FICTIF.A.IP', 'BUY', 1, 1, 'EUR', 1, 1)",
+            "INSERT INTO lev_operations VALUES('o', 'ig:AAAAA', 1, 'DEAL', 'BAD', NULL, NULL, NULL, NULL, NULL, 0, NULL, '{}')",
+        ] {
+            assert!(conn.execute(refused, []).is_err(), "{refused}");
+        }
+        // A second account with the same number at the same connection is refused.
+        assert!(conn
+            .execute(
+                "INSERT INTO lev_accounts VALUES('ig:AAAAA2', 'ig', 'AAAAA', 'CFD', 'x', 'EUR')",
+                []
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn a_failing_version_10_leaves_the_base_at_version_9() {
+        let mut conn = frozen_v8();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V9).unwrap();
+        tx.pragma_update(None, "user_version", 9).unwrap();
+        tx.commit().unwrap();
+        let broken = format!("{MIGRATION_V10}\nCREATE TABLE lev_accounts(id TEXT);");
+        let tx = conn.transaction().unwrap();
+        assert!(tx.execute_batch(&broken).is_err());
+        drop(tx);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 9);
+        for name in LEVERAGED_TABLES {
+            assert_eq!(
+                count(
+                    &conn,
+                    &format!("SELECT count(*) FROM sqlite_master WHERE name = '{name}'")
+                ),
+                0,
+                "{name}"
+            );
+        }
     }
 
     /// The types of the samples of the repository and of the table of correspondences.

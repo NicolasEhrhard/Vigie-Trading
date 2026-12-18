@@ -1,0 +1,543 @@
+//! The accounts of a leveraged broker (PLAN-9 § 3): what version 10 stores, and how it is read
+//! and written. The calculations of the cash accounts read none of it.
+//!
+//! The functions take a connection: the synchronisation calls them inside one transaction per
+//! account, so that a read that fails leaves what was there.
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::error::AppError;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevAccount {
+    /// `<connection>:<id at the broker>`.
+    pub id: String,
+    pub connection_id: String,
+    pub external_id: String,
+    /// `CFD` or `SPREADBET`.
+    pub kind: String,
+    pub label: String,
+    pub currency: String,
+}
+
+/// The figures of an account at one moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevBalance {
+    pub account_id: String,
+    pub as_of: i64,
+    pub balance: f64,
+    /// The margin held by the open positions.
+    pub deposit: f64,
+    /// The running gain or loss, as the broker says it.
+    pub profit_loss: f64,
+    pub available: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevInstrument {
+    pub epic: String,
+    pub name: String,
+    pub kind: Option<String>,
+    pub currency: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevPosition {
+    pub account_id: String,
+    pub deal_id: String,
+    pub epic: String,
+    /// `BUY` or `SELL`.
+    pub direction: String,
+    pub size: f64,
+    pub open_level: f64,
+    pub currency: String,
+    pub contract_size: f64,
+    pub opened_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevPrice {
+    pub epic: String,
+    pub bid: Option<f64>,
+    pub offer: Option<f64>,
+    pub status: Option<String>,
+    pub as_of: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevOperation {
+    /// `<account>:<reference at the broker>`.
+    pub id: String,
+    pub account_id: String,
+    pub ts: i64,
+    pub broker_type: String,
+    /// A value of `transactions.flow`.
+    pub flow: String,
+    pub instrument_name: Option<String>,
+    pub epic: Option<String>,
+    pub size: Option<f64>,
+    pub open_level: Option<f64>,
+    pub close_level: Option<f64>,
+    /// Signed: a gain is positive, a loss negative.
+    pub amount: f64,
+    pub currency: Option<String>,
+    pub raw: String,
+}
+
+/// Writes an account, or updates its label and currency.
+pub fn upsert_account(conn: &Connection, account: &LevAccount) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO lev_accounts(id, connection_id, external_id, kind, label, currency)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(id) DO UPDATE SET kind = ?4, label = ?5, currency = ?6",
+        params![
+            account.id,
+            account.connection_id,
+            account.external_id,
+            account.kind,
+            account.label,
+            account.currency
+        ],
+    )?;
+    Ok(())
+}
+
+/// The accounts of a connection, in the order they were written.
+pub fn accounts_of(conn: &Connection, connection_id: &str) -> Result<Vec<LevAccount>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT id, connection_id, external_id, kind, label, currency FROM lev_accounts
+         WHERE connection_id = ?1 ORDER BY rowid",
+    )?;
+    let rows = statement
+        .query_map([connection_id], |row| {
+            Ok(LevAccount {
+                id: row.get(0)?,
+                connection_id: row.get(1)?,
+                external_id: row.get(2)?,
+                kind: row.get(3)?,
+                label: row.get(4)?,
+                currency: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Keeps what an account says at one moment. Reading it twice at the same second keeps the last.
+pub fn add_balance(conn: &Connection, balance: &LevBalance) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO lev_balances(account_id, as_of, balance, deposit, profit_loss, available)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            balance.account_id,
+            balance.as_of,
+            balance.balance,
+            balance.deposit,
+            balance.profit_loss,
+            balance.available
+        ],
+    )?;
+    Ok(())
+}
+
+/// The latest figures of an account; `None` before its first read.
+pub fn latest_balance(conn: &Connection, account_id: &str) -> Result<Option<LevBalance>, AppError> {
+    Ok(conn
+        .query_row(
+            "SELECT account_id, as_of, balance, deposit, profit_loss, available FROM lev_balances
+             WHERE account_id = ?1 ORDER BY as_of DESC LIMIT 1",
+            [account_id],
+            |row| {
+                Ok(LevBalance {
+                    account_id: row.get(0)?,
+                    as_of: row.get(1)?,
+                    balance: row.get(2)?,
+                    deposit: row.get(3)?,
+                    profit_loss: row.get(4)?,
+                    available: row.get(5)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+/// Writes a market, or updates what the broker says of it.
+pub fn upsert_instrument(
+    conn: &Connection,
+    instrument: &LevInstrument,
+    now: i64,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO lev_instruments(epic, name, kind, currency, updated_at) VALUES(?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(epic) DO UPDATE SET name = ?2, kind = COALESCE(?3, kind),
+           currency = COALESCE(?4, currency), updated_at = ?5",
+        params![
+            instrument.epic,
+            instrument.name,
+            instrument.kind,
+            instrument.currency,
+            now
+        ],
+    )?;
+    Ok(())
+}
+
+/// Replaces the open positions of an account by what the broker says now. The markets they name
+/// must be written first.
+pub fn replace_positions(
+    conn: &Connection,
+    account_id: &str,
+    positions: &[LevPosition],
+) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM lev_positions WHERE account_id = ?1",
+        [account_id],
+    )?;
+    let mut insert = conn.prepare(
+        "INSERT INTO lev_positions(account_id, deal_id, epic, direction, size, open_level, currency,
+           contract_size, opened_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+    )?;
+    for position in positions {
+        insert.execute(params![
+            account_id,
+            position.deal_id,
+            position.epic,
+            position.direction,
+            position.size,
+            position.open_level,
+            position.currency,
+            position.contract_size,
+            position.opened_at
+        ])?;
+    }
+    Ok(())
+}
+
+/// The open positions of an account, in the order they were opened.
+pub fn positions_of(conn: &Connection, account_id: &str) -> Result<Vec<LevPosition>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT account_id, deal_id, epic, direction, size, open_level, currency, contract_size, opened_at
+         FROM lev_positions WHERE account_id = ?1 ORDER BY opened_at IS NULL, opened_at, deal_id",
+    )?;
+    let rows = statement
+        .query_map([account_id], |row| {
+            Ok(LevPosition {
+                account_id: row.get(0)?,
+                deal_id: row.get(1)?,
+                epic: row.get(2)?,
+                direction: row.get(3)?,
+                size: row.get(4)?,
+                open_level: row.get(5)?,
+                currency: row.get(6)?,
+                contract_size: row.get(7)?,
+                opened_at: row.get(8)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Keeps the last price read of a market.
+pub fn upsert_price(conn: &Connection, price: &LevPrice) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO lev_prices(epic, bid, offer, status, as_of) VALUES(?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(epic) DO UPDATE SET bid = ?2, offer = ?3, status = ?4, as_of = ?5",
+        params![
+            price.epic,
+            price.bid,
+            price.offer,
+            price.status,
+            price.as_of
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn price_of(conn: &Connection, epic: &str) -> Result<Option<LevPrice>, AppError> {
+    Ok(conn
+        .query_row(
+            "SELECT epic, bid, offer, status, as_of FROM lev_prices WHERE epic = ?1",
+            [epic],
+            |row| {
+                Ok(LevPrice {
+                    epic: row.get(0)?,
+                    bid: row.get(1)?,
+                    offer: row.get(2)?,
+                    status: row.get(3)?,
+                    as_of: row.get(4)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+/// Writes the operations the broker lists. One already there is left as it is, so that reading
+/// the same period twice writes nothing twice. Returns how many were new.
+pub fn add_operations(conn: &Connection, operations: &[LevOperation]) -> Result<usize, AppError> {
+    let mut insert = conn.prepare(
+        "INSERT OR IGNORE INTO lev_operations(id, account_id, ts, broker_type, flow, instrument_name,
+           epic, size, open_level, close_level, amount, currency, raw)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+    )?;
+    let mut added = 0;
+    for operation in operations {
+        added += insert.execute(params![
+            operation.id,
+            operation.account_id,
+            operation.ts,
+            operation.broker_type,
+            operation.flow,
+            operation.instrument_name,
+            operation.epic,
+            operation.size,
+            operation.open_level,
+            operation.close_level,
+            operation.amount,
+            operation.currency,
+            operation.raw
+        ])?;
+    }
+    Ok(added)
+}
+
+/// The operations of an account, the oldest first.
+pub fn operations_of(conn: &Connection, account_id: &str) -> Result<Vec<LevOperation>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT id, account_id, ts, broker_type, flow, instrument_name, epic, size, open_level,
+           close_level, amount, currency, raw
+         FROM lev_operations WHERE account_id = ?1 ORDER BY ts, id",
+    )?;
+    let rows = statement
+        .query_map([account_id], |row| {
+            Ok(LevOperation {
+                id: row.get(0)?,
+                account_id: row.get(1)?,
+                ts: row.get(2)?,
+                broker_type: row.get(3)?,
+                flow: row.get(4)?,
+                instrument_name: row.get(5)?,
+                epic: row.get(6)?,
+                size: row.get(7)?,
+                open_level: row.get(8)?,
+                close_level: row.get(9)?,
+                amount: row.get(10)?,
+                currency: row.get(11)?,
+                raw: row.get(12)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Db;
+
+    const EPIC: &str = "XX.D.FICTIF.A.IP";
+
+    fn account() -> LevAccount {
+        LevAccount {
+            id: "ig:AAAAA".into(),
+            connection_id: "ig".into(),
+            external_id: "AAAAA".into(),
+            kind: "SPREADBET".into(),
+            label: "Spread bet".into(),
+            currency: "EUR".into(),
+        }
+    }
+
+    fn instrument() -> LevInstrument {
+        LevInstrument {
+            epic: EPIC.into(),
+            name: "Marché fictif A".into(),
+            kind: Some("INDICES".into()),
+            currency: Some("EUR".into()),
+        }
+    }
+
+    fn position(deal: &str, direction: &str) -> LevPosition {
+        LevPosition {
+            account_id: "ig:AAAAA".into(),
+            deal_id: deal.into(),
+            epic: EPIC.into(),
+            direction: direction.into(),
+            size: 2.0,
+            open_level: 7500.0,
+            currency: "EUR".into(),
+            contract_size: 1.0,
+            opened_at: Some(900),
+        }
+    }
+
+    fn operation(id: &str) -> LevOperation {
+        LevOperation {
+            id: format!("ig:AAAAA:{id}"),
+            account_id: "ig:AAAAA".into(),
+            ts: 1000,
+            broker_type: "DEAL".into(),
+            flow: "NONE".into(),
+            instrument_name: Some("Marché fictif A".into()),
+            epic: None,
+            size: Some(5.0),
+            open_level: Some(7480.0),
+            close_level: Some(7505.1),
+            amount: 125.5,
+            currency: Some("EUR".into()),
+            raw: "{}".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_account_its_balances_and_its_positions_round_trip() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_account(conn, &account())?;
+            // Writing it again updates it, never doubles it.
+            let mut renamed = account();
+            renamed.label = "Spread bet 2".into();
+            upsert_account(conn, &renamed)?;
+            let accounts = accounts_of(conn, "ig")?;
+            assert_eq!(accounts.len(), 1);
+            assert_eq!(accounts[0].label, "Spread bet 2");
+            assert!(accounts_of(conn, "tr")?.is_empty());
+
+            assert_eq!(latest_balance(conn, "ig:AAAAA")?, None);
+            for (as_of, profit_loss) in [(100, 1.0), (200, -180.25)] {
+                add_balance(
+                    conn,
+                    &LevBalance {
+                        account_id: "ig:AAAAA".into(),
+                        as_of,
+                        balance: 10000.0,
+                        deposit: 1250.5,
+                        profit_loss,
+                        available: 8569.25,
+                    },
+                )?;
+            }
+            let latest = latest_balance(conn, "ig:AAAAA")?.unwrap();
+            assert_eq!((latest.as_of, latest.profit_loss), (200, -180.25));
+
+            upsert_instrument(conn, &instrument(), 50)?;
+            replace_positions(
+                conn,
+                "ig:AAAAA",
+                &[position("D1", "BUY"), position("D2", "SELL")],
+            )?;
+            assert_eq!(positions_of(conn, "ig:AAAAA")?.len(), 2);
+            // A read replaces the positions whole: what closed is gone.
+            replace_positions(conn, "ig:AAAAA", &[position("D2", "SELL")])?;
+            let kept = positions_of(conn, "ig:AAAAA")?;
+            assert_eq!(kept.len(), 1);
+            assert_eq!(kept[0].direction, "SELL");
+            replace_positions(conn, "ig:AAAAA", &[])?;
+            assert!(positions_of(conn, "ig:AAAAA")?.is_empty());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_market_keeps_what_it_knew_when_a_read_leaves_a_field_out() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_instrument(conn, &instrument(), 50)?;
+            let mut bare = instrument();
+            bare.name = "Marché fictif A (2)".into();
+            bare.kind = None;
+            bare.currency = None;
+            upsert_instrument(conn, &bare, 60)?;
+            let row: (String, Option<String>, Option<String>, i64) = conn.query_row(
+                "SELECT name, kind, currency, updated_at FROM lev_instruments WHERE epic = ?1",
+                [EPIC],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )?;
+            assert_eq!(
+                row,
+                (
+                    "Marché fictif A (2)".to_owned(),
+                    Some("INDICES".to_owned()),
+                    Some("EUR".to_owned()),
+                    60
+                )
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn prices_keep_the_last_read() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_instrument(conn, &instrument(), 50)?;
+            assert_eq!(price_of(conn, EPIC)?, None);
+            for (as_of, bid) in [(100, 7600.0), (160, 7610.0)] {
+                upsert_price(
+                    conn,
+                    &LevPrice {
+                        epic: EPIC.into(),
+                        bid: Some(bid),
+                        offer: Some(bid + 1.0),
+                        status: Some("TRADEABLE".into()),
+                        as_of,
+                    },
+                )?;
+            }
+            let price = price_of(conn, EPIC)?.unwrap();
+            assert_eq!(
+                (price.as_of, price.bid, price.offer),
+                (160, Some(7610.0), Some(7611.0))
+            );
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn reading_the_same_operations_twice_writes_them_once() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_account(conn, &account())?;
+            let batch = [operation("R1"), operation("R2")];
+            assert_eq!(add_operations(conn, &batch)?, 2);
+            assert_eq!(add_operations(conn, &batch)?, 0);
+            assert_eq!(
+                add_operations(conn, &[operation("R2"), operation("R3")])?,
+                1
+            );
+            let kept = operations_of(conn, "ig:AAAAA")?;
+            assert_eq!(kept.len(), 3);
+            assert_eq!(kept[0], operation("R1"));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_position_on_an_unknown_market_is_refused_and_leaves_the_others() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_account(conn, &account())?;
+            upsert_instrument(conn, &instrument(), 50)?;
+            replace_positions(conn, "ig:AAAAA", &[position("D1", "BUY")])?;
+            let mut unknown = position("D9", "BUY");
+            unknown.epic = "INCONNU".into();
+            // The caller runs this inside a transaction: the refusal rolls it all back.
+            let tx = conn.unchecked_transaction()?;
+            assert!(replace_positions(&tx, "ig:AAAAA", &[position("D2", "BUY"), unknown]).is_err());
+            drop(tx);
+            let kept = positions_of(conn, "ig:AAAAA")?;
+            assert_eq!(kept.len(), 1);
+            assert_eq!(kept[0].deal_id, "D1");
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+}

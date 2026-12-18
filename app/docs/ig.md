@@ -9,7 +9,7 @@ La référence officielle d'IG (`labs.ig.com`, `net-labs.ig.com`) **refuse les l
 - le guide de l'API REST d'IG, pour l'authentification (clé dans `X-IG-API-KEY`, jetons `CST` et `X-SECURITY-TOKEN` rendus par `POST /session`) ;
 - le code d'un client libre très utilisé (`trading-ig`, `rest.py`), qui appelle ces chemins avec ces versions et ces champs depuis des années.
 
-Les réponses de `docs/ig-samples/` sont **inventées** à la main, à la forme de ces sources : aucune ne vient d'un vrai compte (dépôt public, PLAN-9 § 0.1). Tout ce qui suit est donc **à confirmer sur le compte démo de l'utilisateur** avant de s'y fier. La liste est en fin de document. Rien ne se calcule avant ce contrôle : le lot 97 ne sort aucun chiffre vers l'écran tant que le compte démo n'a pas confirmé la section « À confirmer ».
+Les réponses de `docs/ig-samples/` sont **inventées** à la main, à la forme de ces sources : aucune ne vient d'un vrai compte (dépôt public, PLAN-9 § 0.1). Tout ce qui suit est donc **à confirmer sur le compte démo de l'utilisateur** avant de s'y fier. La liste est en fin de document. Rien ne se calcule avant ce contrôle : le lot 98 ne sort aucun chiffre vers l'écran tant que le compte démo n'a pas confirmé la section « À confirmer ».
 
 ## Les appels de lecture
 
@@ -29,7 +29,7 @@ Jamais appelés (PLAN-9 D8) : tout ce qui ouvre, modifie ou ferme une position, 
 
 ### D2 — La session
 
-Version 2 d'abord (jetons `CST` et `X-SECURITY-TOKEN`). Si le compte par défaut n'est pas un compte à levier, la version 2 peut échouer : le client libre bascule alors sur la version 3 (jetons OAuth de 60 secondes, avec l'en-tête `IG-ACCOUNT-ID`), que le lot 97 prévoit en secours.
+Version 2 d'abord (jetons `CST` et `X-SECURITY-TOKEN`). Si le compte par défaut n'est pas un compte à levier, la version 2 peut échouer : le client libre bascule alors sur la version 3 (jetons OAuth de 60 secondes, avec l'en-tête `IG-ACCOUNT-ID`), que le lot 98 prévoit en secours.
 
 **`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026.** `GET /positions` lit le compte « préféré » de la session. Pour lire un autre compte, Vigie change le compte de la session par `PUT /session` (corps : `accountId`) : ce n'est pas un ordre et cela ne modifie rien au compte. C'est une écriture, ajoutée à la règle du PLAN-9 § 0.4 (`GET` et `POST /session`), écrite dans la liste autorisée avec sa raison et vérifiée par le test de lecture seule. Vigie lit chaque compte à tour de rôle, puis remet le compte préféré. Aucun autre `PUT`, `POST` ni `DELETE` n'est permis.
 
@@ -37,11 +37,11 @@ Le mot de passe peut devoir être chiffré (`GET /session/encryptionKey`, clé p
 
 ### D4 — Identifier un instrument : l'`epic`, pas l'ISIN
 
-Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus par ces appels. **Vigie garde l'`epic` d'IG comme identifiant d'un instrument à levier**, dans `instrument_aliases` (qui relie déjà un code de courtier à une fiche). Il n'y a **pas de migration** : la table existe. Conséquences :
+Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus par ces appels. **Un marché IG vit dans sa propre table, `lev_instruments`, clé `epic`** (migration v10, PLAN-9 § 3, validée le 18 décembre 2026) : il n'entre jamais dans `instruments`, dont la clé est l'ISIN. Conséquences :
 
 - une position IG s'affiche sous le nom du marché (`instrumentName`) et son `epic`, jamais sous un ISIN ;
-- aucun cours Yahoo, aucune fiche de société, aucune actualité ne sont cherchés pour un instrument IG tant qu'il n'a pas d'ISIN : c'est dit calmement (« Marché IG : pas de fiche ») ;
-- les opérations (`/history/transactions`) ne portent **pas** l'`epic`, seulement le nom du marché (`instrumentName`) : Vigie les rattache à l'instrument par ce nom, et signale celles qu'elle ne sait pas rattacher.
+- aucun cours Yahoo, aucune fiche de société, aucune actualité ne sont cherchés pour un marché IG : c'est dit calmement (« Marché IG : pas de fiche ») ;
+- les opérations (`/history/transactions`) ne portent **pas** l'`epic`, seulement le nom du marché (`instrumentName`) : Vigie les rattache au marché par ce nom quand un seul marché le porte, et garde `epic` vide sinon.
 
 ### D6 — Ce que vaut un compte, et le gain d'une position
 
@@ -51,7 +51,7 @@ Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus p
 - **Contrôle** : la somme des gains calculés de toutes les positions du compte doit retomber sur `balance.profitLoss`, à une marge près (arrondis et écarts de change). Un écart plus grand est écrit au journal comme les écarts de quantité de Trade Republic (source `APP`), sans bloquer. C'est ce contrôle qui dira, sur le compte démo, si la formule est exacte pour chaque type de marché.
 - **Opérations** : une ligne `DEAL` est une position fermée ; son `profitAndLoss` est le gain réalisé. `DEPO` et `WITH` sont un dépôt et un retrait (`flow` `DEPOSIT` et `WITHDRAWAL`, déjà dans `classify.rs`). Tout autre type (frais de financement, ajustement de dividende, intérêts…) est `OTHER` et signalé tant qu'il n'est pas vu sur un vrai compte.
 
-## À confirmer sur le compte démo de l'utilisateur (avant le lot 99)
+## À confirmer sur le compte démo de l'utilisateur (avant le lot 100)
 
 | # | Question | Ce que ça change |
 |---|---|---|

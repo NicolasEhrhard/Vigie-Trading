@@ -1387,7 +1387,22 @@ Livré : `docs/ig.md` (appels de lecture, décisions D2, D4 et D6, liste « à c
 Écarts au plan :
 
 1. **La référence officielle d'IG n'a pas pu être lue** : le site refuse les lectures automatisées (500 puis 403) et je ne l'ai pas contourné. Les chemins, versions et champs viennent du guide public d'IG pour l'authentification et du code d'un client libre (`trading-ig`). Les échantillons sont donc écrits à la main à leur forme. `docs/ig.md` liste les huit points à confirmer sur le compte démo de l'utilisateur.
-2. **Le serveur IG fictif passe au lot 97**, avec le client qu'il sert à tester (PLAN-9 le plaçait au lot 96).
-3. **D4 tranché sans migration** : l'`epic` d'IG est l'identifiant d'un instrument à levier, dans `instrument_aliases`. Conséquence dite dans `docs/ig.md` : pas de fiche, de cours Yahoo ni d'actualités pour un instrument IG, et les opérations se rattachent par le nom du marché.
-4. **`PUT /session` autorisé** par l'utilisateur le 18 décembre 2026 (voir `docs/ig.md`, D2) : lire un second compte IG change le compte de la session, sans ordre ni changement du compte. PLAN-9 § 0.4 le dit maintenant ; le test de lecture seule du lot 97 l'autorise, lui seul.
+2. **Le serveur IG fictif passe au lot 98**, avec le client qu'il sert à tester (PLAN-9 le plaçait au lot 96).
+3. **D4 : le plan disait « sans migration », c'était faux** (voir `blocages.md`). Après accord de l'utilisateur, un marché IG vit dans `lev_instruments` (clé `epic`), avec la migration v10 additive du lot 97. Les lots sont renumérotés : 97 migration, 98 connecteur, 99 connexion, 100 calcul, 101 total par courtier, 102 cours, 103 livraison.
+4. **`PUT /session` autorisé** par l'utilisateur le 18 décembre 2026 (voir `docs/ig.md`, D2) : lire un second compte IG change le compte de la session, sans ordre ni changement du compte. PLAN-9 § 0.4 le dit maintenant ; le test de lecture seule du lot 98 l'autorise, lui seul.
 
+
+## Étape 9 — Lot 97 : un lieu pour un compte à levier (migration v10)
+
+Livré : `db/migrate_v10.sql` (six tables, rien d'autre), `SCHEMA_VERSION` à 10, `db/leverage.rs` (écritures et lectures : compte, soldes, marchés, positions remplacées à chaque lecture, cours, opérations écrites une fois), PLAN-9 révisé (§ 3, D4, lots renumérotés).
+
+Vérifié :
+- `version_10_only_adds_its_tables` : depuis la base figée du lot 81 passée en v9, **toutes les tables qui existaient ont la même structure et les mêmes lignes** après la v10 ; les tables ajoutées sont exactement les six, et vides.
+- `a_failing_version_10_leaves_the_base_at_version_9` : une v10 qui échoue en route ne laisse rien et garde la v9.
+- `a_leveraged_account_and_its_figures_are_stored` : les contraintes refusent un type de compte inconnu, un sens autre que `BUY`/`SELL`, une position sur un marché ou un compte inconnu, un `flow` hors liste, un compte en double.
+- Les anciens tests de version passent à 10 ; une base v11 est refusée ; une base v1 mise à niveau compte 43 tables (37 + 6).
+- `cargo test` : tout passe, **photographie identique, jamais réenregistrée**. `fmt` et `clippy -D warnings` propres.
+
+Une précision sur `blocages.md` : PLAN-7 (D7) prévoyait déjà qu'un compte à levier puisse vivre dans `accounts` (famille `LEVERAGED`, exclue des calculs, test `a_leveraged_account_is_read_by_no_calculation`). Cela ne tient que pour une quantité par titre. Le sens, le niveau d'ouverture, la marge, le solde et la clé `epic` n'y ont pas de place : c'est pour cela que la migration reste nécessaire, et additive.
+
+Pas encore fait, volontairement : la base réelle de l'utilisateur n'est pas migrée ici. Elle le sera au premier lancement de la version qui contiendra la v10 ; la mise à niveau fictive sur la base de démonstration se refait au lot 103.

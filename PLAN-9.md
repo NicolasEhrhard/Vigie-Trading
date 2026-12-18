@@ -14,12 +14,13 @@ Aujourd’hui, Vigie ne sait lire que Trade Republic, un courtier au comptant. �
 | Ordre | Chantier | Résultat vérifiable | Lots |
 |---|---|---|---|
 | 1 | Lire la référence d’IG, trancher les inconnues | Échantillons anonymisés, serveur IG fictif local, décisions D4 et D6 écrites | 96 |
-| 2 | Le connecteur en lecture seule | Session, comptes, positions, opérations ; liste autorisée et test de lecture seule | 97 |
-| 3 | Connexion dans Vigie | Catalogue, formulaire, secrets, `connection_logout(id)` | 98 |
-| 4 | Le calcul d’un compte à levier | Capital, gains en cours, marge, exposition, levier ; écrans | 99 |
-| 5 | Le total du haut par courtier | Total général du jour, détail avec un onglet par courtier | 100 |
-| 6 | Les cours | Cours des marchés détenus, dans le budget de requêtes d’IG | 101 |
-| 7 | Livraison | Photographie IG, recette, mesures, version 0.12.0 | 102 |
+| 2 | Un lieu pour un compte à levier | Migration v10, **purement additive** (§ 3), et ses lectures et écritures | 97 |
+| 3 | Le connecteur en lecture seule | Session, comptes, positions, opérations ; liste autorisée et test de lecture seule | 98 |
+| 4 | Connexion dans Vigie | Catalogue, formulaire, secrets, synchronisation, `connection_logout(id)` | 99 |
+| 5 | Le calcul d’un compte à levier | Capital, gains en cours, marge, exposition, levier ; écrans | 100 |
+| 6 | Le total du haut par courtier | Total général du jour, détail avec un onglet par courtier | 101 |
+| 7 | Les cours | Cours des marchés détenus, dans le budget de requêtes d’IG | 102 |
+| 8 | Livraison | Photographie IG, recette, mesures, version 0.12.0 | 103 |
 
 ---
 
@@ -27,10 +28,10 @@ Aujourd’hui, Vigie ne sait lire que Trade Republic, un courtier au comptant. �
 
 1. Reprendre les § 0 de PLAN-5 à PLAN-8 et la confidentialité de PLAN-3 § 2 : un commit local par lot « Lot N : titre », suivi dans `app/docs/a-valider.md`, `blocages.md` et `mesures.md`. Dépôt public : **aucune donnée personnelle, aucune clé d’API, aucun identifiant, y compris dans les échantillons et les captures.** Aucun envoi, tag ni publication. Ne pas modifier les plans antérieurs.
 2. Tout se fait sur `main`, sans branche. La copie de travail doit être propre avant le lot 96.
-3. **Les calculs existants ne changent pas.** `cargo test photographie` reste identique à chaque lot, sans réenregistrement. Le lot 102 **ajoute** une photographie IG à côté ; il ne modifie pas l’ancienne.
+3. **Les calculs existants ne changent pas.** `cargo test photographie` reste identique à chaque lot, sans réenregistrement. Le lot 103 **ajoute** une photographie IG à côté ; il ne modifie pas l’ancienne.
 4. **Vigie reste en lecture seule vis-à-vis d’IG.** L’API d’IG sait passer des ordres : Vigie n’appelle jamais ces chemins. Les seuls appels permis sont des lectures (`GET`), l’ouverture de session (`POST /session`) et le choix du compte de la session (`PUT /session`, **autorisé par l’utilisateur le 18 décembre 2026**) : aucun des deux ne passe d’ordre ni ne modifie le compte. Un test de lecture seule du même genre que `tr/read_only.rs` le vérifie (§ 7.1).
 5. Aucun nom de courtier dans le code des connexions, comme au PLAN-8 § 0.5. Seule exception pour IG : son formulaire `src/ui/connexions/ig.ts`, relié par `formulaires.ts`.
-6. **Jamais de vrai compte ni de vrais identifiants pour l’exécutant.** Les essais passent par le serveur IG fictif (D9). L’essai réel, avec le compte démo puis le compte réel de l’utilisateur, lui revient au lot 102.
+6. **Jamais de vrai compte ni de vrais identifiants pour l’exécutant.** Les essais passent par le serveur IG fictif (D9). L’essai réel, avec le compte démo puis le compte réel de l’utilisateur, lui revient au lot 103.
 7. Chaque appel à IG respecte les quotas (D10). Aucune boucle sans pause.
 
 ## 1. Décisions de conception
@@ -38,7 +39,7 @@ Aujourd’hui, Vigie ne sait lire que Trade Republic, un courtier au comptant. �
 - **D1 — API officielle, lecture par appels répétés.** L’API REST d’IG (`api.ig.com/gateway/deal`, clé dans l’en-tête `X-IG-API-KEY`). Pas de flux en continu (Lightstreamer) à cette étape : trop lourd pour ce que Vigie montre, et plus difficile à garder en lecture seule.
 - **D2 — Session.** `POST /session` rend deux jetons (`CST` et `X-SECURITY-TOKEN`) qu’on rejoue sur chaque appel ; ils expirent et se renouvellent. Si la version simple échoue parce que le compte par défaut n’est pas un compte à levier, essayer la version 3 (jetons OAuth). Les deux sont à vérifier au lot 96 sur la référence officielle d’IG avant d’écrire du code.
 - **D3 — Secrets.** Dans le coffre, sous `ig.apikey`, `ig.username`, `ig.password` et `ig.env` (`demo` ou `live`). Même règle que Trade Republic : jamais dans les journaux, jamais dans l’interface après saisie, effacés par « Se déconnecter et oublier mes identifiants ». Le choix `demo` envoie vers `demo-api.ig.com` : il permet à l’utilisateur d’essayer sans argent réel.
-- **D4 — Identifier un instrument.** IG nomme un marché par son **`epic`** (un code propre à IG), pas par un ISIN. Or Vigie identifie ses instruments par ISIN. Le lot 96 tranche, avec des échantillons réels anonymisés : soit IG donne l’ISIN d’un marché, soit Vigie garde l’`epic` comme identifiant d’un instrument de la famille `LEVERAGED` (table `instrument_aliases` existante). **Pas de migration** sauf si c’est impossible autrement, auquel cas le lot 96 le justifie dans `a-valider.md` et s’arrête pour validation.
+- **D4 — Identifier un instrument.** IG nomme un marché par son **`epic`** (un code propre à IG), pas par un ISIN, et `docs/ig.md` confirme qu’aucun appel de lecture n’en rend un. Or `instruments.isin` est la clé de tous les instruments au comptant. **Un marché IG vit donc dans sa propre table, `lev_instruments`, clé `epic`** (§ 3) : il n’entre jamais dans `instruments`. Conséquence : pas de fiche de société, de cours Yahoo ni d’actualités pour un marché IG (dit calmement : « Marché IG : pas de fiche »). Si un jour IG rend un ISIN, un lien vers `instruments` s’ajoutera sans rien casser.
 - **D5 — Ce que vaut un compte à levier.** Sa valeur n’est pas celle des positions (l’exposition) : c’est **le capital**, soit les fonds du compte plus les gains ou pertes en cours. Vigie montre trois choses séparées, jamais additionnées : le capital, l’exposition (somme des tailles × cours), le levier (exposition ÷ capital). **Le total du haut ajoute le capital d’IG, jamais son exposition** (confirmé par l’utilisateur le 18 décembre 2026).
 - **D6 — Gains en cours.** Calculés en Rust à partir de ce que rend IG : niveau d’ouverture, taille, sens (achat ou vente), cours actuel, devise. Si IG rend directement le gain ou la perte d’une position, Vigie le lit et vérifie qu’il retombe sur son propre calcul. Le lot 96 dit lequel. Les frais de financement de nuit et les ajustements de dividendes sont des opérations du compte (`flow` à choisir parmi les valeurs existantes ou à ajouter à `classify.rs`, sans migration : `flow` est validé en Rust).
 - **D7 — Fiscalité.** Aucun calcul fiscal pour les produits à levier à cette étape. L’écran Fiscalité ignore les comptes `LEVERAGED` et le dit une fois, calmement : « Les comptes à levier ne sont pas encore calculés ici. »
@@ -67,13 +68,24 @@ Chemins relatifs à `app/`.
 
 ## 3. Base de données
 
-Pas de migration (D4). `SCHEMA_VERSION` reste à 9, sauf cas expressément justifié et validé.
+**Migration v10, purement additive**, validée par l’utilisateur le 18 décembre 2026 après le blocage de `docs/blocages.md` : `accounts.kind` n’accepte que `PEA`, `CTO` et `CRYPTO`, `broker_positions` ne garde qu’une quantité, `instruments.isin` est une clé. Aucune table existante n’est modifiée, ni reconstruite, ni renommée ; aucune ligne existante n’est touchée. `SCHEMA_VERSION` passe à 10. Les calculs au comptant ne lisent aucune de ces tables : la photographie reste identique par construction.
+
+| Table | Contenu |
+|---|---|
+| `lev_accounts` | Un compte à levier : `id` (clé, `<connexion>:<compte IG>`), `connection_id`, `external_id`, `kind` (`CFD` ou `SPREADBET`), `label`, `currency` ; unique sur `connection_id` et `external_id` |
+| `lev_balances` | Les chiffres d’un compte à un instant : `account_id`, `as_of`, `balance`, `deposit` (marge), `profit_loss`, `available`. Une ligne par lecture, pour la courbe du jour ; clé `account_id` et `as_of` |
+| `lev_instruments` | Un marché : `epic` (clé), `name`, `kind` (le type d’IG), `currency`, `updated_at` |
+| `lev_positions` | Les positions ouvertes : `account_id`, `deal_id`, `epic`, `direction` (`BUY` ou `SELL`), `size`, `open_level`, `currency`, `contract_size`, `opened_at` ; clé `account_id` et `deal_id`. Remplacées à chaque lecture du compte |
+| `lev_prices` | Le dernier cours d’un marché : `epic` (clé), `bid`, `offer`, `status`, `as_of` |
+| `lev_operations` | L’historique : `id` (clé), `account_id`, `ts`, `broker_type`, `flow`, `instrument_name`, `epic` (peut manquer, D4 de `docs/ig.md`), `size`, `open_level`, `close_level`, `amount`, `currency`, `raw` |
+
+Les clés étrangères vers `lev_accounts` et `lev_instruments` sont déclarées à la création des tables (permis par SQLite, contrairement à `ADD COLUMN`). `connection_id` reste un texte lié à `connections` par le code, comme à la v9.
 
 ## 4. Sources de données
 
 IG, en lecture, par `GET` : les comptes, les positions ouvertes, l’historique des opérations du compte (à relire sur la référence officielle d’IG au lot 96 : chemins, versions et pagination) et les détails d’un marché détenu. La liste autorisée est écrite dans `docs/connecteurs.md` et vérifiée par test comme celle de Trade Republic.
 
-Les cours des marchés détenus (lot 101) viennent d’un appel groupé sur les `epic` détenus, pas d’un appel par marché, dans le budget du D10. Ils ne servent qu’aux gains en cours d’IG.
+Les cours des marchés détenus (lot 102) viennent d’un appel groupé sur les `epic` détenus, pas d’un appel par marché, dans le budget du D10. Ils ne servent qu’aux gains en cours d’IG.
 
 ## 5. Écran et comportement
 
@@ -87,7 +99,7 @@ Les textes entre guillemets sont à reprendre tels quels. Vigie tutoie.
 
 ## 6. Ce qui ne change pas
 
-Les chiffres de Trade Republic (photographie identique), le cycle de synchronisation de Trade Republic, la liste autorisée de Trade Republic, le schéma de la base, les écrans sans IG, tout ce que PLAN-8 a fixé sur l’ouverture sans connexion.
+Les chiffres de Trade Republic (photographie identique), le cycle de synchronisation de Trade Republic, la liste autorisée de Trade Republic, les tables existantes, les écrans sans IG, tout ce que PLAN-8 a fixé sur l’ouverture sans connexion.
 
 ## 7. Vérifications dans `app/`
 
@@ -99,6 +111,7 @@ Les chiffres de Trade Republic (photographie identique), le cycle de synchronisa
 - **Connecteur** : les échantillons du lot 96 donnent les comptes, positions et opérations attendus ; un type d’opération inconnu est classé `OTHER` et signalé.
 - **Quotas** : au-delà de 10 appels par minute, Vigie attend ; un refus pour quota déclenche le délai croissant du D10.
 - **Calcul à levier** : capital, gain en cours, exposition et levier sur des cas écrits à la main, achat et vente, devise différente de l’euro, taille nulle.
+- **Migration v10** : une base v9 de démonstration passe en v10 ; toutes les tables existantes sont **identiques** avant et après (comptes, lignes, structure) ; les six tables sont vides ; une seconde ouverture ne change rien ; une migration qui échoue en route laisse la base en v9 (comme le test de la v9) ; une base v11 est refusée.
 - **Secrets** : `ig.*` écrits à la connexion et effacés à la déconnexion ; rien dans les journaux.
 - **Déconnexion** : `connection_logout("ig")` ne touche pas aux secrets de Trade Republic, et inversement.
 
