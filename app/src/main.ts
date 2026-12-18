@@ -15,6 +15,7 @@ import "./styles/dessins.css";
 import "./styles/etroit.css";
 import "./styles/simulation.css";
 import "./styles/etape6.css";
+import "./styles/etape8.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   authStatus,
@@ -53,6 +54,7 @@ import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDa
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
+import { marketLive, onMarketChange, startMarket } from "./marche";
 import { createLoginView } from "./ui/loginView";
 import { createMiroirView } from "./ui/miroirView";
 import { createProjectionView } from "./ui/projectionView";
@@ -110,6 +112,8 @@ async function start(): Promise<void> {
   };
   await onStatus(apply);
   apply(await authStatus());
+  // Before anything is drawn: the screens ask it what the source of the market allows.
+  await startMarket();
 
   // The charts measure their labels with these fonts.
   await Promise.all(
@@ -427,6 +431,8 @@ async function start(): Promise<void> {
   /** The curve of the day moves slowly: asked once a minute at most. */
   let dayCurveAt = 0;
   async function showDayCurve(): Promise<void> {
+    // Nothing is asked without a source of the market: it is asked again when one answers.
+    if (!marketLive()) return;
     if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
     dayCurveAt = Date.now();
     try {
@@ -443,6 +449,7 @@ async function start(): Promise<void> {
   /** The curves of the list move slowly too; asked again sooner while there is none. */
   let daySparksAt = 0;
   async function showDaySparks(): Promise<void> {
+    if (!marketLive()) return;
     if (Date.now() - daySparksAt < DAY_CURVE_MS) return;
     daySparksAt = Date.now();
     const sooner = DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
@@ -550,6 +557,14 @@ async function start(): Promise<void> {
   // On a clock: with the market closed, no price change would ask for the curves.
   void showDaySparks();
   setInterval(() => void showDaySparks(), DAY_CURVE_RETRY_MS);
+  // The curves wait for a source of the market: they are asked as soon as one answers.
+  onMarketChange((live) => {
+    if (!live) return;
+    dayCurveAt = 0;
+    daySparksAt = 0;
+    void showDayCurve();
+    void showDaySparks();
+  });
 }
 
 // Before anything is drawn, so that the first paint has the right colours.

@@ -1,0 +1,5 @@
+/* Étape 8 : démarrer sans connexion (PLAN-8). */
+
+/* La phrase de tête d'une recherche sans source de marché, et celle du panneau des alertes. */
+.palette li.limite { padding: 10px 16px 4px; }
+.panneau-alertes p.attente-cours { padding: 8px 16px 0; margin: 0; }

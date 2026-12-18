@@ -472,7 +472,7 @@ async fn price_history(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result
 }
 
 /// Lower case without the French accents, to compare names.
-fn folded(text: &str) -> String {
+pub(crate) fn folded(text: &str) -> String {
     text.to_lowercase()
         .chars()
         .map(|letter| match letter {

@@ -11,6 +11,7 @@ import {
   type AlertLine,
 } from "../api";
 import { dateFr, estDiscret, eur, MASQUE, parisDay } from "../format";
+import { marketLive, onMarketChange } from "../marche";
 import { clock } from "./topbar";
 
 const SEEN_KEY = "ui.alertes_vues";
@@ -108,7 +109,14 @@ export function createAlertesPanel(onSelect: (isin: string) => void) {
   form.append("Me prévenir quand mon portefeuille bouge de plus de ", input, " % dans la journée", save);
   const mine = node("div");
   const latest = node("ul", "dernieres");
+  // The alerts on a price judge the prices that arrive: none arrive without the source.
+  const waiting = node("p", "discret attente-cours", "Les alertes de cours attendent des cours en direct.");
+  waiting.hidden = marketLive();
+  onMarketChange((live) => {
+    waiting.hidden = live;
+  });
   panel.append(
+    waiting,
     node("h2", "", "Mes alertes"),
     form,
     mine,

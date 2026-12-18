@@ -34,6 +34,7 @@ import {
   sensPerso,
   signe,
 } from "../format";
+import { marketLive, NEEDS_CONNECTION, onMarketChange } from "../marche";
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
@@ -55,6 +56,8 @@ import {
   type MainChart,
 } from "./ficheCharts";
 
+/** The sheet of an instrument that was never read, while nothing can read it. */
+const SHEET_NOT_READ = "Fiche pas encore lue : elle le sera à la prochaine connexion.";
 const NO_CHART_TEXT =
   "Aucun cours de bourse trouvé pour ce titre. Les gains restent calculés avec les prix Trade Republic.";
 const WAITING_CONTEXT =
@@ -253,10 +256,15 @@ export function createFicheView(deps: {
 
     find("#ficheSousPrix").textContent = technical?.lastDay
       ? `Clôture du ${dateFr(technical.lastDay)} · graphique : cours ${technical.sourceLabel ?? ""} · gains : prix Trade Republic`
-      : "";
+      : instrument && !instrument.sheetRead && !marketLive()
+        ? SHEET_NOT_READ
+        : "";
     const follow = find<HTMLButtonElement>("#ficheSuivre");
     follow.hidden = !instrument;
     follow.textContent = instrument?.watched ? "★ Ne plus suivre" : "☆ Suivre";
+    // The list belongs to the source of the market: without it, nothing can be changed.
+    follow.disabled = !marketLive();
+    follow.title = marketLive() ? "" : NEEDS_CONNECTION;
   }
 
   find("#ficheSuivre").addEventListener("click", async (event) => {
@@ -271,9 +279,10 @@ export function createFicheView(deps: {
       // Recorded by the core, and shown by the status indicator.
       report(error);
     } finally {
-      button.disabled = false;
+      button.disabled = !marketLive();
     }
   });
+  onMarketChange(() => renderHeader());
   find("#ficheOuvrir").addEventListener("click", () => {
     if (isin) deps.onOpenChart(isin);
   });

@@ -1,9 +1,17 @@
 import { search, watchlistAdd, type PriceUpdate, type SearchHit } from "../api";
 import { nombre, nomCompte, pct, sens } from "../format";
+import { marketLive, marketName } from "../marche";
 import { isMod } from "../platform";
 
 const TYPING_DELAY_MS = 250;
 const NOTHING = "Aucun titre de ce nom n'est disponible chez Trade Republic.";
+const NOTHING_KNOWN = "Aucun titre de ce nom parmi ceux que Vigie connaît.";
+
+/** What the search without a source of the market says first. */
+function limitedNote(): string {
+  const who = marketName() || "La source du marché";
+  return `Recherche limitée aux titres déjà connus : ${who} n'est pas connecté.`;
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -27,6 +35,8 @@ export function createPalette(
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
   const results = document.querySelector<HTMLUListElement>("#resultats")!;
   let hits: SearchHit[] = [];
+  /** The hits come from the instruments already known, not from the source of the market. */
+  let limited = false;
   let choice = 0;
   let timer: number | undefined;
   // Only the answer to the latest query is shown.
@@ -89,6 +99,7 @@ export function createPalette(
     const first = above();
     results.replaceChildren(
       ...(offered ? [commandEntry(offered)] : []),
+      ...(limited ? [node("li", "discret limite", limitedNote())] : []),
       ...hits.map((hit, index) => entry(hit, index + first)),
     );
     results.querySelector(".actif")?.scrollIntoView({ block: "nearest" });
@@ -99,9 +110,12 @@ export function createPalette(
     const ticket = ++request;
     let found: SearchHit[] = [];
     let answered = false;
+    let narrowed = false;
     if (query) {
       try {
-        found = await search(query);
+        const answer = await search(query);
+        found = answer.hits;
+        narrowed = answer.limited;
         answered = true;
       } catch (error) {
         // Recorded by the core, and shown by the status indicator.
@@ -110,9 +124,12 @@ export function createPalette(
     }
     if (ticket !== request) return;
     hits = found;
+    limited = narrowed;
     choice = 0;
     render();
-    if (answered && !rows()) results.appendChild(node("li", "discret aucun", NOTHING));
+    if (answered && !rows()) {
+      results.appendChild(node("li", "discret aucun", narrowed ? NOTHING_KNOWN : NOTHING));
+    }
   }
 
   function close(): void {
@@ -138,7 +155,8 @@ export function createPalette(
 
   async function follow(index: number): Promise<void> {
     const hit = hitAt(index);
-    if (!hit) return;
+    // Following needs the list of the source of the market.
+    if (!hit || !marketLive()) return;
     await watchlistAdd(hit.isin);
     close();
   }
@@ -148,6 +166,7 @@ export function createPalette(
     timer = window.setTimeout(() => void run(), TYPING_DELAY_MS);
     // The entry of a command does not wait for the search.
     hits = [];
+    limited = false;
     choice = 0;
     render();
   });
@@ -161,6 +180,7 @@ export function createPalette(
       background.dataset.ouvert = "true";
       input.value = "";
       hits = [];
+      limited = false;
       choice = 0;
       render();
       input.focus();

@@ -9,6 +9,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
+use crate::ai::tools::folded;
 use crate::alerts::Rule;
 use crate::db::repo::{self, AppErrorRow};
 use crate::db::Db;
@@ -976,6 +977,8 @@ pub struct InstrumentView {
     sources: Vec<SourceView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     chosen: Option<ChosenSource>,
+    /// Its sheet was read at least once.
+    sheet_read: bool,
 }
 
 #[tauri::command]
@@ -1073,6 +1076,7 @@ async fn instrument_view(state: &AppState, isin: String) -> Result<InstrumentVie
                 day_change_pct: live.and_then(|live| live.day_change_pct()),
                 sources,
                 chosen,
+                sheet_read: instrument.updated_at != 0,
                 isin,
             })
         })
@@ -1318,14 +1322,32 @@ pub async fn watchlist_remove(state: State<'_, AppState>, isin: String) -> Resul
     Ok(())
 }
 
-/// Only the instruments returned by the Trade Republic search.
+/// The answer of a search: what was found, and whether it is limited to what Vigie knows.
+#[derive(Serialize)]
+pub struct SearchResults {
+    hits: Vec<SearchHit>,
+    /// The search ran in the instruments already known: no source of market answered.
+    limited: bool,
+}
+
+/// The instruments returned by the Trade Republic search; without a connection, those Vigie
+/// already knows (PLAN-8 § 5.4), without asking anyone.
 #[tauri::command]
-pub async fn search(state: State<'_, AppState>, query: String) -> Result<Vec<SearchHit>, AppError> {
+pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchResults, AppError> {
     let query = query.trim();
     if query.is_empty() {
-        return Ok(Vec::new());
+        return Ok(SearchResults {
+            hits: Vec::new(),
+            limited: false,
+        });
     }
-    let channel = state.channel()?;
+    let Ok(channel) = state.channel() else {
+        let hits = search_known(&state.db, &state.prices, query).await?;
+        return Ok(SearchResults {
+            hits,
+            limited: true,
+        });
+    };
     let answer = topics::neon_search(&channel, query).await?;
     let answer: SearchAnswer = match models::read(answer) {
         Ok(answer) => answer,
@@ -1365,6 +1387,70 @@ pub async fn search(state: State<'_, AppState>, query: String) -> Result<Vec<Sea
         .await?;
     for hit in &mut hits {
         if let Some(live) = state.prices.get(&hit.isin) {
+            hit.price = Some(live.price);
+            hit.day_change_pct = live.day_change_pct();
+        }
+    }
+    Ok(SearchResults {
+        hits,
+        limited: false,
+    })
+}
+
+/// The instruments Vigie knows whose name, ISIN or symbol has every word of the query, the
+/// held ones first. Only the database is read.
+pub(crate) async fn search_known(
+    db: &Db,
+    prices: &PriceBoard,
+    query: &str,
+) -> Result<Vec<SearchHit>, AppError> {
+    let words: Vec<String> = folded(query)
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    if words.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut hits = db
+        .call(move |conn| {
+            let held = repo::held(conn)?;
+            let mut found: Vec<(String, String)> = repo::instruments_to_search(conn)?
+                .into_iter()
+                .filter(|(isin, name, symbol)| {
+                    let text = folded(&format!(
+                        "{name} {isin} {}",
+                        symbol.as_deref().unwrap_or_default()
+                    ));
+                    words.iter().all(|word| text.contains(word))
+                })
+                .map(|(isin, name, _)| (isin, name))
+                .collect();
+            found.sort_by_cached_key(|(isin, name)| {
+                (!held.iter().any(|row| &row.isin == isin), folded(name))
+            });
+            found.truncate(SEARCH_LIMIT);
+            found
+                .into_iter()
+                .map(|(isin, name)| {
+                    let instrument = repo::instrument_get(conn, &isin)?;
+                    Ok(SearchHit {
+                        exchange_label: repo::main_source_label(conn, &isin)?,
+                        pea_eligible: instrument.and_then(|i| i.pea_eligible),
+                        held_in: held
+                            .iter()
+                            .find(|row| row.isin == isin)
+                            .map(|row| row.account_kind.clone()),
+                        isin,
+                        name,
+                        price: None,
+                        day_change_pct: None,
+                    })
+                })
+                .collect::<Result<Vec<_>, AppError>>()
+        })
+        .await?;
+    for hit in &mut hits {
+        if let Some(live) = prices.get(&hit.isin) {
             hit.price = Some(live.price);
             hit.day_change_pct = live.day_change_pct();
         }
@@ -1726,5 +1812,107 @@ mod chart_indicator_tests {
         ] {
             assert!(compute(&bad, &candles).is_err(), "{bad:?}");
         }
+    }
+}
+
+/// The search without a connection (PLAN-8 § 5.4): the database, and nothing else.
+#[cfg(test)]
+mod local_search_tests {
+    use super::*;
+
+    async fn base() -> Db {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            for (isin, name, kind, symbol) in [
+                ("FR0000130809", "Société Générale", "STOCK", None),
+                ("FR0000120271", "TotalEnergies", "STOCK", None),
+                ("XX0000000006", "Bitcoin", "CRYPTO", Some("BTC")),
+                ("IE00B4L5Y983", "iShares Core MSCI World", "ETF", None),
+            ] {
+                conn.execute(
+                    "INSERT INTO instruments(isin, name, kind, tr_symbol, updated_at)
+                     VALUES(?1, ?2, ?3, ?4, 1)",
+                    rusqlite::params![isin, name, kind, symbol],
+                )?;
+            }
+            for n in 0..30 {
+                conn.execute(
+                    "INSERT INTO instruments(isin, name, kind, updated_at)
+                     VALUES(?1, ?2, 'ETF', 1)",
+                    rusqlite::params![format!("LU{n:010}"), format!("Fonds monde {n:02}")],
+                )?;
+            }
+            conn.execute(
+                "INSERT INTO accounts(id, kind, label) VALUES('A1', 'CTO', 'CTO')",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO broker_positions(account_id, isin, qty, synced_at)
+                 VALUES('A1', 'LU0000000029', 2, 1)",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        db
+    }
+
+    async fn names(db: &Db, query: &str) -> Vec<String> {
+        search_known(db, &PriceBoard::default(), query)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|hit| hit.name)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn finds_a_name_with_or_without_accent_and_case() {
+        let db = base().await;
+        for query in ["société générale", "SOCIETE GENERALE", "societe gen"] {
+            assert_eq!(names(&db, query).await, ["Société Générale"], "{query}");
+        }
+        assert_eq!(names(&db, "total").await, ["TotalEnergies"]);
+    }
+
+    #[tokio::test]
+    async fn finds_an_isin_and_the_symbol_of_a_crypto() {
+        let db = base().await;
+        assert_eq!(names(&db, "fr0000120271").await, ["TotalEnergies"]);
+        assert_eq!(names(&db, "btc").await, ["Bitcoin"]);
+        assert!(names(&db, "introuvable").await.is_empty());
+        assert!(names(&db, "   ").await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn gives_twenty_at_most_and_the_held_ones_first() {
+        let db = base().await;
+        let found = names(&db, "fonds monde").await;
+        assert_eq!(found.len(), SEARCH_LIMIT);
+        // The one held (n = 29) comes before the others, which keep the order of the names.
+        assert_eq!(found[0], "Fonds monde 29");
+        assert_eq!(found[1], "Fonds monde 00");
+        let hits = search_known(&db, &PriceBoard::default(), "fonds monde 29")
+            .await
+            .unwrap();
+        assert_eq!(hits[0].held_in.as_deref(), Some("CTO"));
+    }
+
+    #[tokio::test]
+    async fn the_price_of_a_hit_is_the_one_known_now() {
+        let db = base().await;
+        let prices = PriceBoard::default();
+        prices.update(
+            "FR0000120271",
+            LivePrice {
+                price: 60.0,
+                previous_close: 50.0,
+                day: None,
+            },
+        );
+        let hits = search_known(&db, &prices, "total").await.unwrap();
+        assert_eq!(hits[0].price, Some(60.0));
+        assert!((hits[0].day_change_pct.unwrap() - 20.0).abs() < 1e-9);
     }
 }

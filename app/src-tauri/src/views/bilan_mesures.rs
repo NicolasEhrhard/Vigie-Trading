@@ -349,3 +349,73 @@ async fn mesures_etape7() {
         let _ = std::fs::remove_file(format!("{}{suffix}", work.display()));
     }
 }
+
+/// The measures of step 8 (PLAN-8 § 7.3), on the same portfolio:
+/// `cargo test --release mesures_etape8 -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "a measure, not a test"]
+async fn mesures_etape8() {
+    use crate::state::ConnectionState;
+    let today: NaiveDate = "2026-12-14".parse().unwrap();
+    let path = std::env::temp_dir().join(format!("vigie-mesures8-{}.db", std::process::id()));
+    let db = Db::open(&path).unwrap();
+    db.call(move |conn| {
+        fill(conn, today)?;
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let prices = PriceBoard::default();
+    let sessions = std::collections::HashMap::from([(
+        "tr".to_owned(),
+        crate::views::connexions::SessionFacts {
+            state: ConnectionState::Connected,
+            credentials: true,
+        },
+    )]);
+    let now = perf::end_of_day(today);
+    let measure = |name: &str, times: &mut Vec<f64>| {
+        times.sort_by(f64::total_cmp);
+        println!(
+            "{name} : médiane {:.1} ms, 95e centile {:.1} ms",
+            (times[RUNS / 2 - 1] + times[RUNS / 2]) / 2.0,
+            times[RUNS * 95 / 100 - 1]
+        );
+    };
+    // One reading first, then the usual ones.
+    crate::views::connexions::connections_at(&db, &prices, &sessions, true, now)
+        .await
+        .unwrap();
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::views::connexions::connections_at(&db, &prices, &sessions, true, now)
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("connections_list", &mut times);
+    for query in ["titre fictif", "Titre fictif 4", "xx0000000042"] {
+        let mut times = Vec::new();
+        let mut found = 0;
+        for _ in 0..RUNS {
+            let start = Instant::now();
+            let hits = crate::commands::search_known(&db, &prices, query)
+                .await
+                .unwrap();
+            found = hits.len();
+            std::hint::black_box(serde_json::to_string(&hits).unwrap());
+            times.push(start.elapsed().as_secs_f64() * 1_000.0);
+        }
+        measure(
+            &format!("recherche locale « {query} » ({found} résultats)"),
+            &mut times,
+        );
+    }
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}

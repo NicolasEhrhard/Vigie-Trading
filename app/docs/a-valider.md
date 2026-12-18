@@ -1265,3 +1265,24 @@ Fait (voir `docs/connecteurs.md`, section « Lire les connexions ») :
 2. **`available` suit l'état, pas la ligne.** La ligne `tr` existe dans toute base v9 (D6). Un courtier est donc `available` tant que sa connexion est `NOT_SET_UP`. `catalogue_list` calcule pour cela les mêmes cartes que `connections_list`.
 3. **`store_holdings` et `store_operations` reçoivent l'`Emit`** pour dire `connections-changed` au moment où elles datent la connexion ; leurs appelants de test passent `sync::silent()`.
 4. **`photographie.rs`** : le fichier temporaire de la base figée porte maintenant un compteur, parce que trois tests l'ouvrent côte à côte.
+
+## Étape 8 — Lot 91 : sources sans connexion
+
+442 tests passent (8 ignorés), photographie identique, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` et `npx tsc --noEmit` propres.
+
+Fait, ligne par ligne du tableau du § 5.4 (l'inventaire du lot 89 n'a rien ajouté) :
+- **Recherche (Ctrl K) et recherche de la comparaison.** `search` répond maintenant `{ hits, limited }`. Sans canal de marché, elle cherche dans `instruments` (nom, ISIN, symbole, sans accent ni casse, tous les mots de la requête, 20 résultats, titres détenus d'abord) et dit `limited`. L'écran écrit alors en tête « Recherche limitée aux titres déjà connus : Trade Republic n'est pas connecté. » ; le nom vient de la connexion qui porte la source (`src/marche.ts`), pas du code. Tests : accents, ISIN, symbole d'une crypto, détenus d'abord, 20 au plus, prix du jour repris du `PriceBoard`. La recherche ne lit que la base.
+- **Ajouter ou retirer un suivi.** Boutons de la fiche et du graphique inactifs, info-bulle « Demande une connexion à jour. ». Ctrl + Entrée dans la palette ne fait rien sans source.
+- **Courbe du jour et mini-courbes.** `showDayCurve` et `showDaySparks` ne demandent plus rien sans source de marché ; les réessais de 10 s ne font plus d'appel et attendent `connections-changed` (`onMarketChange`).
+- **Fiche d'un titre jamais lu.** `instrument_get` rend `sheetRead` ; la fiche écrit « Fiche pas encore lue : elle le sera à la prochaine connexion. » sous le prix, quand elle n'est pas lue et qu'aucune source ne répond.
+- **Alertes de cours.** « Les alertes de cours attendent des cours en direct. » en tête du panneau, tant qu'aucune source ne répond.
+- **Actualités, évènements, comparaison.** Rien à changer : les appels Rust sont déjà silencieux (`if let Ok(channel)`), ils lisent la base.
+- **Rien n'est écrit au journal** : aucun de ces chemins n'appelle `record_error` quand la connexion manque.
+- `src/marche.ts` lit `connections_list` au démarrage et à chaque `connections-changed` ; c'est le seul endroit où l'écran apprend si la source répond (`marketLive`, D5).
+- `mesures_etape8` (test ignoré) mesure `connections_list` et la recherche locale ; les chiffres définitifs sont relevés au lot 95.
+
+**Pas encore vérifié, à faire au lot 92** : le critère « vérifié sur la base de démonstration sans identifiant, journal vide pendant cinq minutes d'usage » demande de voir les vues dans la vraie fenêtre. L'écran de connexion les recouvre encore jusqu'au lot 92 (voir `blocages.md`, lot 89). Ce lot est donc testé par les tests Rust et le typage seulement.
+
+Écarts au plan :
+1. `search` change de forme de réponse (`{ hits, limited }`) : il fallait que le cœur dise à l'écran que la liste est limitée, sans que l'écran teste l'état d'un courtier.
+2. Le critère « sans connexion » de la recherche est la présence du canal (`state.channel()`), pas l'état `Connected` : entre `Connected` et l'ouverture du canal, la recherche locale répond au lieu d'une erreur.

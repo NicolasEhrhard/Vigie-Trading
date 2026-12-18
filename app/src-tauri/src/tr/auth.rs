@@ -115,6 +115,7 @@ struct Inner {
 
 /// The state a trial forces (PLAN-8 D10), from `VIGIE_ESSAI_ETAT`. Only with `VIGIE_DATA_DIR`,
 /// that is on a copy of the data: the published version never reads it, and nothing is sent.
+#[cfg(any(debug_assertions, test))]
 fn trial_state(copy_of_the_data: bool, wanted: Option<&str>) -> Option<ConnectionState> {
     if !copy_of_the_data {
         return None;

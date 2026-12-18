@@ -11,6 +11,7 @@ mod bundle;
 
 const SERVICE: &str = "mon-suivi";
 /// The vault of the trials: a copy of the data (`VIGIE_DATA_DIR`) never reads the real secrets.
+#[cfg(any(debug_assertions, test))]
 const TRIAL_SERVICE: &str = "mon-suivi-essai";
 pub(crate) const PHONE: &str = "tr.phone";
 pub(crate) const PIN: &str = "tr.pin";
@@ -144,6 +145,7 @@ fn service() -> &'static str {
     }
 }
 
+#[cfg(any(debug_assertions, test))]
 fn service_for(trial: bool) -> &'static str {
     if trial {
         TRIAL_SERVICE

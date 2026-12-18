@@ -1,4 +1,5 @@
 import { search, type SearchHit } from "../api";
+import { marketName } from "../marche";
 import type { Comparison } from "../state";
 
 /** The keys are those of the core (`views/bilan.rs`). */
@@ -65,10 +66,19 @@ export function createCompareMenu(choose: (comparison: Comparison) => void) {
       return;
     }
     try {
-      const found = await search(query);
+      const answer = await search(query);
       if (ticket !== request) return;
-      hits = found.slice(0, SHOWN);
+      hits = answer.hits.slice(0, SHOWN);
       results.replaceChildren(
+        ...(answer.limited
+          ? [
+              node(
+                "p",
+                "discret",
+                `Recherche limitée aux titres déjà connus : ${marketName() || "la source du marché"} n'est pas connecté.`,
+              ),
+            ]
+          : []),
         ...hits.map((hit) =>
           entry(hit.name, [hit.isin, hit.exchangeLabel].filter(Boolean).join(" · "), pick(hit)),
         ),

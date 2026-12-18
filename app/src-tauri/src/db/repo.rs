@@ -620,6 +620,18 @@ pub fn closes_upsert(
 }
 
 /// Label of the preferred exchange that has a chart.
+/// Every instrument known, to search among them: `(isin, name, symbol)`. The symbol is the one
+/// of the broker, which is how a crypto-currency is named.
+pub fn instruments_to_search(
+    conn: &Connection,
+) -> Result<Vec<(String, String, Option<String>)>, AppError> {
+    let mut statement = conn.prepare("SELECT isin, name, tr_symbol FROM instruments")?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 pub fn main_source_label(conn: &Connection, isin: &str) -> Result<Option<String>, AppError> {
     let label = conn
         .query_row(

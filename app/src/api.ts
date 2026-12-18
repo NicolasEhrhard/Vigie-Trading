@@ -29,6 +29,64 @@ export interface WatchItem {
   dayChangePct?: number;
 }
 
+/** What a connection can do: the screens read this, never the name of the broker. */
+export interface Capabilities {
+  access: "OFFICIAL_API" | "UNOFFICIAL" | "FILE_IMPORT" | "MANUAL";
+  families: ("CASH" | "LEVERAGED")[];
+  livePrices: boolean;
+  taxDocument: boolean;
+  watchlist: boolean;
+}
+
+export type ConnectionStatus =
+  | "NOT_SET_UP"
+  | "UP_TO_DATE"
+  | "CONNECTING"
+  | "ACTION_NEEDED"
+  | "FAILING"
+  | "DISCONNECTED";
+
+export interface ConnectionCard {
+  id: string;
+  /** Code of the catalogue. */
+  broker: string;
+  brokerName: string;
+  country: string;
+  label: string;
+  environment: "LIVE" | "DEMO";
+  colour: string;
+  capabilities: Capabilities;
+  lastSyncAt?: number;
+  dataAsOf?: number;
+  status: ConnectionStatus;
+  /** What the connection waits for, when `status` is `ACTION_NEEDED`. */
+  action?: "CODE" | "CONFIRMATION";
+  /** « PEA », « CTO », « Crypto ». */
+  accounts: string[];
+  /** Absent in discreet mode. */
+  value?: number;
+  valueIsClose: boolean;
+}
+
+export interface ConnectionsView {
+  connections: ConnectionCard[];
+  /** A source of prices in real time answers. */
+  marketLive: boolean;
+  toReview: number;
+  /** A service that is not a connection failed in the last ten minutes. */
+  serviceFailing: boolean;
+}
+
+export interface CatalogueEntry {
+  code: string;
+  name: string;
+  country: string;
+  colour: string;
+  capabilities: Capabilities;
+  /** False when a connection of this broker is already set up. */
+  available: boolean;
+}
+
 export interface SearchHit {
   isin: string;
   name: string;
@@ -55,6 +113,8 @@ export interface Instrument {
   dayChangePct?: number;
   sources: (ChartSource & { label: string; rank: number })[];
   chosen?: ChartSource;
+  /** Its sheet was read at least once. */
+  sheetRead: boolean;
 }
 
 export interface IndicatorSpec {
@@ -862,7 +922,14 @@ export const authLogout = () => invoke<void>("auth_logout");
 export const watchlistGet = () => invoke<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { isin });
 export const watchlistRemove = (isin: string) => invoke<void>("watchlist_remove", { isin });
-export const search = (query: string) => invoke<SearchHit[]>("search", { query });
+/** `limited`: nothing answered for the market, so only the instruments already known were searched. */
+export const search = (query: string) =>
+  invoke<{ hits: SearchHit[]; limited: boolean }>("search", { query });
+
+export const connectionsList = () => invoke<ConnectionsView>("connections_list");
+export const catalogueList = () => invoke<CatalogueEntry[]>("catalogue_list");
+export const connectionSync = (id: string) => invoke<void>("connection_sync", { id });
+export const connectionsSyncAll = () => invoke<void>("connections_sync_all");
 
 export const instrumentGet = (isin: string, cached = false) => invoke<Instrument>("instrument_get", { isin, cached });
 export const chartChooseSource = (isin: string, source: string, symbol: string) =>
@@ -956,6 +1023,9 @@ function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn
   return listen<T>(event, (received) => handler(received.payload));
 }
 
+/** The state of a connection changed: read `connectionsList` again. */
+export const onConnectionsChanged = (handler: () => void) =>
+  on("connections-changed", () => handler());
 export const onStatus = (handler: (status: AuthStatus) => void) => on("status", handler);
 export const onPrices = (handler: (prices: PriceUpdate[]) => void) => on("prices", handler);
 export const onSyncDone = (handler: (done: { what: SyncDone }) => void) =>
