@@ -146,6 +146,132 @@ pub struct BrokerOperation {
     pub raw: String,
 }
 
+// ---- Leveraged accounts (PLAN-9): what a connector of such a broker gives back. ----
+
+/// The type of a leveraged account (`lev_accounts.kind`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LevKind {
+    Cfd,
+    SpreadBet,
+}
+
+impl LevKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LevKind::Cfd => "CFD",
+            LevKind::SpreadBet => "SPREADBET",
+        }
+    }
+}
+
+/// The sense of a position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Buy,
+    Sell,
+}
+
+impl Direction {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Direction::Buy => "BUY",
+            Direction::Sell => "SELL",
+        }
+    }
+}
+
+/// The figures of an account, as the broker says them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LevFigures {
+    pub balance: f64,
+    /// The margin held by the open positions.
+    pub deposit: f64,
+    /// The running gain or loss.
+    pub profit_loss: f64,
+    pub available: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevBrokerAccount {
+    /// The identifier at the broker.
+    pub external_id: String,
+    pub kind: LevKind,
+    pub label: String,
+    pub currency: String,
+    pub figures: LevFigures,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct LevAccountsRead {
+    pub accounts: Vec<LevBrokerAccount>,
+    /// Account types this version does not know, to report.
+    pub unknown: Vec<String>,
+}
+
+/// The price of a market at one read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevQuote {
+    pub epic: String,
+    pub bid: Option<f64>,
+    pub offer: Option<f64>,
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevBrokerPosition {
+    pub deal_id: String,
+    /// The code of the market at the broker.
+    pub epic: String,
+    pub name: String,
+    /// The type of market the broker gives (`INDICES`, `SHARES`…).
+    pub market_kind: Option<String>,
+    pub direction: Direction,
+    pub size: f64,
+    pub open_level: f64,
+    pub currency: String,
+    pub contract_size: f64,
+    /// Unix seconds UTC.
+    pub opened_at: Option<i64>,
+    /// The price of its market in the same answer.
+    pub quote: LevQuote,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct LevHoldings {
+    pub positions: Vec<LevBrokerPosition>,
+    /// Lines that could not be read, with the reason.
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevBrokerOperation {
+    /// The reference at the broker.
+    pub id: String,
+    /// Unix seconds UTC.
+    pub ts: i64,
+    pub flow: Flow,
+    /// The type as the broker writes it, kept for audit.
+    pub broker_type: String,
+    /// The history names the market, not its code.
+    pub instrument_name: Option<String>,
+    pub size: Option<f64>,
+    pub open_level: Option<f64>,
+    pub close_level: Option<f64>,
+    /// Signed: a gain is positive, a loss negative.
+    pub amount: f64,
+    /// The line as the broker gave it, as JSON.
+    pub raw: String,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct LevOperationsRead {
+    pub operations: Vec<LevBrokerOperation>,
+    /// Types of operation this version does not know: they are kept as `OTHER`, and reported.
+    pub unknown_types: std::collections::BTreeSet<String>,
+    /// Lines that could not be read, with the reason.
+    pub problems: Vec<String>,
+}
+
 #[cfg(test)]
 impl InstrumentRef {
     /// An instrument known by its ISIN alone.

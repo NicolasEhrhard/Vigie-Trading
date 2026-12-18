@@ -63,5 +63,8 @@ Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus p
 | 6 | Le mot de passe doit-il être chiffré ? | D2 |
 | 7 | La version 3 (compte désigné par en-tête) permet-elle de lire chaque compte sans `PUT /session` ? | D2 |
 | 8 | Le quota réel de la clé (`GET /operations/application`) | D10, la cadence |
+| 9 | Le format des dates `from` et `to` de l'historique (Vigie envoie `2026-12-01T00:00:00`) et la taille de page acceptée (100) | `ig::IgClient::transactions` |
+| 10 | Le corps de `PUT /session` (Vigie envoie `accountId` et `defaultAccount: false`) et son effet : le compte préféré du client ne doit pas changer | D2, `ig::IgClient::choose` |
+| 11 | Le nom des champs en majuscules (`createdDateUTC`, `updateTimeUTC`) et la présence de `contractSize` dans les positions | `ig/models.rs` |
 
 Pour répondre, le lot 99 propose à l'utilisateur de lancer **une commande de contrôle en lecture seule** sur son compte démo, qui écrit seulement la forme des réponses (noms de champs et types, jamais un montant ni un identifiant) dans un fichier qu'il relit avant de le partager. Rien de plus ne sort de sa machine.

@@ -151,3 +151,22 @@ Le courtier fictif `broker/fictif.rs` (compilé dans les tests seulement) est l'
 6. **Les tests de photographie** : une base figée avec des comptes du courtier, dont un compte `LEVERAGED` s'il en a, et les écrans photographiés comme ceux du lot 81. Le résultat des écrans existants ne doit pas bouger.
 7. **Un formulaire de connexion**, si la connexion se fait par saisie : `src/ui/connexions/<courtier>.ts`, qui rend un `ConnectionForm` (`element`, `hasStep`), et une ligne dans la table de `formulaires.ts` (code du catalogue → formulaire). Sans formulaire, la ligne « Ajouter un courtier » de la vue Connexions est inactive : « Pas encore disponible ». Un accès par fichier aura son propre panneau, de la même façon.
 
+
+## La liste autorisée des appels à IG (étape 9, lot 98)
+
+Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).
+
+Colonnes : méthode, chemin, version (en-tête `Version`), accès (`lecture` ou `session`), raison.
+
+<!-- liste-autorisee-ig:debut -->
+| Méthode | Chemin | Version | Accès | Raison |
+|---|---|---|---|---|
+| POST | `/session` | 2 | session | ouvre la session avec l'identifiant et le mot de passe ; ne passe aucun ordre |
+| PUT | `/session` | 1 | session | choisit le compte que la session lit, sans en faire le compte par défaut ; ne passe aucun ordre |
+| GET | `/accounts` | 1 | lecture | les comptes du client et leurs chiffres |
+| GET | `/positions` | 2 | lecture | les positions ouvertes du compte lu |
+| GET | `/history/transactions` | 2 | lecture | l'historique du compte lu, page par page |
+| GET | `/markets` | 2 | lecture | les cours de plusieurs marchés en un appel (cinquante au plus) |
+<!-- liste-autorisee-ig:fin -->
+
+Le rythme : au plus dix appels par minute sur toute la connexion (PLAN-9 D10). Sur un refus pour quota, Vigie attend (30 s, puis 60 s), essaie trois fois, puis renonce sans insister.

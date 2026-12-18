@@ -1406,3 +1406,18 @@ Vérifié :
 Une précision sur `blocages.md` : PLAN-7 (D7) prévoyait déjà qu'un compte à levier puisse vivre dans `accounts` (famille `LEVERAGED`, exclue des calculs, test `a_leveraged_account_is_read_by_no_calculation`). Cela ne tient que pour une quantité par titre. Le sens, le niveau d'ouverture, la marge, le solde et la clé `epic` n'y ont pas de place : c'est pour cela que la migration reste nécessaire, et additive.
 
 Pas encore fait, volontairement : la base réelle de l'utilisateur n'est pas migrée ici. Elle le sera au premier lancement de la version qui contiendra la v10 ; la mise à niveau fictive sur la base de démonstration se refait au lot 103.
+
+## Étape 9 — Lot 98 : le connecteur IG en lecture seule
+
+Livré : `ig/mod.rs` (le client : session, choix du compte, comptes, positions, historique page par page, cours par cinquante ; rythme de dix appels par minute ; nouvel essai après un refus de quota, trois fois au plus ; reconnexion si les jetons expirent, en relisant le même compte), `ig/faux_serveur.rs` (un serveur local qui rejoue les échantillons et garde ce qu'il reçoit), `ig/read_only.rs` (le test de lecture seule), `broker/ig.rs` (le contrat : comptes, positions, opérations, cours), les types du contrat d'un courtier à levier dans `broker/model.rs`, la liste autorisée d'IG dans `docs/connecteurs.md`.
+
+Vérifié (23 tests de plus, **480 en tout, tous passent**, photographie identique, `fmt` et `clippy -D warnings` propres) :
+- Ce que le client envoie, vu du faux serveur : seulement les six appels de la liste ; la clé d'API partout, les jetons partout sauf à l'ouverture ; **le mot de passe seulement dans l'ouverture de session**, jamais dans une adresse ; un refus de connexion ne répète aucun identifiant ni la clé.
+- Le test de lecture seule compare `Call` (méthode, chemin, version) à la table de la documentation, refuse tout `DELETE`, `PATCH` ou chemin de négociation, n'accepte une écriture que sur `/session`, et vérifie que le code n'envoie que par un seul endroit. Contrôle par mutation : un `Method::DELETE` ajouté dans le code le fait échouer. Il avait d'abord passé à vide (il ne lisait que l'en-tête du fichier, à cause d'un `#[cfg(test)]` sur une déclaration de module) : corrigé, puis éprouvé comme ci-dessus.
+- Un compte d'un autre type (actions, ISA) est signalé, pas lu ; un sens de position inconnu, une date ou un montant illisibles sont dits en problème, pas devinés ; un type d'opération inconnu est gardé en `OTHER` et signalé.
+
+Écarts au plan :
+1. **IG n'est pas encore une variante de `Connector`** ni une ligne du catalogue : la synchronisation d'un compte à levier (et le formulaire) viennent au lot 99. Rien n'est donc visible dans « Ajouter un courtier ».
+2. **`VIGIE_IG_URL`** (le crochet de développement vers le faux serveur) vient aussi au lot 99, avec la connexion.
+3. Les positions d'IG portent déjà le cours de leur marché (offre et demande) : le lot « cours » (102) ne servira qu'à les rafraîchir entre deux lectures de positions.
+4. `docs/ig.md` : trois points de plus à confirmer sur le compte démo (9 à 11).

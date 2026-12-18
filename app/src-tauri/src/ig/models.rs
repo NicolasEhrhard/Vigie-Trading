@@ -5,7 +5,7 @@
 //! `size_of` read them.
 
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::AppError;
@@ -14,6 +14,24 @@ use crate::error::AppError;
 pub fn read<T: DeserializeOwned>(value: Value) -> Result<T, AppError> {
     serde_json::from_value(value)
         .map_err(|error| AppError::Invalid(format!("Réponse inattendue d'IG : {error}")))
+}
+
+/// The body of `POST /session` (version 2). The tokens are in the headers, not here.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionBody {
+    /// The account the session reads until another is chosen.
+    pub current_account_id: String,
+    pub account_type: Option<String>,
+    pub currency_iso_code: Option<String>,
+    pub dealing_enabled: Option<bool>,
+}
+
+/// What IG says when it refuses a call.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorBody {
+    pub error_code: Option<String>,
 }
 
 /// `GET /accounts`.
@@ -78,6 +96,7 @@ pub struct Deal {
     pub level: f64,
     pub currency: String,
     pub contract_size: Option<f64>,
+    #[serde(rename = "createdDateUTC")]
     pub created_date_utc: Option<String>,
 }
 
@@ -101,7 +120,7 @@ pub struct Transactions {
     pub metadata: Option<TransactionsMetadata>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Transaction {
     pub date_utc: String,
@@ -157,6 +176,7 @@ pub struct Snapshot {
     pub bid: Option<f64>,
     pub offer: Option<f64>,
     pub market_status: Option<String>,
+    #[serde(rename = "updateTimeUTC")]
     pub update_time_utc: Option<String>,
 }
 
@@ -212,6 +232,10 @@ mod tests {
         assert_eq!(bought.position.direction, "BUY");
         assert_eq!(bought.market.epic, "XX.D.FICTIF.A.IP");
         assert_eq!(bought.market.bid, Some(7600.0));
+        assert_eq!(
+            bought.position.created_date_utc.as_deref(),
+            Some("2026-12-10T08:30:00")
+        );
         let sold = &positions.positions[1];
         assert_eq!(sold.position.direction, "SELL");
         assert_eq!(sold.position.level, 50.0);
@@ -240,6 +264,13 @@ mod tests {
         let markets: Markets = read(sample("markets.json")).unwrap();
         assert_eq!(markets.market_details.len(), 2);
         assert_eq!(markets.market_details[0].snapshot.offer, Some(7601.0));
+        assert_eq!(
+            markets.market_details[0]
+                .snapshot
+                .update_time_utc
+                .as_deref(),
+            Some("09:15:00")
+        );
         assert_eq!(
             markets.market_details[1].snapshot.market_status.as_deref(),
             Some("EDITS_ONLY")

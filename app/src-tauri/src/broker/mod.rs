@@ -11,6 +11,7 @@
 pub mod catalogue;
 #[cfg(test)]
 pub mod fictif;
+pub mod ig;
 pub mod model;
 pub mod trade_republic;
 
