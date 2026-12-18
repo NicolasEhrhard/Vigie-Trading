@@ -267,3 +267,14 @@ La lecture et l'écriture de la synchronisation rejouée passent donc par le con
 Lecture : tout est dans les 10 %, et plutôt en dessous. La création d'une base vierge est plus lente parce qu'il y a une migration de plus à jouer, ce qui n'arrive qu'une fois.
 
 À noter sur le chemin : après le lot 86 la fiscalité mesurait 19,8 à 20,1 ms (+14 % sur la remesure du lot 81, 17,4 ms), au-delà de la tolérance. La cause était le filtre `accounts.family = 'CASH'` écrit comme une jointure : SQLite changeait le plan de `movements` (parcours par l'index des ISIN puis recherche du compte, 12,3 → 14,6 ms isolée) et de `tax_operations` (parcours par l'index de l'identifiant). Les deux requêtes filtrent maintenant par `account_id IN (SELECT id FROM accounts WHERE family = 'CASH')`, qui garde le plan d'avant ; la fiscalité est revenue à 17,9 – 18,9 ms. Les autres requêtes de calcul joignaient déjà `accounts` pour le type de compte et gardent la jointure.
+
+## Étape 8, lot 89 (état de départ)
+
+2026-12-18, `main` après `d875ec2`, Vigie 0.10.1, SQLite v9. `rustc 1.100.1`, `node v26.13.1`.
+
+| Mesure | Valeur |
+|---|---|
+| `cargo test` | 421 passés, 6 ignorés ; 6,6 s de tests, 10 s avec la compilation à chaud |
+| `npx tsc --noEmit` | 2,2 s |
+
+Les mesures de `connections_list` et de la recherche locale (§ 7.3) arrivent aux lots 90 et 91 ; celles du lot 88 sont la référence des 10 % tolérés.

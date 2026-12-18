@@ -493,3 +493,39 @@ async fn photographie_des_ecrans() {
     }
     shots.finish();
 }
+
+// ---- Base de démonstration (PLAN-8 lot 89) ------------------------------------------------
+
+/// Écrit `mon-suivi.db` dans le dossier `VIGIE_DEMO_DIR` : la base v8 figée, migrée, avec une
+/// connexion `tr` dont la dernière synchronisation date du 15/12/2026 à 18:02 (heure de Paris).
+/// Elle sert aux essais d'écran, avec `VIGIE_DATA_DIR` et le coffre d'essai. Ignoré par défaut :
+///
+/// `VIGIE_DEMO_DIR=<dossier> cargo test ecrire_base_demo -- --ignored`
+#[tokio::test]
+#[ignore = "écrit une base de démonstration : VIGIE_DEMO_DIR=<dossier>"]
+async fn ecrire_base_demo() {
+    use chrono::TimeZone;
+    use chrono_tz::Europe::Paris;
+    let folder = std::env::var_os("VIGIE_DEMO_DIR").expect("VIGIE_DEMO_DIR n'est pas défini");
+    let folder = PathBuf::from(folder);
+    std::fs::create_dir_all(&folder).expect("dossier de démonstration");
+    let path = folder.join("mon-suivi.db");
+    assert!(
+        !path.exists(),
+        "{} existe déjà : choisir un dossier vide",
+        path.display()
+    );
+    {
+        let conn = Connection::open(&path).expect("base de démonstration");
+        conn.execute_batch(BASE).expect("base_v8.sql");
+    }
+    let synced = Paris
+        .with_ymd_and_hms(2026, 12, 15, 18, 2, 0)
+        .unwrap()
+        .timestamp();
+    let db = Db::open(&path).expect("migration de la base de démonstration");
+    db.call(move |conn| crate::db::connections::mark_synced(conn, "tr", synced))
+        .await
+        .expect("connexion tr");
+    println!("Base de démonstration : {}", path.display());
+}

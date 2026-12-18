@@ -1178,3 +1178,71 @@ Décisions prises seul :
 - **Le lot écrit enfin la connexion dans les données.** Un second connecteur n'aurait pas pu écrire sous son identifiant avec le code du lot 85 : `repo::account_save`, `positions_replace_for` et `transactions_upsert_for` écrivent `connection_id`, `external_id`, `family` et `currency`, et `broker::account_id` donne l'identifiant d'un compte (inchangé pour `tr`, `<connexion>:<identifiant>` pour une autre connexion). Les anciennes fonctions restent, pour la connexion `tr` : aucune ligne écrite pour Trade Republic ne change (`export-csv-attendu.txt` identique). `last_transaction_ts` ne regarde plus que les opérations de la connexion.
 - Le courtier fictif, étant à lui seul le test, a des données écrites en dur et un accès par fichier. Sa couleur et son pays sont fictifs eux aussi.
 - Cinq appels de `tr/topics.rs` n'ont aucun appelant aujourd'hui (`instrumentSuitability`, `neonSearchTags`, `timelineTransactions`, `timelineDetailV2` et le chemin `relationships`) : ils sont sur la liste, avec la mention, plutôt que supprimés. À toi de dire si le code mort doit partir.
+
+## Étape 8 — Lot 89 : état initial, coffre d'essai et base de démonstration
+
+Fait :
+- **Coffre d'essai (D10).** En version de développement, quand `VIGIE_DATA_DIR` est défini, `secrets.rs` utilise le service `mon-suivi-essai` au lieu de `mon-suivi`. La version publiée (`cfg(not(debug_assertions))`) garde `mon-suivi` et ignore la variable. Test `a_copy_of_the_data_has_its_own_vault` : il vérifie la fonction qui choisit le service, sans lire ni écrire aucun coffre. Avant ce lot, une base d'essai ouverte avec `VIGIE_DATA_DIR` lisait les vrais identifiants et se connectait au vrai compte.
+- **Base de démonstration.** Test ignoré `ecrire_base_demo` (`photographie.rs`) : écrit `mon-suivi.db` dans `VIGIE_DEMO_DIR` à partir de `tests/photographie/base_v8.sql`, la migre en v9 et date la synchronisation de `tr` du 15/12/2026 à 18:02 (Paris), pour que la carte dise « Déconnecté · données du 15/12 à 18:02 ». Il refuse d'écraser une base existante.
+
+Pour l'ouvrir en développement, sans toucher à la vraie base ni au vrai coffre :
+
+```powershell
+$env:VIGIE_DEMO_DIR = "$env:TEMP\vigie-demo-essai"
+cargo test --manifest-path app/src-tauri/Cargo.toml ecrire_base_demo -- --ignored --nocapture
+$env:VIGIE_DATA_DIR = $env:VIGIE_DEMO_DIR
+cd app; npm run tauri dev
+```
+
+Une base vierge pour le premier scénario : un `VIGIE_DATA_DIR` qui pointe vers un dossier vide. Avant tout essai, vérifier que le coffre d'essai est vide (`cmdkey /list:mon-suivi-essai*` ne doit rien montrer).
+
+### État de départ (relevé avant tout changement)
+
+- Vigie 0.10.1, SQLite v9, `main` après `d875ec2` (plan de l'étape 8), copie de travail propre.
+- `rustc 1.100.1`, `node v26.13.1`.
+- `cargo test` : 421 passés, 6 ignorés, 0 échec (6,6 s de tests, 10 s avec la compilation à chaud). `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` et `npx tsc --noEmit` (2,2 s) sont propres.
+
+### Inventaire (PLAN-8 § 8, lot 89)
+
+**Appels de `state.channel()` et `state.history_channel()`**, et ce que l'écran fait de `NotConnected` :
+
+| Fichier | Ligne | Fonction | Sans connexion aujourd'hui | Comportement visé |
+|---|---|---|---|---|
+| `commands.rs` | 717 | `day_curve` (`history_channel`) | Erreur `NotConnected`. `main.ts` (`showDayCurve`) la capte, la met dans la console (`report`) et redemande 10 s plus tard (`DAY_CURVE_RETRY_MS`) | Rien n'est demandé ; la courbe reste vide ; elle est redemandée à `connections-changed` (lot 91) |
+| `commands.rs` | 779 | `day_sparks` (`history_channel`) | Idem (`showDaySparks`), réessais toutes les 10 s | Idem, pour les mini-courbes de la liste et du ruban |
+| `commands.rs` | 997 | `instrument_get`, fiche d'un titre jamais lu | `if let Ok` : pas d'erreur, mais la fiche reste vide sans le dire | Phrase « Fiche pas encore lue : elle le sera à la prochaine connexion. » |
+| `commands.rs` | 1303 | `watchlist_add` | Erreur `NotConnected` : l'appelant (`chartView.ts:1189`, `ficheView.ts:267`, `palette.ts:142`) la laisse remonter | Bouton inactif, info-bulle « Demande une connexion à jour. » |
+| `commands.rs` | 1311 | `watchlist_remove` | Idem (`chartView.ts:1189`, `ficheView.ts:267`) | Idem |
+| `commands.rs` | 1324 | `search` | Erreur `NotConnected` : la palette (`palette.ts:104`) et la comparaison (`compareMenu.ts:68`) la reçoivent | Recherche locale, phrase de tête du § 5.4 |
+| `views/comparaison.rs` | 73 | lecture d'une fiche pour la comparaison | `if let Ok` : silencieux | Ce qui est en base, sans erreur : rien à changer côté Rust |
+| `views/evenements.rs` | 492 | actualisation des évènements d'un titre | `let Ok … else return false` : silencieux | Rien à changer |
+| `views/fiche.rs` | 642 | actualisation des détails et actualités de la fiche | `let Ok … else return` : silencieux | Rien à changer |
+
+Aucun de ces appels n'écrit au journal des erreurs quand la connexion manque. Les erreurs qui s'y enregistrent (`record_error("TRADE_REPUBLIC", …)`) viennent des réponses du serveur, pas de l'absence de connexion. **Complément au tableau du § 5.4 : aucune ligne à ajouter, mais `day_curve` et `day_sparks` ne passent pas par le journal : leur erreur va seulement à la console, ce qui est déjà « sans journal ».**
+
+**Lectures de l'événement `status` et de `authStatus` dans `src/`** (tout est dans `main.ts` et `loginView.ts`, deux fichiers) :
+
+| Fichier | Ligne | Usage |
+|---|---|---|
+| `api.ts` | 856 | `authStatus()` : commande `auth_status` |
+| `api.ts` | 959 | `onStatus()` : événement `status` |
+| `main.ts` | 101, 111, 112 | `createLoginView`, `onStatus(apply)`, `apply(await authStatus())` : l'écran de connexion et l'indicateur du haut |
+| `ui/loginView.ts` | 56 | `update(status)` : tout l'écran de connexion |
+| `ui/statusPanel.ts` | 88 à 180 | `update(status)` : l'indicateur, le panneau d'état et le bouton de déconnexion |
+
+**Vues et tuiles sur une base sans compte.** Aujourd'hui, sur une base sans identifiant, l'écran de connexion recouvre tout : aucune capture de ces vues n'est possible sans le retirer, ce qui est le lot 92. La liste vient donc de la lecture du code, et **les captures sont reportées au lot 92**, qui les prend sur la base vierge (premier scénario du § 7.2) :
+
+| Vue | Contenu sur une base sans compte, d'après le code | État vide à écrire |
+|---|---|---|
+| Marchés | Graphique sans titre, liste de suivi, panneau des gains, panneau du jour, tuile du briefing, ruban : rien à afficher, courbe du jour vide | Oui (`etatVide`) |
+| Bilan, page longue | Une dizaine de sections (vue d'ensemble, à venir, gains, répartition, risque, coûts, positions) remplies de zéros ou vides ; les dividendes attendus se masquent seuls quand le total est nul (`bilanView.ts:469`) | Oui, en tête |
+| Bilan, tableau de bord | Tuiles `valeur`, `annee`, `rendement`, `dividendes`, `courbe`, `repartition`, `periodes`, `positions`, `mouvements`, `avenir`, `mois`, `jours` : à vérifier une à une | Oui, en tête |
+| Fiche | S'ouvre sur un titre ; « Tu ne détiens pas ce titre. » (`ficheView.ts:473`), « Aucune opération. » (`ficheView.ts:903`) existent déjà | Non |
+| Fiscalité | Lignes vides déjà écrites (`fiscaliteView.ts:239`, `302`, `497`, `522`, `544`, `573`, `604`) | Oui, en tête seulement |
+| Actualités | « Aucune action ni crypto en portefeuille. » existe déjà (`actualitesView.ts:139`) | Non, ou à harmoniser |
+| Miroir | À vérifier : aucune phrase vide trouvée dans `miroirView.ts` | À vérifier |
+| Projection | « Aucune moyenne passée disponible » (`projectionView.ts:222`) seulement | Oui, à vérifier |
+
+Ce qui reste à faire, pour les lots suivants : le tableau du § 5.4 est complet (rien ajouté) ; les captures de la dernière colonne sont prises au lot 92.
+
+Écart au plan : l'inventaire « avec capture » n'est pas fait au lot 89 pour la raison ci-dessus. Il n'y a aucun moyen d'afficher ces vues sans l'écran de connexion avant le lot 92.

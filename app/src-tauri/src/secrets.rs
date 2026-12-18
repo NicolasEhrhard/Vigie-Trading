@@ -10,6 +10,8 @@ use crate::error::AppError;
 mod bundle;
 
 const SERVICE: &str = "mon-suivi";
+/// The vault of the trials: a copy of the data (`VIGIE_DATA_DIR`) never reads the real secrets.
+const TRIAL_SERVICE: &str = "mon-suivi-essai";
 pub(crate) const PHONE: &str = "tr.phone";
 pub(crate) const PIN: &str = "tr.pin";
 pub(crate) const COOKIE_COUNT: &str = "tr.cookies.count";
@@ -129,8 +131,29 @@ fn delete_cookies() -> Result<(), AppError> {
     Ok(())
 }
 
+/// Development builds only: with `VIGIE_DATA_DIR`, the secrets are those of the trials. The
+/// published version ignores that variable, and keeps the real vault.
+fn service() -> &'static str {
+    #[cfg(debug_assertions)]
+    {
+        service_for(std::env::var_os("VIGIE_DATA_DIR").is_some())
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        SERVICE
+    }
+}
+
+fn service_for(trial: bool) -> &'static str {
+    if trial {
+        TRIAL_SERVICE
+    } else {
+        SERVICE
+    }
+}
+
 fn entry(name: &str) -> Result<Entry, AppError> {
-    Entry::new(SERVICE, name).map_err(secret_error)
+    Entry::new(service(), name).map_err(secret_error)
 }
 
 fn read_item(name: &str) -> Result<Option<String>, AppError> {
@@ -211,6 +234,14 @@ mod tests {
         let lengths: Vec<usize> = chunks.iter().map(|c| c.chars().count()).collect();
         assert_eq!(lengths, [1000, 1000, 500]);
         assert_eq!(chunks.concat(), text);
+    }
+
+    #[test]
+    fn a_copy_of_the_data_has_its_own_vault() {
+        // Neither reads nor writes any vault.
+        assert_eq!(service_for(true), "mon-suivi-essai");
+        assert_eq!(service_for(false), "mon-suivi");
+        assert_ne!(TRIAL_SERVICE, SERVICE);
     }
 
     #[test]

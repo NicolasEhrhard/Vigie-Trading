@@ -102,3 +102,8 @@
 
 - Constat : le plan (§ 3) écrit `connection_id TEXT NOT NULL DEFAULT 'tr' REFERENCES connections(id)` par `ADD COLUMN`. SQLite refuse : « Cannot add a REFERENCES column with non-NULL default value » quand les clés étrangères sont actives, ce qui est le cas de la migration. Les désactiver dans la transaction est sans effet.
 - Choix : `connection_id` est une colonne texte sans `REFERENCES` sur `accounts`, `transactions` et `broker_positions`. Reconstruire ces tables est exclu par D9. La reconstruction avec clé étrangère reste au plan d'IG, avec la procédure écrite du D9.
+
+### 2026-12-18 — Étape 8, lot 89 : captures de l'inventaire reportées au lot 92
+
+- Constat : le § 8 (lot 89) demande, pour chaque vue sur une base sans compte, « ce qu'elle montre (capture) ». Tant que `loginView.ts` recouvre l'application, aucune vue n'est visible sur une base sans identifiant.
+- Choix : l'inventaire du lot 89 est fait par lecture du code (`a-valider.md`). Les captures sont prises au lot 92, qui retire l'écran de connexion, sur la base vierge.
