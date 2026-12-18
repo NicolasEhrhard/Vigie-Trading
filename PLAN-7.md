@@ -1,6 +1,6 @@
 # Plan de construction, étape 7 : fondations multi-courtiers
 
-Plan du 18 décembre 2026. Point de départ vérifié dans le dépôt : branche `codex/etape-6`, `372e7f9` (compte rendu de l’essai de la 0.10.0), Vigie 0.10.0, SQLite v8. Ce plan prolonge [PLAN.md](PLAN.md) à [PLAN-6.md](PLAN-6.md). Le dernier lot numéroté est le 80.
+Plan du 18 décembre 2026. Point de départ vérifié dans le dépôt : `main`, après `372e7f9` (compte rendu de l’essai de la 0.10.0), Vigie 0.10.0, SQLite v8. Ce plan prolonge [PLAN.md](PLAN.md) à [PLAN-6.md](PLAN-6.md). Le dernier lot numéroté est le 80.
 
 Point de départ produit : étude « Vigie multi-courtiers » du 18 décembre 2026, avec ses maquettes. Elle conclut qu’il faut deux familles de comptes : **au comptant**, dont Trade Republic fait partie, et **à levier**, comme IG. Ces deux familles se rejoignent sur le sous-jacent et sur trois chiffres : valeur nette, exposition et levier. Elle demande aussi que le troisième courtier ne coûte rien de plus que le deuxième. Elle découpe le travail en six étapes. **Ce plan ne couvre que la première : des fondations invisibles.**
 
@@ -26,13 +26,8 @@ Rien ici ne parle encore à IG ni à un autre courtier. L’écran Connexions, l
 
 ## 0. Règles pour l’exécutant
 
-1. Reprendre les § 0 de PLAN-5 et PLAN-6 sans exception, ainsi que la confidentialité de PLAN-3 § 2 : un commit local par lot « Lot N : titre », suivi dans `app/docs/a-valider.md`, `blocages.md` et `mesures.md`. Dépôt public, sans aucune donnée personnelle. Aucun envoi, tag ni publication. Ne pas modifier les plans antérieurs.
-2. **Travaux locaux à préserver.** Au 18 décembre 2026, la copie de travail contient des modifications non validées :
-   - `sync.rs` et `lib.rs` : délai de grâce des écarts de quantité, `GAP_GRACE_SECS` ;
-   - `src/ui/statusPanel.ts` ;
-   - `PLAN.md`.
-
-   Les faire valider par l’utilisateur ou les mettre de côté **avant** le lot 81. La photographie de référence doit être prise sur un état connu. Branche proposée : `codex/etape-7`.
+1. Reprendre les § 0 de PLAN-5 et PLAN-6, ainsi que la confidentialité de PLAN-3 § 2 : un commit local par lot « Lot N : titre », suivi dans `app/docs/a-valider.md`, `blocages.md` et `mesures.md`. Dépôt public, sans aucune donnée personnelle. Aucun envoi, tag ni publication. Ne pas modifier les plans antérieurs.
+2. **Tout se fait sur `main`, sans branche.** Cette règle remplace les branches `codex/etape-N` des plans précédents. Point de départ : `main`, qui contient déjà les travaux locaux du 18 décembre (délai de grâce des écarts de quantité, commit `1898353`). La copie de travail doit être propre avant le lot 81 : la photographie de référence se prend sur un état connu.
 3. **Aucun changement visible.** Pas de nouveau texte, pas de nouvel écran, pas de chiffre différent, pas de nouvel appel réseau. La seule preuve admise est la comparaison exacte avec la photographie du lot 81 (§ 7.1). Si une différence apparaît, le lot n’est pas terminé, même si la nouvelle valeur semble « plus juste ». Une correction de calcul relève d’un autre plan.
 4. Vigie reste en lecture seule vis-à-vis de tout courtier. Seule exception : la liste de suivi de Trade Republic, que Vigie modifie déjà (`addToWatchlist`, `removeFromWatchlist`). Elle reste permise et doit être nommée dans la liste autorisée du lot 87.
 5. Les calculs restent en Rust, dans `domain/`, sans accès réseau. Aucune dépendance nouvelle sans motif écrit dans `a-valider.md`. En particulier, pas d’`async-trait` (décision D2).
