@@ -107,3 +107,8 @@
 
 - Constat : le § 8 (lot 89) demande, pour chaque vue sur une base sans compte, « ce qu'elle montre (capture) ». Tant que `loginView.ts` recouvre l'application, aucune vue n'est visible sur une base sans identifiant.
 - Choix : l'inventaire du lot 89 est fait par lecture du code (`a-valider.md`). Les captures sont prises au lot 92, qui retire l'écran de connexion, sur la base vierge.
+
+### 2026-12-18 — Étape 9, avant le lot 97 : IG ne tient pas dans le schéma v9
+
+- Constat : PLAN-9 § 3 et D4 disent « pas de migration ». Or `accounts.kind` a un `CHECK (kind IN ('PEA','CTO','CRYPTO'))` que `ALTER TABLE` ne peut pas changer (reconstruire `accounts` est exclu par la migration v9 : il casserait `transactions` et `broker_positions`). Un compte IG (CFD, spread betting) ne peut donc pas être écrit. De plus `broker_positions` ne garde qu'une quantité : ni sens (achat ou vente), ni niveau d'ouverture, ni marge, ni solde de compte, que le calcul d'un compte à levier demande (D5, D6). Enfin `instruments.isin` est la clé primaire : l'`epic` d'IG n'y a pas sa place sans détour.
+- Choix : rien n'est codé. Proposition à valider par l'utilisateur : une migration v10 **purement additive** (nouvelles tables pour les comptes, positions, soldes et opérations à levier ; aucune table existante modifiée), ce qui garde les calculs au comptant et la photographie identiques par construction. PLAN-9 § 3, D4 et le lot 97 sont à réviser en ce sens.
