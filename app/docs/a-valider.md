@@ -1350,3 +1350,28 @@ Pas fait, faute de pilotage de la fenêtre native : la recette sur la vraie appl
 
 Écarts au plan :
 1. Le texte de la zone de notification utilise `market_live` (session connectée) pour dire le gain du jour, comme avant, et « rien n'est connecté » en est le contraire ; il ne lit pas encore l'état par connexion. Avec un seul courtier réel, c'est identique.
+
+## Étape 8 — Lot 95 : livraison, cible 0.11.0
+
+Versions à 0.11.0 : `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`. `NOUVEAUTES.md` : section 0.11.0 (le texte du plan, tel quel). **Pas de migration** : `SCHEMA_VERSION` reste à 9, donc rien à dire sur la base dans les nouveautés ; la phrase « une Vigie plus ancienne ne pourra plus l'ouvrir » des versions précédentes n'y est pas.
+
+Mesures : voir `mesures.md`. Tout est dans les 10 % du lot 88 (plus fort écart +6,7 %, sur une première lecture isolée), `connections_list` 7,6 ms (plafond 20), recherche locale 0,1 à 0,5 ms (plafond 50).
+
+Qualité, sur `main` après le lot 94 et la bascule de version : `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `npx tsc --noEmit` propres ; `cargo test` : 443 passés, 8 ignorés (dont les mesures et `ecrire_base_demo`), 0 échec ; `photographie` identique à chaque lot, sans réenregistrement ; `tr/read_only.rs` et la liste autorisée de `docs/connecteurs.md` n'ont pas bougé (aucun appel nouveau à Trade Republic).
+
+**Mise à niveau fictive 0.10.1 → 0.11.0, sur la base de démonstration** : la base est celle de `ecrire_base_demo` (jeu figé du lot 81 migré en v9, datée du 15/12 18:02), avec le coffre d'essai (`mon-suivi-essai`, vide). Entre la 0.10.1 et la 0.11.0, le code de `db/` ne change que par trois lectures ajoutées dans `repo.rs` (ni migration, ni table, ni colonne), donc la base que laisse la 0.10.1 est celle qu'ouvre la 0.11.0. J'ai lancé la 0.11.0 (version de développement) sur cette base, avec `VIGIE_DATA_DIR`, `HTTPS_PROXY=http://127.0.0.1:9` (rien ne sort), pendant environ 100 secondes, puis comparé chaque table avant et après (nombre de lignes et empreinte du contenu) :
+- `user_version` : 9 avant, 9 après ;
+- toutes les tables **identiques**, sauf `settings` (3 lignes de plus : `ui.evenements`, `ui.discret`, `ui.isin`, l'état de l'écran) et `app_errors` ;
+- `app_errors` : 3 lignes, toutes de la source `YAHOO` (« error sending request » : le proxy mort que j'ai mis exprès, que Yahoo suit comme tout `reqwest`). **Aucune ligne de Trade Republic ni de « non connecté »** : l'absence de connexion n'écrit rien au journal. Le journal de sortie dit la même chose, plus un échec de la recherche de mise à jour (même cause).
+
+Ce que cet essai ne montre pas : la fenêtre native n'a pas été pilotée (voir lots 92 et 94), donc le parcours « Formulaire hors réseau » et la recette `VIGIE_ESSAI_ETAT` restent à faire à la main.
+
+L'installeur est construit par `npx tauri build` (voir le compte rendu), non signé pour la mise à jour automatique : la clé de signature (`~/.tauri/vigie.key`) demande un mot de passe que je n'ai pas et que je n'ai pas à utiliser. La publication (tag, poussée, action GitHub) reste à l'utilisateur.
+
+### Prêt pour l'étape suivante (l'import de relevé pour les courtiers au comptant sans API)
+
+- `Capabilities.access` connaît déjà `FILE_IMPORT` et `MANUAL` ; la vue Connexions les groupe et les étiquette (« Import de relevé », « Saisie manuelle »).
+- Une ligne du catalogue suffit à faire apparaître un courtier dans « Ajouter un courtier » ; sans entrée dans `formulaires.ts`, elle est inactive (« Pas encore disponible »). Le panneau est le même pour un formulaire de saisie que pour un dépôt de fichier.
+- `marketLive` et `NEEDS_CONNECTION` sont là pour un compte sans cours en direct : recherche locale, suivi inactif, fiche « pas encore lue ».
+- La barre du haut, le panneau d'état, le ruban et la zone de notification lisent `connections_list` et n'ont rien à changer pour une deuxième carte (« 2 courtiers · à jour », une ligne par connexion).
+- Restent à traiter, comme le plan le prévoit : les cours Yahoo d'un compte sans cours en direct ; le retrait d'une connexion avec ses données (D9) ; une seconde connexion d'un même courtier (D8) ; et **`connection_logout(id)`** : « Se déconnecter » appelle `auth_logout`, la seule déconnexion du cœur (lot 93, écart 1).

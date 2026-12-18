@@ -278,3 +278,30 @@ Lecture : tout est dans les 10 %, et plutôt en dessous. La création d'une base
 | `npx tsc --noEmit` | 2,2 s |
 
 Les mesures de `connections_list` et de la recherche locale (§ 7.3) arrivent aux lots 90 et 91 ; celles du lot 88 sont la référence des 10 % tolérés.
+
+## Étape 8, lot 95 (livraison 0.11.0)
+
+2026-12-18, même jeu fictif (PLAN-5 § 7.2, `bilan_mesures::fill`), même machine, version compilée, sans autre charge (aucune Vigie de développement ouverte). `cargo test --release mesures_etape7 -- --ignored --nocapture` puis `cargo test --release mesures_etape8 -- --ignored --nocapture`. Écart toléré par rapport au lot 88 : 10 %.
+
+| Mesure | Lot 88 (0.10.1) | Lot 95 (0.11.0) | Écart |
+|---|---|---|---|
+| `bilan_get`, médiane (95e centile) | 162,1 ms (172,1) | 165,6 ms (173,5) | +2,2 % |
+| `bilan_get`, première lecture | 176,8 ms | 179,9 ms | +1,8 % |
+| Fiscalité 2026, médiane (95e centile) | 17,9 ms (19,5) | 18,0 ms (19,4) | +0,6 % |
+| Fiscalité 2026, première lecture | 19,3 ms | 20,6 ms | +6,7 % |
+| Création d'une base vierge | 16,6 ms (95e : 17,0) | 16,9 ms (95e : 17,5) | +1,8 % |
+| Synchronisation rejouée (lecture et écriture, création comprise) | 22,0 ms | 22,2 ms (95e : 22,7) | +0,9 % |
+| Ouverture d'une base sans migration | — | 1,5 ms (95e : 1,8) | — |
+
+Mesures nouvelles de l'étape (§ 7.3), même jeu :
+
+| Mesure | Médiane | 95e centile | Plafond |
+|---|---|---|---|
+| `connections_list` | 7,6 ms | 8,5 ms | 20 ms |
+| Recherche locale « titre fictif » (20 résultats) | 0,5 ms | 0,5 ms | 50 ms |
+| Recherche locale « Titre fictif 4 » (19 résultats) | 0,4 ms | 0,5 ms | 50 ms |
+| Recherche locale « xx0000000042 » (1 résultat) | 0,1 ms | 0,2 ms | 50 ms |
+
+Lecture : tout est dans les 10 % (le plus fort écart, +6,7 %, est la première lecture de la fiscalité, une seule mesure de 20 ms : la médiane sur 20 répétitions ne bouge pas, +0,6 %) et sous les plafonds. `connections_list` lit les comptes et les cours comme le portefeuille, d'où ses 7,6 ms ; il est appelé à l'ouverture, à chaque `connections-changed` et toutes les 15 secondes par la barre du haut.
+
+Remarque : la référence est celle du lot 88, mesurée il y a quelques heures sur cette machine. Je n'ai pas remesuré le code du lot 88 dans une copie de travail ; les écarts de quelques pour cent sont dans le bruit habituel d'une machine de bureau.

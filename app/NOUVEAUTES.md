@@ -2,6 +2,10 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.11.0
+
+- **Connexions**, nouvel écran : l'état de chaque connexion, la date de ses données et ce qu'elle sait faire. Vigie s'ouvre désormais même si Trade Republic n'est pas connecté : elle montre tes comptes tels qu'à la dernière synchronisation, avec les derniers cours de clôture. La recherche se limite alors aux titres déjà connus. La connexion à Trade Republic se fait depuis cet écran. Rien n'envoie quoi que ce soit à Trade Republic.
+
 ## 0.10.1
 
 Préparation interne à plusieurs courtiers, sans changement visible.
