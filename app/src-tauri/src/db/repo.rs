@@ -6,7 +6,7 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
-use crate::domain::classify::{Kind, FREE_RECEIPT};
+use crate::domain::classify::{flow_of, Kind, FREE_RECEIPT};
 use crate::domain::costs::Charge;
 use crate::domain::positions::Movement;
 use crate::domain::tax::{Account, Op};
@@ -79,13 +79,13 @@ pub fn positions_replace(
     let tx = conn.transaction()?;
     for account_id in account_ids {
         tx.execute(
-            "DELETE FROM tr_positions WHERE account_id = ?1",
+            "DELETE FROM broker_positions WHERE account_id = ?1",
             params![account_id],
         )?;
     }
     for (account_id, isin, qty) in rows {
         tx.execute(
-            "INSERT OR REPLACE INTO tr_positions(account_id, isin, qty, synced_at)
+            "INSERT OR REPLACE INTO broker_positions(account_id, isin, qty, synced_at)
              VALUES(?1, ?2, ?3, ?4)",
             params![account_id, isin, qty, synced_at],
         )?;
@@ -97,7 +97,7 @@ pub fn positions_replace(
 /// Positions currently held.
 pub fn held(conn: &Connection) -> Result<Vec<HeldRow>, AppError> {
     let mut statement = conn.prepare(
-        "SELECT p.isin, a.kind, p.qty, p.account_id FROM tr_positions p
+        "SELECT p.isin, a.kind, p.qty, p.account_id FROM broker_positions p
          JOIN accounts a ON a.id = p.account_id
          LEFT JOIN instruments i ON i.isin = p.isin
          WHERE p.qty > 0
@@ -319,9 +319,9 @@ pub struct HistoryRow {
 pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts,
-                CASE WHEN t.tr_type = ?2 THEN 'BUY' ELSE t.kind END,
+                CASE WHEN t.broker_type = ?2 THEN 'BUY' ELSE t.kind END,
                 t.shares,
-                CASE WHEN t.tr_type = ?2 THEN t.shares * COALESCE(
+                CASE WHEN t.broker_type = ?2 THEN t.shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),
@@ -331,7 +331,7 @@ pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppErro
                 ELSE t.amount END,
                 t.price, t.fee
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.isin = ?1 AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.tr_type = ?2)
+         WHERE t.isin = ?1 AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.broker_type = ?2)
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
@@ -433,7 +433,7 @@ pub fn watchlist(conn: &Connection) -> Result<Vec<String>, AppError> {
 pub fn tracked_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
     strings(
         conn,
-        "SELECT isin FROM tr_positions WHERE qty > 0
+        "SELECT isin FROM broker_positions WHERE qty > 0
          UNION SELECT isin FROM watchlist ORDER BY 1",
         [],
     )
@@ -443,9 +443,9 @@ pub fn tracked_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
 pub fn isins_held_since(conn: &Connection, since: i64) -> Result<Vec<String>, AppError> {
     strings(
         conn,
-        "SELECT isin FROM tr_positions WHERE qty > 0
+        "SELECT isin FROM broker_positions WHERE qty > 0
          UNION SELECT isin FROM transactions
-               WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR tr_type = ?2)
+               WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR broker_type = ?2)
                  AND ts >= ?1
          ORDER BY 1",
         params![since, FREE_RECEIPT],
@@ -466,14 +466,15 @@ pub fn transactions_upsert(
     for operation in operations {
         tx.execute(
             "INSERT OR REPLACE INTO transactions
-             (id, account_id, ts, kind, tr_type, isin, shares, price, amount, fee, tax, raw)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             (id, account_id, ts, kind, broker_type, flow, isin, shares, price, amount, fee, tax, raw)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 operation.id,
                 operation.account_id,
                 operation.ts,
                 operation.kind.as_str(),
                 operation.tr_type,
+                flow_of(&operation.tr_type).as_str(),
                 operation.isin,
                 operation.shares,
                 operation.price,
@@ -602,9 +603,9 @@ pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, A
     // The type is tested too: such lines may have been saved before they counted.
     let mut statement = conn.prepare(
         "SELECT account_id, isin, ts,
-                CASE WHEN tr_type = ?1 THEN 'BUY' ELSE kind END,
+                CASE WHEN broker_type = ?1 THEN 'BUY' ELSE kind END,
                 shares,
-                CASE WHEN tr_type = ?1 THEN shares * COALESCE(
+                CASE WHEN broker_type = ?1 THEN shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),
@@ -613,7 +614,7 @@ pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, A
                     0)
                 ELSE amount END
          FROM transactions t
-         WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL', 'DIVIDEND') OR tr_type = ?1)
+         WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL', 'DIVIDEND') OR broker_type = ?1)
          ORDER BY ts, id",
     )?;
     let rows = statement
@@ -1320,11 +1321,11 @@ pub fn transactions_filtered(
         "BUY" => "t.kind = 'BUY'",
         "SELL" => "t.kind = 'SELL'",
         "DIVIDEND" => "t.kind = 'DIVIDEND'",
-        "INTEREST" => "t.tr_type = 'INTEREST_PAYMENT'",
-        _ => "(t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.tr_type = 'INTEREST_PAYMENT')",
+        "INTEREST" => "t.broker_type = 'INTEREST_PAYMENT'",
+        _ => "(t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.broker_type = 'INTEREST_PAYMENT')",
     };
     let mut sql = format!(
-        "SELECT t.ts, a.kind, t.kind, t.tr_type, i.name, t.isin, t.shares, t.amount, t.fee, t.tax
+        "SELECT t.ts, a.kind, t.kind, t.broker_type, i.name, t.isin, t.shares, t.amount, t.fee, t.tax
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
@@ -1378,7 +1379,7 @@ pub fn transactions_filtered(
 pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts, t.fee,
-                CASE WHEN t.kind = 'DIVIDEND' OR t.tr_type = 'INTEREST_PAYMENT'
+                CASE WHEN t.kind = 'DIVIDEND' OR t.broker_type = 'INTEREST_PAYMENT'
                      THEN t.tax ELSE 0 END
          FROM transactions t JOIN accounts a ON a.id = t.account_id",
     )?;
@@ -1402,7 +1403,7 @@ pub fn gifts(conn: &Connection) -> Result<Vec<(String, String, i64)>, AppError> 
     let mut statement = conn.prepare(
         "SELECT a.kind, t.isin, t.ts
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.tr_type = ?1 AND t.isin IS NOT NULL",
+         WHERE t.broker_type = ?1 AND t.isin IS NOT NULL",
     )?;
     let rows = statement
         .query_map(params![FREE_RECEIPT], |row| {
@@ -1434,9 +1435,9 @@ pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, Ap
 pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
     let mut statement = conn.prepare(
         "SELECT t.ts, a.kind, t.isin, COALESCE(i.name, t.isin, ''),
-                CASE WHEN t.tr_type = ?1 THEN 'BUY' ELSE t.kind END,
-                t.tr_type, t.shares,
-                CASE WHEN t.tr_type = ?1 THEN t.shares * COALESCE(
+                CASE WHEN t.broker_type = ?1 THEN 'BUY' ELSE t.kind END,
+                t.broker_type, t.shares,
+                CASE WHEN t.broker_type = ?1 THEN t.shares * COALESCE(
                     (SELECT c.close FROM tr_daily_close c
                       WHERE c.isin = t.isin AND c.day <= date(t.ts, 'unixepoch')
                       ORDER BY c.day DESC LIMIT 1),

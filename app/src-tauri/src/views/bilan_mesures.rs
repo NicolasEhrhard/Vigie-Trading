@@ -316,11 +316,20 @@ async fn mesures_etape7() {
         pea: Some("SAMPLE-PEA".into()),
         cto: Some("SAMPLE-CTO".into()),
     };
-    let (median, p95) = timed(|| {
-        let fresh = std::env::temp_dir().join(format!("vigie-mesures7b-{}.db", std::process::id()));
+    let fresh = std::env::temp_dir().join(format!("vigie-mesures7b-{}.db", std::process::id()));
+    let remove_fresh = || {
         for suffix in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{suffix}", fresh.display()));
         }
+    };
+    // The creation of an empty base alone (the schema and every migration), then the replay.
+    let (median, p95) = timed(|| {
+        remove_fresh();
+        drop(Db::open(&fresh).unwrap());
+    });
+    println!("création d'une base vierge : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+    let (median, p95) = timed(|| {
+        remove_fresh();
         drop(Db::open(&fresh).unwrap());
         let parsed = parse_csv(&csv, &ids).unwrap();
         let mut conn = rusqlite::Connection::open(&fresh).unwrap();

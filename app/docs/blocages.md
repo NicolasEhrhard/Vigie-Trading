@@ -97,3 +97,8 @@
 
 - Constat : le plan place la photographie dans `src-tauri/tests/photographie/`. Un test d'intégration de `tests/` ne voit que l'interface publique du crate ; les fonctions internes qui servent les écrans sont `pub(crate)`.
 - Choix : le test vit dans le crate (`src/photographie.rs`, `#[cfg(test)]`) et lit ses fichiers dans `tests/photographie/` (`include_str!` pour la base, chemin du manifeste pour les réponses attendues). Rien d'autre ne change.
+
+### 2026-12-18 — Étape 7, lot 82 : pas de `REFERENCES` sur une colonne ajoutée avec un défaut
+
+- Constat : le plan (§ 3) écrit `connection_id TEXT NOT NULL DEFAULT 'tr' REFERENCES connections(id)` par `ADD COLUMN`. SQLite refuse : « Cannot add a REFERENCES column with non-NULL default value » quand les clés étrangères sont actives, ce qui est le cas de la migration. Les désactiver dans la transaction est sans effet.
+- Choix : `connection_id` est une colonne texte sans `REFERENCES` sur `accounts`, `transactions` et `broker_positions`. Reconstruire ces tables est exclu par D9. La reconstruction avec clé étrangère reste au plan d'IG, avec la procédure écrite du D9.

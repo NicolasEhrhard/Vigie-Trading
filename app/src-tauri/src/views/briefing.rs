@@ -235,7 +235,7 @@ mod tests {
                 "INSERT INTO accounts(id, kind, label) VALUES('a', 'CTO', 'fictif');",
             )?;
             conn.execute(
-                "INSERT INTO transactions(id, account_id, ts, kind, tr_type, isin, amount, raw)
+                "INSERT INTO transactions(id, account_id, ts, kind, broker_type, isin, amount, raw)
                  VALUES('t', 'a', ?1, 'BUY', 'demo', 'X', 100.0, '{}')",
                 [now - 100],
             )?;

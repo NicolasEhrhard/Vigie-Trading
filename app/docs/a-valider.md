@@ -1068,3 +1068,19 @@ Preuve que le filet attrape (§ 7.1 d), les trois essais faits puis annulés :
 2. faire compter `TRANSFER_INBOUND` comme versement du PEA dans `domain/tax.rs` : 6 fichiers diffèrent (versements 11 500 → 12 200) ;
 3. changer la valeur de `tax::INTEREST` : 10 fichiers diffèrent (`bilan-ALL-2025.json`, impôt estimé).
 La photographie rejouée trois fois de suite après l'enregistrement est identique, sans réseau.
+
+## Étape 7 — Lot 82 : migration v9
+
+À regarder :
+- Rien de visible. `cargo test` : 391 tests passent, dont la photographie du lot 81, **identique** après la migration (la base figée en v8 est migrée en v9 avant chaque comparaison).
+- `db/migrate_v9.sql` : table `connections` (une ligne `tr`), colonnes de `accounts` (`connection_id`, `external_id`, `family`, `currency`), `transactions.tr_type` renommée `broker_type` avec `flow` et `connection_id`, `tr_positions` renommée `broker_positions`, table `instrument_aliases`, `app_errors` sans `CHECK` sur la source.
+- Les valeurs de `flow` sont recopiées dans `docs/connecteurs.md`.
+
+Décisions prises seul :
+- **`connection_id` sans `REFERENCES`.** SQLite refuse `ADD COLUMN … NOT NULL DEFAULT 'tr' REFERENCES connections(id)` quand les clés étrangères sont actives (la colonne ajoutée avec `REFERENCES` doit avoir `NULL` pour défaut). Le plan écrit pourtant `REFERENCES connections(id)`. Les colonnes `accounts.connection_id`, `transactions.connection_id` et `broker_positions.connection_id` sont donc de simples textes ; le lien est vérifié par un test (`upgrades_the_frozen_version_8_base_and_opens_it_again`) et le sera par le code des lots 83 à 85. Voir `blocages.md`.
+- `connections.created_at` reçoit l'heure de la migration ; `last_sync_at` et `data_as_of` reçoivent la date de la dernière lecture des positions (`MAX(synced_at)`), ou rien sur une base vierge.
+- `GIFT` et `REFERRAL` partagent `BONUS` : aucun calcul ne les distingue, ils sont tous deux ignorés.
+- `instrument_aliases` est remplie par `INSERT OR IGNORE` : si deux cryptos portent le même symbole, la première par ISIN garde le code.
+- `domain/classify.rs` reçoit `Flow` et `flow_of`, pour que les lignes écrites après la migration reçoivent leur `flow` (`repo::transactions_upsert`). Le lot 84 les déplace dans `broker/trade_republic.rs`.
+- SQL de `db/repo.rs` : seuls les noms de colonne et de table changent. Les champs Rust `tr_type` ne sont pas renommés avant le lot 86.
+- `Db::open` d'une base de version 10 est refusé (test `refuses_a_version_10_base`).

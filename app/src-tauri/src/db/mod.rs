@@ -18,7 +18,8 @@ const MIGRATION_V5: &str = include_str!("migrate_v5.sql");
 const MIGRATION_V6: &str = include_str!("migrate_v6.sql");
 const MIGRATION_V7: &str = include_str!("migrate_v7.sql");
 const MIGRATION_V8: &str = include_str!("migrate_v8.sql");
-const SCHEMA_VERSION: i64 = 8;
+const MIGRATION_V9: &str = include_str!("migrate_v9.sql");
+const SCHEMA_VERSION: i64 = 9;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -67,6 +68,9 @@ impl Db {
             }
             if version < 8 {
                 tx.execute_batch(MIGRATION_V8)?;
+            }
+            if version < 9 {
+                tx.execute_batch(MIGRATION_V9)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -126,7 +130,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 8);
+                assert_eq!(version, 9);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -206,7 +210,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 8);
+            assert_eq!(version, 9);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -264,10 +268,12 @@ mod tests {
                 "alerts",
                 "allocation_targets",
                 "app_errors",
+                "broker_positions",
                 "candle_fetch",
                 "candles",
                 "chart_choice",
                 "chart_sources",
+                "connections",
                 "conviction_checks",
                 "conviction_reviews",
                 "conviction_versions",
@@ -276,6 +282,7 @@ mod tests {
                 "fund_equivalents_user",
                 "fund_snapshots",
                 "guidance_observations",
+                "instrument_aliases",
                 "instrument_tags",
                 "instruments",
                 "macro_events",
@@ -289,12 +296,11 @@ mod tests {
                 "source_status",
                 "tr_daily_close",
                 "tr_documents",
-                "tr_positions",
                 "transactions",
                 "watchlist",
             ]
         );
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
     }
 
     #[tokio::test]
@@ -325,7 +331,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         assert_eq!(
             alerts,
             [
@@ -405,10 +411,316 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 35);
+        assert_eq!(tables, 37);
+    }
+
+    // ---- Version 9 (PLAN-7 § 3) ----
+
+    /// The frozen version 8 base of the photograph: full schema and invented data.
+    const FROZEN_V8: &str = include_str!("../../tests/photographie/base_v8.sql");
+
+    fn frozen_v8() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(FROZEN_V8).unwrap();
+        conn
+    }
+
+    fn count(conn: &Connection, sql: &str) -> i64 {
+        conn.query_row(sql, [], |row| row.get(0)).unwrap()
+    }
+
+    #[test]
+    fn upgrades_the_frozen_version_8_base_and_opens_it_again() {
+        let path = std::env::temp_dir().join(format!("vigie-v8-{}.db", std::process::id()));
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        frozen_v8()
+            .execute("VACUUM INTO ?1", [path.to_string_lossy()])
+            .unwrap();
+        let before = {
+            let conn = Connection::open(&path).unwrap();
+            [
+                count(&conn, "SELECT count(*) FROM accounts"),
+                count(&conn, "SELECT count(*) FROM transactions"),
+                count(&conn, "SELECT count(*) FROM tr_positions"),
+            ]
+        };
+        for round in 0..2 {
+            let db = Db::open(&path).unwrap();
+            let conn = db.0.lock().unwrap();
+            assert_eq!(count(&conn, "PRAGMA user_version"), 9, "round {round}");
+            assert_eq!(
+                before,
+                [
+                    count(&conn, "SELECT count(*) FROM accounts"),
+                    count(&conn, "SELECT count(*) FROM transactions"),
+                    count(&conn, "SELECT count(*) FROM broker_positions"),
+                ]
+            );
+            // The one connection that has always existed.
+            let connection: (String, String, String, String) = conn
+                .query_row(
+                    "SELECT id, broker, label, environment FROM connections",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                connection,
+                (
+                    "tr".to_owned(),
+                    "TRADE_REPUBLIC".to_owned(),
+                    "Trade Republic".to_owned(),
+                    "LIVE".to_owned()
+                )
+            );
+            assert_eq!(count(&conn, "SELECT count(*) FROM connections"), 1);
+            // Every account belongs to an existing connection, as a family of cash accounts.
+            assert_eq!(
+                count(
+                    &conn,
+                    "SELECT count(*) FROM accounts a
+                     WHERE a.connection_id = 'tr' AND a.family = 'CASH' AND a.currency = 'EUR'
+                       AND a.external_id = a.id
+                       AND a.connection_id IN (SELECT id FROM connections)"
+                ),
+                3
+            );
+            assert_eq!(
+                count(
+                    &conn,
+                    "SELECT count(*) FROM transactions t
+                     WHERE t.connection_id IN (SELECT id FROM connections)"
+                ),
+                before[1]
+            );
+            // The two distinct meanings of the transfers (D6).
+            let flows = |broker_type: &str| -> Vec<String> {
+                let mut statement = conn
+                    .prepare("SELECT DISTINCT flow FROM transactions WHERE broker_type = ?1")
+                    .unwrap();
+                let found = statement
+                    .query_map([broker_type], |row| row.get::<_, String>(0))
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap();
+                found
+            };
+            assert_eq!(flows("TRANSFER_IN"), ["PEA_DEPOSIT"]);
+            assert_eq!(flows("TRANSFER_INBOUND"), ["DEPOSIT"]);
+            assert_eq!(flows("FREE_RECEIPT"), ["SHARES_IN"]);
+            assert_eq!(flows("INTEREST_PAYMENT"), ["INTEREST"]);
+            assert_eq!(flows("NEW_TYPE_TEST"), ["OTHER"]);
+            assert_eq!(flows("BUY"), ["NONE"]);
+            // The crypto-currencies are tied to their symbol.
+            assert_eq!(
+                count(
+                    &conn,
+                    "SELECT count(*) FROM instrument_aliases
+                     WHERE broker = 'TRADE_REPUBLIC' AND code IN ('CNA', 'CNB')"
+                ),
+                2
+            );
+            let broken = conn
+                .prepare("PRAGMA foreign_key_check")
+                .unwrap()
+                .query_map([], |_| Ok(()))
+                .unwrap()
+                .count();
+            assert_eq!(broken, 0);
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn a_new_installation_has_the_trade_republic_connection_alone() {
+        let db = Db::open_in_memory().unwrap();
+        let conn = db.0.lock().unwrap();
+        assert_eq!(count(&conn, "SELECT count(*) FROM connections"), 1);
+        assert_eq!(
+            count(&conn, "SELECT count(*) FROM connections WHERE id = 'tr'"),
+            1
+        );
+        assert_eq!(count(&conn, "SELECT count(*) FROM accounts"), 0);
+    }
+
+    #[test]
+    fn keeps_the_errors_and_accepts_the_source_of_a_new_broker() {
+        let conn = frozen_v8();
+        conn.execute_batch(
+            "INSERT INTO app_errors(ts, source, topic, message) VALUES
+               (10, 'TRADE_REPUBLIC', 'ticker', 'un'), (20, 'ECB', 'rates', 'deux');",
+        )
+        .unwrap();
+        let db = Db::init(conn).unwrap();
+        let conn = db.0.lock().unwrap();
+        let kept: Vec<(i64, String, String, String)> = conn
+            .prepare("SELECT ts, source, topic, message FROM app_errors ORDER BY id")
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            kept,
+            [
+                (10, "TRADE_REPUBLIC".into(), "ticker".into(), "un".into()),
+                (20, "ECB".into(), "rates".into(), "deux".into())
+            ]
+        );
+        // The sources are validated in Rust: a broker added later needs no migration (D4).
+        conn.execute(
+            "INSERT INTO app_errors(ts, source, topic, message) VALUES(30, 'IG', 'login', 'x')",
+            [],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_flow_outside_the_list_rolls_the_whole_migration_back() {
+        let mut conn = frozen_v8();
+        let broken = MIGRATION_V9.replace("ELSE 'OTHER' END", "ELSE 'NOT_A_FLOW' END");
+        assert_ne!(broken, MIGRATION_V9);
+        let tx = conn.transaction().unwrap();
+        assert!(tx.execute_batch(&broken).is_err());
+        drop(tx);
+        // Nothing of version 9 is left, and the data are as they were.
+        assert_eq!(count(&conn, "PRAGMA user_version"), 8);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT count(*) FROM sqlite_master WHERE name = 'connections'"
+            ),
+            0
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT count(*) FROM pragma_table_info('transactions')
+                 WHERE name IN ('broker_type', 'flow', 'connection_id')"
+            ),
+            0
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT count(*) FROM sqlite_master WHERE name = 'tr_positions'"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn refuses_a_version_10_base() {
+        let conn = frozen_v8();
+        conn.pragma_update(None, "user_version", 10).unwrap();
+        assert!(Db::init(conn).is_err());
+    }
+
+    /// The types of the samples of the repository and of the table of correspondences.
+    fn types_seen() -> std::collections::BTreeSet<String> {
+        let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs");
+        let mut types = std::collections::BTreeSet::new();
+        let csv = std::fs::read_to_string(docs.join("tr-samples/export.csv")).unwrap();
+        let mut reader = csv::Reader::from_reader(csv.trim_start_matches('\u{feff}').as_bytes());
+        let column = reader
+            .headers()
+            .unwrap()
+            .iter()
+            .position(|name| name == "type")
+            .unwrap();
+        for record in reader.records() {
+            types.insert(record.unwrap()[column].to_owned());
+        }
+        let timeline: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(docs.join("tr-samples/timelineTransactions.json")).unwrap(),
+        )
+        .unwrap();
+        for item in timeline["items"].as_array().unwrap() {
+            types.insert(item["eventType"].as_str().unwrap().to_owned());
+        }
+        let table = std::fs::read_to_string(docs.join("tr-correspondances.md")).unwrap();
+        for line in table.lines().filter(|line| line.starts_with("| `")) {
+            let cell = line.trim_start_matches("| `");
+            let name = cell.split('`').next().unwrap();
+            if !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c == '_') {
+                types.insert(name.to_owned());
+            }
+        }
+        types
+    }
+
+    #[test]
+    fn every_type_seen_gets_the_flow_the_code_gives_it() {
+        use crate::domain::classify::{classify, flow_of, Flow};
+        let types = types_seen();
+        // The types of the table of correspondences and of the export are all there.
+        for expected in [
+            "BUY",
+            "FREE_RECEIPT",
+            "TRANSFER_IN",
+            "INTEREST_PAYMENT",
+            "GIFT",
+        ] {
+            assert!(types.contains(expected), "{expected}");
+        }
+        let conn = frozen_v8();
+        conn.execute("DELETE FROM transactions", []).unwrap();
+        for (index, broker_type) in types.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO transactions(id, account_id, ts, kind, tr_type, amount, raw)
+                 VALUES(?1, 'CRYPTO', 1, 'IGNORE', ?2, 1, '{}')",
+                rusqlite::params![format!("t{index}"), broker_type],
+            )
+            .unwrap();
+        }
+        let db = Db::init(conn).unwrap();
+        let conn = db.0.lock().unwrap();
+        for broker_type in &types {
+            let flow: String = conn
+                .query_row(
+                    "SELECT flow FROM transactions WHERE broker_type = ?1",
+                    [broker_type],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(flow, flow_of(broker_type).as_str(), "{broker_type}");
+            // A type the calculations know never falls into `OTHER`. The ones that `classify`
+            // does not know (those of the timeline, not kept as a source) do.
+            assert_eq!(
+                classify(broker_type).is_some(),
+                flow_of(broker_type) != Flow::Other,
+                "{broker_type}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_flows_of_the_code_are_those_the_table_accepts() {
+        use crate::domain::classify::Flow;
+        let db = Db::open_in_memory().unwrap();
+        let conn = db.0.lock().unwrap();
+        conn.execute(
+            "INSERT INTO accounts(id, kind, label) VALUES('a', 'PEA', 'x')",
+            [],
+        )
+        .unwrap();
+        for flow in Flow::ALL {
+            conn.execute(
+                "INSERT INTO transactions(id, account_id, ts, kind, broker_type, flow, amount, raw)
+                 VALUES(?1, 'a', 1, 'IGNORE', 'X', ?1, 1, '{}')",
+                [flow.as_str()],
+            )
+            .unwrap_or_else(|error| panic!("{flow:?}: {error}"));
+        }
     }
 }

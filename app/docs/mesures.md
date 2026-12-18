@@ -219,3 +219,19 @@ Taille SQLite : 20,6 Mo. La synthèse n'est lue que si sa tuile est affichée.
 
 Temps de migration v8 → v9 : à mesurer au lot 82 sur la copie du jeu en v8 (`VIGIE_MESURES_V8`).
 Suite de tests : 383 passent, 5 ignorés ; la photographie (`cargo test photographie`) prend 1,5 s.
+
+## Étape 7, lot 82 (migration v9)
+
+2026-12-18, même jeu et même machine, `cargo test --release mesures_etape7 -- --ignored --nocapture`. Le test sépare maintenant la création d'une base vierge du reste de la synchronisation rejouée ; le code du lot 81 a été remesuré avec ce même test (copie de travail temporaire, supprimée ensuite).
+
+| Mesure | Lot 81 | Lot 82 | Écart |
+|---|---|---|---|
+| Migration v8 → v9 de la copie du jeu (ouverture comprise) | — | 45 à 52 ms (trois essais : 41,5 ; 45,0 ; 48,7 ; un quatrième : 52,2) | — |
+| `bilan_get`, médiane | 163,7 ms | 166,1 ms | +1,5 % |
+| `bilan_get`, première lecture | 163,8 ms | 186,3 ms | +13,7 % (bruit : 170 à 186 ms selon l'essai) |
+| Fiscalité 2026, médiane | 17,4 ms | 17,5 ms | +0,6 % |
+| Création d'une base vierge (schéma et toutes les migrations) | 10,7 ms | 17,0 ms | +6,3 ms |
+| Synchronisation rejouée depuis `export.csv`, création de la base comprise | 16,1 ms | 22,4 ms | +6,3 ms |
+| Synchronisation rejouée, lecture et écriture seules (total moins création) | 5,4 ms | 5,4 ms | 0 % |
+
+Lecture : la migration coûte une cinquantaine de millisecondes, une fois. Les 6,3 ms de plus du total de la synchronisation rejouée sont ceux de la création d'une base vierge (la 9e migration ajoute des renommages et une reconstruction de `app_errors`), qui n'a lieu qu'au premier lancement. La lecture et l'écriture des opérations n'ont pas bougé. La mesure du lot 81 (15,6 ms) a été prise avant ce découpage ; 16,1 ms est la remesure du même code.
