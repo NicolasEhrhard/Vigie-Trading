@@ -1,0 +1,80 @@
+{
+  "positions": [
+    {
+      "position": {
+        "contractSize": 1.0,
+        "createdDate": "2026/12/10 09:30:00:000",
+        "createdDateUTC": "2026-12-10T08:30:00",
+        "dealId": "DIAAAAAAAAAAAA1",
+        "dealReference": "AAAAAAAAAAAAAA1",
+        "size": 2.0,
+        "direction": "BUY",
+        "limitLevel": null,
+        "level": 7500.0,
+        "currency": "EUR",
+        "controlledRisk": false,
+        "stopLevel": null,
+        "trailingStep": null,
+        "trailingStopDistance": null,
+        "limitedRiskPremium": null
+      },
+      "market": {
+        "instrumentName": "Marché fictif A",
+        "expiry": "DFB",
+        "epic": "XX.D.FICTIF.A.IP",
+        "instrumentType": "INDICES",
+        "lotSize": 1.0,
+        "high": 7620.0,
+        "low": 7540.0,
+        "percentageChange": 0.4,
+        "netChange": 30.0,
+        "bid": 7600.0,
+        "offer": 7601.0,
+        "updateTime": "10:15:00",
+        "updateTimeUTC": "09:15:00",
+        "delayTime": 0,
+        "streamingPricesAvailable": true,
+        "marketStatus": "TRADEABLE",
+        "scalingFactor": 1
+      }
+    },
+    {
+      "position": {
+        "contractSize": 1.0,
+        "createdDate": "2026/12/11 14:05:00:000",
+        "createdDateUTC": "2026-12-11T13:05:00",
+        "dealId": "DIAAAAAAAAAAAA2",
+        "dealReference": "AAAAAAAAAAAAAA2",
+        "size": 10.0,
+        "direction": "SELL",
+        "limitLevel": null,
+        "level": 50.0,
+        "currency": "EUR",
+        "controlledRisk": false,
+        "stopLevel": 55.0,
+        "trailingStep": null,
+        "trailingStopDistance": null,
+        "limitedRiskPremium": null
+      },
+      "market": {
+        "instrumentName": "Action fictive B",
+        "expiry": "-",
+        "epic": "XX.D.FICTIF.B.CASH",
+        "instrumentType": "SHARES",
+        "lotSize": 1.0,
+        "high": 51.0,
+        "low": 48.5,
+        "percentageChange": -2.0,
+        "netChange": -1.0,
+        "bid": 49.0,
+        "offer": 49.2,
+        "updateTime": "10:15:00",
+        "updateTimeUTC": "09:15:00",
+        "delayTime": 0,
+        "streamingPricesAvailable": false,
+        "marketStatus": "TRADEABLE",
+        "scalingFactor": 1
+      }
+    }
+  ]
+}

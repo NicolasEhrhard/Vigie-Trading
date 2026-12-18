@@ -1,0 +1,28 @@
+{
+  "accounts": [
+    {
+      "accountId": "AAAAA",
+      "accountName": "Spread bet",
+      "accountAlias": null,
+      "status": "ENABLED",
+      "accountType": "SPREADBET",
+      "preferred": true,
+      "balance": { "balance": 10000.0, "deposit": 1250.5, "profitLoss": -180.25, "available": 8569.25 },
+      "currency": "EUR",
+      "canTransferFrom": true,
+      "canTransferTo": true
+    },
+    {
+      "accountId": "BBBBB",
+      "accountName": "CFD",
+      "accountAlias": null,
+      "status": "ENABLED",
+      "accountType": "CFD",
+      "preferred": false,
+      "balance": { "balance": 2500.0, "deposit": 0.0, "profitLoss": 0.0, "available": 2500.0 },
+      "currency": "EUR",
+      "canTransferFrom": true,
+      "canTransferTo": true
+    }
+  ]
+}

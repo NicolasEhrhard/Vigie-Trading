@@ -1,0 +1,26 @@
+{
+  "marketDetails": [
+    {
+      "instrument": { "epic": "XX.D.FICTIF.A.IP", "name": "Marché fictif A" },
+      "snapshot": {
+        "bid": 7600.0,
+        "offer": 7601.0,
+        "marketStatus": "TRADEABLE",
+        "updateTime": "10:15:00",
+        "updateTimeUTC": "09:15:00",
+        "delayTime": 0
+      }
+    },
+    {
+      "instrument": { "epic": "XX.D.FICTIF.B.CASH", "name": "Action fictive B" },
+      "snapshot": {
+        "bid": 49.0,
+        "offer": 49.2,
+        "marketStatus": "EDITS_ONLY",
+        "updateTime": "10:15:00",
+        "updateTimeUTC": "09:15:00",
+        "delayTime": 0
+      }
+    }
+  ]
+}

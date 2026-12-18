@@ -6,6 +6,7 @@ pub mod db;
 pub mod domain;
 pub mod error;
 pub mod events;
+pub mod ig;
 pub mod market;
 pub mod print;
 pub mod secrets;

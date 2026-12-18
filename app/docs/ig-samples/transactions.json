@@ -1,0 +1,50 @@
+{
+  "transactions": [
+    {
+      "date": "2026/12/09",
+      "dateUtc": "2026-12-09T14:02:11",
+      "openDateUtc": "2026-12-08T09:01:00",
+      "instrumentName": "Marché fictif A",
+      "period": "DFB",
+      "profitAndLoss": "E125.50",
+      "transactionType": "DEAL",
+      "reference": "AAAAAAA1",
+      "openLevel": "7480.0",
+      "closeLevel": "7505.1",
+      "size": "+5",
+      "currency": "E",
+      "cashTransaction": false
+    },
+    {
+      "date": "2026/12/01",
+      "dateUtc": "2026-12-01T10:00:00",
+      "openDateUtc": "2026-12-01T10:00:00",
+      "instrumentName": "Dépôt de fonds",
+      "period": "-",
+      "profitAndLoss": "E1,000.00",
+      "transactionType": "DEPO",
+      "reference": "AAAAAAA2",
+      "openLevel": "0",
+      "closeLevel": "0",
+      "size": "-",
+      "currency": "E",
+      "cashTransaction": true
+    },
+    {
+      "date": "2026/12/05",
+      "dateUtc": "2026-12-05T08:30:00",
+      "openDateUtc": "2026-12-05T08:30:00",
+      "instrumentName": "Retrait de fonds",
+      "period": "-",
+      "profitAndLoss": "E-200.00",
+      "transactionType": "WITH",
+      "reference": "AAAAAAA3",
+      "openLevel": "0",
+      "closeLevel": "0",
+      "size": "-",
+      "currency": "E",
+      "cashTransaction": true
+    }
+  ],
+  "metadata": { "pageData": { "pageNumber": 1, "pageSize": 20, "totalPages": 1 }, "size": 3 }
+}

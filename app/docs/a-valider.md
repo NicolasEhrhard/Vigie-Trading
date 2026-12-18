@@ -1379,3 +1379,15 @@ L'installeur est construit par `npx tauri build` (voir le compte rendu), non sig
 ## Après le lot 95 : onglet « Connexions »
 
 Écart voulu au plan (D2 disait « sans onglet ») : sur demande de Nicolas, après son essai en dev, un onglet « Connexions » ferme la barre du haut (`index.html`, `data-vue="connexions"`). Avec un compte déjà connecté, l’écran n’était atteignable que par l’indicateur puis « Gérer les connexions », ou par Ctrl K : trop caché. Le reste de D2 tient : pas de Ctrl + chiffre, vue jamais mémorisée comme vue de départ. Vérifié sur le banc d’essai (cœur simulé) ; fenêtre native pas encore confirmée par l’utilisateur.
+
+## Étape 9 — Lot 96 : lire la référence d'IG, trancher les inconnues
+
+Livré : `docs/ig.md` (appels de lecture, décisions D2, D4 et D6, liste « à confirmer »), `docs/ig-samples/` (cinq réponses **inventées**), `src-tauri/src/ig/` (`models.rs` : les formes des réponses, `amount_of` et `size_of` pour les montants en texte ; six tests sur les échantillons). Aucun appel réseau, aucun écran, aucun calcul.
+
+Écarts au plan :
+
+1. **La référence officielle d'IG n'a pas pu être lue** : le site refuse les lectures automatisées (500 puis 403) et je ne l'ai pas contourné. Les chemins, versions et champs viennent du guide public d'IG pour l'authentification et du code d'un client libre (`trading-ig`). Les échantillons sont donc écrits à la main à leur forme. `docs/ig.md` liste les huit points à confirmer sur le compte démo de l'utilisateur.
+2. **Le serveur IG fictif passe au lot 97**, avec le client qu'il sert à tester (PLAN-9 le plaçait au lot 96).
+3. **D4 tranché sans migration** : l'`epic` d'IG est l'identifiant d'un instrument à levier, dans `instrument_aliases`. Conséquence dite dans `docs/ig.md` : pas de fiche, de cours Yahoo ni d'actualités pour un instrument IG, et les opérations se rattachent par le nom du marché.
+4. **Question qui reste à l'utilisateur** : lire un second compte IG demande `PUT /session`, une écriture (sans ordre) que PLAN-9 § 0.4 n'autorise pas. Tant qu'il n'a pas répondu, Vigie ne lit que le compte préféré de la session.
+
