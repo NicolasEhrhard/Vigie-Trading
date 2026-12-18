@@ -34,7 +34,7 @@ export function createViews(onShown: (view: View) => void) {
     if (view === "fiche" && !state.ficheIsin) return;
     if (view === state.view) return;
     if (view !== "fiche") before = view;
-    // « Connexions » has no tab: it is not the view Vigie opens on next time.
+    // « Connexions » is not remembered: Vigie does not open on it next time, only when no account is set up.
     if (view === "connexions") showForNow(view);
     else remember("view", view);
     render();

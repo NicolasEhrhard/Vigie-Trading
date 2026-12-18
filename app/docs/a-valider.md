@@ -1293,7 +1293,7 @@ Vigie s'ouvre toujours : plus aucun écran ne recouvre l'application au démarra
 
 - `loginView.ts` n'est plus un écran plein cadre : `createLoginView(host)` monte le formulaire (`.form-connexion`) dans la vue Connexions. Le titre devient « Connexion à Trade Republic » (le formulaire reste le seul endroit propre à un courtier) et la note « Accès non officiel : Trade Republic ne documente pas cette interface, elle peut cesser de fonctionner à tout moment. Vigie ne passe aucun ordre. » s'y ajoute.
 - La garde clavier `.ecran-connexion:not([hidden])` de `main.ts` est supprimée. Revue des raccourcis : les lettres seules (D, F, L, G, I, S) sont gardées par `plain` (pas de saisie en cours dans input, select ou textarea) ; les Ctrl + chiffre par `!typing`. Aucun raccourci n'agit donc dans le formulaire.
-- Vue `"connexions"` (D2) : sans onglet ni Ctrl + chiffre, jamais mémorisée comme vue de départ (`showForNow`, et la liste de `read("view", oneOf(...))` ne change pas).
+- Vue `"connexions"` (D2) : sans Ctrl + chiffre, jamais mémorisée comme vue de départ (`showForNow`, et la liste de `read("view", oneOf(...))` ne change pas).
 - États vides (`src/ui/etatVide.ts`) : « Aucun compte pour l'instant. » et le bouton « Ajouter un courtier » en tête de Marchés, Bilan, Fiscalité, Miroir et Projection, sans nom de courtier. Le reste de la vue se masque tant qu'il n'y a aucun compte (`.sans-compte`).
 - Premier lancement (D7) : sans connexion configurée, Vigie s'ouvre sur Connexions.
 - L'indicateur de la barre du haut (`statusPanel.ts`) est déjà réécrit sur `connections_list` : « Aucun courtier » / « {courtier} · {état} » / « N courtiers · à jour ou k à revoir », suivi de « · un service ne répond plus » au besoin. Le panneau liste une ligne par connexion et porte « Gérer les connexions ». Le nom de courtier vient des cartes, jamais du code (il fallait cela dès ce lot pour le critère de grep du lot 93).
@@ -1375,3 +1375,7 @@ L'installeur est construit par `npx tauri build` (voir le compte rendu), non sig
 - `marketLive` et `NEEDS_CONNECTION` sont là pour un compte sans cours en direct : recherche locale, suivi inactif, fiche « pas encore lue ».
 - La barre du haut, le panneau d'état, le ruban et la zone de notification lisent `connections_list` et n'ont rien à changer pour une deuxième carte (« 2 courtiers · à jour », une ligne par connexion).
 - Restent à traiter, comme le plan le prévoit : les cours Yahoo d'un compte sans cours en direct ; le retrait d'une connexion avec ses données (D9) ; une seconde connexion d'un même courtier (D8) ; et **`connection_logout(id)`** : « Se déconnecter » appelle `auth_logout`, la seule déconnexion du cœur (lot 93, écart 1).
+
+## Après le lot 95 : onglet « Connexions »
+
+Écart voulu au plan (D2 disait « sans onglet ») : sur demande de Nicolas, après son essai en dev, un onglet « Connexions » ferme la barre du haut (`index.html`, `data-vue="connexions"`). Avec un compte déjà connecté, l’écran n’était atteignable que par l’indicateur puis « Gérer les connexions », ou par Ctrl K : trop caché. Le reste de D2 tient : pas de Ctrl + chiffre, vue jamais mémorisée comme vue de départ. Vérifié sur le banc d’essai (cœur simulé) ; fenêtre native vérifiée par l’utilisateur.
