@@ -1,0 +1,13 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"Technologie","outside":false,"pct":43.719828224492815,"value":2952.4},
+      {"label":"Finance","outside":false,"pct":20.014808233377757,"value":1351.6},
+      {"label":"Industrie","outside":false,"pct":16.916925810750776,"value":1142.3999999999999},
+      {"label":"Santé","outside":false,"pct":11.277950540500518,"value":761.6},
+      {"label":"Crypto-monnaies","outside":false,"pct":8.07048719087813,"value":545.0}
+    ],
+    "total": 6753.0
+  }
+}

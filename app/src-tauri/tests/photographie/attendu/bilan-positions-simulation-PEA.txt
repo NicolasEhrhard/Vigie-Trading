@@ -1,0 +1,103 @@
+Ok(
+    [
+        Position {
+            isin: "XX0000000001",
+            name: "Alpha SA",
+            class: Stock,
+            value: Some(
+                1810.0000000000002,
+            ),
+            sector: Some(
+                "Technologie",
+            ),
+            composition: None,
+            fund_sectors: [],
+            synthetic: false,
+        },
+        Position {
+            isin: "XX0000000003",
+            name: "Gamma World ETF",
+            class: Fund,
+            value: Some(
+                2856.0,
+            ),
+            sector: None,
+            composition: Some(
+                Composition {
+                    source: "FICTIF",
+                    as_of: Some(
+                        2026-11-30,
+                    ),
+                    exposure: Physical,
+                    parts: [
+                        Part {
+                            isin: Some(
+                                "XX0000000001",
+                            ),
+                            issuer: Some(
+                                "ALPHA",
+                            ),
+                            name: "Alpha SA",
+                            weight: 0.05,
+                            nature: Equity,
+                            sector: Some(
+                                "technology",
+                            ),
+                        },
+                        Part {
+                            isin: None,
+                            issuer: Some(
+                                "FICTIVE",
+                            ),
+                            name: "Fictive Inc",
+                            weight: 0.04,
+                            nature: Equity,
+                            sector: Some(
+                                "financial_services",
+                            ),
+                        },
+                        Part {
+                            isin: None,
+                            issuer: Some(
+                                "ORIGINE",
+                            ),
+                            name: "Origine Corp",
+                            weight: 0.03,
+                            nature: Equity,
+                            sector: Some(
+                                "healthcare",
+                            ),
+                        },
+                        Part {
+                            isin: None,
+                            issuer: None,
+                            name: "Liquidités",
+                            weight: 0.02,
+                            nature: Cash,
+                            sector: None,
+                        },
+                    ],
+                },
+            ),
+            fund_sectors: [
+                (
+                    "Technologie",
+                    0.3,
+                ),
+                (
+                    "Finance",
+                    0.2,
+                ),
+                (
+                    "Santé",
+                    0.2,
+                ),
+                (
+                    "Industrie",
+                    0.3,
+                ),
+            ],
+            synthetic: false,
+        },
+    ],
+)

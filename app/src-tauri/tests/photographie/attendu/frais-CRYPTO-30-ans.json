@@ -1,0 +1,12 @@
+{
+  "cost": 0.0,
+  "coverage": {"funds":0,"fundsValue":-0.0,"known":0,"knownValue":-0.0},
+  "monthly": 100.0,
+  "ordersCost": 67.94799224648584,
+  "ratePct": 5.0,
+  "rows": [],
+  "with": 0.0,
+  "without": 0.0,
+  "yearlyOrders": 1.0,
+  "years": 30
+}

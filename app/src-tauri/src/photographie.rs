@@ -1,0 +1,495 @@
+//! La photographie de référence de l'étape 7 (PLAN-7 § 7.1).
+//!
+//! Une base v8 figée (`tests/photographie/base_v8.sql`, données fictives écrites à la main) est
+//! copiée dans une base temporaire, ouverte par `Db::open` (qui la migre à la version courante),
+//! puis interrogée par les fonctions internes qui servent les écrans, à une date et une heure
+//! fixes. Chaque réponse est comparée, à l'octet près, au fichier de `tests/photographie/attendu/`.
+//!
+//! Pour enregistrer de nouveau la référence : `VIGIE_PHOTO=enregistrer cargo test photographie`.
+//! Cela n'est permis que pour une différence voulue, dans un commit séparé (§ 7.1 c).
+//!
+//! Aucun réseau, aucune horloge : tout vient de `TODAY`, `NOW` et du `PriceBoard` rempli ici.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+
+use chrono::NaiveDate;
+use rusqlite::Connection;
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::ai::context::{brief_context, instrument_context};
+use crate::ai::tools::{self, Env};
+use crate::commands::{
+    day_points, portfolio_summary_at, position_detail_at, read_entries, watchlist_items, DayPrices,
+};
+use crate::db::{repo, Db};
+use crate::error::{AppError, ErrorLog};
+use crate::market::candles::Candle;
+use crate::market::Market;
+use crate::sync::{quantity_gaps, LivePrice, PriceBoard};
+use crate::views::bilan::{benchmark_at, bilan_at, stress_positions_at};
+use crate::views::dollar::{american, dollar_from};
+use crate::views::fiche::{history_lines, read_stored, sheet_position};
+use crate::views::miroir::{compare_at, mirror_at};
+use crate::views::projection::{past_rates_at, projection_at};
+use crate::views::repartition::target_at;
+use crate::views::stress::exposure_view;
+use crate::views::{briefing, fiscalite, frais};
+
+const BASE: &str = include_str!("../tests/photographie/base_v8.sql");
+const RECORD: &str = "VIGIE_PHOTO";
+/// Le 15 décembre 2026, 14 h à Paris.
+const NOW: i64 = 1_797_339_600;
+const SCOPES: [&str; 4] = ["ALL", "PEA", "CTO", "CRYPTO"];
+const AXES: [&str; 4] = ["account", "kind", "sector", "country"];
+const ALPHA: &str = "XX0000000001";
+const BETA: &str = "US0000000002";
+const GAMMA: &str = "XX0000000003";
+const COIN_ONE: &str = "XX0000000006";
+const COIN_TWO: &str = "XX0000000007";
+const ZETA: &str = "XX0000000009";
+/// Largeur au-delà de laquelle un tableau ou un objet passe sur plusieurs lignes.
+const WIDTH: usize = 100;
+
+fn today() -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 12, 15).unwrap()
+}
+
+fn folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/photographie/attendu")
+}
+
+// ---- Écriture stable ---------------------------------------------------------------------
+
+/// Le JSON d'une valeur sur une ligne, clés triées.
+fn compact(value: &Value) -> String {
+    match value {
+        Value::Array(items) => {
+            let parts: Vec<String> = items.iter().map(compact).collect();
+            format!("[{}]", parts.join(","))
+        }
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let parts: Vec<String> = keys
+                .into_iter()
+                .map(|key| format!("{}:{}", json!(key), compact(&map[key])))
+                .collect();
+            format!("{{{}}}", parts.join(","))
+        }
+        scalar => scalar.to_string(),
+    }
+}
+
+/// Une ligne par élément, sauf ce qui tient dans `WIDTH` : le diff nomme alors une ligne utile.
+fn render(value: &Value, indent: usize, out: &mut String) {
+    let flat = compact(value);
+    if flat.chars().count() <= WIDTH || !matches!(value, Value::Array(_) | Value::Object(_)) {
+        out.push_str(&flat);
+        return;
+    }
+    let pad = |out: &mut String, depth: usize| out.push_str(&" ".repeat(depth));
+    match value {
+        Value::Array(items) => {
+            out.push_str("[\n");
+            for (index, item) in items.iter().enumerate() {
+                pad(out, indent + 2);
+                render(item, indent + 2, out);
+                out.push_str(if index + 1 < items.len() { ",\n" } else { "\n" });
+            }
+            pad(out, indent);
+            out.push(']');
+        }
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            out.push_str("{\n");
+            for (index, key) in keys.iter().enumerate() {
+                pad(out, indent + 2);
+                out.push_str(&format!("{}: ", json!(key)));
+                render(&map[*key], indent + 2, out);
+                out.push_str(if index + 1 < keys.len() { ",\n" } else { "\n" });
+            }
+            pad(out, indent);
+            out.push('}');
+        }
+        _ => {}
+    }
+}
+
+fn json_text(value: &Value) -> String {
+    let mut out = String::new();
+    render(value, 0, &mut out);
+    out.push('\n');
+    out
+}
+
+/// Ce que les photographies ont vu pendant l'essai.
+struct Shots {
+    record: bool,
+    seen: BTreeSet<String>,
+    failures: Vec<String>,
+}
+
+impl Shots {
+    fn new() -> Self {
+        Self {
+            record: std::env::var(RECORD).is_ok_and(|value| value == "enregistrer"),
+            seen: BTreeSet::new(),
+            failures: Vec::new(),
+        }
+    }
+
+    /// Une réponse, enregistrée ou comparée. Une erreur est une réponse comme une autre.
+    fn json<T: Serialize>(&mut self, name: &str, answer: Result<T, AppError>) {
+        let value = match answer {
+            Ok(answer) => serde_json::to_value(answer).expect("serialisable"),
+            Err(error) => json!({ "erreur": error.to_string() }),
+        };
+        self.text(&format!("{name}.json"), json_text(&value));
+    }
+
+    fn text(&mut self, file: &str, text: String) {
+        assert!(
+            self.seen.insert(file.to_owned()),
+            "photographie nommée deux fois : {file}"
+        );
+        let path = folder().join(file);
+        if self.record {
+            std::fs::create_dir_all(folder()).expect("dossier");
+            std::fs::write(&path, text).expect("écriture");
+            return;
+        }
+        let expected = match std::fs::read_to_string(&path) {
+            Ok(content) => content.replace("\r\n", "\n"),
+            Err(_) => {
+                self.failures
+                    .push(format!("{file} : fichier attendu absent"));
+                return;
+            }
+        };
+        if expected != text {
+            self.failures
+                .push(format!("{file} : {}", first_lines(&expected, &text)));
+        }
+    }
+
+    /// Échoue en nommant chaque fichier qui diffère, ou garde la référence à jour.
+    fn finish(self) {
+        let stale: Vec<String> = std::fs::read_dir(folder())
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+                    .filter(|name| !self.seen.contains(name))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if self.record {
+            for name in &stale {
+                let _ = std::fs::remove_file(folder().join(name));
+            }
+            println!("photographie : {} fichiers enregistrés", self.seen.len());
+            return;
+        }
+        let mut failures = self.failures;
+        for name in stale {
+            failures.push(format!("{name} : fichier attendu que plus rien ne produit"));
+        }
+        assert!(
+            failures.is_empty(),
+            "La photographie a changé ({} fichier(s)) :\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+}
+
+/// Les premières lignes qui diffèrent, pour que l'échec dise où regarder.
+fn first_lines(expected: &str, got: &str) -> String {
+    let (expected, got): (Vec<&str>, Vec<&str>) =
+        (expected.lines().collect(), got.lines().collect());
+    let mut found = Vec::new();
+    for index in 0..expected.len().max(got.len()) {
+        let (left, right) = (expected.get(index), got.get(index));
+        if left != right {
+            found.push(format!(
+                "ligne {} : attendu {} ; obtenu {}",
+                index + 1,
+                left.map_or("(rien)".to_owned(), |line| line
+                    .trim()
+                    .chars()
+                    .take(120)
+                    .collect()),
+                right.map_or("(rien)".to_owned(), |line| line
+                    .trim()
+                    .chars()
+                    .take(120)
+                    .collect()),
+            ));
+            if found.len() == 3 {
+                break;
+            }
+        }
+    }
+    found.join(" | ")
+}
+
+// ---- Entrées figées ----------------------------------------------------------------------
+
+/// La base v8 figée, copiée dans un fichier temporaire puis ouverte (donc migrée).
+fn open_frozen() -> (Db, PathBuf) {
+    let path = std::env::temp_dir().join(format!("vigie-photo-{}.db", std::process::id()));
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+    {
+        let conn = Connection::open(&path).expect("base temporaire");
+        conn.execute_batch(BASE).expect("base_v8.sql");
+    }
+    (Db::open(&path).expect("migration de la base figée"), path)
+}
+
+fn live(price: f64, previous_close: f64) -> LivePrice {
+    LivePrice {
+        price,
+        previous_close,
+        day: Some(today()),
+    }
+}
+
+/// Les cours en direct : toujours les mêmes.
+fn price_board() -> PriceBoard {
+    let prices = PriceBoard::default();
+    prices.update(ALPHA, live(72.4, 71.9));
+    prices.update(BETA, live(118.0, 117.2));
+    prices.update(GAMMA, live(95.2, 94.8));
+    prices.update(COIN_ONE, live(950.0, 940.0));
+    prices.update(COIN_TWO, live(260.0, 255.0));
+    prices.update(ZETA, live(33.3, 33.1));
+    prices
+}
+
+/// Les cours de la journée, un point toutes les demi-heures depuis 8 h UTC.
+fn day_history() -> DayPrices {
+    let open = 1_797_321_600;
+    let series = |first: f64, step: f64| -> Vec<(i64, f64)> {
+        (0..10)
+            .map(|index| (open + index * 1800, first + step * index as f64))
+            .collect()
+    };
+    HashMap::from([
+        (ALPHA.to_owned(), series(71.9, 0.1)),
+        (GAMMA.to_owned(), series(94.8, 0.08)),
+        (COIN_ONE.to_owned(), series(940.0, 2.0)),
+        (COIN_TWO.to_owned(), series(255.0, 0.5)),
+    ])
+}
+
+async fn candles_of(db: &Db, source: &'static str, symbol: &'static str) -> Vec<Candle> {
+    db.call(move |conn| repo::candles(conn, source, symbol, "1d"))
+        .await
+        .expect("bougies")
+}
+
+// ---- La photographie ---------------------------------------------------------------------
+
+#[tokio::test]
+async fn photographie_des_ecrans() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (db, path) = open_frozen();
+    let prices = price_board();
+    let mut shots = Shots::new();
+    let today = today();
+
+    // Marchés
+    for scope in SCOPES {
+        shots.json(
+            &format!("marches-resume-{scope}"),
+            portfolio_summary_at(&db, &prices, scope, today, NOW).await,
+        );
+    }
+    for (name, isin) in [("alpha", ALPHA), ("beta", BETA), ("coin-one", COIN_ONE)] {
+        shots.json(
+            &format!("marches-position-{name}"),
+            position_detail_at(&db, &prices, isin, today, NOW).await,
+        );
+    }
+    let entries = db.call(read_entries).await.unwrap();
+    shots.json(
+        "marches-courbe-du-jour",
+        Ok::<_, AppError>(day_points(&entries, &day_history(), &prices, today, NOW)),
+    );
+    shots.json(
+        "marches-liste-de-suivi",
+        watchlist_items(&db, &prices).await,
+    );
+
+    // Bilan
+    let world = candles_of(&db, "YAHOO", "EUNL.DE").await;
+    for scope in SCOPES {
+        for year in [2025, 2026] {
+            shots.json(
+                &format!("bilan-{scope}-{year}"),
+                bilan_at(&db, &prices, scope, year, today, NOW).await,
+            );
+        }
+        shots.json(
+            &format!("bilan-reference-{scope}"),
+            benchmark_at(&db, scope, "MSCI World", &world, today).await,
+        );
+        let positions = stress_positions_at(&db, &prices, scope, today).await;
+        shots.text(
+            &format!("bilan-positions-simulation-{scope}.txt"),
+            format!("{positions:#?}\n"),
+        );
+        if let Ok(positions) = &positions {
+            shots.json(
+                &format!("bilan-exposition-{scope}"),
+                Ok::<_, AppError>(exposure_view(positions, today)),
+            );
+        }
+        let dollars = candles_of(&db, "YAHOO", "EURUSD=X").await;
+        let (held, wanted) = (prices.clone(), scope.to_owned());
+        let value = db
+            .call(move |conn| american(conn, &held, &wanted))
+            .await
+            .unwrap();
+        shots.json(
+            &format!("bilan-dollar-{scope}"),
+            Ok::<_, AppError>(
+                (value > 0.0)
+                    .then(|| dollar_from(value, &dollars))
+                    .flatten(),
+            ),
+        );
+    }
+
+    // Fiscalité
+    for year in [2024, 2025, 2026] {
+        shots.json(
+            &format!("fiscalite-calcul-{year}"),
+            fiscalite::compute(&db, &prices, year, today).await,
+        );
+        shots.json(
+            &format!("fiscalite-ecran-{year}"),
+            fiscalite::screen(&db, &prices, year, today).await,
+        );
+    }
+
+    // Miroir
+    for scope in SCOPES {
+        shots.json(
+            &format!("miroir-{scope}"),
+            mirror_at(&db, &prices, scope, today).await,
+        );
+        shots.json(
+            &format!("miroir-comparaison-{scope}"),
+            compare_at(&db, &prices, scope, "MSCI World", &world, today, NOW).await,
+        );
+    }
+
+    // Frais, projection, cible
+    let plan: crate::domain::projection::Plan = serde_json::from_value(json!({
+        "monthly": 300.0, "payUntil": 2035, "yearlyWithdrawal": 12000.0,
+        "withdrawFrom": 2040, "rate": 4.0, "horizon": 2060, "objective": 500000.0
+    }))
+    .unwrap();
+    for scope in SCOPES {
+        for years in [10, 30] {
+            shots.json(
+                &format!("frais-{scope}-{years}-ans"),
+                frais::fees_at(&db, &prices, scope, years, 5.0, 100.0, true, today, NOW).await,
+            );
+        }
+        shots.json(
+            &format!("projection-{scope}"),
+            projection_at(&db, &prices, scope, &plan, today).await,
+        );
+        shots.json(
+            &format!("taux-passes-{scope}"),
+            past_rates_at(&db, &prices, scope, &world, today, NOW).await,
+        );
+        for axis in AXES {
+            shots.json(
+                &format!("cible-{scope}-{axis}"),
+                target_at(&db, &prices, scope, axis, today).await,
+            );
+        }
+    }
+
+    // Tableau de bord
+    for scope in SCOPES {
+        let wanted = scope.to_owned();
+        shots.json(
+            &format!("tableau-de-bord-{scope}"),
+            db.call(move |conn| briefing::read(conn, &wanted, today, NOW))
+                .await,
+        );
+    }
+
+    // Fiche : position et historique d'une action, d'un ETF et d'une crypto
+    for (name, isin) in [("alpha", ALPHA), ("gamma", GAMMA), ("coin-one", COIN_ONE)] {
+        let wanted = isin.to_owned();
+        let stored = db
+            .call(move |conn| read_stored(conn, &wanted))
+            .await
+            .unwrap();
+        shots.json(
+            &format!("fiche-position-{name}"),
+            Ok::<_, AppError>(sheet_position(&stored.entries, isin, &prices)),
+        );
+        shots.json(
+            &format!("fiche-historique-{name}"),
+            Ok::<_, AppError>(history_lines(&stored.history)),
+        );
+    }
+
+    // Claude
+    let errors = ErrorLog::new(db.clone(), || {});
+    let market = Market::new(db.clone(), errors).unwrap();
+    for (name, isin) in [("alpha", ALPHA), ("gamma", GAMMA), ("coin-one", COIN_ONE)] {
+        let context = instrument_context(&db, &market, &prices, isin, today).await;
+        shots.json(
+            &format!("claude-instrument-{name}"),
+            context.map(|context| context.json),
+        );
+    }
+    shots.json(
+        "claude-brief",
+        brief_context(&db, &prices, today, NOW).await,
+    );
+    let env = Env {
+        db: &db,
+        market: &market,
+        prices: &prices,
+    };
+    for kind in ["ALL", "BUY", "SELL", "DIVIDEND", "INTEREST"] {
+        let answer = tools::run(
+            &env,
+            tools::TRANSACTIONS,
+            &json!({ "isin": "", "from": "", "to": "", "kind": kind }),
+            today,
+            NOW,
+        )
+        .await;
+        shots.json(
+            &format!("claude-operations-{kind}"),
+            answer.map_err(AppError::Invalid),
+        );
+    }
+
+    // Synchronisation : les écarts de quantité, à trois heures fixes (le délai de grâce est de
+    // deux heures). Cela écrit dans les réglages : à faire en dernier.
+    let mut messages = Vec::new();
+    for at in [NOW, NOW + 7_201, NOW + 7_300] {
+        messages.push(db.call(move |conn| quantity_gaps(conn, at)).await.unwrap());
+    }
+    shots.json("synchronisation-ecarts", Ok::<_, AppError>(messages));
+
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+    shots.finish();
+}

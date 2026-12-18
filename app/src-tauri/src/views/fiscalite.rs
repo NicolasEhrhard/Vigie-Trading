@@ -246,7 +246,7 @@ pub struct TaxScreen {
     pub declaration: Option<Declaration>,
 }
 
-async fn screen(
+pub(crate) async fn screen(
     db: &Db,
     prices: &PriceBoard,
     year: i32,

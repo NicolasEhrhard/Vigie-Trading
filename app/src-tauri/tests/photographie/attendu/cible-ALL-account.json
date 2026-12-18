@@ -1,0 +1,11 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"PEA","outside":false,"pct":69.09521694061898,"value":4666.0},
+      {"label":"CTO","outside":false,"pct":22.83429586850289,"value":1542.0},
+      {"label":"Crypto","outside":false,"pct":8.07048719087813,"value":545.0}
+    ],
+    "total": 6753.0
+  }
+}

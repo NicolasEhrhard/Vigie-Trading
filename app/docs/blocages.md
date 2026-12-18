@@ -92,3 +92,8 @@
 
 - Constat : le PLAN-5 demande de garder les attentes dès leur réception, et aussi de ne pas étendre l'archivage sans autorisation (§ 4.1). Aucune autorisation n'est connue.
 - Choix : le mécanisme est construit, désactivé par défaut. La saisie et l'import fonctionnent sans lui.
+
+### 2026-12-18 — Étape 7, lot 81 : la photographie ne peut pas être un test d'intégration
+
+- Constat : le plan place la photographie dans `src-tauri/tests/photographie/`. Un test d'intégration de `tests/` ne voit que l'interface publique du crate ; les fonctions internes qui servent les écrans sont `pub(crate)`.
+- Choix : le test vit dans le crate (`src/photographie.rs`, `#[cfg(test)]`) et lit ses fichiers dans `tests/photographie/` (`include_str!` pour la base, chemin du manifeste pour les réponses attendues). Rien d'autre ne change.

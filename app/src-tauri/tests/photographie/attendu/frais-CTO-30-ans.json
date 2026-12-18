@@ -1,0 +1,23 @@
+{
+  "cost": 3192.7744639985904,
+  "coverage": {"funds":1,"fundsValue":952.0,"known":1,"knownValue":952.0},
+  "monthly": 100.0,
+  "ordersCost": 67.94799224648584,
+  "ratePct": 5.0,
+  "rows": [
+    {
+      "account": "CTO",
+      "cost": 3192.7744639985904,
+      "equivalents": 0,
+      "isin": "XX0000000003",
+      "latent": 251.0,
+      "name": "Gamma World ETF",
+      "ter": 0.2,
+      "value": 952.0
+    }
+  ],
+  "with": 82459.30537292792,
+  "without": 85652.07983692651,
+  "yearlyOrders": 1.0,
+  "years": 30
+}

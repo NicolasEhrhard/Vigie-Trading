@@ -1,0 +1,153 @@
+{
+  "afterRise": {
+    "bins": [
+      {"count":0,"to":-30},
+      {"count":0,"from":-30,"to":-25},
+      {"count":0,"from":-25,"to":-20},
+      {"count":0,"from":-20,"to":-15},
+      {"count":1,"from":-15,"to":-10},
+      {"count":0,"from":-10,"to":-5},
+      {"count":0,"from":-5,"to":0},
+      {"count":3,"from":0,"to":5},
+      {"count":0,"from":5,"to":10},
+      {"count":0,"from":10,"to":15},
+      {"count":0,"from":15,"to":20},
+      {"count":0,"from":20,"to":25},
+      {"count":0,"from":25,"to":30},
+      {"count":0,"from":30}
+    ],
+    "enough": false,
+    "purchases": 4,
+    "sharePct": 0.0
+  },
+  "afterSales": {
+    "enough": false,
+    "medianPct": 23.576537911301855,
+    "rows": [
+      {
+        "changes": [32.033426183844014,32.74651810584959,36.44568245125348,null],
+        "day": "2026-06-09",
+        "isin": "US0000000002",
+        "kept": 117.56,
+        "name": "Beta Corp",
+        "price": 89.75
+      },
+      {
+        "changes": [-29.414905450500562,-28.200222469410463,-26.771968854282548,-22.34037819799778],
+        "day": "2025-04-08",
+        "isin": "US0000000002",
+        "kept": -253.51999999999998,
+        "name": "Beta Corp",
+        "price": 149.83333333333334
+      },
+      {
+        "changes": [26.83834048640914,23.576537911301855,27.954220314735313,22.775393419170232],
+        "day": "2024-11-05",
+        "isin": "XX0000000004",
+        "kept": 164.79999999999995,
+        "name": "Delta SA",
+        "price": 34.95
+      }
+    ]
+  },
+  "averaging": {"above":1,"below":0,"enough":false},
+  "cycles": {
+    "rows": [
+      {
+        "account": "CTO",
+        "income": 0.0,
+        "invested": 701.0,
+        "isin": "XX0000000003",
+        "name": "Gamma World ETF",
+        "opened": "2024-08-01",
+        "received": 0.0
+      },
+      {
+        "account": "CTO",
+        "income": 23.3,
+        "invested": 1602.0,
+        "isin": "US0000000002",
+        "name": "Beta Corp",
+        "opened": "2024-03-11",
+        "received": 1258.0
+      },
+      {
+        "account": "CTO",
+        "closed": "2024-11-05",
+        "days": 217,
+        "income": 0.0,
+        "invested": 1001.0,
+        "isin": "XX0000000004",
+        "name": "Delta SA",
+        "opened": "2024-04-02",
+        "received": 699.0,
+        "result": -302.0
+      }
+    ],
+    "stats": {
+      "averageGain": null,
+      "averageLoss": -302.0,
+      "count": 1,
+      "enough": false,
+      "excluded": 0,
+      "expectancy": -302.0,
+      "expectancyWithIncome": -302.0,
+      "firstClosed": "2024-11-05",
+      "flat": 0,
+      "invested": 1001.0,
+      "lastClosed": "2024-11-05",
+      "losses": 1,
+      "median": -302.0,
+      "medianDays": 217.0,
+      "open": 2,
+      "payoff": null,
+      "profitFactor": -0.0,
+      "winRatePct": 0.0,
+      "wins": 0
+    }
+  },
+  "disposition": {
+    "enough": false,
+    "gainsPct": 25.0,
+    "lossesPct": 66.66666666666666,
+    "paperGains": 3,
+    "paperLosses": 1,
+    "realisedGains": 1,
+    "realisedLosses": 2,
+    "skippedDays": 0
+  },
+  "holdingTime": {"enough":false,"gains":0,"lossDays":217.0,"losses":1},
+  "pace": {
+    "enough": false,
+    "fees": 1.0,
+    "months": [
+      {"buys":0,"month":1,"sells":0,"year":2025},
+      {"buys":0,"month":2,"sells":0,"year":2025},
+      {"buys":0,"month":3,"sells":0,"year":2025},
+      {"buys":0,"month":4,"sells":1,"year":2025},
+      {"buys":0,"month":5,"sells":0,"year":2025},
+      {"buys":0,"month":6,"sells":0,"year":2025},
+      {"buys":0,"month":7,"sells":0,"year":2025},
+      {"buys":0,"month":8,"sells":0,"year":2025},
+      {"buys":0,"month":9,"sells":0,"year":2025},
+      {"buys":0,"month":10,"sells":0,"year":2025},
+      {"buys":0,"month":11,"sells":0,"year":2025},
+      {"buys":0,"month":12,"sells":0,"year":2025},
+      {"buys":0,"month":1,"sells":0,"year":2026},
+      {"buys":0,"month":2,"sells":0,"year":2026},
+      {"buys":0,"month":3,"sells":0,"year":2026},
+      {"buys":0,"month":4,"sells":0,"year":2026},
+      {"buys":0,"month":5,"sells":0,"year":2026},
+      {"buys":0,"month":6,"sells":1,"year":2026},
+      {"buys":0,"month":7,"sells":0,"year":2026},
+      {"buys":0,"month":8,"sells":0,"year":2026},
+      {"buys":0,"month":9,"sells":0,"year":2026},
+      {"buys":0,"month":10,"sells":0,"year":2026},
+      {"buys":0,"month":11,"sells":0,"year":2026},
+      {"buys":0,"month":12,"sells":0,"year":2026}
+    ],
+    "perMonth": 0.08333333333333333,
+    "turnoverPct": 20.46671276032948,
+    "year": 2026
+  }
+}

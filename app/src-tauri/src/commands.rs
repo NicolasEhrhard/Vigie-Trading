@@ -11,6 +11,7 @@ use tauri::{AppHandle, State};
 
 use crate::alerts::Rule;
 use crate::db::repo::{self, AppErrorRow};
+use crate::db::Db;
 use crate::domain::classify::Kind;
 use crate::domain::indicators::catalog::{self, Definition};
 use crate::domain::indicators::studies::Bars;
@@ -484,16 +485,28 @@ pub async fn portfolio_summary(
     state: State<'_, AppState>,
     scope: String,
 ) -> Result<PortfolioSummary, AppError> {
-    let mut entries = state.db.call(read_entries).await?;
+    portfolio_summary_at(
+        &state.db,
+        &state.prices,
+        &scope,
+        today(),
+        Utc::now().timestamp(),
+    )
+    .await
+}
+
+pub(crate) async fn portfolio_summary_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    today: NaiveDate,
+    now: i64,
+) -> Result<PortfolioSummary, AppError> {
+    let mut entries = db.call(read_entries).await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
     }
-    Ok(summarise(
-        &entries,
-        &state.prices,
-        today(),
-        Utc::now().timestamp(),
-    ))
+    Ok(summarise(&entries, prices, today, now))
 }
 
 pub(crate) fn summarise(
@@ -610,7 +623,7 @@ pub struct DayPoint {
 
 /// Trade Republic prices through the day, by instrument: time in unix seconds and price in
 /// euros, oldest first.
-type DayPrices = HashMap<String, Vec<(i64, f64)>>;
+pub(crate) type DayPrices = HashMap<String, Vec<(i64, f64)>>;
 
 /// Each aggregate tells the price at its end.
 fn day_prices(history: PriceHistory) -> Vec<(i64, f64)> {
@@ -645,7 +658,7 @@ fn qty_at(entry: &Entry, t: i64) -> f64 {
 /// close, same operations, same Trade Republic prices. Before its first price of the day an
 /// instrument stays at that close. The last point, at `now`, is the figure of the bar. Empty
 /// while no price of the day is known.
-fn day_points(
+pub(crate) fn day_points(
     entries: &[Entry],
     history: &DayPrices,
     prices: &PriceBoard,
@@ -809,14 +822,26 @@ pub async fn position_detail(
     state: State<'_, AppState>,
     isin: String,
 ) -> Result<Option<PositionDetail>, AppError> {
-    let mut entries = state.db.call(read_entries).await?;
-    entries.retain(|entry| entry.isin == isin);
-    Ok(detail(
-        &entries,
+    position_detail_at(
+        &state.db,
         &state.prices,
+        &isin,
         today(),
         Utc::now().timestamp(),
-    ))
+    )
+    .await
+}
+
+pub(crate) async fn position_detail_at(
+    db: &Db,
+    prices: &PriceBoard,
+    isin: &str,
+    today: NaiveDate,
+    now: i64,
+) -> Result<Option<PositionDetail>, AppError> {
+    let mut entries = db.call(read_entries).await?;
+    entries.retain(|entry| entry.isin == isin);
+    Ok(detail(&entries, prices, today, now))
 }
 
 fn detail(
@@ -1231,8 +1256,14 @@ fn watch_lines(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
 
 #[tauri::command]
 pub async fn watchlist_get(state: State<'_, AppState>) -> Result<Vec<WatchItem>, AppError> {
-    let mut items = state
-        .db
+    watchlist_items(&state.db, &state.prices).await
+}
+
+pub(crate) async fn watchlist_items(
+    db: &Db,
+    prices: &PriceBoard,
+) -> Result<Vec<WatchItem>, AppError> {
+    let mut items = db
         .call(|conn| {
             watch_lines(conn)?
                 .into_iter()
@@ -1259,7 +1290,7 @@ pub async fn watchlist_get(state: State<'_, AppState>) -> Result<Vec<WatchItem>,
         })
         .await?;
     for item in &mut items {
-        if let Some(live) = state.prices.get(&item.isin) {
+        if let Some(live) = prices.get(&item.isin) {
             item.price = Some(live.price);
             item.day_change_pct = live.day_change_pct();
         }

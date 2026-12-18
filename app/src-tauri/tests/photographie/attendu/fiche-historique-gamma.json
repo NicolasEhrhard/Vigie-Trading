@@ -1,0 +1,22 @@
+[
+  {
+    "account": "PEA",
+    "amount": 2401.0,
+    "fee": 1.0,
+    "kind": "BUY",
+    "price": 80.0,
+    "pruAfter": 80.03333333333333,
+    "qty": 30.0,
+    "ts": 1741080600
+  },
+  {
+    "account": "CTO",
+    "amount": 701.0,
+    "fee": 1.0,
+    "kind": "BUY",
+    "price": 70.0,
+    "pruAfter": 70.1,
+    "qty": 10.0,
+    "ts": 1722504600
+  }
+]

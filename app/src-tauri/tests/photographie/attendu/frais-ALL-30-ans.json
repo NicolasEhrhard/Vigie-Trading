@@ -1,0 +1,33 @@
+{
+  "cost": 3912.3004353687284,
+  "coverage": {"funds":2,"fundsValue":3808.0,"known":2,"knownValue":3808.0},
+  "monthly": 100.0,
+  "ordersCost": 135.89598449297168,
+  "ratePct": 5.0,
+  "rows": [
+    {
+      "account": "PEA",
+      "cost": 2934.2253265265463,
+      "equivalents": 0,
+      "isin": "XX0000000003",
+      "latent": 455.0,
+      "name": "Gamma World ETF",
+      "ter": 0.2,
+      "value": 2856.0
+    },
+    {
+      "account": "CTO",
+      "cost": 978.0751088421821,
+      "equivalents": 0,
+      "isin": "XX0000000003",
+      "latent": 251.0,
+      "name": "Gamma World ETF",
+      "ter": 0.2,
+      "value": 952.0
+    }
+  ],
+  "with": 94083.2468249883,
+  "without": 97995.54726035702,
+  "yearlyOrders": 2.0,
+  "years": 30
+}

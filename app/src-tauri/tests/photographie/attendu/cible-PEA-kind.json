@@ -1,0 +1,10 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"ETF et fonds","outside":false,"pct":61.208744106300905,"value":2856.0},
+      {"label":"Actions","outside":false,"pct":38.79125589369911,"value":1810.0000000000002}
+    ],
+    "total": 4666.0
+  }
+}

@@ -208,3 +208,135 @@ async fn mesures_etape5() {
     );
     let _ = std::fs::remove_file(&path);
 }
+
+/// The measures of step 7 (PLAN-7 § 7.2), on the same portfolio:
+/// `cargo test --release mesures_etape7 -- --ignored --nocapture`.
+///
+/// `VIGIE_MESURES_V8` names a file. If it exists, it is a copy of the portfolio saved in
+/// version 8: opening it measures the migration to the current version. If it does not, the
+/// portfolio is written there, to be kept for the next step.
+#[tokio::test]
+#[ignore = "a measure, not a test"]
+async fn mesures_etape7() {
+    use crate::tr::export::{parse_csv, AccountIds};
+    let today: NaiveDate = "2026-12-14".parse().unwrap();
+    let work = std::env::temp_dir().join(format!("vigie-mesures7-{}.db", std::process::id()));
+    let saved = std::env::var_os("VIGIE_MESURES_V8").map(std::path::PathBuf::from);
+    match saved.as_ref().filter(|path| path.exists()) {
+        Some(path) => {
+            std::fs::copy(path, &work).unwrap();
+            let start = Instant::now();
+            let db = Db::open(&work).unwrap();
+            println!(
+                "ouverture de la copie v8 (migration comprise) : {:.1} ms",
+                start.elapsed().as_secs_f64() * 1_000.0
+            );
+            drop(db);
+        }
+        None => {
+            let db = Db::open(&work).unwrap();
+            db.call(move |conn| {
+                fill(conn, today)?;
+                conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+            drop(db);
+            if let Some(path) = &saved {
+                std::fs::copy(&work, path).unwrap();
+                println!("jeu enregistré : {}", path.display());
+            }
+            // Opening a base already at the current version: the cost without a migration.
+            let (median, p95) = timed(|| {
+                std::hint::black_box(Db::open(&work).unwrap());
+            });
+            println!("ouverture sans migration : médiane {median:.1} ms, 95e centile {p95:.1} ms");
+        }
+    }
+    let db = Db::open(&work).unwrap();
+    let now = perf::end_of_day(today);
+    // The first reading, then the usual ones.
+    let bilan = |db: &Db| {
+        let db = db.clone();
+        async move {
+            let view = bilan_at(&db, &PriceBoard::default(), ALL_ACCOUNTS, 2026, today, now)
+                .await
+                .unwrap();
+            std::hint::black_box(serde_json::to_string(&view).unwrap());
+        }
+    };
+    let start = Instant::now();
+    bilan(&db).await;
+    println!(
+        "bilan_get, première lecture : {:.1} ms",
+        start.elapsed().as_secs_f64() * 1_000.0
+    );
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        bilan(&db).await;
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    times.sort_by(f64::total_cmp);
+    println!(
+        "bilan_get : médiane {:.1} ms, 95e centile {:.1} ms",
+        (times[RUNS / 2 - 1] + times[RUNS / 2]) / 2.0,
+        times[RUNS * 95 / 100 - 1]
+    );
+    let prices = PriceBoard::default();
+    let start = Instant::now();
+    let first = fiscalite::compute(&db, &prices, 2026, today).await.unwrap();
+    std::hint::black_box(serde_json::to_string(&first).unwrap());
+    println!(
+        "fiscalité, première lecture : {:.1} ms",
+        start.elapsed().as_secs_f64() * 1_000.0
+    );
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let year = fiscalite::compute(&db, &prices, 2026, today).await.unwrap();
+        std::hint::black_box(serde_json::to_string(&year).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    times.sort_by(f64::total_cmp);
+    println!(
+        "fiscalité : médiane {:.1} ms, 95e centile {:.1} ms",
+        (times[RUNS / 2 - 1] + times[RUNS / 2]) / 2.0,
+        times[RUNS * 95 / 100 - 1]
+    );
+
+    // A full synchronisation of the operations, replayed from the sample of the repository:
+    // reading the file, then writing the operations and the quantities.
+    let csv = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/tr-samples/export.csv"),
+    )
+    .unwrap();
+    let ids = AccountIds {
+        pea: Some("SAMPLE-PEA".into()),
+        cto: Some("SAMPLE-CTO".into()),
+    };
+    let (median, p95) = timed(|| {
+        let fresh = std::env::temp_dir().join(format!("vigie-mesures7b-{}.db", std::process::id()));
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", fresh.display()));
+        }
+        drop(Db::open(&fresh).unwrap());
+        let parsed = parse_csv(&csv, &ids).unwrap();
+        let mut conn = rusqlite::Connection::open(&fresh).unwrap();
+        conn.execute_batch(
+            "INSERT INTO accounts(id, kind, label) VALUES('SAMPLE-PEA', 'PEA', 'PEA'),
+               ('SAMPLE-CTO', 'CTO', 'CTO'), ('CRYPTO', 'CRYPTO', 'Crypto');",
+        )
+        .unwrap();
+        repo::transactions_upsert(&mut conn, &parsed.operations).unwrap();
+        std::hint::black_box(parsed.operations.len());
+    });
+    println!(
+        "synchronisation des opérations rejouée (export.csv, lecture et écriture) : médiane {median:.1} ms, 95e centile {p95:.1} ms"
+    );
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", work.display()));
+    }
+}

@@ -1039,3 +1039,32 @@ Revenir en arrière : avant d'installer, fermer Vigie et copier `%APPDATA%\mon-s
 
 - Les passages ci-dessus sur les scénarios saisis (lots 50 et 51), « Ma conviction » (lot 61) et le groupe « achats précédés d'une conviction » ne s'appliquent plus.
 - « Dans 12 mois » : à comparer sur quelques vrais titres (actions, fonds, crypto), en particulier après une division d'actions.
+
+## Étape 7 — Lot 81 : état initial et photographie
+
+Point de départ : `main` propre, Vigie 0.10.0, SQLite v8, 383 tests passent (5 ignorés), `cargo test` 42 s en partant d'un état compilé à froid.
+
+À regarder :
+- Rien ne change dans l'application : le lot ne fait que déplacer du code (fonctions internes `…_at`) et ajouter la photographie. Relire le diff de `src/commands.rs` et de `src/views/` : aucune ligne de calcul n'a changé, seules des signatures (base, cours, date, heure en paramètres).
+- La photographie : `cargo test photographie`. Elle ouvre `tests/photographie/base_v8.sql` (99 réponses comparées à `tests/photographie/attendu/`, 1,3 Mo). `VIGIE_PHOTO=enregistrer` ne sert qu'à une différence voulue, dans un commit séparé.
+
+Lectures à remplacer ou à suivre pendant l'étape (relevées au début du lot, lignes de la fin du lot 81) :
+- `tr_type` : `db/repo.rs` 322-334 (`history`), 448 (`isins_held_since`), 469-476 (`transactions_upsert`), 605-616 (`movements`), 1323-1327 et 1355-1359 (`transactions_filtered`), 1381 (`charges`), 1405 (`gifts`), 1437-1439 et 1468 (`tax_operations`) ; `domain/tax.rs` 19-21 (constantes `INTEREST`, `PEA_DEPOSIT`), 56 (champ de `Op`), 315, 449, 869, 940, 1143 ; `domain/declaration.rs` 364 ; `domain/classify.rs` 28-29 ; `tr/export.rs` 28, 129, 174-182, 216. Tests seulement : `ai/context.rs` 430-436, `ai/tools.rs` 660-670, `alerts/tests.rs` 280, `views/bilan.rs` 1062-1068, `views/bilan_mesures.rs` 92, `views/briefing.rs` 238, `views/fiche.rs` 1140-1146, `views/fiscalite.rs` 750-756, `views/miroir.rs` 295-301.
+- `tr_positions` : `db/repo.rs` 82, 88, 100, 436, 446 ; `db/mod.rs` 292 (liste des tables d'un test).
+- `Account::from_kind` : `domain/tax.rs` 38 (définition, `_ => Crypto`), `db/repo.rs` 1459, `views/bilan.rs` 502.
+
+Décisions prises seul :
+- La photographie est un test de l'intérieur du crate (`src/photographie.rs`) et non un test d'intégration de `tests/` : les fonctions internes `pub(crate)` qu'elle appelle ne sont pas visibles d'un test d'intégration. Les fichiers restent sous `src-tauri/tests/photographie/`, comme le plan l'écrit.
+- Extractions (§ 7.1 b) : `portfolio_summary_at`, `position_detail_at`, `watchlist_items` (`commands.rs`) ; `bilan_at`, `benchmark_at`, `stress_positions_at` (`views/bilan.rs`) ; `exposure_view` (`views/stress.rs`) ; `dollar_from` et `american` rendues visibles (`views/dollar.rs`) ; `mirror_at`, `compare_at` ; `fees_at` ; `projection_at`, `past_rates_at` ; `target_at` ; `fiscalite::screen`, `briefing::read` et `sync::quantity_gaps` rendues visibles. Les parties qui lisent les bougies d'un indice en cache (`benchmark_curve`, `mirror_compare`, `dollar_effect`, `past_rates`) reçoivent désormais les bougies en paramètre ; la commande les lit comme avant, la photographie les lit dans la base figée. Dans `past_rates`, la lecture des bougies se fait avant le contrôle du périmètre, sans effet visible.
+- Parties non photographiées parce qu'elles passent par le réseau : le rafraîchissement des indices et la liste Trade Republic de `day_curve`. La courbe du jour est photographiée à partir de `day_points` avec des cours de la journée fixes (`day_history` dans le test).
+- `stress_positions` n'est pas sérialisable : sa photographie est la sortie de débogage `{:#?}` (`bilan-positions-simulation-*.txt`). `exposure_get` est photographiée en JSON.
+- Le titre américain de la base figée a l'ISIN `US0000000002` et non `XX…` : l'effet du dollar ne reconnaît un titre américain qu'à ce préfixe. Fictif quand même.
+- Deux virements reçus (`TRANSFER_INBOUND`, `TRANSFER_INSTANT_INBOUND`) sont aussi placés sur le PEA : sans eux, l'erreur volontaire n° 2 ne changerait rien (le filtre de `tax.rs` exige déjà le compte PEA).
+- `FREE_RECEIPT` a `kind = 'BUY'` en base (c'est ce que `classify` lui donne) ; les types de trésorerie ont `kind = 'IGNORE'`.
+- Mesures du § 7.2 : nouveau test `mesures_etape7` (`views/bilan_mesures.rs`), voir `mesures.md`. Il garde le jeu en v8 pour mesurer la migration au lot 82.
+
+Preuve que le filet attrape (§ 7.1 d), les trois essais faits puis annulés :
+1. retirer le `TRANSFER_IN` du 2026-03-02 du PEA dans `base_v8.sql` : 6 fichiers diffèrent (`fiscalite-calcul-2024.json` : versements 11 500 → 10 000) ;
+2. faire compter `TRANSFER_INBOUND` comme versement du PEA dans `domain/tax.rs` : 6 fichiers diffèrent (versements 11 500 → 12 200) ;
+3. changer la valeur de `tax::INTEREST` : 10 fichiers diffèrent (`bilan-ALL-2025.json`, impôt estimé).
+La photographie rejouée trois fois de suite après l'enregistrement est identique, sans réseau.

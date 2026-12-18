@@ -89,10 +89,13 @@ pub async fn exposure_get(
     scope: String,
 ) -> Result<ExposureView, AppError> {
     let positions = bilan::stress_positions(&state, &scope).await?;
-    let today = today();
-    let inside = stress::exposure(&positions);
-    Ok(ExposureView {
-        issuer_keys: stress::issuers(&positions),
+    Ok(exposure_view(&positions, today()))
+}
+
+pub(crate) fn exposure_view(positions: &[stress::Position], today: NaiveDate) -> ExposureView {
+    let inside = stress::exposure(positions);
+    ExposureView {
+        issuer_keys: stress::issuers(positions),
         valued_on: today,
         sectors_choices: inside
             .sectors
@@ -111,5 +114,5 @@ pub async fn exposure_get(
             })
             .collect(),
         inside,
-    })
+    }
 }

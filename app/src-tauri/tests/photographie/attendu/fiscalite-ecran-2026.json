@@ -1,0 +1,121 @@
+{
+  "carry": [
+    {
+      "amount": 302.0,
+      "left": 43.799999999999955,
+      "usableUntil": 2034,
+      "used": 258.20000000000005,
+      "usedInYear": 0.0,
+      "year": 2024
+    },
+    {
+      "amount": 68.19999999999999,
+      "left": 68.19999999999999,
+      "usableUntil": 2036,
+      "used": 0.0,
+      "usedInYear": 0.0,
+      "year": 2026
+    }
+  ],
+  "comparison": {"gap":86.31303627923097,"pfu":160.33175227720076,"scale":246.64478855643173,"tmi":30.0},
+  "cryptoSales": [
+    {
+      "acquisitionBefore": 607.4999150959416,
+      "chargedBefore": 95.50008490405841,
+      "day": "2026-08-12",
+      "fee": 0.0,
+      "gain": 353.41635160494866,
+      "isin": "XX0000000006",
+      "name": "Coin One",
+      "part": 246.58364839505137,
+      "portfolioValue": 1478.2,
+      "proceeds": 600.0
+    },
+    {
+      "acquisitionBefore": 360.9162667008902,
+      "chargedBefore": 342.0837332991098,
+      "day": "2026-09-09",
+      "fee": 1.0,
+      "gain": 135.4943244370919,
+      "isin": "XX0000000007",
+      "name": "Coin Two",
+      "part": 113.50567556290811,
+      "portfolioValue": 794.9300000000001,
+      "proceeds": 249.0
+    }
+  ],
+  "ctoSales": [
+    {
+      "cost": 427.2,
+      "day": "2026-06-09",
+      "gain": -68.19999999999999,
+      "isin": "US0000000002",
+      "name": "Beta Corp",
+      "pmp": 106.8,
+      "proceeds": 359.0,
+      "qty": 4.0
+    }
+  ],
+  "currentYear": 2026,
+  "expiring": -0.0,
+  "income": [
+    {"gross":12.600000000000001,"label":"Dividendes du CTO","net":8.8,"withheld":3.8},
+    {"gross":26.299999999999997,"label":"Dividendes du PEA","net":18.4,"withheld":7.9},
+    {"gross":9.1,"label":"Intérêts des espèces","net":6.3,"withheld":2.8}
+  ],
+  "pea": {
+    "beforeFiveYears": true,
+    "ceilingLeft": 138500.0,
+    "deposits": 11500.0,
+    "fiveYears": "2027-03-10",
+    "gain": -6834.0,
+    "openDateSetting": "2022-03-10",
+    "opened": "2022-03-10",
+    "planWouldClose": true,
+    "priorDeposits": 0.0,
+    "value": 4666.0,
+    "withdrawalTax": 0.0
+  },
+  "peaCountdown": {"days":23,"months":2,"years":0},
+  "rates": {"ir":12.8,"ps":18.6},
+  "summary": {
+    "base": 510.6106760420406,
+    "carryUsed": 0.0,
+    "cryptoExempt": false,
+    "cryptoGain": 488.91067604204056,
+    "cryptoNet": 488.91067604204056,
+    "cryptoProceeds": 849.0,
+    "cryptoSales": 2,
+    "ctoNet": -68.19999999999999,
+    "ctoSales": 1,
+    "dividendsGross": 12.600000000000001,
+    "interestGross": 9.1,
+    "taxLeft": 145.83175227720076,
+    "withheld": 14.5
+  },
+  "whatIf": {
+    "latent": 307.0,
+    "lines": [
+      {
+        "isin": "XX0000000003",
+        "latent": 251.0,
+        "name": "Gamma World ETF",
+        "pmp": 70.1,
+        "qty": 10.0,
+        "tax": 78.81400000000001,
+        "value": 952.0
+      },
+      {
+        "isin": "US0000000002",
+        "latent": 56.0,
+        "name": "Beta Corp",
+        "pmp": 106.8,
+        "qty": 5.0,
+        "tax": 17.584,
+        "value": 590.0
+      }
+    ],
+    "tax": 96.39800000000001
+  },
+  "years": [2024,2025,2026]
+}

@@ -1,0 +1,12 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"États-Unis","outside":false,"pct":42.57070931437879,"value":2874.7999999999997},
+      {"label":"France","outside":false,"pct":38.080852954242566,"value":2571.6000000000004},
+      {"label":"Japon","outside":false,"pct":11.277950540500518,"value":761.6},
+      {"label":"Crypto-monnaies","outside":false,"pct":8.07048719087813,"value":545.0}
+    ],
+    "total": 6753.0
+  }
+}

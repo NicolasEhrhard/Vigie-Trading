@@ -1,0 +1,51 @@
+{
+  "inside": {
+    "capital": 1542.0,
+    "issuerCoverage": 0.45670557717250326,
+    "issuers": [
+      {"direct":590.0,"key":"US0000000002","name":"Beta Corp","total":590.0,"via":[]},
+      {
+        "direct": 0.0,
+        "key": "ALPHA",
+        "name": "Alpha SA",
+        "total": 47.6,
+        "via": [{"isin":"XX0000000003","name":"Gamma World ETF","value":47.6}]
+      },
+      {
+        "direct": 0.0,
+        "key": "FICTIVE",
+        "name": "Fictive Inc",
+        "total": 38.08,
+        "via": [{"isin":"XX0000000003","name":"Gamma World ETF","value":38.08}]
+      },
+      {
+        "direct": 0.0,
+        "key": "ORIGINE",
+        "name": "Origine Corp",
+        "total": 28.56,
+        "via": [{"isin":"XX0000000003","name":"Gamma World ETF","value":28.56}]
+      }
+    ],
+    "sectorCoverage": 0.45670557717250326,
+    "sectors": [["Finance",590.0],["technology",47.6],["financial_services",38.08],["healthcare",28.56]]
+  },
+  "issuerKeys": {"XX0000000001":"ALPHA"},
+  "lines": [
+    {"class":"STOCK","isin":"US0000000002","name":"Beta Corp","sector":"Finance","value":590.0},
+    {
+      "class": "FUND",
+      "content": {
+        "ageDays": 15,
+        "asOf": "2026-11-30",
+        "coveragePct": 13.999999999999998,
+        "source": "FICTIF",
+        "state": "VERIFIED"
+      },
+      "isin": "XX0000000003",
+      "name": "Gamma World ETF",
+      "value": 952.0
+    }
+  ],
+  "sectorsChoices": ["Finance","technology","financial_services","healthcare"],
+  "valuedOn": "2026-12-15"
+}

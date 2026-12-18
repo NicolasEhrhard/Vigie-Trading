@@ -15,6 +15,9 @@ pub mod tray;
 pub mod update;
 pub mod views;
 
+#[cfg(test)]
+mod photographie;
+
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;

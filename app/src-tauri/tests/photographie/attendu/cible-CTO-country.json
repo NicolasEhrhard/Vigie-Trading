@@ -1,0 +1,11 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"États-Unis","outside":false,"pct":75.3047989623865,"value":1161.1999999999998},
+      {"label":"France","outside":false,"pct":12.347600518806745,"value":190.4},
+      {"label":"Japon","outside":false,"pct":12.347600518806745,"value":190.4}
+    ],
+    "total": 1542.0
+  }
+}

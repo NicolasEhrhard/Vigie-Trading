@@ -1,0 +1,12 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {"label":"Technologie","outside":false,"pct":57.15387912558937,"value":2666.8},
+      {"label":"Industrie","outside":false,"pct":18.362623231890268,"value":856.8},
+      {"label":"Finance","outside":false,"pct":12.241748821260181,"value":571.2},
+      {"label":"Santé","outside":false,"pct":12.241748821260181,"value":571.2}
+    ],
+    "total": 4666.0
+  }
+}

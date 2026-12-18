@@ -1,0 +1,121 @@
+{
+  "carry": [{"amount":302.0,"left":302.0,"usableUntil":2034,"used":0.0,"usedInYear":0.0,"year":2024}],
+  "comparison": {"gap":2.1224799999999995,"pfu":3.702,"scale":5.824479999999999,"tmi":30.0},
+  "cryptoSales": [],
+  "ctoSales": [
+    {
+      "cost": 1001.0,
+      "day": "2024-11-05",
+      "gain": -302.0,
+      "isin": "XX0000000004",
+      "name": "Delta SA",
+      "pmp": 50.05,
+      "proceeds": 699.0,
+      "qty": 20.0
+    }
+  ],
+  "currentYear": 2026,
+  "declaration": {
+    "boxes": [
+      {
+        "amount": 12.34,
+        "case": "2TR",
+        "content": "Intérêts des espèces, avant impôt",
+        "form": "2042",
+        "label": "Intérêts et autres produits de placement à revenu fixe"
+      },
+      {
+        "amount": null,
+        "case": "2AB",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Crédits d'impôt sur valeurs étrangères"
+      },
+      {
+        "amount": null,
+        "case": "2CK",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Prélèvement forfaitaire non libératoire déjà versé"
+      },
+      {
+        "amount": null,
+        "case": "2BH",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option barème"
+      },
+      {
+        "amount": 302.0,
+        "case": "3VH",
+        "content": "Perte nette des ventes de l'année seule",
+        "form": "2042-C",
+        "label": "Moins-value de l'année"
+      }
+    ],
+    "form2074": null,
+    "form2086": null,
+    "intro": "Aide indicative. Compare avec l'IFU ou les documents fiscaux de Trade Republic, s'il y en a, avant de déclarer.",
+    "otherYear": "Cases relevées dans les notices des revenus 2025 : vérifie-les pour une autre année.",
+    "reminder": "Les comptes ouverts hors de France se déclarent sur le formulaire 3916 (et 3916-bis pour un compte d'actifs numériques). Vérifie si c'est ton cas, et coche alors la case 8UU de la 2042.",
+    "withheld": 3.8,
+    "year": 2024
+  },
+  "expiring": -0.0,
+  "income": [{"gross":12.34,"label":"Intérêts des espèces","net":8.54,"withheld":3.8}],
+  "pea": {
+    "beforeFiveYears": true,
+    "ceilingLeft": 138500.0,
+    "deposits": 11500.0,
+    "fiveYears": "2027-03-10",
+    "gain": -6834.0,
+    "openDateSetting": "2022-03-10",
+    "opened": "2022-03-10",
+    "planWouldClose": true,
+    "priorDeposits": 0.0,
+    "value": 4666.0,
+    "withdrawalTax": 0.0
+  },
+  "peaCountdown": {"days":23,"months":2,"years":0},
+  "rates": {"ir":12.8,"ps":17.2},
+  "summary": {
+    "base": 12.34,
+    "carryUsed": 0.0,
+    "cryptoExempt": false,
+    "cryptoGain": -0.0,
+    "cryptoNet": -0.0,
+    "cryptoProceeds": -0.0,
+    "cryptoSales": 0,
+    "ctoNet": -302.0,
+    "ctoSales": 1,
+    "dividendsGross": 0.0,
+    "interestGross": 12.34,
+    "taxLeft": 0.0,
+    "withheld": 3.8
+  },
+  "whatIf": {
+    "latent": 307.0,
+    "lines": [
+      {
+        "isin": "XX0000000003",
+        "latent": 251.0,
+        "name": "Gamma World ETF",
+        "pmp": 70.1,
+        "qty": 10.0,
+        "tax": 75.3,
+        "value": 952.0
+      },
+      {
+        "isin": "US0000000002",
+        "latent": 56.0,
+        "name": "Beta Corp",
+        "pmp": 106.8,
+        "qty": 5.0,
+        "tax": 16.8,
+        "value": 590.0
+      }
+    ],
+    "tax": 92.1
+  },
+  "years": [2024,2025,2026]
+}

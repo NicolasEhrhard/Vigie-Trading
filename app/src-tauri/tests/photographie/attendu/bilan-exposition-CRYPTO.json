@@ -1,0 +1,10 @@
+{
+  "inside": {"capital":545.0,"issuerCoverage":0.0,"issuers":[],"sectorCoverage":0.0,"sectors":[]},
+  "issuerKeys": {},
+  "lines": [
+    {"class":"CRYPTO","isin":"XX0000000006","name":"Coin One","value":285.0},
+    {"class":"CRYPTO","isin":"XX0000000007","name":"Coin Two","value":260.0}
+  ],
+  "sectorsChoices": [],
+  "valuedOn": "2026-12-15"
+}

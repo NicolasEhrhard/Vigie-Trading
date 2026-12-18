@@ -10,10 +10,12 @@ use tauri::State;
 use crate::commands::today;
 use crate::db::choices::{self as store, UserFund};
 use crate::db::repo;
+use crate::db::Db;
 use crate::domain::equivalents::{self, Fund};
 use crate::domain::projection::{with_and_without_fees, yearly_outflow_cost};
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::sync::PriceBoard;
 use crate::views::bilan::{check_scope_set, fund_lines, in_scope, read_everything};
 use crate::views::fiscalite;
 
@@ -121,15 +123,39 @@ pub async fn fees_projection(
     monthly: f64,
     with_orders: bool,
 ) -> Result<FeesView, AppError> {
-    check_scope_set(&scope)?;
+    fees_at(
+        &state.db,
+        &state.prices,
+        &scope,
+        years,
+        rate_pct,
+        monthly,
+        with_orders,
+        today(),
+        Utc::now().timestamp(),
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn fees_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    years: u32,
+    rate_pct: f64,
+    monthly: f64,
+    with_orders: bool,
+    today: NaiveDate,
+    now: i64,
+) -> Result<FeesView, AppError> {
+    check_scope_set(scope)?;
     check(years, rate_pct, monthly)?;
-    let now = Utc::now().timestamp();
-    let (entries, known, extra) = state
-        .db
+    let (entries, known, extra) = db
         .call({
-            let scope = scope.clone();
+            let scope = scope.to_owned();
             move |conn| {
-                let (entries, known) = read_everything(conn, today())?;
+                let (entries, known) = read_everything(conn, today)?;
                 let orders = yearly_orders(conn, &scope, now)?;
                 let mut indices = std::collections::HashMap::new();
                 for entry in &entries {
@@ -148,7 +174,7 @@ pub async fn fees_projection(
         .await?;
     let (orders, indices) = extra;
     Ok(project(
-        fund_lines(&entries, &known, &state.prices, &scope),
+        fund_lines(&entries, &known, prices, scope),
         &indices,
         years,
         rate_pct,

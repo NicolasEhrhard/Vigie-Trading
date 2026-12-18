@@ -1,14 +1,16 @@
 //! The allocation of the Bilan against the target the user set (PLAN-6 § 5.3).
 
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use serde::Serialize;
 use tauri::State;
 
 use crate::commands::today;
 use crate::db::choices::{self as store, SavedTarget};
+use crate::db::Db;
 use crate::domain::allocation::{self, Comparison, Target};
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::sync::PriceBoard;
 use crate::views::bilan::{read_everything, scope_allocation, Allocation, NOT_SPREAD};
 
 const SCOPES: [&str; 4] = ["ALL", "PEA", "CTO", "CRYPTO"];
@@ -50,22 +52,28 @@ pub async fn allocation_target(
     scope: String,
     axis: String,
 ) -> Result<TargetView, AppError> {
-    check(&scope, &axis)?;
-    let (entries, known, saved) = state
-        .db
+    target_at(&state.db, &state.prices, &scope, &axis, today()).await
+}
+
+pub(crate) async fn target_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    axis: &str,
+    today: NaiveDate,
+) -> Result<TargetView, AppError> {
+    check(scope, axis)?;
+    let (entries, known, saved) = db
         .call({
-            let (scope, axis) = (scope.clone(), axis.clone());
+            let (scope, axis) = (scope.to_owned(), axis.to_owned());
             move |conn| {
-                let (entries, known) = read_everything(conn, today())?;
+                let (entries, known) = read_everything(conn, today)?;
                 let saved = store::target_get(conn, &scope, &axis)?;
                 Ok((entries, known, saved))
             }
         })
         .await?;
-    let groups = groups_of(
-        scope_allocation(&entries, &known, &state.prices, &scope),
-        &axis,
-    );
+    let groups = groups_of(scope_allocation(&entries, &known, prices, scope), axis);
     Ok(TargetView {
         comparison: allocation::compare(
             &groups,

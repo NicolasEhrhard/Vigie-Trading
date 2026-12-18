@@ -458,8 +458,8 @@ pub(crate) struct Stored {
     details: Option<(String, i64)>,
     news_at: Option<i64>,
     instrument: Option<String>,
-    entries: Vec<Entry>,
-    history: Vec<HistoryRow>,
+    pub(crate) entries: Vec<Entry>,
+    pub(crate) history: Vec<HistoryRow>,
 }
 
 pub(crate) fn read_stored(conn: &mut rusqlite::Connection, isin: &str) -> Result<Stored, AppError> {

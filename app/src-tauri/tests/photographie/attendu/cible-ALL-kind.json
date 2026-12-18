@@ -1,0 +1,44 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [
+      {
+        "gapEur": -976.5000000000003,
+        "gapPts": -14.460239893380724,
+        "label": "Actions",
+        "outside": false,
+        "pct": 35.539760106619276,
+        "target": 50.0,
+        "value": 2400.0
+      },
+      {
+        "gapEur": 1106.8,
+        "gapPts": 16.38975270250259,
+        "label": "ETF et fonds",
+        "outside": false,
+        "pct": 56.38975270250259,
+        "target": 40.0,
+        "value": 3808.0
+      },
+      {
+        "gapEur": -130.29999999999993,
+        "gapPts": -1.9295128091218707,
+        "label": "Crypto-monnaies",
+        "outside": false,
+        "pct": 8.07048719087813,
+        "target": 10.0,
+        "value": 545.0
+      }
+    ],
+    "total": 6753.0
+  },
+  "saved": {
+    "revision": 1,
+    "rows": [
+      {"label":"Actions","pct":50.0},
+      {"label":"ETF et fonds","pct":40.0},
+      {"label":"Crypto-monnaies","pct":10.0}
+    ],
+    "savedAt": 1796000000
+  }
+}

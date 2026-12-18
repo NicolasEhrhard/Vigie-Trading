@@ -9,12 +9,14 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::today;
+use crate::db::Db;
 use crate::domain::bilan::{self, paris_day};
 use crate::domain::projection::{check_plan, project, Plan, Projection};
 use crate::error::AppError;
-use crate::market::candles::Interval;
+use crate::market::candles::{Candle, Interval};
 use crate::market::YAHOO;
 use crate::state::AppState;
+use crate::sync::PriceBoard;
 use crate::views::bilan::{check_scope_set, read_everything, scope_curve, BENCHMARKS};
 
 #[tauri::command]
@@ -23,12 +25,21 @@ pub async fn projection_run(
     scope: String,
     plan: Plan,
 ) -> Result<Projection, AppError> {
-    check_scope_set(&scope)?;
-    let day = today();
-    check_plan(&plan, day).map_err(AppError::Invalid)?;
-    let (entries, _) = state.db.call(|conn| read_everything(conn, today())).await?;
-    let (_, value, _) = scope_curve(&entries, &state.prices, &scope, day);
-    Ok(project(value, &plan, day))
+    projection_at(&state.db, &state.prices, &scope, &plan, today()).await
+}
+
+pub(crate) async fn projection_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    plan: &Plan,
+    day: NaiveDate,
+) -> Result<Projection, AppError> {
+    check_scope_set(scope)?;
+    check_plan(plan, day).map_err(AppError::Invalid)?;
+    let (entries, _) = db.call(move |conn| read_everything(conn, day)).await?;
+    let (_, value, _) = scope_curve(&entries, prices, scope, day);
+    Ok(project(value, plan, day))
 }
 
 // ---- Past averages the rate can be taken from ----
@@ -90,11 +101,36 @@ fn whole_rate(closes: &BTreeMap<NaiveDate, f64>) -> Option<(f64, NaiveDate, Naiv
 
 #[tauri::command]
 pub async fn past_rates(state: State<'_, AppState>, scope: String) -> Result<PastRates, AppError> {
-    check_scope_set(&scope)?;
-    let (entries, _) = state.db.call(|conn| read_everything(conn, today())).await?;
-    let day = today();
-    let (_, total, holdings) = scope_curve(&entries, &state.prices, &scope, day);
-    let annual = bilan::annual_return(&holdings, Utc::now().timestamp(), total);
+    // Only what is already on this computer: no request is made here.
+    let (_, _, symbol) = BENCHMARKS[0];
+    let candles = state
+        .market
+        .cached(YAHOO, symbol, Interval::D1)
+        .await
+        .unwrap_or_default();
+    past_rates_at(
+        &state.db,
+        &state.prices,
+        &scope,
+        &candles,
+        today(),
+        Utc::now().timestamp(),
+    )
+    .await
+}
+
+pub(crate) async fn past_rates_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    candles: &[Candle],
+    day: NaiveDate,
+    now: i64,
+) -> Result<PastRates, AppError> {
+    check_scope_set(scope)?;
+    let (entries, _) = db.call(move |conn| read_everything(conn, day)).await?;
+    let (_, total, holdings) = scope_curve(&entries, prices, scope, day);
+    let annual = bilan::annual_return(&holdings, now, total);
     let first = holdings
         .iter()
         .flat_map(|holding| &holding.movements)
@@ -107,13 +143,7 @@ pub async fn past_rates(state: State<'_, AppState>, scope: String) -> Result<Pas
         to: day,
         label: "Mon portefeuille".into(),
     });
-    // Only what is already on this computer: no request is made here.
-    let (_, label, symbol) = BENCHMARKS[0];
-    let candles = state
-        .market
-        .cached(YAHOO, symbol, Interval::D1)
-        .await
-        .unwrap_or_default();
+    let (_, label, _) = BENCHMARKS[0];
     let closes: BTreeMap<NaiveDate, f64> = candles
         .iter()
         .filter_map(|candle| Some((paris_day(candle.t)?, candle.c)))

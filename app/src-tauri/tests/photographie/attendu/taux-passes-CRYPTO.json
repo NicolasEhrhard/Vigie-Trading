@@ -1,0 +1,6 @@
+{
+  "passive": [
+    {"from":"2024-01-01","label":"MSCI World, depuis 2024","rate":12.859787267348954,"to":"2026-12-15"}
+  ],
+  "portfolio": {"from":"2024-03-15","label":"Mon portefeuille","rate":47.949687617426115,"to":"2026-12-15"}
+}

@@ -11,7 +11,7 @@ use tauri::State;
 use crate::db::repo;
 use crate::domain::mirror::close_at;
 use crate::error::AppError;
-use crate::market::candles::Interval;
+use crate::market::candles::{Candle, Interval};
 use crate::market::YAHOO;
 use crate::state::AppState;
 use crate::sync::PriceBoard;
@@ -42,7 +42,11 @@ fn build(value: f64, rates: &BTreeMap<NaiveDate, f64>) -> Option<Dollar> {
 }
 
 /// The worth today of the American shares of `scope`, in euros.
-fn american(conn: &Connection, prices: &PriceBoard, scope: &str) -> Result<f64, AppError> {
+pub(crate) fn american(
+    conn: &Connection,
+    prices: &PriceBoard,
+    scope: &str,
+) -> Result<f64, AppError> {
     let mut value = 0.0;
     for row in repo::held(conn)? {
         if (scope != "ALL" && row.account_kind != scope) || !row.isin.starts_with("US") {
@@ -86,7 +90,12 @@ pub async fn dollar_effect(
     if candles.is_empty() {
         refreshed?;
     }
-    Ok(build(value, &fiche::daily_closes(&candles)))
+    Ok(dollar_from(value, &candles))
+}
+
+/// The figures from the rates kept in `candles`.
+pub(crate) fn dollar_from(value: f64, candles: &[Candle]) -> Option<Dollar> {
+    build(value, &fiche::daily_closes(candles))
 }
 
 #[cfg(test)]

@@ -203,3 +203,19 @@ Taille SQLite : 20,6 Mo. La synthèse n'est lue que si sa tuile est affichée.
 |---|---|---|
 | `nsis\Vigie_0.9.0_x64-setup.exe` | 6 138 849 octets (5,85 Mio) | 6 005 787 octets (+2,2 %) |
 | `msi\Vigie_0.9.0_x64_en-US.msi` | 8 413 184 octets (8,02 Mio) | 8 208 384 octets (+2,5 %) |
+
+## Étape 7, lot 81 (état initial, 0.10.0)
+
+2026-12-18, jeu fictif de PLAN-5 § 7.2 (`bilan_mesures::fill`), même machine, `cargo test --release mesures_etape7 -- --ignored --nocapture`. À comparer au lot 88 : écart toléré de 10 %.
+
+| Mesure | Médiane | 95e centile |
+|---|---|---|
+| Ouverture de la base, sans migration (v8) | 1,6 ms | 1,9 ms |
+| `bilan_get`, tous les comptes | 173,9 ms | 189,1 ms |
+| `bilan_get`, première lecture | 187,1 ms | — |
+| Fiscalité 2026 (`compute`) | 18,1 ms | 20,2 ms |
+| Fiscalité 2026, première lecture | 20,5 ms | — |
+| Synchronisation des opérations rejouée depuis `export.csv` (lecture, écriture) | 15,6 ms | 16,3 ms |
+
+Temps de migration v8 → v9 : à mesurer au lot 82 sur la copie du jeu en v8 (`VIGIE_MESURES_V8`).
+Suite de tests : 383 passent, 5 ignorés ; la photographie (`cargo test photographie`) prend 1,5 s.

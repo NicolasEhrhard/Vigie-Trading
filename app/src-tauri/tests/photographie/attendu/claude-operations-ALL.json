@@ -1,0 +1,268 @@
+{
+  "operations": [
+    {"compte":"CTO","date":"2026-09-30","frais":0.0,"impots":2.8,"montant":9.1,"operation":"Intérêts"},
+    {
+      "compte": "Crypto",
+      "date": "2026-09-09",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000007",
+      "montant": 249.0,
+      "operation": "Vente",
+      "quantite": 1.0,
+      "titre": "Coin Two"
+    },
+    {
+      "compte": "Crypto",
+      "date": "2026-08-12",
+      "frais": 0.0,
+      "impots": 0.0,
+      "isin": "XX0000000006",
+      "montant": 600.0,
+      "operation": "Vente",
+      "quantite": 0.5,
+      "titre": "Coin One"
+    },
+    {
+      "compte": "CTO",
+      "date": "2026-06-19",
+      "frais": 0.0,
+      "impots": 3.8,
+      "isin": "US0000000002",
+      "montant": 8.8,
+      "operation": "Dividende",
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "CTO",
+      "date": "2026-06-09",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "US0000000002",
+      "montant": 359.0,
+      "operation": "Vente",
+      "quantite": 4.0,
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "PEA",
+      "date": "2026-05-19",
+      "frais": 0.0,
+      "impots": 7.9,
+      "isin": "XX0000000001",
+      "montant": 18.4,
+      "operation": "Dividende",
+      "titre": "Alpha SA"
+    },
+    {"compte":"CTO","date":"2025-12-31","frais":0.0,"impots":5.8,"montant":18.9,"operation":"Intérêts"},
+    {
+      "compte": "PEA",
+      "date": "2025-11-12",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000001",
+      "montant": 559.0,
+      "operation": "Vente",
+      "quantite": 8.0,
+      "titre": "Alpha SA"
+    },
+    {
+      "compte": "PEA",
+      "date": "2025-09-01",
+      "frais": 0.0,
+      "impots": 0.0,
+      "isin": "XX0000000001",
+      "montant": 0.0,
+      "operation": "Achat",
+      "quantite": 2.0,
+      "titre": "Alpha SA"
+    },
+    {
+      "compte": "Crypto",
+      "date": "2025-07-10",
+      "frais": 0.0,
+      "impots": 0.0,
+      "isin": "XX0000000006",
+      "montant": 160.0,
+      "operation": "Vente",
+      "quantite": 0.2,
+      "titre": "Coin One"
+    },
+    {
+      "compte": "CTO",
+      "date": "2025-06-20",
+      "frais": 0.0,
+      "impots": 3.2,
+      "isin": "US0000000002",
+      "montant": 7.5,
+      "operation": "Dividende",
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "PEA",
+      "date": "2025-05-20",
+      "frais": 0.0,
+      "impots": 6.1,
+      "isin": "XX0000000001",
+      "montant": 14.2,
+      "operation": "Dividende",
+      "titre": "Alpha SA"
+    },
+    {
+      "compte": "PEA",
+      "date": "2025-05-06",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000005",
+      "montant": 779.0,
+      "operation": "Vente",
+      "quantite": 15.0,
+      "titre": "Epsilon SA"
+    },
+    {
+      "compte": "CTO",
+      "date": "2025-04-08",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "US0000000002",
+      "montant": 899.0,
+      "operation": "Vente",
+      "quantite": 6.0,
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "PEA",
+      "date": "2025-03-04",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000003",
+      "montant": 2401.0,
+      "operation": "Achat",
+      "quantite": 30.0,
+      "titre": "Gamma World ETF"
+    },
+    {
+      "compte": "Crypto",
+      "date": "2025-01-15",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000006",
+      "montant": 301.0,
+      "operation": "Achat",
+      "quantite": 0.5,
+      "titre": "Coin One"
+    },
+    {"compte":"CTO","date":"2024-12-31","frais":0.0,"impots":3.8,"montant":12.34,"operation":"Intérêts"},
+    {
+      "compte": "CTO",
+      "date": "2024-11-05",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000004",
+      "montant": 699.0,
+      "operation": "Vente",
+      "quantite": 20.0,
+      "titre": "Delta SA"
+    },
+    {
+      "compte": "CTO",
+      "date": "2024-09-10",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "US0000000002",
+      "montant": 601.0,
+      "operation": "Achat",
+      "quantite": 5.0,
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "CTO",
+      "date": "2024-08-01",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000003",
+      "montant": 701.0,
+      "operation": "Achat",
+      "quantite": 10.0,
+      "titre": "Gamma World ETF"
+    },
+    {
+      "compte": "PEA",
+      "date": "2024-07-02",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000001",
+      "montant": 551.0,
+      "operation": "Achat",
+      "quantite": 10.0,
+      "titre": "Alpha SA"
+    },
+    {
+      "compte": "Crypto",
+      "date": "2024-05-05",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000007",
+      "montant": 201.0,
+      "operation": "Achat",
+      "quantite": 2.0,
+      "titre": "Coin Two"
+    },
+    {
+      "compte": "CTO",
+      "date": "2024-04-02",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000004",
+      "montant": 1001.0,
+      "operation": "Achat",
+      "quantite": 20.0,
+      "titre": "Delta SA"
+    },
+    {
+      "compte": "Crypto",
+      "date": "2024-03-15",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000006",
+      "montant": 201.0,
+      "operation": "Achat",
+      "quantite": 0.5,
+      "titre": "Coin One"
+    },
+    {
+      "compte": "CTO",
+      "date": "2024-03-11",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "US0000000002",
+      "montant": 1001.0,
+      "operation": "Achat",
+      "quantite": 10.0,
+      "titre": "Beta Corp"
+    },
+    {
+      "compte": "PEA",
+      "date": "2024-02-05",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000005",
+      "montant": 601.0,
+      "operation": "Achat",
+      "quantite": 15.0,
+      "titre": "Epsilon SA"
+    },
+    {
+      "compte": "PEA",
+      "date": "2024-01-10",
+      "frais": 1.0,
+      "impots": 0.0,
+      "isin": "XX0000000001",
+      "montant": 1001.0,
+      "operation": "Achat",
+      "quantite": 20.0,
+      "titre": "Alpha SA"
+    }
+  ],
+  "tronque": false
+}

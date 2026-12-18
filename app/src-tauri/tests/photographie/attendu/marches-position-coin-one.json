@@ -1,0 +1,16 @@
+{
+  "account": "CRYPTO",
+  "dividends": 0.0,
+  "gain": 134.4,
+  "gainPct": 89.24302788844622,
+  "gainToday": -12.270000000000039,
+  "pru": 502.0,
+  "qty": 0.3,
+  "trades": [
+    {"amount":600.0,"qty":0.5,"side":"SELL","ts":1786528800},
+    {"amount":160.0,"qty":0.2,"side":"SELL","ts":1752141600},
+    {"amount":301.0,"qty":0.5,"side":"BUY","ts":1736935200},
+    {"amount":201.0,"qty":0.5,"side":"BUY","ts":1710496800}
+  ],
+  "value": 285.0
+}

@@ -1,0 +1,8 @@
+{
+  "operations": [
+    {"compte":"CTO","date":"2026-09-30","frais":0.0,"impots":2.8,"montant":9.1,"operation":"Intérêts"},
+    {"compte":"CTO","date":"2025-12-31","frais":0.0,"impots":5.8,"montant":18.9,"operation":"Intérêts"},
+    {"compte":"CTO","date":"2024-12-31","frais":0.0,"impots":3.8,"montant":12.34,"operation":"Intérêts"}
+  ],
+  "tronque": false
+}

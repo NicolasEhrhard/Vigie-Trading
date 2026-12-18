@@ -12,6 +12,7 @@ use tauri::State;
 use crate::commands::{read_entries, Entry};
 use crate::db::funds;
 use crate::db::repo;
+use crate::db::Db;
 use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
 use crate::domain::classify::Kind;
 use crate::domain::costs::{self, Costs};
@@ -22,7 +23,7 @@ use crate::domain::risk::{self, Risk};
 use crate::domain::stress;
 use crate::domain::tax::Account;
 use crate::error::AppError;
-use crate::market::candles::Interval;
+use crate::market::candles::{Candle, Interval};
 use crate::market::{fundamentals, YAHOO};
 use crate::state::AppState;
 use crate::sync::PriceBoard;
@@ -659,10 +660,18 @@ pub(crate) async fn stress_positions(
     state: &AppState,
     scope: &str,
 ) -> Result<Vec<stress::Position>, AppError> {
+    stress_positions_at(&state.db, &state.prices, scope, today()).await
+}
+
+pub(crate) async fn stress_positions_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    today: NaiveDate,
+) -> Result<Vec<stress::Position>, AppError> {
     check_scope(scope)?;
     let wanted = scope.to_owned();
-    let (entries, metas) = state
-        .db
+    let (entries, metas) = db
         .call(move |conn| {
             let mut entries = read_entries(conn)?;
             if wanted != ALL_ACCOUNTS {
@@ -670,7 +679,7 @@ pub(crate) async fn stress_positions(
             }
             entries.retain(|entry| entry.qty > 0.0);
             let metas = read_metas(conn, &entries)?;
-            let day = today();
+            let day = today;
             let mut positions: BTreeMap<String, Option<stress::Composition>> = BTreeMap::new();
             for entry in &entries {
                 positions.insert(entry.isin.clone(), funds::at(conn, &entry.isin, day)?);
@@ -681,9 +690,7 @@ pub(crate) async fn stress_positions(
     let (metas, mut compositions) = metas;
     let mut found: BTreeMap<String, stress::Position> = BTreeMap::new();
     for entry in &entries {
-        let value = entry
-            .price(&state.prices)
-            .map(|(price, _)| price * entry.qty);
+        let value = entry.price(prices).map(|(price, _)| price * entry.qty);
         if let Some(position) = found.get_mut(&entry.isin) {
             position.value = position.value.zip(value).map(|(a, b)| a + b);
             continue;
@@ -938,26 +945,36 @@ pub async fn bilan_get(
             let _ = market.refresh(YAHOO, WORLD, Interval::D1, false).await;
         });
     }
-    let (entries, known) = state
-        .db
-        .call({
-            let scope = scope.clone();
-            move |conn| {
-                let entries = read_entries(conn)?;
-                let known = read_known(conn, &entries, &scope, today())?;
-                Ok((entries, known))
-            }
-        })
-        .await?;
-    Ok(build(
-        entries,
-        &known,
+    bilan_at(
+        &state.db,
+        &state.prices,
         &scope,
         year,
-        &state.prices,
         today(),
         Utc::now().timestamp(),
-    ))
+    )
+    .await
+}
+
+/// The view, from what is stored and the prices known: no network, no clock.
+pub(crate) async fn bilan_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    year: i32,
+    today: NaiveDate,
+    now: i64,
+) -> Result<BilanView, AppError> {
+    check_scope(scope)?;
+    let wanted = scope.to_owned();
+    let (entries, known) = db
+        .call(move |conn| {
+            let entries = read_entries(conn)?;
+            let known = read_known(conn, &entries, &wanted, today)?;
+            Ok((entries, known))
+        })
+        .await?;
+    Ok(build(entries, &known, scope, year, prices, today, now))
 }
 
 /// What the money put into `scope` would be worth on an index quoted in euros.
@@ -997,7 +1014,18 @@ pub async fn benchmark_curve(
         return Err(AppError::Invalid(NOT_IN_EUROS.into()));
     }
 
-    let mut entries = state.db.call(read_entries).await?;
+    benchmark_at(&state.db, &scope, label, &candles, today()).await
+}
+
+/// The money put into `scope`, had it followed the closes of `candles`.
+pub(crate) async fn benchmark_at(
+    db: &Db,
+    scope: &str,
+    label: &'static str,
+    candles: &[Candle],
+    today: NaiveDate,
+) -> Result<BenchmarkCurve, AppError> {
+    let mut entries = db.call(read_entries).await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
     }
@@ -1013,7 +1041,7 @@ pub async fn benchmark_curve(
         .iter()
         .filter_map(|candle| Some((bilan::paris_day(candle.t)?, candle.c)))
         .collect();
-    let days = bilan::curve_days(&holdings, today());
+    let days = bilan::curve_days(&holdings, today);
     Ok(BenchmarkCurve {
         label,
         points: bilan::benchmark(&operations, &days, &closes)

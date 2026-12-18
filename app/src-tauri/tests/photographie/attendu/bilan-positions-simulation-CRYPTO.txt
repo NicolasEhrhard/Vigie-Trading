@@ -1,0 +1,28 @@
+Ok(
+    [
+        Position {
+            isin: "XX0000000006",
+            name: "Coin One",
+            class: Crypto,
+            value: Some(
+                285.0,
+            ),
+            sector: None,
+            composition: None,
+            fund_sectors: [],
+            synthetic: false,
+        },
+        Position {
+            isin: "XX0000000007",
+            name: "Coin Two",
+            class: Crypto,
+            value: Some(
+                260.0,
+            ),
+            sector: None,
+            composition: None,
+            fund_sectors: [],
+            synthetic: false,
+        },
+    ],
+)

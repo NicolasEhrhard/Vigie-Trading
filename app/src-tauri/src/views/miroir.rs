@@ -10,13 +10,14 @@ use tauri::State;
 
 use crate::commands::{read_entries, Entry};
 use crate::db::repo;
+use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::domain::compare::{self, Group, Passive};
 use crate::domain::costs::Charge;
 use crate::domain::cycles::{self, Cycles};
 use crate::domain::mirror::{self, Line, Mirror};
 use crate::error::AppError;
-use crate::market::candles::Interval;
+use crate::market::candles::{Candle, Interval};
 use crate::market::YAHOO;
 use crate::state::AppState;
 use crate::sync::PriceBoard;
@@ -140,13 +141,23 @@ fn closed_cycles(known: &Known) -> Cycles {
 
 #[tauri::command]
 pub async fn mirror_get(state: State<'_, AppState>, scope: String) -> Result<View, AppError> {
-    if !SCOPES.contains(&scope.as_str()) {
+    let today = Utc::now().with_timezone(&Paris).date_naive();
+    mirror_at(&state.db, &state.prices, &scope, today).await
+}
+
+pub(crate) async fn mirror_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    today: NaiveDate,
+) -> Result<View, AppError> {
+    if !SCOPES.contains(&scope) {
         return Err(AppError::Invalid(format!("unknown scope: {scope}")));
     }
-    let known = state.db.call(move |conn| read(conn, &scope)).await?;
-    let today = Utc::now().with_timezone(&Paris).date_naive();
+    let wanted = scope.to_owned();
+    let known = db.call(move |conn| read(conn, &wanted)).await?;
     Ok(View {
-        mirror: build(&known, &state.prices, today),
+        mirror: build(&known, prices, today),
         cycles: closed_cycles(&known),
     })
 }
@@ -232,12 +243,33 @@ pub async fn mirror_compare(
             AppError::Invalid("Aucun cours n'a été trouvé pour cette référence.".into())
         }));
     }
-    let index = daily_closes(&candles);
-    let prices = state.prices.clone();
     let today = Utc::now().with_timezone(&Paris).date_naive();
     let now = Utc::now().timestamp();
-    let (groups, passive) = state
-        .db
+    compare_at(
+        &state.db,
+        &state.prices,
+        &scope,
+        label,
+        &candles,
+        today,
+        now,
+    )
+    .await
+}
+
+/// The comparison against the closes of `candles`, nothing asked of the network.
+pub(crate) async fn compare_at(
+    db: &Db,
+    prices: &PriceBoard,
+    scope: &str,
+    label: &'static str,
+    candles: &[Candle],
+    today: NaiveDate,
+    now: i64,
+) -> Result<Comparison, AppError> {
+    let index = daily_closes(candles);
+    let (prices, scope) = (prices.clone(), scope.to_owned());
+    let (groups, passive) = db
         .call(move |conn| {
             let known = read(conn, &scope)?;
             compared(conn, &known, &prices, &index, today, now)

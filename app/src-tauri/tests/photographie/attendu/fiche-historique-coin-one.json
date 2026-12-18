@@ -1,0 +1,42 @@
+[
+  {
+    "account": "CRYPTO",
+    "amount": 600.0,
+    "fee": 0.0,
+    "kind": "SELL",
+    "price": 1200.0,
+    "pruAfter": 502.0,
+    "qty": 0.5,
+    "ts": 1786528800
+  },
+  {
+    "account": "CRYPTO",
+    "amount": 160.0,
+    "fee": 0.0,
+    "kind": "SELL",
+    "price": 800.0,
+    "pruAfter": 502.0,
+    "qty": 0.2,
+    "ts": 1752141600
+  },
+  {
+    "account": "CRYPTO",
+    "amount": 301.0,
+    "fee": 1.0,
+    "kind": "BUY",
+    "price": 600.0,
+    "pruAfter": 502.0,
+    "qty": 0.5,
+    "ts": 1736935200
+  },
+  {
+    "account": "CRYPTO",
+    "amount": 201.0,
+    "fee": 1.0,
+    "kind": "BUY",
+    "price": 400.0,
+    "pruAfter": 402.0,
+    "qty": 0.5,
+    "ts": 1710496800
+  }
+]

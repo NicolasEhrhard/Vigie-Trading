@@ -862,7 +862,7 @@ fn follow_gaps(
 /// One message per instrument and account whose quantities have disagreed for a while,
 /// once. Trade Republic shows a new position at once but its export only later: a gap
 /// that soon closes is that delay, not a mistake.
-fn quantity_gaps(conn: &Connection, now: i64) -> Result<Vec<String>, AppError> {
+pub(crate) fn quantity_gaps(conn: &Connection, now: i64) -> Result<Vec<String>, AppError> {
     let mut quantities: BTreeMap<(String, String), (Vec<Movement>, f64)> = BTreeMap::new();
     for (account, isin, movement) in repo::movements(conn)? {
         quantities

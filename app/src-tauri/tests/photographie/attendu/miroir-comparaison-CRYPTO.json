@@ -1,0 +1,161 @@
+{
+  "groups": [
+    {
+      "horizons": [
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": 29.869711597337787,
+          "medianPct": 29.751243781094526,
+          "missing": 0,
+          "months": 1,
+          "open": 0
+        },
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": 39.234504062548936,
+          "medianPct": 41.840796019900516,
+          "missing": 0,
+          "months": 3,
+          "open": 0
+        },
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": 50.6674145397797,
+          "medianPct": 57.06467661691541,
+          "missing": 0,
+          "months": 6,
+          "open": 0
+        },
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": 89.21890481775668,
+          "medianPct": 104.97512437810946,
+          "missing": 0,
+          "months": 12,
+          "open": 0
+        }
+      ],
+      "key": "AFTER_RISE",
+      "operations": 1
+    },
+    {
+      "horizons": [
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":1,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":3,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":6,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":12,"open":0}
+      ],
+      "key": "LOWER",
+      "operations": 0
+    },
+    {
+      "horizons": [
+        {
+          "count": 2,
+          "excessCount": 2,
+          "medianExcessPct": 7.788078939111243,
+          "medianPct": 9.09582073023586,
+          "missing": 0,
+          "months": 1,
+          "open": 0
+        },
+        {
+          "count": 2,
+          "excessCount": 2,
+          "medianExcessPct": 15.138847324547235,
+          "medianPct": 19.67498471099651,
+          "missing": 0,
+          "months": 3,
+          "open": 0
+        },
+        {
+          "count": 2,
+          "excessCount": 2,
+          "medianExcessPct": 24.36637308517732,
+          "medianPct": 33.16860465116278,
+          "missing": 0,
+          "months": 6,
+          "open": 0
+        },
+        {
+          "count": 2,
+          "excessCount": 2,
+          "medianExcessPct": 41.45951766478203,
+          "medianPct": 58.25385117601361,
+          "missing": 0,
+          "months": 12,
+          "open": 0
+        }
+      ],
+      "key": "OTHER_BUYS",
+      "operations": 2
+    },
+    {
+      "horizons": [
+        {
+          "count": 3,
+          "excessCount": 3,
+          "medianExcessPct": -10.47974589790336,
+          "medianPct": -8.531250000000002,
+          "missing": 0,
+          "months": 1,
+          "open": 0
+        },
+        {
+          "count": 3,
+          "excessCount": 3,
+          "medianExcessPct": -9.731677301731988,
+          "medianPct": -6.45,
+          "missing": 0,
+          "months": 3,
+          "open": 0
+        },
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": -5.3948666818596,
+          "medianPct": 1.681250000000012,
+          "missing": 0,
+          "months": 6,
+          "open": 2
+        },
+        {
+          "count": 1,
+          "excessCount": 1,
+          "medianExcessPct": 3.2787545578851542,
+          "medianPct": 17.94374999999999,
+          "missing": 0,
+          "months": 12,
+          "open": 2
+        }
+      ],
+      "key": "SALES",
+      "operations": 3
+    },
+    {
+      "horizons": [
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":1,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":3,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":6,"open":0},
+        {"count":0,"excessCount":0,"medianExcessPct":null,"medianPct":null,"missing":0,"months":12,"open":0}
+      ],
+      "key": "AGITATED",
+      "operations": 0
+    }
+  ],
+  "label": "MSCI World",
+  "passive": {
+    "accountRatePct": 39.57228545362307,
+    "accountValue": 1554.0,
+    "categories": [{"bought":703.0,"name":"Crypto","ratePct":47.949687617426115,"returned":1009.0,"value":545.0}],
+    "contributed": 703.0,
+    "missing": null,
+    "referenceRatePct": 12.546168371026278,
+    "referenceValue": 929.5600795898974,
+    "since": "2024-03-15"
+  }
+}

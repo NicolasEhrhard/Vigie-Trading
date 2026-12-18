@@ -1,0 +1,140 @@
+{
+  "afterRise": {
+    "bins": [
+      {"count":0,"to":-30},
+      {"count":0,"from":-30,"to":-25},
+      {"count":0,"from":-25,"to":-20},
+      {"count":0,"from":-20,"to":-15},
+      {"count":1,"from":-15,"to":-10},
+      {"count":0,"from":-10,"to":-5},
+      {"count":0,"from":-5,"to":0},
+      {"count":0,"from":0,"to":5},
+      {"count":1,"from":5,"to":10},
+      {"count":0,"from":10,"to":15},
+      {"count":1,"from":15,"to":20},
+      {"count":0,"from":20,"to":25},
+      {"count":0,"from":25,"to":30},
+      {"count":0,"from":30}
+    ],
+    "enough": false,
+    "purchases": 3,
+    "sharePct": 33.33333333333333
+  },
+  "afterSales": {
+    "enough": false,
+    "medianPct": -6.45,
+    "rows": [
+      {
+        "changes": [15.9839357429719,20.863453815261046,null,null],
+        "day": "2026-09-09",
+        "isin": "XX0000000007",
+        "kept": 51.94999999999999,
+        "name": "Coin Two",
+        "price": 249.0
+      },
+      {
+        "changes": [-19.98333333333333,-17.641666666666666,null,null],
+        "day": "2026-08-12",
+        "isin": "XX0000000006",
+        "kept": -105.85000000000002,
+        "name": "Coin One",
+        "price": 1200.0
+      },
+      {
+        "changes": [-8.531250000000002,-6.45,1.681250000000012,17.94374999999999],
+        "day": "2025-07-10",
+        "isin": "XX0000000006",
+        "kept": -10.319999999999993,
+        "name": "Coin One",
+        "price": 800.0
+      }
+    ]
+  },
+  "averaging": {"above":1,"below":0,"enough":false},
+  "cycles": {
+    "rows": [
+      {
+        "account": "CRYPTO",
+        "income": 0.0,
+        "invested": 201.0,
+        "isin": "XX0000000007",
+        "name": "Coin Two",
+        "opened": "2024-05-05",
+        "received": 249.0
+      },
+      {
+        "account": "CRYPTO",
+        "income": 0.0,
+        "invested": 502.0,
+        "isin": "XX0000000006",
+        "name": "Coin One",
+        "opened": "2024-03-15",
+        "received": 760.0
+      }
+    ],
+    "stats": {
+      "averageGain": null,
+      "averageLoss": null,
+      "count": 0,
+      "enough": false,
+      "excluded": 0,
+      "expectancy": null,
+      "expectancyWithIncome": null,
+      "firstClosed": null,
+      "flat": 0,
+      "invested": -0.0,
+      "lastClosed": null,
+      "losses": 0,
+      "median": null,
+      "medianDays": null,
+      "open": 2,
+      "payoff": null,
+      "profitFactor": null,
+      "winRatePct": null,
+      "wins": 0
+    }
+  },
+  "disposition": {
+    "enough": false,
+    "gainsPct": 50.0,
+    "paperGains": 3,
+    "paperLosses": 0,
+    "realisedGains": 3,
+    "realisedLosses": 0,
+    "skippedDays": 0
+  },
+  "holdingTime": {"enough":false,"gains":0,"losses":0},
+  "pace": {
+    "enough": false,
+    "fees": 1.0,
+    "months": [
+      {"buys":1,"month":1,"sells":0,"year":2025},
+      {"buys":0,"month":2,"sells":0,"year":2025},
+      {"buys":0,"month":3,"sells":0,"year":2025},
+      {"buys":0,"month":4,"sells":0,"year":2025},
+      {"buys":0,"month":5,"sells":0,"year":2025},
+      {"buys":0,"month":6,"sells":0,"year":2025},
+      {"buys":0,"month":7,"sells":1,"year":2025},
+      {"buys":0,"month":8,"sells":0,"year":2025},
+      {"buys":0,"month":9,"sells":0,"year":2025},
+      {"buys":0,"month":10,"sells":0,"year":2025},
+      {"buys":0,"month":11,"sells":0,"year":2025},
+      {"buys":0,"month":12,"sells":0,"year":2025},
+      {"buys":0,"month":1,"sells":0,"year":2026},
+      {"buys":0,"month":2,"sells":0,"year":2026},
+      {"buys":0,"month":3,"sells":0,"year":2026},
+      {"buys":0,"month":4,"sells":0,"year":2026},
+      {"buys":0,"month":5,"sells":0,"year":2026},
+      {"buys":0,"month":6,"sells":0,"year":2026},
+      {"buys":0,"month":7,"sells":0,"year":2026},
+      {"buys":0,"month":8,"sells":1,"year":2026},
+      {"buys":0,"month":9,"sells":1,"year":2026},
+      {"buys":0,"month":10,"sells":0,"year":2026},
+      {"buys":0,"month":11,"sells":0,"year":2026},
+      {"buys":0,"month":12,"sells":0,"year":2026}
+    ],
+    "perMonth": 0.16666666666666666,
+    "turnoverPct": 83.84066478273276,
+    "year": 2026
+  }
+}
