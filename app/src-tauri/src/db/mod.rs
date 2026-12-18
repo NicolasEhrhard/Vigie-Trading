@@ -1,4 +1,5 @@
 pub mod choices;
+pub mod connections;
 pub mod expectations;
 pub mod funds;
 pub mod repo;

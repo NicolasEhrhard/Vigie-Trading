@@ -1,0 +1,121 @@
+//! The catalogue of brokers: one record each (PLAN-7 § 2). Adding a broker adds a line here.
+
+use super::{AccessKind, Capabilities, Family};
+
+pub const TRADE_REPUBLIC: &str = "TRADE_REPUBLIC";
+/// The identifier of the connection that has existed since the first version; the one of its
+/// secrets (`tr.phone`, `tr.pin`, `tr.cookies.*`).
+pub const TRADE_REPUBLIC_CONNECTION: &str = "tr";
+
+pub const TRADE_REPUBLIC_CAPABILITIES: Capabilities = Capabilities {
+    access: AccessKind::Unofficial,
+    families: &[Family::Cash],
+    live_prices: true,
+    tax_document: false,
+    watchlist: true,
+};
+
+/// A broker Vigie knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Entry {
+    /// What `connections.broker` holds. Never changes.
+    pub code: &'static str,
+    pub name: &'static str,
+    /// ISO 3166 code of the country of the broker.
+    pub country: &'static str,
+    pub access: AccessKind,
+    pub families: &'static [Family],
+    /// The source its failures are written under in `app_errors`.
+    pub error_source: &'static str,
+    /// The colour of its accounts on the screens.
+    pub colour: &'static str,
+}
+
+pub const CATALOGUE: &[Entry] = &[Entry {
+    code: TRADE_REPUBLIC,
+    name: "Trade Republic",
+    country: "DE",
+    access: TRADE_REPUBLIC_CAPABILITIES.access,
+    families: TRADE_REPUBLIC_CAPABILITIES.families,
+    error_source: "TRADE_REPUBLIC",
+    colour: "#2b2b2b",
+}];
+
+/// The sources of failures that are not a broker: the data providers and the application.
+const OTHER_ERROR_SOURCES: [&str; 8] = [
+    "YAHOO",
+    "BINANCE",
+    "OPENFIGI",
+    "APP",
+    "ANTHROPIC",
+    "GOOGLE_NEWS",
+    "TREASURY",
+    "ECB",
+];
+
+pub fn find(code: &str) -> Option<&'static Entry> {
+    CATALOGUE.iter().find(|entry| entry.code == code)
+}
+
+/// Whether `source` may be written in `app_errors`: the sources of the brokers of the
+/// catalogue, and the others. `app_errors` has no list of its own (PLAN-7 D4).
+pub fn error_source_known(source: &str) -> bool {
+    OTHER_ERROR_SOURCES.contains(&source)
+        || CATALOGUE.iter().any(|entry| entry.error_source == source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::market::{BINANCE, GOOGLE_NEWS, OPENFIGI, YAHOO};
+
+    #[test]
+    fn each_broker_code_is_unique_and_written_in_capitals() {
+        let mut seen = std::collections::BTreeSet::new();
+        for entry in CATALOGUE {
+            assert!(seen.insert(entry.code), "{} is twice there", entry.code);
+            assert!(
+                entry
+                    .code
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'),
+                "{}",
+                entry.code
+            );
+            assert!(!entry.name.is_empty() && entry.country.len() == 2);
+            assert!(!entry.families.is_empty());
+            assert!(entry.colour.starts_with('#') && entry.colour.len() == 7);
+        }
+        assert_eq!(
+            find(TRADE_REPUBLIC).map(|entry| entry.name),
+            Some("Trade Republic")
+        );
+        assert_eq!(find("INCONNU"), None);
+    }
+
+    #[test]
+    fn every_source_of_error_is_known() {
+        // What the brokers write under, and what the other parts of Vigie write under.
+        for entry in CATALOGUE {
+            assert!(error_source_known(entry.error_source), "{}", entry.code);
+        }
+        for source in [
+            YAHOO,
+            BINANCE,
+            OPENFIGI,
+            GOOGLE_NEWS,
+            "APP",
+            "ANTHROPIC",
+            "TREASURY",
+            "ECB",
+        ] {
+            assert!(error_source_known(source), "{source}");
+        }
+        assert!(!error_source_known("INCONNU"));
+        assert!(!error_source_known(""));
+        // The sources of the first versions are all still allowed.
+        for source in ["TRADE_REPUBLIC", "YAHOO", "BINANCE", "OPENFIGI", "APP"] {
+            assert!(error_source_known(source));
+        }
+    }
+}

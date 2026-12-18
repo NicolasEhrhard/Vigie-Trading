@@ -7,6 +7,7 @@ pub mod bilan;
 pub mod briefing;
 pub mod claude;
 pub mod comparaison;
+pub mod connexions;
 pub mod dollar;
 pub mod evenements;
 pub mod fiche;

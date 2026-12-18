@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use serde::{Serialize, Serializer};
 
+use crate::broker::catalogue;
 use crate::db::{repo, Db};
 
 const ERROR_MESSAGE_MAX_CHARS: usize = 500;
@@ -60,8 +61,17 @@ impl ErrorLog {
     pub async fn record_error(&self, source: &str, topic: &str, message: &str) {
         tracing::warn!(source, topic, "external call failed");
         let ts = chrono::Utc::now().timestamp();
-        let source = source.to_owned();
-        let topic = topic.to_owned();
+        // The table has no list of sources: this is where they are checked (PLAN-7 D4). A
+        // failure is never lost for want of a name; it is written under `APP`.
+        let (source, topic, message) = if catalogue::error_source_known(source) {
+            (source.to_owned(), topic.to_owned(), message.to_owned())
+        } else {
+            (
+                "APP".to_owned(),
+                "source inconnue".to_owned(),
+                format!("{source} / {topic} : {message}"),
+            )
+        };
         let message: String = message.chars().take(ERROR_MESSAGE_MAX_CHARS).collect();
         let written = self
             .db
@@ -109,6 +119,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(rows[0].source, "ANTHROPIC");
+    }
+
+    #[tokio::test]
+    async fn record_error_keeps_a_failure_of_an_unknown_source_under_app() {
+        let db = Db::open_in_memory().unwrap();
+        let log = ErrorLog::new(db.clone(), || {});
+        log.record_error("INCONNU", "login", "refusé").await;
+        log.record_error("ECB", "rates", "ok").await;
+        let rows = db
+            .call(|conn| repo::app_errors_recent(conn, 2))
+            .await
+            .unwrap();
+        assert_eq!(rows[0].source, "ECB");
+        assert_eq!(rows[1].source, "APP");
+        assert_eq!(rows[1].topic, "source inconnue");
+        assert_eq!(rows[1].message, "INCONNU / login : refusé");
     }
 
     #[tokio::test]

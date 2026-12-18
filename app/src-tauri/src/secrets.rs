@@ -10,10 +10,10 @@ use crate::error::AppError;
 mod bundle;
 
 const SERVICE: &str = "mon-suivi";
-const PHONE: &str = "tr.phone";
-const PIN: &str = "tr.pin";
-const COOKIE_COUNT: &str = "tr.cookies.count";
-const API_KEY: &str = "anthropic.api_key";
+pub(crate) const PHONE: &str = "tr.phone";
+pub(crate) const PIN: &str = "tr.pin";
+pub(crate) const COOKIE_COUNT: &str = "tr.cookies.count";
+pub(crate) const API_KEY: &str = "anthropic.api_key";
 /// Every key of Anthropic starts with this.
 pub const API_KEY_PREFIX: &str = "sk-ant-";
 // A Windows credential entry has a limited size.
@@ -110,7 +110,7 @@ fn split_chunks(text: &str, size: usize) -> Vec<String> {
         .collect()
 }
 
-fn cookie_entry(index: usize) -> String {
+pub(crate) fn cookie_entry(index: usize) -> String {
     format!("tr.cookies.{index}")
 }
 

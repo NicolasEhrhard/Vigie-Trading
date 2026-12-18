@@ -1084,3 +1084,16 @@ Décisions prises seul :
 - `domain/classify.rs` reçoit `Flow` et `flow_of`, pour que les lignes écrites après la migration reçoivent leur `flow` (`repo::transactions_upsert`). Le lot 84 les déplace dans `broker/trade_republic.rs`.
 - SQL de `db/repo.rs` : seuls les noms de colonne et de table changent. Les champs Rust `tr_type` ne sont pas renommés avant le lot 86.
 - `Db::open` d'une base de version 10 est refusé (test `refuses_a_version_10_base`).
+
+## Étape 7 — Lot 83 : contrat et catalogue
+
+À regarder :
+- Rien de visible. `broker/` (contrat, types normalisés, catalogue de Trade Republic seul), `db/connections.rs`, commande `connections_list()` (déclarée, non appelée par l'écran). Le contrat et la règle des secrets sont dans `docs/connecteurs.md`.
+- 400 tests passent ; photographie identique.
+
+Décisions prises seul :
+- `Connector` est, à ce lot, une énumération sans contenu (`TradeRepublic`) qui ne sait que dire ses capacités et son code. Les fonctions `accounts`, `positions` et `operations` et la session qu'elle porte arrivent au lot 84 avec `broker/trade_republic.rs` (le plan crée ce fichier au lot 84).
+- Les droits « document fiscal » de Trade Republic sont à `non` : Vigie ne lit aucun relevé fiscal de Trade Republic. La couleur du catalogue (`#2b2b2b`) est neutre, à remplacer par celle de l'écran Connexions.
+- Source d'erreur inconnue : au lieu d'un échec silencieux du `CHECK` d'avant, elle est écrite sous `APP` (voir `docs/connecteurs.md`). Ce cas n'arrivait pas dans le code existant.
+- `secrets.rs` : seules des visibilités changent (`pub(crate)`), pour le test de la règle.
+- `connections_list()` laisse de côté une connexion dont le courtier est inconnu du catalogue (écrite par une version plus récente).

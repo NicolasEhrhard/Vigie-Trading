@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod alerts;
+pub mod broker;
 pub mod commands;
 pub mod db;
 pub mod domain;
@@ -131,6 +132,7 @@ pub fn run() {
             views::frais::fund_equivalents,
             views::frais::fund_equivalent_save,
             views::frais::fund_equivalent_delete,
+            views::connexions::connections_list,
             views::projection::projection_run,
             views::projection::past_rates,
             views::repartition::allocation_target,

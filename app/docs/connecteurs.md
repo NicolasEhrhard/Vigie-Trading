@@ -23,3 +23,35 @@ Règle : **deux types traités différemment par un calcul ne partagent jamais u
 Les valeurs sont fixées par `db/migrate_v9.sql` pour les lignes déjà en base, et par `domain/classify.rs` (`flow_of`) pour les lignes écrites ensuite. Un test (`every_type_seen_gets_the_flow_the_code_gives_it`) compare les deux sur chaque type des échantillons du dépôt et de `tr-correspondances.md`.
 
 `kind` garde son `CHECK` (`BUY`, `SELL`, `DIVIDEND`, `IGNORE`) ; `flow` aussi. Le code du courtier et la source d'une erreur sont du texte, validé en Rust : un nouveau courtier ne demande aucune migration.
+
+## Le contrat et le catalogue (lot 83)
+
+Un courtier est une variante de l'énumération `Connector` (`broker/mod.rs`) : pas d'objet dynamique, pas d'`async-trait` (PLAN-7 D2). Le reste de Vigie lit ses **capacités**, jamais son nom.
+
+| Capacité | Sens |
+|---|---|
+| `access` | `OFFICIAL_API`, `UNOFFICIAL`, `FILE_IMPORT` ou `MANUAL` : comment Vigie atteint les données |
+| `families` | `CASH` (au comptant) et/ou `LEVERAGED` (à levier) |
+| `livePrices` | cours en direct pour ce qu'il détient |
+| `taxDocument` | un relevé fiscal que Vigie sait lire |
+| `watchlist` | une liste de suivi que Vigie affiche |
+
+Chaque courtier a une ligne dans `broker/catalogue.rs` : code (jamais modifié, c'est ce que `connections.broker` garde), nom affiché, pays, type d'accès, familles, source d'erreur, couleur. Le catalogue d'aujourd'hui :
+
+| Code | Nom | Accès | Familles | Cours en direct | Document fiscal | Liste de suivi |
+|---|---|---|---|---|---|---|
+| `TRADE_REPUBLIC` | Trade Republic | `UNOFFICIAL` | `CASH` | oui | non | oui |
+
+Les types normalisés rendus par un connecteur sont dans `broker/model.rs` : `BrokerAccount`, `InstrumentRef`, `BrokerPosition`, `BrokerOperation` (avec son `Kind` et son `Flow`). Les fonctions du contrat n'écrivent jamais en base : c'est la synchronisation qui écrit, dans une transaction par connexion.
+
+### Les secrets : `<connexion>.<nom>`
+
+Tout ce qu'une connexion garde dans le coffre porte le nom `<identifiant de la connexion>.<nom>` (`broker::secret_key`, `broker::secret_owner`). Les secrets de Trade Republic le suivaient déjà : `tr.phone`, `tr.pin`, `tr.cookies.count`, `tr.cookies.0`, `tr.cookies.1`… Aucun n'est déplacé. La clé de Claude, `anthropic.api_key`, suit la même forme mais n'appartient à aucune connexion. Un test vérifie ces noms.
+
+### Les sources d'erreur
+
+`app_errors.source` n'a plus de liste en SQL. `ErrorLog::record_error` la contrôle avec `catalogue::error_source_known` : les sources des courtiers du catalogue, plus `YAHOO`, `BINANCE`, `OPENFIGI`, `APP`, `ANTHROPIC`, `GOOGLE_NEWS`, `TREASURY` et `ECB`. Une source inconnue n'est jamais perdue : elle est écrite sous `APP`, sujet « source inconnue », avec son nom dans le message.
+
+### Lire les connexions
+
+`connections_list()` (`views/connexions.rs`) rend les connexions avec leurs capacités, en lecture seule. L'écran ne l'appelle pas encore.
