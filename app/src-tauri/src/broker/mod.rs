@@ -9,6 +9,8 @@
 //! one transaction per connection.
 
 pub mod catalogue;
+#[cfg(test)]
+pub mod fictif;
 pub mod model;
 pub mod trade_republic;
 
@@ -16,6 +18,8 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::error::AppError;
+use crate::tr::auth::TrSession;
+use crate::tr::ws::Channel;
 use model::{AccountsRead, Holdings, KnownAccount, OperationsRead};
 
 /// How Vigie reaches the data of a broker.
@@ -70,6 +74,10 @@ pub struct Capabilities {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Connector {
     TradeRepublic,
+    /// A broker that exists only in the tests: the proof that a connector is added here and in
+    /// `broker/`, and nowhere else.
+    #[cfg(test)]
+    Fictif,
 }
 
 impl Connector {
@@ -77,6 +85,8 @@ impl Connector {
     pub fn of_broker(code: &str) -> Option<Self> {
         match code {
             catalogue::TRADE_REPUBLIC => Some(Connector::TradeRepublic),
+            #[cfg(test)]
+            fictif::FICTIF => Some(Connector::Fictif),
             _ => None,
         }
     }
@@ -85,12 +95,16 @@ impl Connector {
     pub fn broker(self) -> &'static str {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC,
+            #[cfg(test)]
+            Connector::Fictif => fictif::FICTIF,
         }
     }
 
     pub fn capabilities(self) -> Capabilities {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC_CAPABILITIES,
+            #[cfg(test)]
+            Connector::Fictif => fictif::CAPABILITIES,
         }
     }
 }
@@ -101,12 +115,38 @@ impl Connector {
 #[derive(Clone, Copy)]
 pub enum Access<'a> {
     TradeRepublic(trade_republic::TradeRepublic<'a>),
+    #[cfg(test)]
+    Fictif(fictif::Fictif),
+}
+
+/// What the application keeps open for the connection while its account is connected, and
+/// that a connector may use. A connector that needs nothing of it ignores it.
+#[derive(Clone, Copy)]
+pub struct Links<'a> {
+    pub channel: &'a Channel,
+    pub session: &'a TrSession,
+}
+
+impl Connector {
+    /// The connector with its links open. The only `match` of the synchronisation on a broker.
+    pub fn open<'a>(self, links: Links<'a>) -> Access<'a> {
+        match self {
+            Connector::TradeRepublic => Access::TradeRepublic(trade_republic::TradeRepublic {
+                channel: links.channel,
+                session: links.session,
+            }),
+            #[cfg(test)]
+            Connector::Fictif => Access::Fictif(fictif::Fictif),
+        }
+    }
 }
 
 impl Access<'_> {
     pub fn connector(&self) -> Connector {
         match self {
             Access::TradeRepublic(_) => Connector::TradeRepublic,
+            #[cfg(test)]
+            Access::Fictif(_) => Connector::Fictif,
         }
     }
 
@@ -114,6 +154,8 @@ impl Access<'_> {
     pub async fn accounts(&self) -> Result<AccountsRead, AppError> {
         match self {
             Access::TradeRepublic(link) => link.accounts().await,
+            #[cfg(test)]
+            Access::Fictif(broker) => broker.accounts().await,
         }
     }
 
@@ -121,6 +163,8 @@ impl Access<'_> {
     pub async fn positions(&self, account: &KnownAccount) -> Result<Holdings, AppError> {
         match self {
             Access::TradeRepublic(link) => link.positions(account).await,
+            #[cfg(test)]
+            Access::Fictif(broker) => broker.positions(account).await,
         }
     }
 
@@ -133,7 +177,20 @@ impl Access<'_> {
     ) -> Result<OperationsRead, AppError> {
         match self {
             Access::TradeRepublic(link) => link.operations(accounts, from, to).await,
+            #[cfg(test)]
+            Access::Fictif(broker) => broker.operations(accounts, from, to).await,
         }
+    }
+}
+
+/// The identifier of an account in `accounts.id`. The accounts of the connection that has existed
+/// since the first version keep the identifier the broker gave them (PLAN-7 D5); those of any
+/// other connection are prefixed by it, so that two brokers can never share one.
+pub fn account_id(connection: &str, external_id: &str) -> String {
+    if connection == catalogue::TRADE_REPUBLIC_CONNECTION {
+        external_id.to_owned()
+    } else {
+        format!("{connection}:{external_id}")
     }
 }
 
@@ -159,6 +216,15 @@ pub fn secret_owner(key: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_accounts_of_the_first_connection_keep_their_identifier() {
+        assert_eq!(account_id("tr", "ACC1"), "ACC1");
+        assert_eq!(account_id("tr", "CRYPTO"), "CRYPTO");
+        assert_eq!(account_id("fic", "ACC1"), "fic:ACC1");
+        // The same number at two brokers is two accounts.
+        assert_ne!(account_id("fic", "ACC1"), account_id("tr", "ACC1"));
+    }
 
     #[test]
     fn a_secret_key_names_its_connection() {

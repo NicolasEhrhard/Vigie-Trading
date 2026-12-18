@@ -68,3 +68,50 @@ Tout ce qu'une connexion garde dans le coffre porte le nom `<identifiant de la c
 
 Ce que le fichier de l'export dit d'un instrument : un symbole (`code`), qui est un ISIN pour un titre et un ticker pour une crypto, l'ISIN d'une crypto étant dans la description. Le rapprochement d'un ticker avec la fiche passe par `instrument_aliases` (courtier `TRADE_REPUBLIC`).
 
+## La liste autorisée des appels à Trade Republic (lot 87)
+
+Vigie ne fait que lire. Les seules écritures chez Trade Republic sont l'ajout et le retrait d'un titre de la liste de suivi (PLAN-7 § 0.4). Le test `tr/read_only.rs` lit `tr/` et compare ce qu'il envoie à cette table : **un topic ou un chemin nouveau fait échouer le test tant qu'il n'est pas ajouté ici avec sa raison**, et une ligne que plus rien n'utilise fait échouer le test aussi. Les trois seuls `POST` sont la connexion, son code et la demande d'export ; aucune méthode `PUT`, `DELETE` ni `PATCH` n'existe dans `tr/`.
+
+Colonnes : type d'appel (`ws` : lien en temps réel ; `http` : interface web), valeur, accès (`lecture`, `écriture` ou `POST`), raison.
+
+<!-- liste-autorisee:debut -->
+| Type | Valeur | Accès | Raison |
+|---|---|---|---|
+| ws | `accountPairs` | lecture | les comptes titres et leur produit |
+| ws | `compactPortfolioByType` | lecture | les positions d'un compte titres |
+| ws | `instrument` | lecture | la fiche d'un instrument |
+| ws | `stockDetails` | lecture | détails, agenda et analystes d'une action |
+| ws | `etfDetails` | lecture | composition d'un fonds (pays, secteurs) |
+| ws | `neonNews` | lecture | actualités d'un instrument |
+| ws | `instrumentSuitability` | lecture | adéquation d'un instrument ; défini dans `tr/topics.rs`, sans appelant à ce jour |
+| ws | `ticker` | lecture | cours en temps réel (abonnement) |
+| ws | `neonSearch` | lecture | recherche d'un instrument |
+| ws | `neonSearchTags` | lecture | étiquettes de la recherche ; défini, sans appelant à ce jour |
+| ws | `watchlist` | lecture | la liste de suivi |
+| ws | `addToWatchlist` | écriture | ajouter un titre à la liste de suivi, seule écriture avec la suivante |
+| ws | `removeFromWatchlist` | écriture | retirer un titre de la liste de suivi |
+| ws | `aggregateHistoryLight` | lecture | clôtures quotidiennes et cours du jour |
+| ws | `timelineTransactions` | lecture | fil des opérations ; défini, sans appelant à ce jour |
+| ws | `timelineDetailV2` | lecture | détail d'une ligne du fil ; défini, sans appelant à ce jour |
+| http | `/api/v2/auth/account` | lecture | profil du compte, lu à la connexion et à la vérification de la session |
+| http | `/api/v1/customer/relationships/detailed` | lecture | relations du client ; défini, sans appelant à ce jour |
+| http | `/api/v1/portfolio-analytics/transactions/export/request` | POST | demande à Trade Republic de préparer le fichier des opérations |
+| http | `/api/v1/portfolio-analytics/transactions/export/status` | lecture | avancement de la préparation |
+| http | `/api/v1/portfolio-analytics/transactions/export/download` | lecture | téléchargement du fichier |
+| http | `/api/v2/auth/web/login` | POST | ouvre la connexion |
+| http | `/api/v1/auth/web/session` | lecture | reprise de la session |
+| http | `/api/v2/auth/web/login/processes/{}` | lecture | état de la connexion en cours |
+| http | `{}/authenticator-verification` | POST | envoie le code de l'application d'authentification, sous le chemin précédent |
+<!-- liste-autorisee:fin -->
+
+## Ajouter un courtier
+
+Le courtier fictif `broker/fictif.rs` (compilé dans les tests seulement) est l'exemple : il est déclaré et synchronisé par `broker/fictif.rs` seul, sans toucher à `sync/`, `domain/` ni `views/`. Les étapes :
+
+1. **Une variante** de `Connector` (`broker/mod.rs`) et de `Access`, avec ses trois cas (`of_broker`, `broker`, `capabilities`) et son cas de `Connector::open`. Le compilateur désigne chaque `match` à compléter.
+2. **Un fichier** `broker/<courtier>.rs` : les trois lectures du contrat (`accounts`, `positions`, `operations`), qui rendent les types de `broker/model.rs` et traduisent le vocabulaire du courtier en `Kind` et en `Flow`. Rien ici n'écrit en base.
+3. **Une ligne au catalogue** (`broker/catalogue.rs`) : code, nom, pays, accès, familles, source d'erreur, couleur. Si le courtier a une source d'erreur nouvelle, elle est celle de cette ligne : `app_errors` n'a pas de liste (D4).
+4. **Une liste autorisée** : si le connecteur parle à une interface, ses appels sont écrits dans une table comme celle de Trade Republic et vérifiés par un test de lecture seule du même genre. Un accès par fichier n'en a pas.
+5. **Les échantillons** : des réponses réelles anonymisées dans `docs/<courtier>-samples/`, que les tests du connecteur rejouent comme `docs/tr-samples/` ; l'identifiant de connexion (`<connexion>.<nom>` pour les secrets, D3) ; les identifiants de comptes sont préfixés par la connexion (`broker::account_id`).
+6. **Les tests de photographie** : une base figée avec des comptes du courtier, dont un compte `LEVERAGED` s'il en a, et les écrans photographiés comme ceux du lot 81. Le résultat des écrans existants ne doit pas bouger.
+

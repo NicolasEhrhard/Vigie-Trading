@@ -6,8 +6,9 @@ use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
+use crate::broker::account_id;
 use crate::broker::catalogue;
-use crate::broker::model::{AccountKind, BrokerOperation};
+use crate::broker::model::{AccountKind, BrokerAccount, BrokerOperation};
 use crate::domain::classify::{Flow, Kind};
 use crate::domain::costs::Charge;
 use crate::domain::positions::Movement;
@@ -54,11 +55,47 @@ pub fn account_upsert(
     label: &str,
 ) -> Result<(), AppError> {
     conn.execute(
-        "INSERT INTO accounts(id, kind, label) VALUES(?1, ?2, ?3)
+        "INSERT INTO accounts(id, kind, label, external_id) VALUES(?1, ?2, ?3, ?1)
          ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, label = excluded.label",
         params![id, kind, label],
     )?;
     Ok(())
+}
+
+/// Saves an account of a connection as the broker names it.
+pub fn account_save(
+    conn: &Connection,
+    connection: &str,
+    account: &BrokerAccount,
+) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, label = excluded.label,
+           family = excluded.family, currency = excluded.currency",
+        params![
+            account_id(connection, &account.external_id),
+            account.kind.as_str(),
+            account.label,
+            connection,
+            account.external_id,
+            account.family.as_str(),
+            account.currency
+        ],
+    )?;
+    Ok(())
+}
+
+/// `(identifier at the broker, kind)` of the accounts of a connection.
+pub fn accounts_of(conn: &Connection, connection: &str) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT COALESCE(external_id, id), kind FROM accounts WHERE connection_id = ?1
+         ORDER BY kind, id",
+    )?;
+    let rows = statement
+        .query_map(params![connection], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
 /// `(id, kind)` of every account.
@@ -77,18 +114,35 @@ pub fn positions_replace(
     rows: &[(String, String, f64)],
     synced_at: i64,
 ) -> Result<(), AppError> {
+    positions_replace_for(
+        conn,
+        catalogue::TRADE_REPUBLIC_CONNECTION,
+        account_ids,
+        rows,
+        synced_at,
+    )
+}
+
+/// Same, for a connection: the accounts are named as the broker names them.
+pub fn positions_replace_for(
+    conn: &mut Connection,
+    connection: &str,
+    external_ids: &[String],
+    rows: &[(String, String, f64)],
+    synced_at: i64,
+) -> Result<(), AppError> {
     let tx = conn.transaction()?;
-    for account_id in account_ids {
+    for external_id in external_ids {
         tx.execute(
             "DELETE FROM broker_positions WHERE account_id = ?1",
-            params![account_id],
+            params![account_id(connection, external_id)],
         )?;
     }
-    for (account_id, isin, qty) in rows {
+    for (external_id, isin, qty) in rows {
         tx.execute(
-            "INSERT OR REPLACE INTO broker_positions(account_id, isin, qty, synced_at)
-             VALUES(?1, ?2, ?3, ?4)",
-            params![account_id, isin, qty, synced_at],
+            "INSERT OR REPLACE INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+             VALUES(?1, ?2, ?3, ?4, ?5)",
+            params![account_id(connection, external_id), isin, qty, synced_at, connection],
         )?;
     }
     tx.commit()?;
@@ -468,8 +522,12 @@ pub fn isins_held_since(conn: &Connection, since: i64) -> Result<Vec<String>, Ap
     )
 }
 
-pub fn last_transaction_ts(conn: &Connection) -> Result<Option<i64>, AppError> {
-    let ts = conn.query_row("SELECT MAX(ts) FROM transactions", [], |row| row.get(0))?;
+pub fn last_transaction_ts(conn: &Connection, connection: &str) -> Result<Option<i64>, AppError> {
+    let ts = conn.query_row(
+        "SELECT MAX(ts) FROM transactions WHERE connection_id = ?1",
+        params![connection],
+        |row| row.get(0),
+    )?;
     Ok(ts)
 }
 
@@ -478,15 +536,25 @@ pub fn transactions_upsert(
     conn: &mut Connection,
     operations: &[BrokerOperation],
 ) -> Result<(), AppError> {
+    transactions_upsert_for(conn, catalogue::TRADE_REPUBLIC_CONNECTION, operations)
+}
+
+/// Same, for a connection: the accounts of the operations are named as the broker names them.
+pub fn transactions_upsert_for(
+    conn: &mut Connection,
+    connection: &str,
+    operations: &[BrokerOperation],
+) -> Result<(), AppError> {
     let tx = conn.transaction()?;
     for operation in operations {
         tx.execute(
             "INSERT OR REPLACE INTO transactions
-             (id, account_id, ts, kind, broker_type, flow, isin, shares, price, amount, fee, tax, raw)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             (id, account_id, ts, kind, broker_type, flow, isin, shares, price, amount, fee, tax, raw,
+              connection_id)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 operation.id,
-                operation.account,
+                account_id(connection, &operation.account),
                 operation.ts,
                 operation.kind.as_str(),
                 operation.broker_type,
@@ -497,7 +565,8 @@ pub fn transactions_upsert(
                 operation.amount,
                 operation.fee,
                 operation.tax,
-                operation.raw
+                operation.raw,
+                connection
             ],
         )?;
     }

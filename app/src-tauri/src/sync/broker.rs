@@ -11,8 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{paris_day, Done, Event, Synchroniser};
 use crate::broker::model::{AccountKind, BrokerOperation, Holdings, KnownAccount};
-use crate::broker::trade_republic::TradeRepublic;
-use crate::broker::{Access, Connector};
+use crate::broker::{Access, Links};
 use crate::db::{connections, repo, Db};
 use crate::domain::classify::Kind as OperationKind;
 use crate::domain::positions::{position, quantities_differ, Movement};
@@ -27,15 +26,12 @@ const GAP_GRACE_SECS: i64 = 2 * 3600;
 const GAPS_KEY: &str = "positions.gaps";
 
 impl Synchroniser {
-    /// The connector of the connection, with the links of the account that is connected. A
-    /// broker added to `Connector` makes this `match` incomplete: the compiler points here.
+    /// The connector of the connection, with the links of the account that is connected.
     fn link(&self) -> Access<'_> {
-        match self.context.connector {
-            Connector::TradeRepublic => Access::TradeRepublic(TradeRepublic {
-                channel: &self.context.channel,
-                session: &self.context.session,
-            }),
-        }
+        self.context.connector.open(Links {
+            channel: &self.context.channel,
+            session: &self.context.session,
+        })
     }
 
     pub(super) async fn accounts(&self) {
@@ -46,16 +42,12 @@ impl Synchroniser {
                 self.record("APP", "accountPairs", &message).await;
             }
             let accounts = read.accounts;
+            let connection = self.context.connection.clone();
             self.context
                 .db
                 .call(move |conn| {
                     for account in &accounts {
-                        repo::account_upsert(
-                            conn,
-                            &account.external_id,
-                            account.kind.as_str(),
-                            &account.label,
-                        )?;
+                        repo::account_save(conn, &connection, account)?;
                     }
                     Ok(())
                 })
@@ -73,7 +65,12 @@ impl Synchroniser {
     }
 
     async fn read_portfolios(&self) -> Result<(), AppError> {
-        let accounts = self.context.db.call(|conn| repo::accounts(conn)).await?;
+        let connection = self.context.connection.clone();
+        let accounts = self
+            .context
+            .db
+            .call(move |conn| repo::accounts_of(conn, &connection))
+            .await?;
         for (id, kind) in accounts {
             let Some(kind) = AccountKind::of(&kind) else {
                 continue;
@@ -122,10 +119,16 @@ impl Synchroniser {
     }
 
     async fn read_transactions(&self) -> Result<(), AppError> {
+        let connection = self.context.connection.clone();
         let (accounts, last) = self
             .context
             .db
-            .call(|conn| Ok((repo::accounts(conn)?, repo::last_transaction_ts(conn)?)))
+            .call(move |conn| {
+                Ok((
+                    repo::accounts_of(conn, &connection)?,
+                    repo::last_transaction_ts(conn, &connection)?,
+                ))
+            })
             .await?;
         let known: Vec<KnownAccount> = accounts
             .into_iter()
@@ -186,7 +189,7 @@ impl Synchroniser {
 
 /// Writes what one read of the positions says, and stamps the connection: the instruments
 /// seen for the first time, then the quantities of the accounts that read replaces.
-async fn store_holdings(
+pub(crate) async fn store_holdings(
     db: &Db,
     connection: &str,
     holdings: Holdings,
@@ -215,7 +218,7 @@ async fn store_holdings(
         for (isin, name, kind) in &instruments {
             repo::instrument_seed(conn, isin, name, kind)?;
         }
-        repo::positions_replace(conn, &replaced, &rows, now)?;
+        repo::positions_replace_for(conn, &connection, &replaced, &rows, now)?;
         connections::mark_synced(conn, &connection, now)
     })
     .await
@@ -224,7 +227,7 @@ async fn store_holdings(
 /// Writes the operations a connector read, and stamps the connection. A line that names only
 /// the code of its instrument (a crypto-currency by its symbol) finds its sheet again through
 /// the aliases of the broker. Gives the operations back, as written.
-async fn store_operations(
+pub(crate) async fn store_operations(
     db: &Db,
     connection: &str,
     broker: &'static str,
@@ -240,7 +243,7 @@ async fn store_operations(
         {
             instrument.isin = repo::isin_by_alias(conn, broker, &instrument.code)?;
         }
-        repo::transactions_upsert(conn, &operations)?;
+        repo::transactions_upsert_for(conn, &connection, &operations)?;
         connections::mark_synced(conn, &connection, now)?;
         Ok(operations)
     })

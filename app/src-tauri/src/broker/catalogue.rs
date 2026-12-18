@@ -31,15 +31,19 @@ pub struct Entry {
     pub colour: &'static str,
 }
 
-pub const CATALOGUE: &[Entry] = &[Entry {
-    code: TRADE_REPUBLIC,
-    name: "Trade Republic",
-    country: "DE",
-    access: TRADE_REPUBLIC_CAPABILITIES.access,
-    families: TRADE_REPUBLIC_CAPABILITIES.families,
-    error_source: "TRADE_REPUBLIC",
-    colour: "#2b2b2b",
-}];
+pub const CATALOGUE: &[Entry] = &[
+    Entry {
+        code: TRADE_REPUBLIC,
+        name: "Trade Republic",
+        country: "DE",
+        access: TRADE_REPUBLIC_CAPABILITIES.access,
+        families: TRADE_REPUBLIC_CAPABILITIES.families,
+        error_source: "TRADE_REPUBLIC",
+        colour: "#2b2b2b",
+    },
+    #[cfg(test)]
+    super::fictif::ENTRY,
+];
 
 /// The sources of failures that are not a broker: the data providers and the application.
 const OTHER_ERROR_SOURCES: [&str; 8] = [

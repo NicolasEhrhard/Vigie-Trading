@@ -229,6 +229,9 @@ mod market;
 // The control of the quantities runs in `broker`; the photograph reads it from here.
 #[cfg(test)]
 pub(crate) use broker::quantity_gaps;
+// What a connection writes after a read, which the connector of the tests reaches too.
+#[cfg(test)]
+pub(crate) use broker::{store_holdings, store_operations};
 pub use market::read_sheet;
 
 impl Synchroniser {

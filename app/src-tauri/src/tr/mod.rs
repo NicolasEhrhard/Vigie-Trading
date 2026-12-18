@@ -5,6 +5,8 @@ pub mod delta;
 pub mod device;
 pub mod export;
 pub mod models;
+#[cfg(test)]
+mod read_only;
 pub mod topics;
 pub mod ws;
 
