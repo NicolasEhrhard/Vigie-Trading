@@ -1378,4 +1378,4 @@ L'installeur est construit par `npx tauri build` (voir le compte rendu), non sig
 
 ## Après le lot 95 : onglet « Connexions »
 
-Écart voulu au plan (D2 disait « sans onglet ») : sur demande de Nicolas, après son essai en dev, un onglet « Connexions » ferme la barre du haut (`index.html`, `data-vue="connexions"`). Avec un compte déjà connecté, l’écran n’était atteignable que par l’indicateur puis « Gérer les connexions », ou par Ctrl K : trop caché. Le reste de D2 tient : pas de Ctrl + chiffre, vue jamais mémorisée comme vue de départ. Vérifié sur le banc d’essai (cœur simulé) ; fenêtre native vérifiée par l’utilisateur.
+Écart voulu au plan (D2 disait « sans onglet ») : sur demande de Nicolas, après son essai en dev, un onglet « Connexions » ferme la barre du haut (`index.html`, `data-vue="connexions"`). Avec un compte déjà connecté, l’écran n’était atteignable que par l’indicateur puis « Gérer les connexions », ou par Ctrl K : trop caché. Le reste de D2 tient : pas de Ctrl + chiffre, vue jamais mémorisée comme vue de départ. Vérifié sur le banc d’essai (cœur simulé) ; fenêtre native pas encore confirmée par l’utilisateur.
