@@ -11,6 +11,8 @@ use tokio::task::JoinHandle;
 use crate::ai::claude_code::ClaudeCode;
 use crate::ai::Claude;
 use crate::alerts;
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
+use crate::broker::{catalogue, Connector};
 use crate::db::Db;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Displayed;
@@ -52,6 +54,56 @@ struct Live {
     requests: mpsc::UnboundedSender<Request>,
 }
 
+/// The connections that are alive, by identifier (PLAN-7 § 2): one per broker account that is
+/// connected. Only `tr` exists at this stage. The registry knows nothing of what it holds, so
+/// that its rules (one per identifier, opened once, closed by the one who takes it) are tested
+/// without a network.
+struct Connections<T = Live> {
+    alive: Mutex<HashMap<String, T>>,
+}
+
+impl<T> Default for Connections<T> {
+    fn default() -> Self {
+        Self {
+            alive: Mutex::default(),
+        }
+    }
+}
+
+impl<T> Connections<T> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, T>> {
+        self.alive.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Reads a live connection, if there is one under this identifier.
+    fn with<R>(&self, id: &str, read: impl FnOnce(&T) -> R) -> Option<R> {
+        self.lock().get(id).map(read)
+    }
+
+    /// Opens the connection unless one is already alive. Tells whether it opened.
+    fn open_if_absent(&self, id: &str, open: impl FnOnce() -> T) -> bool {
+        let mut alive = self.lock();
+        if alive.contains_key(id) {
+            return false;
+        }
+        alive.insert(id.to_owned(), open());
+        true
+    }
+
+    /// Removes the connection from the registry and gives it to the caller, who closes it.
+    fn take(&self, id: &str) -> Option<T> {
+        self.lock().remove(id)
+    }
+
+    /// The identifiers of the live connections, in alphabetical order.
+    #[cfg(test)]
+    fn ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.lock().keys().cloned().collect();
+        ids.sort();
+        ids
+    }
+}
+
 pub struct AppState {
     pub db: Db,
     pub errors: ErrorLog,
@@ -74,7 +126,7 @@ pub struct AppState {
     /// The conversation of the assistant, kept in memory only.
     pub conversation: tokio::sync::Mutex<Vec<serde_json::Value>>,
     emit: Emit,
-    live: Mutex<Option<Live>>,
+    connections: Connections,
 }
 
 impl AppState {
@@ -115,7 +167,7 @@ impl AppState {
             ai_running: Mutex::default(),
             conversation: tokio::sync::Mutex::default(),
             emit,
-            live: Mutex::new(None),
+            connections: Connections::default(),
         })
     }
 
@@ -138,43 +190,39 @@ impl AppState {
 
     /// The real time channel, when connected.
     pub fn channel(&self) -> Result<Channel, AppError> {
-        self.live()
-            .as_ref()
-            .map(|live| live.channel.clone())
+        self.connections
+            .with(TRADE_REPUBLIC_CONNECTION, |live| live.channel.clone())
             .ok_or(AppError::NotConnected)
     }
 
     /// The price history channel, when connected.
     pub fn history_channel(&self) -> Result<Channel, AppError> {
-        self.live()
-            .as_ref()
-            .map(|live| live.history.clone())
+        self.connections
+            .with(TRADE_REPUBLIC_CONNECTION, |live| live.history.clone())
             .ok_or(AppError::NotConnected)
     }
 
     pub fn request_sync(&self, request: Request) {
-        if let Some(live) = self.live().as_ref() {
+        self.connections.with(TRADE_REPUBLIC_CONNECTION, |live| {
             // Fails only when the synchronisation has just been stopped.
             let _ = live.requests.send(request);
-        }
+        });
     }
 
     /// Opens the main channel and synchronises once connected; stops both when the
     /// session is gone. Must be called from within the async runtime.
     pub fn follow_connection(&self, state: ConnectionState) {
-        let mut live = self.live();
         match state {
             ConnectionState::Connected => {
-                if live.is_none() {
-                    *live = Some(self.go_live());
-                }
+                self.connections
+                    .open_if_absent(TRADE_REPUBLIC_CONNECTION, || self.go_live());
             }
             // The channel reconnects by itself.
             ConnectionState::Reconnecting => {}
             ConnectionState::LoggedOut
             | ConnectionState::WaitingConfirmation
             | ConnectionState::NeedsAuthenticatorCode => {
-                if let Some(live) = live.take() {
+                if let Some(live) = self.connections.take(TRADE_REPUBLIC_CONNECTION) {
                     live.synchronisation.abort();
                     live.channel.close();
                     live.history.close();
@@ -194,6 +242,8 @@ impl AppState {
         let (requests, receiver) = mpsc::unbounded_channel();
         let context = Context {
             db: self.db.clone(),
+            connection: catalogue::TRADE_REPUBLIC_CONNECTION.to_owned(),
+            connector: Connector::TradeRepublic,
             errors: self.errors.clone(),
             session: Arc::clone(&self.session),
             channel: channel.clone(),
@@ -208,8 +258,33 @@ impl AppState {
             requests,
         }
     }
+}
 
-    fn live(&self) -> MutexGuard<'_, Option<Live>> {
-        self.live.lock().unwrap_or_else(PoisonError::into_inner)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_is_opened_once_and_closed_by_the_one_who_takes_it() {
+        let registry: Connections<u32> = Connections::default();
+        assert_eq!(registry.with("tr", |n| *n), None);
+        assert!(registry.open_if_absent("tr", || 1));
+        // Connected again while alive: nothing is opened a second time.
+        assert!(!registry.open_if_absent("tr", || unreachable!()));
+        assert_eq!(registry.with("tr", |n| *n), Some(1));
+        assert_eq!(registry.take("tr"), Some(1));
+        assert_eq!(registry.take("tr"), None);
+        assert!(registry.open_if_absent("tr", || 2));
+    }
+
+    #[test]
+    fn connections_do_not_see_each_other() {
+        let registry: Connections<&str> = Connections::default();
+        registry.open_if_absent("b", || "second");
+        registry.open_if_absent("a", || "first");
+        assert_eq!(registry.ids(), ["a", "b"]);
+        assert_eq!(registry.take("a"), Some("first"));
+        assert_eq!(registry.with("b", |name| *name), Some("second"));
+        assert_eq!(registry.ids(), ["b"]);
     }
 }

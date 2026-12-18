@@ -1113,3 +1113,18 @@ Décisions prises seul :
 - Une ligne du fichier qui ne donne qu'un code (une crypto) devient un `InstrumentRef` sans nom et de nature `Other` (ou `Crypto` sur le compte crypto) : le fichier ne dit rien de plus.
 - `positions` d'un compte crypto rend une lecture vide : Trade Republic range les cryptos dans le portefeuille du CTO, et cette lecture remplace aussi le compte `CRYPTO` (`Holdings::covers`). Le moteur ne le sait plus.
 - Hors périmètre : les champs `tr_type` des fonctions de calcul et les `FREE_RECEIPT` des requêtes SQL de `db/repo.rs` restent (lot 86).
+
+## Étape 7 — Lot 85 : synchronisation par connexion
+
+À regarder :
+- Rien de visible. `sync.rs` est découpé en `sync/mod.rs` (planification, `PriceBoard`, événements, alertes), `sync/broker.rs` (comptes, positions, opérations et contrôle des quantités d'une connexion, à travers le connecteur) et `sync/market.rs` (fiches, détails des fonds, places, fondamentaux, clôtures, suivi des cours). `sync/broker.rs` n'importe plus rien de `crate::tr`.
+- `state.rs` : un registre `Connections` tient les connexions vivantes par identifiant (une seule, `tr`). `follow_connection`, le canal, l'historique et la reprise de session font ce qu'ils faisaient.
+- Une synchronisation écrit `connections.last_sync_at` et `data_as_of` : après la lecture des positions d'un compte, et après l'écriture des opérations. Test : `a_replayed_export_writes_its_operations_and_stamps_the_connection`.
+- Les tests de `sync.rs` (écarts de quantité, délai de grâce de 2 h, cours publiés, fiches jamais gardées) sont repris tels quels à leur nouvel emplacement. 412 tests passent, la photographie est identique, clippy et `cargo fmt --check` sont propres.
+
+Décisions prises seul :
+- **La liste de surveillance reste dans `sync/market.rs`.** Le contrat du lot 83 (comptes, positions, opérations) ne la contient pas ; elle appelle donc encore `tr::topics`. Elle n'est lue que si les capacités du connecteur disent `watchlist`, c'est le travail du lot 87.
+- **Une écriture par lecture, pas une transaction par connexion.** Le plan écrit « une transaction par connexion » ; le code écrit comme avant : une transaction pour les comptes remplacés par une lecture de positions, une pour les opérations. Chaque écriture marque aussi la connexion, dans le même appel à la base. Regrouper toute une synchronisation en une transaction ferait attendre toute lecture réseau avant d'écrire, ce qui change ce que voit l'écran pendant une synchronisation lente.
+- `Context` reçoit l'identifiant de la connexion et son `Connector`. `link()` fait un `match` exhaustif sur le connecteur : ajouter un courtier fait échouer la compilation à cet endroit. La source des erreurs d'un courtier vient du catalogue (`error_source`) et non plus d'un texte écrit en dur.
+- Les colonnes `connection_id` des tables écrites gardent leur valeur par défaut (`tr`) : aucune écriture ne la fixe encore, puisqu'il n'y a qu'une connexion. Le premier second connecteur devra la passer à `transactions_upsert`, `account_upsert` et `positions_replace` (le plan d'IG).
+- `quantity_gaps` n'est plus exportée que pour les tests (la photographie).

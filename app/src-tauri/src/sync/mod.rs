@@ -1,0 +1,338 @@
+//! Copies the account into the database and follows the live prices (§ 7.9).
+//!
+//! `broker` reads the connection through its connector, `market` follows the instruments;
+//! this module plans them and holds what they share.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use chrono::{DateTime, NaiveDate, Utc};
+use chrono_tz::Europe::Paris;
+use serde::Serialize;
+use tokio::sync::mpsc;
+use tokio::task::{AbortHandle, JoinSet};
+use tokio::time::{interval_at, Instant, MissedTickBehavior};
+
+use crate::alerts::{self, Triggered};
+use crate::broker::catalogue;
+use crate::broker::Connector;
+use crate::db::Db;
+use crate::error::{AppError, ErrorLog};
+use crate::market::Market;
+use crate::tr::auth::TrSession;
+use crate::tr::ws::Channel;
+
+const PORTFOLIO_EVERY: Duration = Duration::from_secs(30 * 60);
+const CLOSES_EVERY: Duration = Duration::from_secs(6 * 3600);
+const PRICES_EVERY: Duration = Duration::from_millis(250);
+pub(crate) const DEFAULT_EXCHANGE: &str = "LSX";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Done {
+    Portfolio,
+    Transactions,
+    Closes,
+    Watchlist,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceUpdate {
+    pub isin: String,
+    pub price: f64,
+    pub day_change_pct: Option<f64>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Event {
+    Done(Done),
+    Prices(Vec<PriceUpdate>),
+    Alert(Triggered),
+    /// The results of an instrument changed.
+    EventsUpdated(String),
+}
+
+pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LivePrice {
+    /// The last price to sell at: what a share is worth now.
+    pub price: f64,
+    pub previous_close: f64,
+    /// Day of that last price (Paris calendar), when Trade Republic tells it.
+    pub day: Option<NaiveDate>,
+}
+
+impl LivePrice {
+    /// Move since the previous Trade Republic close, in percent.
+    pub fn day_change_pct(&self) -> Option<f64> {
+        (self.previous_close > 0.0).then(|| (self.price / self.previous_close - 1.0) * 100.0)
+    }
+}
+
+#[derive(Default)]
+struct Prices {
+    latest: HashMap<String, LivePrice>,
+    changed: HashSet<String>,
+}
+
+/// Last Trade Republic price of each followed instrument.
+#[derive(Clone, Default)]
+pub struct PriceBoard(Arc<Mutex<Prices>>);
+
+impl PriceBoard {
+    pub fn get(&self, isin: &str) -> Option<LivePrice> {
+        self.lock().latest.get(isin).copied()
+    }
+
+    pub fn update(&self, isin: &str, price: LivePrice) {
+        let mut prices = self.lock();
+        if prices.latest.insert(isin.to_owned(), price) != Some(price) {
+            prices.changed.insert(isin.to_owned());
+        }
+    }
+
+    pub fn clear(&self) {
+        *self.lock() = Prices::default();
+    }
+
+    /// The prices that changed since the last call.
+    pub fn take_changes(&self) -> Vec<PriceUpdate> {
+        let mut prices = self.lock();
+        let changed: Vec<String> = prices.changed.drain().collect();
+        changed
+            .into_iter()
+            .filter_map(|isin| {
+                let live = *prices.latest.get(&isin)?;
+                Some(PriceUpdate {
+                    isin,
+                    price: live.price,
+                    day_change_pct: live.day_change_pct(),
+                })
+            })
+            .collect()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Prices> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum Request {
+    /// The watch list was changed from the application.
+    WatchlistChanged,
+    /// This instrument is on screen: its price is followed too.
+    Display(String),
+    /// Instruments with an alert are followed too.
+    AlertsChanged,
+}
+
+#[derive(Clone)]
+pub struct Context {
+    pub db: Db,
+    /// The connection this synchronisation serves (`connections.id`), and its connector.
+    pub connection: String,
+    pub connector: Connector,
+    pub errors: ErrorLog,
+    pub session: Arc<TrSession>,
+    pub channel: Channel,
+    pub prices: PriceBoard,
+    pub market: Arc<Market>,
+    pub emit: Emit,
+}
+
+/// Runs for as long as the account is connected. Cancelled by dropping the future.
+pub async fn run(
+    context: Context,
+    history: Channel,
+    mut requests: mpsc::UnboundedReceiver<Request>,
+) {
+    // Dropping the set stops the price subscriptions with the synchronisation.
+    let mut tasks = JoinSet::new();
+    tasks.spawn(publish_prices(
+        context.prices.clone(),
+        Arc::clone(&context.emit),
+    ));
+    let mut sync = Synchroniser {
+        context,
+        history,
+        tickers: HashMap::new(),
+        displayed: None,
+        tasks,
+    };
+
+    sync.accounts().await;
+    sync.portfolio().await;
+    sync.watchlist().await;
+    sync.sheets(&[]).await;
+    sync.fund_details().await;
+    sync.exchanges().await;
+    sync.fundamentals();
+    sync.transactions().await;
+    sync.closes().await;
+    sync.follow_prices().await;
+
+    let every = |period: Duration| {
+        let mut interval = interval_at(Instant::now() + period, period);
+        interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        interval
+    };
+    let mut portfolio = every(PORTFOLIO_EVERY);
+    let mut closes = every(CLOSES_EVERY);
+    loop {
+        tokio::select! {
+            _ = portfolio.tick() => {
+                sync.portfolio().await;
+                sync.transactions().await;
+                sync.sheets(&[]).await;
+                sync.fund_details().await;
+                sync.exchanges().await;
+                sync.fundamentals();
+                sync.follow_prices().await;
+            }
+            _ = closes.tick() => sync.closes().await,
+            request = requests.recv() => match request {
+                Some(Request::WatchlistChanged) => {
+                    sync.watchlist().await;
+                    sync.sheets(&[]).await;
+                    sync.fund_details().await;
+                    sync.follow_prices().await;
+                    sync.exchanges().await;
+                    sync.fundamentals();
+                }
+                Some(Request::Display(isin)) => {
+                    sync.displayed = Some(isin);
+                    sync.follow_prices().await;
+                }
+                Some(Request::AlertsChanged) => sync.follow_prices().await,
+                None => break,
+            },
+        }
+    }
+    sync.history.close();
+}
+
+struct Synchroniser {
+    context: Context,
+    history: Channel,
+    tickers: HashMap<String, AbortHandle>,
+    displayed: Option<String>,
+    tasks: JoinSet<()>,
+}
+
+mod broker;
+mod market;
+
+// The control of the quantities runs in `broker`; the photograph reads it from here.
+#[cfg(test)]
+pub(crate) use broker::quantity_gaps;
+pub use market::read_sheet;
+
+impl Synchroniser {
+    /// Records a failure. Returns whether the step succeeded.
+    async fn report(&self, topic: &str, result: Result<(), AppError>) -> bool {
+        match result {
+            Ok(()) => true,
+            Err(error) => {
+                match &error {
+                    // Already recorded where they happened, or expected while offline.
+                    AppError::Tr { .. }
+                    | AppError::Http(_)
+                    | AppError::Market { .. }
+                    | AppError::NotConnected => {}
+                    AppError::Invalid(message) => {
+                        self.record(self.error_source(), topic, message).await;
+                    }
+                    other => self.record("APP", topic, &other.to_string()).await,
+                }
+                false
+            }
+        }
+    }
+
+    /// The source the failures of the broker are written under (`app_errors.source`).
+    fn error_source(&self) -> &'static str {
+        catalogue::find(self.context.connector.broker()).map_or("APP", |entry| entry.error_source)
+    }
+
+    async fn record(&self, source: &str, topic: &str, message: &str) {
+        self.context
+            .errors
+            .record_error(source, topic, message)
+            .await;
+    }
+}
+
+/// Triggers the alerts reached by a price just received.
+pub async fn check_alerts(db: &Db, errors: &ErrorLog, emit: &Emit, isin: &str, live: LivePrice) {
+    let now = Utc::now().timestamp();
+    let found = alerts::check_price(db, isin, live, now).await;
+    send_alerts(errors, emit, found).await;
+}
+
+/// Tells of the alerts that triggered, or records why they could not be judged.
+pub async fn send_alerts(errors: &ErrorLog, emit: &Emit, found: Result<Vec<Triggered>, AppError>) {
+    match found {
+        Ok(triggered) => {
+            for alert in triggered {
+                emit(Event::Alert(alert));
+            }
+        }
+        Err(error) => {
+            errors
+                .record_error("APP", "alerts", &error.to_string())
+                .await;
+        }
+    }
+}
+
+/// Sends the changed prices to the screen, at most every 250 ms.
+async fn publish_prices(prices: PriceBoard, emit: Emit) {
+    let mut interval = tokio::time::interval(PRICES_EVERY);
+    interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut received = false;
+    loop {
+        interval.tick().await;
+        let changes = prices.take_changes();
+        if !changes.is_empty() {
+            if !received {
+                received = true;
+                tracing::info!(instruments = changes.len(), "live prices received");
+            }
+            emit(Event::Prices(changes));
+        }
+    }
+}
+
+fn paris_day(ts: i64) -> Option<NaiveDate> {
+    Some(
+        DateTime::from_timestamp(ts, 0)?
+            .with_timezone(&Paris)
+            .date_naive(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn publishes_only_the_prices_that_changed() {
+        let board = PriceBoard::default();
+        let price = LivePrice {
+            price: 110.0,
+            previous_close: 100.0,
+            day: None,
+        };
+        board.update("FR0000120271", price);
+        let changes = board.take_changes();
+        assert_eq!(changes.len(), 1);
+        assert!((changes[0].day_change_pct.unwrap() - 10.0).abs() < 1e-9);
+        board.update("FR0000120271", price);
+        assert!(board.take_changes().is_empty());
+        assert_eq!(board.get("FR0000120271"), Some(price));
+    }
+}

@@ -45,6 +45,19 @@ pub fn list(conn: &Connection) -> Result<Vec<ConnectionRow>, AppError> {
     Ok(rows)
 }
 
+/// A synchronisation of the connection just read what the broker says. `last_sync_at` is when,
+/// `data_as_of` the moment the data describe (the same, for a connector that reads live).
+pub fn mark_synced(conn: &Connection, id: &str, now: i64) -> Result<(), AppError> {
+    let changed = conn.execute(
+        "UPDATE connections SET last_sync_at = ?2, data_as_of = ?2 WHERE id = ?1",
+        rusqlite::params![id, now],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Invalid(format!("Connexion inconnue : {id}")));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,5 +72,29 @@ mod tests {
         assert_eq!(rows[0].broker, crate::broker::catalogue::TRADE_REPUBLIC);
         assert_eq!(rows[0].environment, "LIVE");
         assert_eq!(rows[0].last_sync_at, None);
+    }
+
+    #[tokio::test]
+    async fn a_synchronisation_stamps_its_connection_and_only_it() {
+        let db = Db::open_in_memory().unwrap();
+        let rows = db
+            .call(|conn| {
+                conn.execute(
+                    "INSERT INTO connections(id, broker, label, environment)
+                     VALUES('autre', 'TRADE_REPUBLIC', 'Autre', 'DEMO')",
+                    [],
+                )?;
+                mark_synced(conn, "tr", 1_800_000_000)?;
+                assert!(mark_synced(conn, "inconnue", 1).is_err());
+                list(conn)
+            })
+            .await
+            .unwrap();
+        let stamp = |id: &str| {
+            let row = rows.iter().find(|row| row.id == id).unwrap();
+            (row.last_sync_at, row.data_as_of)
+        };
+        assert_eq!(stamp("tr"), (Some(1_800_000_000), Some(1_800_000_000)));
+        assert_eq!(stamp("autre"), (None, None));
     }
 }
