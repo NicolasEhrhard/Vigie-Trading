@@ -13,7 +13,7 @@ Point de départ produit : étude « Vigie multi-courtiers » du 18 décembre 20
 
 | Ordre | Chantier | Résultat vérifiable | Lots |
 |---|---|---|---|
-| 1 | Filet de sécurité | Photographie de toutes les vues sur un jeu fictif, comparée à chaque lot | 81 |
+| 1 | Filet de sécurité | Jeu figé en SQL v8 couvrant chaque type d’opération TR ; photographie des vues comparée à chaque lot | 81 |
 | 2 | Base v9 | Connexions, familles, alias de titres, sens des opérations, journal ouvert | 82 |
 | 3 | Contrat de connecteur | Modèle normalisé, catalogue, capacités ; Trade Republic en est le premier connecteur | 83 et 84 |
 | 4 | Synchronisation par connexion | Rôle de courtier et rôle de source de marché séparés | 85 |
@@ -154,26 +154,77 @@ Reprendre le § 7 de PLAN-6 :
 
 ### 7.1 Photographie de référence
 
-Le filet de sécurité de toute l’étape.
+Le filet de sécurité de toute l’étape. Il doit couvrir précisément ce que l’étape modifie : les types d’opérations de Trade Republic, les comptes et les régimes fiscaux. Le jeu de PLAN-5 § 7.2 (`views/bilan_mesures.rs`, fonction `fill`) ne convient pas : un seul compte CTO, aucun versement, aucun intérêt, aucune crypto. De plus, il est rempli par `repo`, donc par le code même que l’étape modifie. Il reste réservé aux mesures du § 7.2.
 
-- **Le test.** Un test Rust ouvre le jeu fictif de PLAN-5 § 7.2 dans une base v8. Il appelle chaque commande de lecture utilisée par l’écran, sur tous les périmètres : Bilan et ses mesures, fiche, fiscalité et déclaration, Miroir, frais, projection, répartition, briefing, contexte de Claude, simulation.
-- **Ce qu’il enregistre.** Les réponses JSON triées, dans `src-tauri/tests/photographie/` (nouveau). Les instants de calcul sont neutralisés.
-- **Quand.** La photographie est prise au lot 81, avant toute modification. Chaque lot suivant rejoue la base v8 migrée en v9 et compare à l’octet près.
-- **Si une différence est voulue.** Ce ne peut être qu’un horodatage ou un ordre non significatif. Elle est justifiée dans `a-valider.md` et la photographie est régénérée dans un commit séparé, jamais dans le commit du lot.
+**a) Un jeu d’entrée figé.** Nouveau fichier `src-tauri/tests/photographie/base_v8.sql` : un script SQL brut qui crée une base v8 complète, données comprises, et se termine par `PRAGMA user_version = 8;`.
+
+- **Le schéma.** Il est relevé une fois au lot 81 : ouvrir une base vierge avec le code de la 0.10.0, puis recopier `sqlite_master`. Ensuite, le fichier est statique et validé.
+- **Les données.** Elles sont écrites à la main, en `INSERT`. Jamais par `repo` ni par `fill`.
+- **Les règles.** Uniquement des données fictives : ISIN `XX…`, numéros de compte inventés. Une date « aujourd’hui » fixe, le 15 décembre 2026. Trois années civiles d’opérations, 2024 à 2026.
+
+Contenu minimal obligatoire :
+
+| Données | Ce qu’elles vérifient |
+|---|---|
+| Un PEA, un CTO et `CRYPTO` | Les trois régimes et les périmètres |
+| Achats, ventes partielles et totales, avec plus- et moins-values, sur le PEA et le CTO | PRU, gains réalisés, report des pertes du CTO |
+| Dividendes sur le PEA et le CTO, avec impôt retenu | Lignes « Dividendes du PEA » et « Dividendes du CTO » |
+| `TRANSFER_IN` sur le PEA, et aussi `TRANSFER_INBOUND`, `TRANSFER_INSTANT_INBOUND`, `TRANSFER_OUT` | Versements du PEA (`tax::PEA_DEPOSIT`), et la distinction de D6 |
+| `INTEREST_PAYMENT` | « Intérêts des espèces », outil `INTEREST` de Claude |
+| `FREE_RECEIPT` | Titres reçus sans paiement, comptés à la clôture du jour |
+| `CARD_TRANSACTION`, `GIFT`, `REFERRAL` et un type inventé | `Ignore` et signalement |
+| Cryptos : cessions sous 305 € une année, au-dessus l’année suivante | Seuil d’exonération |
+| `tr_positions` avec un écart de quantité sur une ligne | Contrôle des quantités |
+| Un ETF avec frais connus et composition (`fund_snapshots`), une action américaine | Frais, répartition ventilée, effet du dollar |
+| `tr_daily_close` et `candles` sur toute la période | Bilan, TRI, courbes, référence passive, Miroir |
+| Une cible de répartition | Cible |
+
+Chaque type d’opération de `docs/tr-correspondances.md` y figure au moins une fois, sauf ceux que le code ignore sans les distinguer. Les cours en direct viennent d’un `PriceBoard` rempli dans le test, toujours avec les mêmes valeurs.
+
+**b) La liste exacte de ce qui est photographié.** Pour chaque périmètre accepté (`ALL`, `PEA`, `CTO`, `CRYPTO`) :
+
+| Zone | Fonctions |
+|---|---|
+| Marchés | `portfolio_summary`, `position_detail` (un titre par compte), `day_curve`, `watchlist_get` (`commands.rs`) |
+| Bilan | `bilan_get` pour 2025 et 2026, `benchmark_curve`, `stress_positions` et `exposure_get`, `dollar_effect` |
+| Fiscalité | `fiscalite::compute` et l’écran de `tax_year` pour 2024, 2025 et 2026, avec la déclaration (`declared`) |
+| Miroir | `mirror_get`, `mirror_compare` |
+| Frais, projection, cible | `fees_projection` (10 et 30 ans), `projection_run` (un plan fixe), `past_rates`, `allocation_target` sur les quatre axes |
+| Tableau de bord | `briefing::read` |
+| Fiche | La position et l’historique d’une action, d’un ETF et d’une crypto (`sheet_position`, `history_lines` sur `read_stored`), sans réseau |
+| Claude | `ai::context::instrument_context`, `brief_context`, et l’outil des opérations de `ai::tools` avec `ALL`, `BUY`, `SELL`, `DIVIDEND` et `INTEREST` |
+| Synchronisation | Messages de `quantity_gaps` à une heure fixe |
+
+**Extraction préalable.** Certaines de ces commandes prennent `State<'_, AppState>`, ou lisent l’heure par `Utc::now()` ou `today()`. Chacune est d’abord coupée en deux :
+- la commande Tauri, qui lit l’état et l’heure ;
+- une fonction `pub(crate)` qui reçoit `&Db`, `&PriceBoard`, `today` et `now`.
+
+C’est un pur déplacement de code. Le diff est relu : aucune ligne de calcul ne change. La photographie n’appelle que ces fonctions internes. Si une fonction a besoin du réseau, par exemple à travers `Market`, on photographie la partie locale et on le note dans `a-valider.md`.
+
+**c) La comparaison.**
+- **Enregistrement.** Chaque réponse est enregistrée en JSON, clés triées, une par fichier, dans `tests/photographie/attendu/`.
+- **Le test.** Il copie `base_v8.sql` dans une base temporaire, l’ouvre avec `Db::open`, qui la migre à la version courante, appelle la liste b) et compare à l’octet près.
+- **En cas d’écart.** Le test échoue en nommant le fichier et les premières lignes qui diffèrent.
+- **Si une différence est voulue.** Ce ne peut être qu’un horodatage ou un ordre non significatif. Elle est justifiée dans `a-valider.md`, et la photographie est régénérée dans un commit séparé, jamais dans celui du lot.
+
+**d) La preuve que le filet attrape.** Au lot 81, essayer trois erreurs volontaires. Chacune doit faire échouer le test, puis être annulée :
+1. retirer le `TRANSFER_IN` du PEA dans `base_v8.sql` ;
+2. faire compter `TRANSFER_INBOUND` comme un versement du PEA dans `domain/tax.rs` ;
+3. changer la valeur de `tax::INTEREST`.
 
 | Cas | Attendu observable |
 |---|---|
-| Base v8 fictive migrée en v9 | Photographie identique, `foreign_key_check` vide |
+| `base_v8.sql` migrée en v9 | Photographie identique, `foreign_key_check` vide |
 | Installation vierge | Base v9 avec la connexion `tr` seule |
 | Échantillons TR rejoués à travers le connecteur | Mêmes lignes de `transactions` qu’avant le lot 84, colonne `flow` en plus |
 | Type d’opération inconnu | Ignoré et signalé comme aujourd’hui |
-| Compte d’un type inconnu en base (fabriqué pour le test) | Écarté des calculs avec un motif, jamais compté en crypto |
+| Type de compte inconnu passé à `Account::from_kind` (test unitaire : le `CHECK` de la base l’interdit) | Écarté des calculs avec un motif, jamais compté en crypto |
 | Sans Internet, sans Claude | Vigie démarre et affiche ce qu’elle a, comme en 0.10.0 |
 | Connexion, déconnexion, reprise de session | Mêmes états et mêmes événements qu’en 0.10.0 |
 
 ### 7.2 Mesures
 
-Sur le jeu fictif : temps de migration v8 → v9, synchronisation complète rejouée depuis les échantillons, première lecture du Bilan et de la fiscalité. Comparer au lot 81 : écart toléré de 10 %. Noter médiane et 95e centile dans `docs/mesures.md`.
+Sur le jeu de PLAN-5 § 7.2 (`bilan_mesures::fill`), pas sur `base_v8.sql` : temps de migration v8 → v9, synchronisation complète rejouée depuis les échantillons, première lecture du Bilan et de la fiscalité. Comparer au lot 81 : écart toléré de 10 %. Noter médiane et 95e centile dans `docs/mesures.md`.
 
 ---
 
@@ -181,9 +232,18 @@ Sur le jeu fictif : temps de migration v8 → v9, synchronisation complète rejo
 
 ### Lot 81 : État initial et photographie
 
-Relever versions, tests et temps de départ. Construire le test de photographie (§ 7.1) et enregistrer la référence sur la base v8 fictive. Lister dans `a-valider.md` chaque lecture de `tr_type`, `tr_positions` et `Account::from_kind`, avec son fichier et sa ligne.
+Relever versions, tests et temps de départ. Lister dans `a-valider.md` chaque lecture de `tr_type`, `tr_positions` et `Account::from_kind`, avec son fichier et sa ligne. Puis, dans cet ordre :
+1. écrire `base_v8.sql` (§ 7.1 a) ;
+2. extraire les fonctions internes, sans changer aucun calcul (§ 7.1 b) ;
+3. écrire le test et enregistrer la référence (§ 7.1 c) ;
+4. faire la preuve (§ 7.1 d).
 
-**Terminé quand** la photographie est enregistrée et rejouée deux fois de suite à l’identique, et que la liste des usages est complète.
+**Terminé quand** :
+- chaque ligne du tableau du § 7.1 a est couverte par `base_v8.sql` ;
+- la photographie est rejouée deux fois de suite à l’identique, sans réseau ;
+- les trois erreurs volontaires du § 7.1 d font chacune échouer le test, et `a-valider.md` le note ;
+- le diff de l’extraction ne contient que des déplacements de code et des paramètres ;
+- `cargo test` et `cargo clippy --all-targets -- -D warnings` passent.
 
 ### Lot 82 : Migration v9
 
