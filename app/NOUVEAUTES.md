@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.10.1
+
+Préparation interne à plusieurs courtiers, sans changement visible.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.10.0
 
 Rien ne donne de conseil, et rien n'envoie quoi que ce soit à Trade Republic ni à Claude.

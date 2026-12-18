@@ -698,8 +698,9 @@ pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, A
                       WHERE c.isin = t.isin ORDER BY c.day LIMIT 1),
                     0)
                 ELSE t.amount END
-         FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.isin IS NOT NULL AND a.family = 'CASH'
+         FROM transactions t
+         WHERE t.isin IS NOT NULL
+           AND t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH')
            AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'SHARES_IN')
          ORDER BY t.ts, t.id",
     )?;
@@ -1535,7 +1536,7 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
-         WHERE a.family = 'CASH'
+         WHERE t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH')
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement

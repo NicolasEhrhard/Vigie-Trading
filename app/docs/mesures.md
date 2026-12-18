@@ -249,3 +249,21 @@ Lecture : la migration coûte une cinquantaine de millisecondes, une fois. Les 6
 | Création d'une base vierge | 17,0 ms | 17,6 ms |
 
 La lecture et l'écriture de la synchronisation rejouée passent donc par le connecteur en 4,9 ms (5,4 ms avant) : le détour par `BrokerOperation` ne coûte rien de mesurable.
+
+## Étape 7, lot 88 (livraison 0.10.1)
+
+2026-12-18, même jeu fictif (PLAN-5 § 7.2), même machine, version compilée, `cargo test --release mesures_etape7 -- --ignored --nocapture`, sans autre charge. Écart toléré par rapport au lot 81 : 10 %.
+
+| Mesure | Lot 81 (0.10.0) | Lot 88 (0.10.1) | Écart |
+|---|---|---|---|
+| `bilan_get`, médiane (95e centile) | 173,9 ms (189,1) | 162,1 ms (172,1) | −6,8 % |
+| `bilan_get`, première lecture | 187,1 ms | 176,8 ms | −5,5 % |
+| Fiscalité 2026, médiane (95e centile) | 18,1 ms (20,2) | 17,9 ms (19,5) | −1,1 % |
+| Fiscalité 2026, première lecture | 20,5 ms | 19,3 ms | −5,9 % |
+| Synchronisation rejouée, lecture et écriture seules (total moins création) | 5,4 ms | 5,4 ms (22,0 − 16,6) | 0 % |
+| Création d'une base vierge | 10,7 ms | 16,6 ms (95e : 17,0) | +5,9 ms, une fois, au premier lancement |
+| Migration v8 → v9 de la copie du jeu (ouverture comprise) | — | 43,4 ms (essais de la journée : 41,9 à 45,0) | — |
+
+Lecture : tout est dans les 10 %, et plutôt en dessous. La création d'une base vierge est plus lente parce qu'il y a une migration de plus à jouer, ce qui n'arrive qu'une fois.
+
+À noter sur le chemin : après le lot 86 la fiscalité mesurait 19,8 à 20,1 ms (+14 % sur la remesure du lot 81, 17,4 ms), au-delà de la tolérance. La cause était le filtre `accounts.family = 'CASH'` écrit comme une jointure : SQLite changeait le plan de `movements` (parcours par l'index des ISIN puis recherche du compte, 12,3 → 14,6 ms isolée) et de `tax_operations` (parcours par l'index de l'identifiant). Les deux requêtes filtrent maintenant par `account_id IN (SELECT id FROM accounts WHERE family = 'CASH')`, qui garde le plan d'avant ; la fiscalité est revenue à 17,9 – 18,9 ms. Les autres requêtes de calcul joignaient déjà `accounts` pour le type de compte et gardent la jointure.

@@ -4,6 +4,28 @@ Un point par ligne. Une section par lot.
 
 ## Résumé pour le retour
 
+### 0.10.1 (étape 7, fondations multi-courtiers)
+
+Lots 81 à 88 faits, sans rien de visible : Vigie 0.10.1 doit montrer exactement ce que montrait la 0.10.0. 421 tests Rust passent (6 ignorés, dont les mesures), `cargo fmt --check` et `cargo clippy --all-targets -- -D warnings` sont propres, `npx tsc --noEmit`, `npm run build` et `scripts/simulation.test.mjs` passent, l'installeur est construit. La photographie des écrans (lot 81), enregistrée sur la 0.10.0, est **identique** sur la 0.10.1 : elle n'a jamais été réenregistrée.
+
+À faire par toi, en premier :
+1. **Essayer sur une copie de ta base**, avec `VIGIE_DATA_DIR`, comme pour la 0.10.0 : le Bilan, la fiscalité, la fiche d'un titre, le Miroir doivent donner les mêmes chiffres qu'avant. La base passe à la version 9 à la première ouverture ; une 0.10.0 ne pourra plus l'ouvrir (elle est dans les nouveautés).
+2. **Décider de la publication** : rien n'a été envoyé, étiqueté ni publié.
+
+Ce qui est prêt pour l'étape suivante (l'écran Connexions et le démarrage sans Trade Republic) :
+- un contrat de connecteur (`broker/`) et un catalogue ; Trade Republic en est le seul membre, et un courtier fictif de test prouve qu'un autre s'ajoute sans toucher aux calculs ni aux écrans (six étapes dans `docs/connecteurs.md`) ;
+- une table `connections` (une ligne, `tr`), des comptes rangés par connexion et par famille, des opérations qui portent leur `flow`, des alias d'instrument (`instrument_aliases`), des sources d'erreur sans liste en base ;
+- `sync/` découpé en `broker` et `market`, un registre `Connections` ; la commande `connections_list()` existe mais l'écran ne l'appelle pas ;
+- une liste autorisée des appels à Trade Republic, vérifiée par test.
+
+Points ouverts :
+1. Le plan prévoyait un `Connector` qui porte la session et `REFERENCES connections(id)` sur les colonnes `connection_id` : le premier n'est pas fait (un second type `Access` porte les liens), le second est refusé par SQLite (lots 82 et 84, `blocages.md`).
+2. La liste de suivi (`watchlist`) reste lue dans `sync/market.rs` avec les topics de Trade Republic : elle n'est pas dans le contrat (lot 85).
+3. Une transaction par lecture et non par connexion (lot 85).
+4. Cinq appels de `tr/topics.rs` n'ont aucun appelant : ils sont sur la liste autorisée, à supprimer ou non (lot 87).
+5. Rien n'a été lancé dans la vraie application ni sur la vraie base ; la mise à niveau 0.10.0 → 0.10.1 est vérifiée sur la base figée en v8 (lot 81) et sur le jeu de PLAN-5 § 7.2 (copie en v8, migrée en 42 à 45 ms).
+6. La requête des mouvements et celle de l'estimation fiscale filtrent les comptes par sous-requête et non par jointure : la jointure ajoutait 15 % au temps de la fiscalité, au-delà des 10 % tolérés (lot 88, `mesures.md`).
+
 ### 0.10.0 (étape 6)
 
 Lots 71 à 78 et 80 faits, lot 79 (Claude explique une projection) reporté comme le plan le permet. Les tests Rust passent, ainsi que les bancs d'essai `scripts/etape6.html` et `scripts/simulation.html` (navigateur, Tauri simulé, données fictives).
