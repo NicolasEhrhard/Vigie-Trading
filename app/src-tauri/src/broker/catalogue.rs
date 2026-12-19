@@ -15,6 +15,19 @@ pub const TRADE_REPUBLIC_CAPABILITIES: Capabilities = Capabilities {
     watchlist: true,
 };
 
+pub const IG: &str = "IG";
+/// The identifier of the connection of IG, and the one of its secrets (`ig.apikey`…).
+pub const IG_CONNECTION: &str = "ig";
+
+/// IG: an official API, a leveraged account, prices read once a minute (not in real time).
+pub const IG_CAPABILITIES: Capabilities = Capabilities {
+    access: AccessKind::OfficialApi,
+    families: &[Family::Leveraged],
+    live_prices: false,
+    tax_document: false,
+    watchlist: false,
+};
+
 /// A broker Vigie knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -40,6 +53,15 @@ pub const CATALOGUE: &[Entry] = &[
         families: TRADE_REPUBLIC_CAPABILITIES.families,
         error_source: "TRADE_REPUBLIC",
         colour: "#c3cad5",
+    },
+    Entry {
+        code: IG,
+        name: "IG",
+        country: "GB",
+        access: IG_CAPABILITIES.access,
+        families: IG_CAPABILITIES.families,
+        error_source: crate::ig::SOURCE,
+        colour: "#e4572e",
     },
     #[cfg(test)]
     super::fictif::ENTRY,

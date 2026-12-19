@@ -41,6 +41,7 @@ Chaque courtier a une ligne dans `broker/catalogue.rs` : code (jamais modifié, 
 | Code | Nom | Accès | Familles | Cours en direct | Document fiscal | Liste de suivi |
 |---|---|---|---|---|---|---|
 | `TRADE_REPUBLIC` | Trade Republic | `UNOFFICIAL` | `CASH` | oui | non | oui |
+| `IG` | IG | `OFFICIAL_API` | `LEVERAGED` | non (cours à la minute) | non | non |
 
 Les types normalisés rendus par un connecteur sont dans `broker/model.rs` : `BrokerAccount`, `InstrumentRef`, `BrokerPosition`, `BrokerOperation` (avec son `Kind` et son `Flow`). Les fonctions du contrat n'écrivent jamais en base : c'est la synchronisation qui écrit, dans une transaction par connexion.
 
@@ -143,7 +144,7 @@ Colonnes : type d'appel (`ws` : lien en temps réel ; `http` : interface web), v
 
 Le courtier fictif `broker/fictif.rs` (compilé dans les tests seulement) est l'exemple : il est déclaré et synchronisé par `broker/fictif.rs` seul, sans toucher à `sync/`, `domain/` ni `views/`. Les étapes :
 
-1. **Une variante** de `Connector` (`broker/mod.rs`) et de `Access`, avec ses trois cas (`of_broker`, `broker`, `capabilities`) et son cas de `Connector::open`. Le compilateur désigne chaque `match` à compléter.
+1. **Une variante** de `Connector` (`broker/mod.rs`) et de `Access` (un courtier à levier n'a pas de variante d'`Access` : `open` rend `None`, voir « La connexion d'IG »), avec ses trois cas (`of_broker`, `broker`, `capabilities`) et son cas de `Connector::open`. Le compilateur désigne chaque `match` à compléter.
 2. **Un fichier** `broker/<courtier>.rs` : les trois lectures du contrat (`accounts`, `positions`, `operations`), qui rendent les types de `broker/model.rs` et traduisent le vocabulaire du courtier en `Kind` et en `Flow`. Rien ici n'écrit en base.
 3. **Une ligne au catalogue** (`broker/catalogue.rs`) : code, nom, pays, accès, familles, source d'erreur, couleur. Si le courtier a une source d'erreur nouvelle, elle est celle de cette ligne : `app_errors` n'a pas de liste (D4).
 4. **Une liste autorisée** : si le connecteur parle à une interface, ses appels sont écrits dans une table comme celle de Trade Republic et vérifiés par un test de lecture seule du même genre. Un accès par fichier n'en a pas.
@@ -151,6 +152,17 @@ Le courtier fictif `broker/fictif.rs` (compilé dans les tests seulement) est l'
 6. **Les tests de photographie** : une base figée avec des comptes du courtier, dont un compte `LEVERAGED` s'il en a, et les écrans photographiés comme ceux du lot 81. Le résultat des écrans existants ne doit pas bouger.
 7. **Un formulaire de connexion**, si la connexion se fait par saisie : `src/ui/connexions/<courtier>.ts`, qui rend un `ConnectionForm` (`element`, `hasStep`), et une ligne dans la table de `formulaires.ts` (code du catalogue → formulaire). Sans formulaire, la ligne « Ajouter un courtier » de la vue Connexions est inactive : « Pas encore disponible ». Un accès par fichier aura son propre panneau, de la même façon.
 
+
+## La connexion d'IG (étape 9, lot 99)
+
+IG est une variante de `Connector` (`Connector::Ig`) et une ligne du catalogue (code `IG`, connexion `ig`, source d'erreur `IG`). Un courtier à levier ne passe pas par `Access` : `Connector::open` rend `None` pour lui, et sa synchronisation est `sync/leverage.rs`, qui copie comptes, soldes, positions, marchés, cours et opérations dans les tables `lev_*` de la version 10, **une transaction par compte**. Le contrat comptant (`accounts`, `positions`, `operations` de `Access`) ne change pas.
+
+- **Les secrets** : `ig.apikey`, `ig.username`, `ig.password`, `ig.env` (`demo` ou `live`), dans le même coffre que ceux de Trade Republic (`secrets::IgVault`). Ils ne sont écrits **qu'après** que IG a accepté la connexion. « Se déconnecter et oublier mes identifiants » (`connection_logout(id)`) efface ceux de la connexion donnée et d'aucune autre ; les données lues restent, datées, et la carte dit « Déconnecté ». `auth_logout` a disparu.
+- **La vie de la connexion** (`ig/link.rs`, `IgLink`) : au formulaire, la connexion s'ouvre, les identifiants sont gardés, la connexion `ig` est créée dans `connections` (une seule par courtier), puis la lecture démarre. Au lancement de l'application, `resume` relit le coffre et reconnecte seule, sans rien demander. Un refus d'IG à la reconnexion n'est **pas** retenté (un mot de passe faux répété bloquerait le compte) : la carte dit « Déconnecté » et offre « Se connecter ». Une panne de réseau, elle, est retentée toutes les minutes (« Reconnexion… »).
+- **La lecture** : au branchement, puis toutes les 30 minutes, ou à la demande (« Synchroniser maintenant »). Un compte dont la lecture échoue garde ce qu'il avait et les autres sont lus quand même ; la connexion n'est datée (`last_sync_at`, `data_as_of`) que si tout a été lu. L'historique remonte d'un an à la première lecture, puis d'une semaine avant la dernière opération connue (une opération déjà écrite n'est pas réécrite).
+- **Les échecs** : un échec d'IG s'écrit sous la source `IG` et la carte dit « Ne répond plus » pendant dix minutes. Ce que cette version ne sait pas lire (type de compte, type d'opération, ligne illisible) s'écrit sous `APP`, sujet `levier` : dit, mais jamais compté comme une panne de service.
+- **Changer d'environnement** (démo puis réel, ou l'inverse) oublie les comptes lus de l'autre environnement (`lev_*` de la connexion ; les marchés et les cours restent) : ce n'est pas le même compte, et ce qui avait été lu n'est qu'une copie.
+- **La carte** : les comptes (« Spread betting », « CFD »), le **capital** (soldes plus gains en cours, D5) quand tous les comptes sont en euros et lus, rien sinon. Le gain en cours, la marge, l'exposition et le levier viennent au lot 100.
 
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 

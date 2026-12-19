@@ -1,3 +1,4 @@
+import { createIgForm } from "./ig";
 import { createTradeRepublicForm } from "./tradeRepublic";
 
 /** What the view of the connections asks of the form of a broker. */
@@ -6,6 +7,11 @@ export interface ConnectionForm {
   element: HTMLElement;
   /** Whether a step is waiting for the person. */
   hasStep(): boolean;
+  /**
+   * The person asks for the form (« Ajouter », « Se connecter »): a form that does not follow a
+   * session of its own shows itself here.
+   */
+  show?(): void;
 }
 
 export interface FormHooks {
@@ -19,6 +25,7 @@ export interface FormHooks {
  */
 const FORMS: Record<string, (hooks: FormHooks) => ConnectionForm> = {
   TRADE_REPUBLIC: createTradeRepublicForm,
+  IG: createIgForm,
 };
 
 /** Whether the catalogue code has a form of connection. */

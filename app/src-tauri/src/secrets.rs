@@ -17,6 +17,13 @@ pub(crate) const PHONE: &str = "tr.phone";
 pub(crate) const PIN: &str = "tr.pin";
 pub(crate) const COOKIE_COUNT: &str = "tr.cookies.count";
 pub(crate) const API_KEY: &str = "anthropic.api_key";
+/// What IG keeps (PLAN-9 D3): the key of its API, the identifier, the password, and whether the
+/// account is the demonstration one or the real one.
+pub(crate) const IG_API_KEY: &str = "ig.apikey";
+pub(crate) const IG_USERNAME: &str = "ig.username";
+pub(crate) const IG_PASSWORD: &str = "ig.password";
+pub(crate) const IG_ENVIRONMENT: &str = "ig.env";
+const IG_KEYS: [&str; 4] = [IG_API_KEY, IG_USERNAME, IG_PASSWORD, IG_ENVIRONMENT];
 /// Every key of Anthropic starts with this.
 pub const API_KEY_PREFIX: &str = "sk-ant-";
 // A Windows credential entry has a limited size.
@@ -82,6 +89,52 @@ pub fn clear_all() -> Result<(), AppError> {
     remove(PHONE)?;
     remove(PIN)?;
     delete_cookies()
+}
+
+/// The identifiers of IG in the vault. Logging out of IG erases these and no other secret.
+pub struct IgVault;
+
+impl crate::ig::link::Vault for IgVault {
+    fn save(
+        &self,
+        credentials: &crate::ig::Credentials,
+        environment: crate::ig::Environment,
+    ) -> Result<(), AppError> {
+        write(IG_API_KEY, &credentials.api_key)?;
+        write(IG_USERNAME, &credentials.identifier)?;
+        write(IG_PASSWORD, &credentials.password)?;
+        write(IG_ENVIRONMENT, environment.as_secret())
+    }
+
+    fn load(&self) -> Result<Option<(crate::ig::Credentials, crate::ig::Environment)>, AppError> {
+        let (Some(api_key), Some(identifier), Some(password), Some(environment)) = (
+            read(IG_API_KEY)?,
+            read(IG_USERNAME)?,
+            read(IG_PASSWORD)?,
+            read(IG_ENVIRONMENT)?,
+        ) else {
+            return Ok(None);
+        };
+        Ok(
+            crate::ig::Environment::of_secret(&environment).map(|environment| {
+                (
+                    crate::ig::Credentials {
+                        api_key,
+                        identifier,
+                        password,
+                    },
+                    environment,
+                )
+            }),
+        )
+    }
+
+    fn clear(&self) -> Result<(), AppError> {
+        for key in IG_KEYS {
+            remove(key)?;
+        }
+        Ok(())
+    }
 }
 
 /// Saves the API key of Anthropic. It is never written anywhere else.
@@ -244,6 +297,20 @@ mod tests {
         assert_eq!(service_for(true), "mon-suivi-essai");
         assert_eq!(service_for(false), "mon-suivi");
         assert_ne!(TRIAL_SERVICE, SERVICE);
+    }
+
+    #[test]
+    fn the_keys_of_ig_follow_the_rule_and_are_not_those_of_the_others() {
+        use crate::broker::{catalogue::IG_CONNECTION, secret_key, secret_owner};
+        for key in IG_KEYS {
+            assert_eq!(secret_owner(key), Some(IG_CONNECTION), "{key}");
+        }
+        assert_eq!(IG_API_KEY, secret_key(IG_CONNECTION, "apikey"));
+        assert_eq!(IG_ENVIRONMENT, secret_key(IG_CONNECTION, "env"));
+        for key in IG_KEYS {
+            assert!(![PHONE, PIN, COOKIE_COUNT, API_KEY].contains(&key));
+            assert!(!key.starts_with("tr."));
+        }
     }
 
     #[test]

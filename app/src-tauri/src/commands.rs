@@ -1478,9 +1478,35 @@ pub async fn auth_submit_code(state: State<'_, AppState>, code: String) -> Resul
     state.session.submit_code(&code).await
 }
 
+/// Disconnects a connection and erases its identifiers: each broker erases its own (PLAN-9 D11).
 #[tauri::command]
-pub async fn auth_logout(state: State<'_, AppState>) -> Result<(), AppError> {
-    state.session.logout()
+pub async fn connection_logout(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    state.connection_logout(&id).await
+}
+
+/// Connects IG with what the form gave. The error is a sentence for the form; the identifiers
+/// are kept in the vault only once IG has accepted them.
+#[tauri::command]
+pub async fn ig_login(
+    state: State<'_, AppState>,
+    api_key: String,
+    identifier: String,
+    password: String,
+    environment: String,
+) -> Result<(), String> {
+    let environment = crate::ig::Environment::of_secret(&environment)
+        .ok_or_else(|| "Choisis l'environnement : démo ou réel.".to_owned())?;
+    state
+        .ig
+        .login(
+            crate::ig::Credentials {
+                api_key,
+                identifier,
+                password,
+            },
+            environment,
+        )
+        .await
 }
 
 #[tauri::command]

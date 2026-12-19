@@ -67,4 +67,23 @@ Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus p
 | 10 | Le corps de `PUT /session` (Vigie envoie `accountId` et `defaultAccount: false`) et son effet : le compte préféré du client ne doit pas changer | D2, `ig::IgClient::choose` |
 | 11 | Le nom des champs en majuscules (`createdDateUTC`, `updateTimeUTC`) et la présence de `contractSize` dans les positions | `ig/models.rs` |
 
-Pour répondre, le lot 99 propose à l'utilisateur de lancer **une commande de contrôle en lecture seule** sur son compte démo, qui écrit seulement la forme des réponses (noms de champs et types, jamais un montant ni un identifiant) dans un fichier qu'il relit avant de le partager. Rien de plus ne sort de sa machine.
+Pour répondre, **il n'y a pas de commande de contrôle à part** (le lot 99 l'avait envisagée) : elle aurait été un second chemin de lecture à garder en lecture seule. La première connexion au compte démo (lot 103) est le contrôle : Vigie lit comme il le fera toujours, et une réponse qu'il ne comprend pas s'écrit dans le journal des erreurs, sous la source `IG` et le nom de l'appel (`accounts`, `positions`, `operations`), avec le nom du champ fautif. Ce journal reste sur la machine de l'utilisateur ; s'il en partage une ligne, il relit qu'elle ne montre ni montant ni identifiant (le texte d'une erreur de type peut citer la valeur reçue).
+
+## Essayer sans compte : le faux serveur et `VIGIE_IG_URL` (lot 99)
+
+Le faux serveur des tests peut aussi être lancé seul, pour essayer les écrans sans aucun compte IG. Il rejoue les échantillons inventés de `docs/ig-samples/` et ne sort jamais de la machine.
+
+```powershell
+cd app/src-tauri
+cargo test serve_the_fake_ig_for_a_trial -- --ignored --nocapture
+```
+
+Il écoute sur `127.0.0.1:18765` (`VIGIE_FAUX_PORT` change le port) pendant une heure. Dans un autre terminal, Vigie de développement se branche dessus, **sur une copie des données** :
+
+```powershell
+$env:VIGIE_DATA_DIR = "<un dossier de copie>"
+$env:VIGIE_IG_URL = "http://127.0.0.1:18765"
+npx tauri dev
+```
+
+`VIGIE_IG_URL` n'est lue que par une version de développement, que si `VIGIE_DATA_DIR` est posée (donc avec le coffre d'essai, jamais le vrai) et que pour une adresse de cette machine (`127.0.0.1`, `localhost`, `[::1]`) : la version publiée l'ignore, et une faute de frappe ne peut pas envoyer d'identifiants ailleurs. Dans le formulaire, n'importe quelle clé, identifiant et mot de passe sont acceptés par le faux serveur : ne saisis pas de vrais identifiants.

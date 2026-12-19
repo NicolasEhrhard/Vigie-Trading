@@ -329,6 +329,44 @@ pub fn operations_of(conn: &Connection, account_id: &str) -> Result<Vec<LevOpera
     Ok(rows)
 }
 
+/// The moment of the latest operation of an account, to know where to read the history from.
+pub fn last_operation_ts(conn: &Connection, account_id: &str) -> Result<Option<i64>, AppError> {
+    Ok(conn.query_row(
+        "SELECT MAX(ts) FROM lev_operations WHERE account_id = ?1",
+        [account_id],
+        |row| row.get(0),
+    )?)
+}
+
+/// Forgets what a connection stored of its accounts: its accounts, their figures, positions and
+/// operations. Markets and prices are not the connection's, and stay. Used when the person
+/// connects the same broker to another environment (demonstration or real): the accounts of one
+/// are not those of the other, and what was read is only a copy of what the broker says.
+pub fn forget_connection(conn: &Connection, connection_id: &str) -> Result<(), AppError> {
+    for table in ["lev_operations", "lev_positions", "lev_balances"] {
+        conn.execute(
+            &format!(
+                "DELETE FROM {table} WHERE account_id IN
+                   (SELECT id FROM lev_accounts WHERE connection_id = ?1)"
+            ),
+            [connection_id],
+        )?;
+    }
+    conn.execute(
+        "DELETE FROM lev_accounts WHERE connection_id = ?1",
+        [connection_id],
+    )?;
+    Ok(())
+}
+
+impl LevBalance {
+    /// What the account is worth: its funds plus the gains and losses in progress (PLAN-9 D5).
+    /// Never the exposure of its positions.
+    pub fn capital(&self) -> f64 {
+        self.balance + self.profit_loss
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,5 +577,75 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_history_is_read_from_the_latest_operation() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_account(conn, &account())?;
+            assert_eq!(last_operation_ts(conn, "ig:AAAAA")?, None);
+            let mut later = operation("2");
+            later.ts = 2000;
+            add_operations(conn, &[operation("1"), later])?;
+            assert_eq!(last_operation_ts(conn, "ig:AAAAA")?, Some(2000));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn forgetting_a_connection_leaves_the_markets_and_the_other_connections() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let mut other = account();
+            other.id = "autre:ZZZ".into();
+            other.connection_id = "autre".into();
+            other.external_id = "ZZZ".into();
+            upsert_account(conn, &account())?;
+            upsert_account(conn, &other)?;
+            upsert_instrument(conn, &instrument(), 1)?;
+            replace_positions(conn, "ig:AAAAA", &[position("D1", "BUY")])?;
+            add_operations(conn, &[operation("1")])?;
+            add_balance(
+                conn,
+                &LevBalance {
+                    account_id: "ig:AAAAA".into(),
+                    as_of: 1,
+                    balance: 1.0,
+                    deposit: 0.0,
+                    profit_loss: 0.0,
+                    available: 1.0,
+                },
+            )?;
+            replace_positions(conn, "autre:ZZZ", &[])?;
+            forget_connection(conn, "ig")?;
+            assert!(accounts_of(conn, "ig")?.is_empty());
+            assert!(positions_of(conn, "ig:AAAAA")?.is_empty());
+            assert!(operations_of(conn, "ig:AAAAA")?.is_empty());
+            assert!(latest_balance(conn, "ig:AAAAA")?.is_none());
+            assert_eq!(accounts_of(conn, "autre")?.len(), 1);
+            let markets: i64 =
+                conn.query_row("SELECT COUNT(*) FROM lev_instruments", [], |row| row.get(0))?;
+            assert_eq!(markets, 1);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[test]
+    fn the_capital_is_the_funds_plus_the_gains_in_progress() {
+        let balance = LevBalance {
+            account_id: "ig:AAAAA".into(),
+            as_of: 1,
+            balance: 10_000.0,
+            deposit: 1_250.5,
+            profit_loss: -180.25,
+            available: 8_569.25,
+        };
+        // The margin held is not a part of what is added.
+        assert_eq!(balance.capital(), 9_819.75);
     }
 }

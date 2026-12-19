@@ -12,6 +12,7 @@ use tauri::State;
 use crate::broker::catalogue::{self, Entry as BrokerEntry};
 use crate::broker::{Capabilities, Connector};
 use crate::commands::read_entries;
+use crate::db::leverage::{self, LevAccount, LevBalance};
 use crate::db::{connections, repo, Db};
 use crate::error::AppError;
 use crate::state::{AppState, ConnectionState};
@@ -83,7 +84,12 @@ pub fn status_of(session: Option<SessionFacts>, has_data: bool, failing: bool) -
 
 /// A quantity gap is listed but says nothing of a service that stopped answering.
 fn service_failed(source: &str, topic: &str) -> bool {
-    !(source == "APP" && topic == "positions")
+    !(source == "APP" && (topic == "positions" || topic == crate::sync::leverage::DATA_TOPIC))
+}
+
+#[cfg(test)]
+pub(crate) fn service_failed_for_tests(source: &str, topic: &str) -> bool {
+    service_failed(source, topic)
 }
 
 #[derive(Debug, Serialize)]
@@ -175,6 +181,8 @@ struct Read {
     rows: Vec<connections::ConnectionRow>,
     entries: Vec<crate::commands::Entry>,
     accounts: Vec<(String, String)>,
+    /// The accounts of the leveraged brokers, with their latest figures (PLAN-9).
+    leveraged: Vec<(LevAccount, Option<LevBalance>)>,
     failures: Vec<(String, String)>,
     discreet: bool,
 }
@@ -184,6 +192,7 @@ fn account_label(kind: &str) -> String {
     match kind {
         "PEA" | "CTO" => kind.to_owned(),
         "CRYPTO" => "Crypto".to_owned(),
+        "SPREADBET" => "Spread betting".to_owned(),
         other => other.to_owned(),
     }
 }
@@ -209,8 +218,17 @@ pub(crate) async fn connections_at(
 ) -> Result<ConnectionsView, AppError> {
     let read = db
         .call(move |conn| {
+            let rows = connections::list(conn)?;
+            let mut leveraged = Vec::new();
+            for row in &rows {
+                for account in leverage::accounts_of(conn, &row.id)? {
+                    let latest = leverage::latest_balance(conn, &account.id)?;
+                    leveraged.push((account, latest));
+                }
+            }
             Ok(Read {
-                rows: connections::list(conn)?,
+                rows,
+                leveraged,
                 entries: read_entries(conn)?,
                 accounts: repo::account_kinds_by_connection(conn)?,
                 failures: repo::app_errors_since(conn, now - RECENT_SECS)?,
@@ -232,17 +250,23 @@ pub(crate) async fn connections_at(
             continue;
         };
         let mine = kinds.get(row.id.as_str());
+        let leveraged: Vec<&(LevAccount, Option<LevBalance>)> = read
+            .leveraged
+            .iter()
+            .filter(|(account, _)| account.connection_id == row.id)
+            .collect();
         let failing = read
             .failures
             .iter()
             .any(|(source, topic)| source == entry.error_source && service_failed(source, topic));
         let session = sessions.get(&row.id).copied();
-        let has_data = mine.is_some() || row.last_sync_at.is_some();
+        let has_data = mine.is_some() || !leveraged.is_empty() || row.last_sync_at.is_some();
         let status = status_of(session, has_data, failing);
         if status == ConnectionStatus::NotSetUp {
             continue;
         }
         let mut labels: Vec<&str> = mine.cloned().unwrap_or_default();
+        labels.extend(leveraged.iter().map(|(account, _)| account.kind.as_str()));
         labels.sort_by_key(|kind| account_rank(kind));
         let mut accounts: Vec<String> = Vec::new();
         for kind in labels {
@@ -256,8 +280,12 @@ pub(crate) async fn connections_at(
             .iter()
             .filter(|held| held.connection_id == row.id)
             .collect();
-        let value = (mine.is_some() && !read.discreet)
-            .then(|| held.iter().map(|held| held.value(prices)).sum::<f64>());
+        let value = if !leveraged.is_empty() {
+            capital_of(&leveraged).filter(|_| !read.discreet)
+        } else {
+            (mine.is_some() && !read.discreet)
+                .then(|| held.iter().map(|held| held.value(prices)).sum::<f64>())
+        };
         let value_is_close = held
             .iter()
             .filter(|held| held.qty > 0.0)
@@ -293,6 +321,19 @@ pub(crate) async fn connections_at(
         to_review,
         service_failing,
     })
+}
+
+/// What the leveraged accounts of a connection are worth: their capital (PLAN-9 D5), never the
+/// exposure of their positions. Only when they are all in euros and all read: Vigie does not add
+/// currencies here, and a sum with an account missing would be wrong.
+fn capital_of(accounts: &[&(LevAccount, Option<LevBalance>)]) -> Option<f64> {
+    accounts
+        .iter()
+        .map(|(account, balance)| {
+            let balance = balance.as_ref()?;
+            (account.currency == "EUR").then(|| balance.capital())
+        })
+        .sum::<Option<f64>>()
 }
 
 fn action_of(session: Option<SessionFacts>) -> Option<Action> {
@@ -575,11 +616,132 @@ mod tests {
         assert!(!state(&saved, "TRADE_REPUBLIC"));
     }
 
+    /// A base with the connection of IG and one account, read at `balance`, `profit_loss`.
+    async fn with_ig(db: &Db, currency: &'static str, read: bool) {
+        db.call(move |conn| {
+            crate::db::connections::ensure(conn, "ig", "IG", "IG", "DEMO", 1)?;
+            leverage::upsert_account(
+                conn,
+                &LevAccount {
+                    id: "ig:AAAAA".into(),
+                    connection_id: "ig".into(),
+                    external_id: "AAAAA".into(),
+                    kind: "SPREADBET".into(),
+                    label: "Spread bet".into(),
+                    currency: currency.into(),
+                },
+            )?;
+            if read {
+                leverage::add_balance(
+                    conn,
+                    &LevBalance {
+                        account_id: "ig:AAAAA".into(),
+                        as_of: 1,
+                        balance: 10_000.0,
+                        deposit: 1_250.5,
+                        profit_loss: -180.25,
+                        available: 8_569.25,
+                    },
+                )?;
+            }
+            crate::db::connections::mark_synced(conn, "ig", NOW - 60)
+        })
+        .await
+        .unwrap();
+    }
+
+    fn sessions_with_ig(state: S) -> HashMap<String, SessionFacts> {
+        let mut sessions = only(S::LoggedOut, false);
+        sessions.insert(
+            "ig".to_owned(),
+            SessionFacts {
+                state,
+                credentials: true,
+            },
+        );
+        sessions
+    }
+
+    #[tokio::test]
+    async fn the_card_of_a_leveraged_connection_shows_its_capital_and_not_its_exposure() {
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "EUR", true).await;
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        let card = list
+            .connections
+            .iter()
+            .find(|card| card.id == "ig")
+            .unwrap();
+        assert_eq!(card.broker, "IG");
+        assert_eq!(card.status, ConnectionStatus::UpToDate);
+        assert_eq!(card.accounts, ["Spread betting"]);
+        assert_eq!(card.environment, "DEMO");
+        assert_eq!(
+            card.capabilities.families,
+            [crate::broker::Family::Leveraged]
+        );
+        assert!(!card.capabilities.live_prices);
+        // The funds plus the running gains: 10 000 - 180.25. The margin is not added.
+        assert_eq!(card.value, Some(9_819.75));
+        assert!(!card.value_is_close);
+        // Trade Republic is not set up: only one card.
+        assert_eq!(list.connections.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_leveraged_connection_without_euros_or_without_a_read_has_no_value() {
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "USD", true).await;
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        // Currencies are not added here: the figure waits for the calculation of the screens.
+        assert_eq!(list.connections[0].value, None);
+
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "EUR", false).await;
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        assert_eq!(list.connections[0].value, None);
+    }
+
+    #[tokio::test]
+    async fn a_disconnected_leveraged_connection_keeps_its_card_and_its_data() {
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "EUR", true).await;
+        let mut off = sessions_with_ig(S::LoggedOut);
+        off.get_mut("ig").unwrap().credentials = false;
+        let list = view(&db, &off).await;
+        let card = &list.connections[0];
+        assert_eq!(card.status, ConnectionStatus::Disconnected);
+        assert_eq!(card.value, Some(9_819.75));
+        assert_eq!(card.data_as_of, Some(NOW - 60));
+        assert_eq!(list.to_review, 1);
+        // IG is no longer offered: it already has its card.
+        let catalogue = catalogue_at(&db, &off, NOW).await.unwrap();
+        assert!(!catalogue.iter().find(|e| e.code == "IG").unwrap().available);
+    }
+
+    #[tokio::test]
+    async fn a_failure_of_ig_fails_its_card_but_a_note_on_its_data_does_not() {
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "EUR", true).await;
+        insert_error(&db, NOW - 30, "APP", crate::sync::leverage::DATA_TOPIC).await;
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        assert_eq!(list.connections[0].status, ConnectionStatus::UpToDate);
+        assert!(!list.service_failing);
+        insert_error(&db, NOW - 30, "IG", "positions").await;
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        assert_eq!(list.connections[0].status, ConnectionStatus::Failing);
+        // It says nothing of the services that are not a broker.
+        assert!(!list.service_failing);
+    }
+
     #[test]
     fn a_closed_list_of_account_labels() {
         assert_eq!(account_label("PEA"), "PEA");
         assert_eq!(account_label("CTO"), "CTO");
         assert_eq!(account_label("CRYPTO"), "Crypto");
+        assert_eq!(account_label("SPREADBET"), "Spread betting");
+        assert_eq!(account_label("CFD"), "CFD");
+        assert!(account_rank("CRYPTO") < account_rank("CFD"));
         assert!(account_rank("PEA") < account_rank("CTO"));
         assert!(account_rank("CTO") < account_rank("CRYPTO"));
     }

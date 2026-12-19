@@ -251,7 +251,7 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .form-connexion button[data-etape] { align-items: center; }
 .form-connexion [hidden], .form-connexion[hidden] { display: none; }
 .form-connexion label { display: flex; flex-direction: column; gap: 4px; color: var(--texte-2); font-size: 12px; }
-.form-connexion input { padding: 8px 10px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau-2); color: var(--texte); font: 16px "Barlow"; }
+.form-connexion input, .form-connexion select { padding: 8px 10px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau-2); color: var(--texte); font: 16px "Barlow"; }
 .form-connexion .principal { padding: 8px 10px; border: 1px solid var(--laiton); border-radius: 7px; }
 .form-connexion .principal:hover { background: var(--panneau-2); }
 .form-connexion .principal:disabled { border-color: var(--trait); color: var(--texte-3); cursor: default; }

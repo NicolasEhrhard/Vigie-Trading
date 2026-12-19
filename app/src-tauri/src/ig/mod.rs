@@ -4,6 +4,7 @@
 //! One method at a time (`turn`): the session reads one account until another is chosen, so a
 //! read of an account is never interleaved with the choice of another.
 
+pub mod link;
 pub mod models;
 
 #[cfg(test)]
@@ -28,6 +29,77 @@ pub const DEMO_URL: &str = "https://demo-api.ig.com/gateway/deal";
 
 /// The name Vigie writes IG's failures under in `app_errors`.
 pub const SOURCE: &str = "IG";
+
+/// The account the person reads: the one with real money, or the demonstration one (PLAN-9 D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Environment {
+    Demo,
+    Live,
+}
+
+impl Environment {
+    /// What the vault keeps under `ig.env`.
+    pub fn as_secret(self) -> &'static str {
+        match self {
+            Environment::Demo => "demo",
+            Environment::Live => "live",
+        }
+    }
+
+    pub fn of_secret(text: &str) -> Option<Self> {
+        match text {
+            "demo" => Some(Environment::Demo),
+            "live" => Some(Environment::Live),
+            _ => None,
+        }
+    }
+
+    /// Value of `connections.environment`.
+    pub fn as_column(self) -> &'static str {
+        match self {
+            Environment::Demo => "DEMO",
+            Environment::Live => "LIVE",
+        }
+    }
+
+    pub fn url(self) -> &'static str {
+        match self {
+            Environment::Demo => DEMO_URL,
+            Environment::Live => LIVE_URL,
+        }
+    }
+}
+
+/// Where the client of an environment connects. In a development build started with
+/// `VIGIE_DATA_DIR` (a copy of the data, with the vault of the trials), `VIGIE_IG_URL` points it
+/// to a server of the trials instead; the published version ignores both (PLAN-9 D9).
+pub fn base_url(environment: Environment) -> String {
+    #[cfg(debug_assertions)]
+    {
+        if let Some(url) = trial_url(
+            std::env::var_os("VIGIE_DATA_DIR").is_some(),
+            std::env::var("VIGIE_IG_URL").ok().as_deref(),
+        ) {
+            return url;
+        }
+    }
+    environment.url().to_owned()
+}
+
+/// The address of the trials: only for a copy of the data, and only a local address, so that a
+/// slip can never send identifiers elsewhere.
+#[cfg(any(debug_assertions, test))]
+fn trial_url(copy_of_the_data: bool, wanted: Option<&str>) -> Option<String> {
+    let url = wanted?.trim();
+    let local = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
+        .iter()
+        .any(|start| {
+            url.strip_prefix(start).is_some_and(|rest| {
+                rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
+            })
+        });
+    (copy_of_the_data && local).then(|| url.to_owned())
+}
 
 /// What Vigie asks of IG per minute at most, over the whole connection (PLAN-9 D10).
 const CALLS_PER_MINUTE: usize = 10;

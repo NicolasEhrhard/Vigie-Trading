@@ -1,6 +1,6 @@
 import {
-  authLogout,
   catalogueList,
+  connectionLogout,
   connectionSync,
   connectionsSyncAll,
   type CatalogueEntry,
@@ -161,6 +161,7 @@ export function createConnexionsView() {
 
   function open(code: string | null): void {
     opened = code;
+    if (code !== null) formOf(code).show?.();
     syncPanel();
     if (code !== null) panel.scrollIntoView({ block: "nearest" });
   }
@@ -255,7 +256,7 @@ export function createConnexionsView() {
         button("Se déconnecter", "principal", async () => {
           confirming = null;
           try {
-            await authLogout();
+            await connectionLogout(card.id);
           } catch (error) {
             report(error);
           }

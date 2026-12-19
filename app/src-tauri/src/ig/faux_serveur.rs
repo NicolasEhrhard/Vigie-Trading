@@ -76,9 +76,10 @@ pub struct FauxServeur {
 }
 
 impl FauxServeur {
-    /// A server with nothing to say: every route answers 404 until one is added.
-    pub async fn empty() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    /// A server with nothing to say: every route answers 404 until one is added. On the address
+    /// given, which is one of this machine's (port 0 for any free one).
+    async fn empty_at(address: &str) -> Self {
+        let listener = TcpListener::bind(address).await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let shared = Arc::new(Mutex::new(Shared::default()));
         let state = Arc::clone(&shared);
@@ -98,7 +99,11 @@ impl FauxServeur {
 
     /// A server that answers the six calls of Vigie with the samples.
     pub async fn standard() -> Self {
-        let server = Self::empty().await;
+        Self::standard_at("127.0.0.1:0").await
+    }
+
+    pub async fn standard_at(address: &str) -> Self {
+        let server = Self::empty_at(address).await;
         server.route(
             "POST",
             "/session",
@@ -211,4 +216,20 @@ async fn serve(mut stream: TcpStream, shared: Arc<Mutex<Shared>>) -> std::io::Re
     text.push_str(&reply.body);
     stream.write_all(text.as_bytes()).await?;
     stream.shutdown().await
+}
+
+/// Not a test: it serves the samples until it is stopped, so that the application can be tried
+/// without an account (`VIGIE_IG_URL`, see `docs/ig.md`). It never runs with the others.
+#[cfg(test)]
+mod trial {
+    use super::FauxServeur;
+
+    #[tokio::test]
+    #[ignore = "serves until stopped: `cargo test serve_the_fake_ig_for_a_trial -- --ignored --nocapture`"]
+    async fn serve_the_fake_ig_for_a_trial() {
+        let port = std::env::var("VIGIE_FAUX_PORT").unwrap_or_else(|_| "18765".to_owned());
+        let server = FauxServeur::standard_at(&format!("127.0.0.1:{port}")).await;
+        println!("FAUX IG : {}", server.url);
+        tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+    }
 }

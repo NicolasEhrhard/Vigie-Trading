@@ -11,10 +11,11 @@ use tokio::task::JoinHandle;
 use crate::ai::claude_code::ClaudeCode;
 use crate::ai::Claude;
 use crate::alerts;
-use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
+use crate::broker::catalogue::{IG_CONNECTION, TRADE_REPUBLIC_CONNECTION};
 use crate::broker::{catalogue, Connector};
-use crate::db::Db;
+use crate::db::{connections, Db};
 use crate::error::{AppError, ErrorLog};
+use crate::ig::link::IgLink;
 use crate::market::candles::Displayed;
 use crate::market::Market;
 use crate::sync::{self, Context, Emit, Event, NowGate, PriceBoard, Request};
@@ -150,6 +151,8 @@ pub struct AppState {
     pub conversation: tokio::sync::Mutex<Vec<serde_json::Value>>,
     emit: Emit,
     connections: Connections,
+    /// The connection of the leveraged broker: its session and its synchronisation (PLAN-9).
+    pub ig: Arc<IgLink>,
 }
 
 impl AppState {
@@ -175,6 +178,12 @@ impl AppState {
         let market = Arc::new(Market::new(db.clone(), errors.clone())?);
         let claude = Claude::new(errors.clone())?;
         let code = ClaudeCode::new(errors.clone(), &data_dir.join(CLAUDE_CODE_DIR));
+        let ig = IgLink::new(
+            db.clone(),
+            errors.clone(),
+            Arc::clone(&emit),
+            Arc::new(crate::secrets::IgVault),
+        )?;
         Ok(Self {
             db,
             errors,
@@ -192,6 +201,7 @@ impl AppState {
             conversation: tokio::sync::Mutex::default(),
             emit,
             connections: Connections::default(),
+            ig,
         })
     }
 
@@ -229,6 +239,13 @@ impl AppState {
     /// Asks the connection to read its positions and operations again. `NotConnected` when it
     /// is not alive; that is not a failure, and nothing is written to the journal.
     pub fn sync_now(&self, id: &str) -> Result<(), AppError> {
+        if id == IG_CONNECTION {
+            return if self.ig.sync_now() {
+                Ok(())
+            } else {
+                Err(AppError::NotConnected)
+            };
+        }
         self.connections
             .with(id, Live::sync_now)
             .ok_or(AppError::NotConnected)
@@ -236,7 +253,10 @@ impl AppState {
 
     /// The same for every connection that is alive. `NotConnected` when there is none.
     pub fn sync_all_now(&self) -> Result<(), AppError> {
-        let ids = self.connections.ids_alive();
+        let mut ids = self.connections.ids_alive();
+        if self.ig.is_alive() {
+            ids.push(IG_CONNECTION.to_owned());
+        }
         if ids.is_empty() {
             return Err(AppError::NotConnected);
         }
@@ -249,13 +269,39 @@ impl AppState {
     /// What the sessions say, by connection (PLAN-8 D3). A connection without a session here has
     /// none to be connected through.
     pub fn sessions(&self) -> HashMap<String, SessionFacts> {
-        HashMap::from([(
-            TRADE_REPUBLIC_CONNECTION.to_owned(),
-            SessionFacts {
-                state: self.session.status().state,
-                credentials: self.session.credentials_saved(),
-            },
-        )])
+        HashMap::from([
+            (
+                TRADE_REPUBLIC_CONNECTION.to_owned(),
+                SessionFacts {
+                    state: self.session.status().state,
+                    credentials: self.session.credentials_saved(),
+                },
+            ),
+            (IG_CONNECTION.to_owned(), self.ig.facts()),
+        ])
+    }
+
+    /// Disconnects a connection and erases its identifiers. What it read stays, dated. Each
+    /// broker erases its own secrets and no other's (PLAN-9 D11).
+    pub async fn connection_logout(&self, id: &str) -> Result<(), AppError> {
+        let wanted = id.to_owned();
+        let broker = self
+            .db
+            .call(move |conn| {
+                Ok(connections::list(conn)?
+                    .into_iter()
+                    .find(|row| row.id == wanted)
+                    .map(|row| row.broker))
+            })
+            .await?
+            .ok_or_else(|| AppError::Invalid(format!("Connexion inconnue : {id}")))?;
+        match Connector::of_broker(&broker) {
+            Some(Connector::TradeRepublic) => self.session.logout(),
+            Some(Connector::Ig) => self.ig.logout(),
+            #[cfg(test)]
+            Some(Connector::Fictif) => Ok(()),
+            None => Err(AppError::Invalid(format!("Courtier inconnu : {broker}"))),
+        }
     }
 
     /// Whether the real time source of the market answers (PLAN-8 D5). Today, that is the
@@ -371,6 +417,25 @@ mod tests {
             .unwrap();
         assert!(rows.is_empty());
         assert!(!state.market_live());
+        drop(state);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[tokio::test]
+    async fn logging_out_a_connection_that_does_not_exist_is_refused() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let folder = std::env::temp_dir().join(format!("vigie-deconnexion-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (_, emit) = counted();
+        let state = AppState::new(&folder, || {}, emit).unwrap();
+        // Neither the vault of Trade Republic nor the one of IG is reached for a name unknown.
+        let refused = state.connection_logout("inconnue").await;
+        assert!(matches!(refused, Err(AppError::Invalid(_))), "{refused:?}");
+        // IG is not connected, and the state says so, without any card for it.
+        let sessions = state.sessions();
+        assert_eq!(sessions["ig"].state, ConnectionState::LoggedOut);
+        assert!(!sessions["ig"].credentials);
+        assert!(matches!(state.sync_now("ig"), Err(AppError::NotConnected)));
         drop(state);
         let _ = std::fs::remove_dir_all(&folder);
     }

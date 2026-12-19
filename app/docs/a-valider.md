@@ -1421,3 +1421,32 @@ Vérifié (23 tests de plus, **480 en tout, tous passent**, photographie identiq
 2. **`VIGIE_IG_URL`** (le crochet de développement vers le faux serveur) vient aussi au lot 99, avec la connexion.
 3. Les positions d'IG portent déjà le cours de leur marché (offre et demande) : le lot « cours » (102) ne servira qu'à les rafraîchir entre deux lectures de positions.
 4. `docs/ig.md` : trois points de plus à confirmer sur le compte démo (9 à 11).
+
+## Étape 9 — Lot 99 : IG dans Vigie (connexion, coffre, synchronisation, déconnexion)
+
+Livré :
+- **Catalogue et contrat** : `Connector::Ig` et une ligne `IG` (API officielle, famille `LEVERAGED`, cours en direct non, document fiscal non, liste de suivi non, source d'erreur `IG`). Un courtier à levier n'a pas de variante d'`Access` : `Connector::open` rend `None` pour lui (le contrat comptant ne change pas) et `sync/leverage.rs` écrit les tables `lev_*`.
+- **Synchronisation** (`sync/leverage.rs`) : comptes, puis, un compte après l'autre, positions et historique ; **une transaction par compte** ; un compte qui échoue garde ce qu'il avait et les autres sont lus ; la connexion n'est datée que si tout a été lu. Au branchement, puis toutes les 30 minutes, ou sur « Synchroniser maintenant ». Historique : un an à la première lecture, puis une semaine avant la dernière opération connue.
+- **Connexion** (`ig/link.rs`) : `login` (les identifiants ne sont gardés qu'après l'accord d'IG ; la connexion `ig` est créée alors), `resume` (au lancement, relit le coffre, ne demande rien), `logout`. Un refus d'IG à la reconnexion n'est pas retenté ; une panne de réseau l'est toutes les minutes.
+- **Coffre** : `ig.apikey`, `ig.username`, `ig.password`, `ig.env` (`secrets::IgVault`), effacés par la déconnexion d'IG seule ; ceux de Trade Republic ne sont pas touchés, et inversement (test des clés).
+- **`connection_logout(id)`** remplace `auth_logout` (supprimé) ; le menu de la carte l'appelle avec l'identifiant de la carte. **`ig_login`** est la commande du formulaire.
+- **Formulaire** `src/ui/connexions/ig.ts` (clé d'API, identifiant, mot de passe, environnement Démo/Réel, texte d'aide du plan) et une ligne dans `formulaires.ts` ; `ConnectionForm` reçoit un `show()` facultatif (un formulaire qui ne suit pas une session s'ouvre quand on le demande). La clé et le mot de passe quittent les champs dès l'envoi.
+- **Carte** : comptes (« Spread betting », « CFD »), capital quand tous les comptes sont en euros et lus.
+- **`VIGIE_IG_URL`** (développement + `VIGIE_DATA_DIR`, adresse de cette machine seulement) et un lanceur du faux serveur (`cargo test serve_the_fake_ig_for_a_trial -- --ignored`) : voir `docs/ig.md`.
+- Banc d'essai d'écran `scripts/etape9.html` (cœur simulé, aucune donnée réelle) : `#ajout`, `#connecte`, `#deconnecte`, `#panne`.
+
+Vérifié (26 tests de plus, **506 en tout, tous passent**, photographie identique et jamais réenregistrée, `fmt`, `clippy --all-targets -D warnings` et `tsc` propres) :
+- Une lecture copie 2 comptes, leurs soldes (capital = fonds + gains en cours, la marge n'est pas ajoutée), leurs positions, leurs opérations (identifiants préfixés par le compte, devise du compte) ; relue, elle n'écrit pas les opérations deux fois et remplace les positions ; un compte qui échoue garde ses données datées de la lecture d'avant ; une liste de comptes refusée n'écrit rien et le dit sans clé ni mot de passe dans le journal ; ce que la version ne sait pas lire est dit sous `APP`/`levier` sans faire passer la carte en panne.
+- Connexion : identifiants gardés et connexion créée après l'accord d'IG, **une seule ouverture de session** (celle du formulaire sert à la lecture) ; refus : rien gardé, rien créé, aucun secret dans le message ni le journal ; champ vide dit avant tout envoi ; déconnexion : coffre vidé, données gardées ; reprise au lancement avec le coffre ; coffre vide : rien ne part ; refus à la reprise : une tentative, identifiants gardés ; réseau absent puis revenu : reconnexion seule ; changement d'environnement : comptes de l'autre environnement oubliés.
+- Carte : capital (jamais l'exposition), pas de valeur si un compte n'est pas en euros ou pas encore lu, « Déconnecté » avec données gardées, IG n'est plus proposé une fois sa carte là, panne d'IG vs simple note.
+- Banc d'essai (navigateur) : le formulaire s'ouvre depuis « Ajouter », montre l'erreur d'un refus, vide les champs secrets ; la carte d'IG s'affiche à côté de Trade Republic ; « Se déconnecter » appelle `connection_logout` avec `ig`.
+- Aucun vrai identifiant, aucun vrai compte : tout passe par le faux serveur et un coffre en mémoire (les tests ne touchent jamais le vrai coffre).
+
+Écarts au plan :
+1. **Pas de commande de contrôle en lecture seule** (le lot 99 l'envisageait dans `docs/ig.md`) : la première connexion au compte démo est le contrôle, et une réponse illisible s'écrit au journal avec le nom du champ. Une commande à part aurait été un second chemin de lecture à garder en lecture seule.
+2. **La carte ne montre pas encore « gains en cours » ni le levier** : ce sont les écrans du lot 100. Le capital n'est donné que pour des comptes en euros (pas de conversion ici).
+3. **Changer d'environnement efface les comptes lus de l'autre** (copie de ce que dit le courtier, relue à la prochaine connexion), pour ne jamais mêler un compte démo et un compte réel.
+4. **Deux fichiers vides** (`src-tauri/src/CFD,` et `SPREADBET,`), nés d'une faute de commande au lot 97 et commités par erreur au lot 98, sont supprimés.
+5. L'application affiche « Reconnexion… » pendant une panne de réseau à la reprise, comme Trade Republic ; elle ne retente pas un refus.
+
+Pas vérifié : l'écran dans la vraie fenêtre Tauri (seulement le banc d'essai) ; tout ce qui concerne le vrai IG (liste « à confirmer » de `docs/ig.md`) ; la mise à niveau de la base réelle (lot 103).

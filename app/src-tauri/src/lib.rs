@@ -70,6 +70,7 @@ pub fn run() {
             // Before the connection, whose first candles must be heard.
             start_alert_checks(app.handle().clone());
             start_connection(app.handle().clone());
+            start_leveraged_connections(app.handle().clone());
             start_chart_updates(app.handle().clone());
             tracing::info!("application started");
             Ok(())
@@ -78,7 +79,8 @@ pub fn run() {
             commands::auth_status,
             commands::auth_login,
             commands::auth_submit_code,
-            commands::auth_logout,
+            commands::connection_logout,
+            commands::ig_login,
             commands::watchlist_get,
             commands::watchlist_add,
             commands::watchlist_remove,
@@ -188,6 +190,12 @@ fn start_connection(app: AppHandle) {
     if let Some(attempt) = resume {
         tauri::async_runtime::spawn(async move { session.resume(attempt).await });
     }
+}
+
+/// Connects again, in the background, the brokers whose identifiers the vault holds.
+fn start_leveraged_connections(app: AppHandle) {
+    let ig = Arc::clone(&app.state::<AppState>().ig);
+    tauri::async_runtime::spawn(async move { ig.resume().await });
 }
 
 fn start_chart_updates(app: AppHandle) {

@@ -27,16 +27,23 @@ const GAPS_KEY: &str = "positions.gaps";
 
 impl Synchroniser {
     /// The connector of the connection, with the links of the account that is connected.
-    fn link(&self) -> Access<'_> {
-        self.context.connector.open(Links {
-            channel: &self.context.channel,
-            session: &self.context.session,
-        })
+    fn link(&self) -> Result<Access<'_>, AppError> {
+        self.context
+            .connector
+            .open(Links {
+                channel: &self.context.channel,
+                session: &self.context.session,
+            })
+            .ok_or_else(|| {
+                AppError::Invalid(
+                    "Ce courtier n'est pas lu par la synchronisation du comptant.".into(),
+                )
+            })
     }
 
     pub(super) async fn accounts(&self) {
         let result = async {
-            let read = self.link().accounts().await?;
+            let read = self.link()?.accounts().await?;
             for other in &read.unknown {
                 let message = format!("Type de compte inconnu : {other}");
                 self.record("APP", "accountPairs", &message).await;
@@ -79,7 +86,7 @@ impl Synchroniser {
                 external_id: id,
                 kind,
             };
-            let holdings = self.link().positions(&account).await?;
+            let holdings = self.link()?.positions(&account).await?;
             // The account of the crypto-currencies has nothing of its own to read.
             if holdings.covers.is_empty() {
                 continue;
@@ -152,7 +159,7 @@ impl Synchroniser {
             .and_then(|ts| paris_day(ts - EXPORT_OVERLAP_SECS))
             .or_else(|| NaiveDate::from_ymd_opt(year, month, day))
             .unwrap_or(today);
-        let mut read = self.link().operations(&known, from, today).await?;
+        let mut read = self.link()?.operations(&known, from, today).await?;
         for problem in read.problems.iter().take(10) {
             self.record(self.error_source(), "export", problem).await;
         }

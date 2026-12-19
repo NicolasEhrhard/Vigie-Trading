@@ -75,6 +75,8 @@ pub struct Capabilities {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Connector {
     TradeRepublic,
+    /// A leveraged broker: read by `sync::leverage`, not through `Access`.
+    Ig,
     /// A broker that exists only in the tests: the proof that a connector is added here and in
     /// `broker/`, and nowhere else.
     #[cfg(test)]
@@ -86,6 +88,7 @@ impl Connector {
     pub fn of_broker(code: &str) -> Option<Self> {
         match code {
             catalogue::TRADE_REPUBLIC => Some(Connector::TradeRepublic),
+            catalogue::IG => Some(Connector::Ig),
             #[cfg(test)]
             fictif::FICTIF => Some(Connector::Fictif),
             _ => None,
@@ -96,6 +99,7 @@ impl Connector {
     pub fn broker(self) -> &'static str {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC,
+            Connector::Ig => catalogue::IG,
             #[cfg(test)]
             Connector::Fictif => fictif::FICTIF,
         }
@@ -104,6 +108,7 @@ impl Connector {
     pub fn capabilities(self) -> Capabilities {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC_CAPABILITIES,
+            Connector::Ig => catalogue::IG_CAPABILITIES,
             #[cfg(test)]
             Connector::Fictif => fictif::CAPABILITIES,
         }
@@ -129,16 +134,26 @@ pub struct Links<'a> {
 }
 
 impl Connector {
-    /// The connector with its links open. The only `match` of the synchronisation on a broker.
-    pub fn open<'a>(self, links: Links<'a>) -> Access<'a> {
+    /// The connector with its links open. The only `match` of the synchronisation of the cash
+    /// accounts on a broker. `None` for a leveraged connector: it is read by `sync::leverage`,
+    /// which writes the tables of version 10 (PLAN-9).
+    pub fn open<'a>(self, links: Links<'a>) -> Option<Access<'a>> {
         match self {
-            Connector::TradeRepublic => Access::TradeRepublic(trade_republic::TradeRepublic {
-                channel: links.channel,
-                session: links.session,
-            }),
+            Connector::TradeRepublic => {
+                Some(Access::TradeRepublic(trade_republic::TradeRepublic {
+                    channel: links.channel,
+                    session: links.session,
+                }))
+            }
+            Connector::Ig => None,
             #[cfg(test)]
-            Connector::Fictif => Access::Fictif(fictif::Fictif),
+            Connector::Fictif => Some(Access::Fictif(fictif::Fictif)),
         }
+    }
+
+    /// Whether the connector is read through the tables of the leveraged accounts.
+    pub fn is_leveraged(self) -> bool {
+        self.capabilities().families.contains(&Family::Leveraged)
     }
 }
 

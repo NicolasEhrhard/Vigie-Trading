@@ -917,7 +917,15 @@ export const authStatus = () => invoke<AuthStatus>("auth_status");
 export const authLogin = (phone: string, pin: string) =>
   invoke<void>("auth_login", { phone, pin });
 export const authSubmitCode = (code: string) => invoke<void>("auth_submit_code", { code });
-export const authLogout = () => invoke<void>("auth_logout");
+/** Disconnects the connection and erases its identifiers; what it read stays. */
+export const connectionLogout = (id: string) => invoke<void>("connection_logout", { id });
+/** Connects IG; the error is a sentence for the form. */
+export const igLogin = (
+  apiKey: string,
+  identifier: string,
+  password: string,
+  environment: "demo" | "live",
+) => invoke<void>("ig_login", { apiKey, identifier, password, environment });
 
 export const watchlistGet = () => invoke<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { isin });

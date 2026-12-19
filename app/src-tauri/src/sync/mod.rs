@@ -256,6 +256,7 @@ struct Synchroniser {
 }
 
 mod broker;
+pub mod leverage;
 mod market;
 
 // The control of the quantities runs in `broker`; the photograph reads it from here.
