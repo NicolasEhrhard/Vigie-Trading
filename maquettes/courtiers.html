@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie — maquette : choisir son courtier</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Couleurs reprises de app/src/styles/theme.css. Maquette : aucune donnée réelle, logos remplacés par des pastilles. */
+:root {
+  color-scheme: dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --voile:rgba(8,11,16,.6); --ombre:rgba(0,0,0,.35);
+  --ambre:#d28e05;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#a37a1f;
+  --hausse:#1b8f57; --baisse:#cf3d34; --voile:rgba(23,32,43,.32); --ombre:rgba(23,32,43,.14);
+  --ambre:#9a6a00;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:#0b0f14; color:var(--texte); font:15px/1.4 "Barlow", "Segoe UI", system-ui, sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; }
+
+/* ---- le cadre de la maquette (hors application) ---- */
+.regie { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 16px; background:#0b0f14; border-bottom:1px solid #222c38; color:#9aa5b4; font-size:13px; }
+.regie b { color:#e4e8ee; margin-right:6px; }
+.regie button { padding:5px 11px; border:1px solid #2b3644; border-radius:999px; background:#121821; color:#c8d0da; font-size:13px; }
+.regie button[aria-pressed="true"] { border-color:#d4ae5a; color:#d4ae5a; }
+.regie .sep { width:1px; height:20px; background:#2b3644; margin:0 6px; }
+
+/* ---- l'application ---- */
+.fenetre { position:relative; min-height:calc(100vh - 54px); background:var(--fond); overflow:hidden; }
+.barre { display:flex; align-items:center; gap:16px; height:56px; padding:0 20px; border-bottom:1px solid var(--trait); background:var(--panneau); }
+.nom-app { font-weight:700; font-size:18px; letter-spacing:.2px; }
+.vide-barre { flex:1; }
+
+/* pastille de courtier (à remplacer par le vrai logo) */
+.logo { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; font-size:12px; font-weight:700; letter-spacing:.3px; }
+.logo.tr { background:#c9ced8; color:#10151c; }
+.logo.ig { background:#e5532a; color:#fff; }
+.logo.grand { width:44px; height:44px; font-size:15px; }
+.logo.plus { background:transparent; border:1.5px dashed var(--texte-3); color:var(--texte-2); font-size:20px; font-weight:400; }
+
+/* le bouton en haut à droite */
+.courtier { position:relative; }
+.courtier-bouton { display:flex; align-items:center; gap:10px; padding:5px 10px 5px 6px; border:1px solid var(--trait); border-radius:999px; background:var(--panneau-2); }
+.courtier-bouton:hover, .courtier-bouton[aria-expanded="true"] { border-color:var(--laiton); }
+.courtier-bouton .nom { font-weight:600; }
+.courtier-bouton svg { color:var(--texte-2); transition:transform .15s; }
+.courtier-bouton[aria-expanded="true"] svg { transform:rotate(180deg); }
+.courtier-bouton.aucun { padding:6px 14px; border-style:dashed; color:var(--texte-2); }
+
+/* la tuile */
+.tuile { position:absolute; right:0; top:calc(100% + 10px); width:340px; border:1px solid var(--trait); border-radius:14px; background:var(--panneau); box-shadow:0 18px 40px var(--ombre); padding:8px; z-index:5; }
+.tuile[hidden] { display:none; }
+.tuile h3 { margin:6px 10px 8px; font-size:12px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--texte-3); }
+.ligne { display:flex; align-items:center; gap:12px; width:100%; padding:9px 10px; border:1px solid transparent; border-radius:10px; background:none; text-align:left; }
+.ligne:hover { background:var(--panneau-2); }
+.ligne[aria-current="true"] { border-color:var(--trait); background:var(--panneau-2); }
+.ligne .texte { flex:1; min-width:0; }
+.ligne .titre { display:block; font-weight:600; }
+.ligne .sous { display:block; font-size:12.5px; color:var(--texte-2); }
+.etat { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--texte-2); white-space:nowrap; }
+.etat i { width:8px; height:8px; border-radius:50%; background:var(--hausse); }
+.etat.coupe i { background:var(--texte-3); }
+.etat.panne i { background:var(--baisse); }
+.ligne.ajout { margin-top:4px; border:1.5px dashed var(--trait); color:var(--texte-2); }
+.ligne.ajout:hover { border-color:var(--laiton); color:var(--texte); }
+.ligne.ajout .logo { width:32px; height:32px; }
+
+/* l'espace d'un courtier : rien d'un autre n'y entre */
+.espace { max-width:1040px; margin:0 auto; padding:32px 24px; }
+.espace-tete { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+.espace-tete h1 { margin:0; font-size:26px; }
+.espace-tete .etat { margin-left:auto; }
+.espace .note { margin:0 0 22px; color:var(--texte-2); }
+.blocs { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+.bloc { min-height:132px; padding:16px; border:1.5px dashed var(--trait); border-radius:14px; color:var(--texte-3); }
+.bloc b { display:block; margin-bottom:4px; color:var(--texte-2); font-weight:600; }
+.bloc.large { grid-column:1 / -1; min-height:200px; }
+.vide { display:grid; place-items:center; min-height:calc(100vh - 56px - 54px); text-align:center; }
+.vide .logo { margin:0 auto 14px; }
+.vide h1 { margin:0 0 6px; font-size:24px; }
+.vide p { margin:0 auto 18px; max-width:420px; color:var(--texte-2); }
+.primaire { padding:9px 20px; border:1px solid var(--laiton); border-radius:999px; background:transparent; color:var(--laiton); font-weight:600; }
+.primaire:hover { background:var(--laiton); color:#10151c; }
+.secondaire { padding:9px 18px; border:1px solid var(--trait); border-radius:999px; background:transparent; }
+
+/* la boîte de dialogue */
+.voile { position:absolute; inset:0; display:grid; place-items:center; background:var(--voile); z-index:10; }
+.voile[hidden] { display:none; }
+.dialogue { width:min(520px, calc(100% - 32px)); border:1px solid var(--trait); border-radius:16px; background:var(--panneau); box-shadow:0 24px 60px var(--ombre); }
+.dialogue header { display:flex; align-items:center; gap:10px; padding:18px 22px 10px; }
+.dialogue header h2 { margin:0; font-size:19px; flex:1; }
+.fermer { width:30px; height:30px; border:0; border-radius:50%; background:none; color:var(--texte-2); font-size:20px; line-height:1; }
+.fermer:hover { background:var(--panneau-2); }
+.dialogue .corps { padding:4px 22px 20px; }
+.dialogue .corps > p { margin:0 0 14px; color:var(--texte-2); }
+.choix { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.carte { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:14px; border:1px solid var(--trait); border-radius:12px; background:var(--panneau-2); text-align:left; }
+.carte:hover:not(:disabled) { border-color:var(--laiton); }
+.carte:disabled { opacity:.55; cursor:default; }
+.carte .titre { font-weight:600; }
+.carte .sous { font-size:12.5px; color:var(--texte-2); }
+.etiquette { display:inline-block; padding:1px 8px; border:1px solid var(--trait); border-radius:999px; font-size:11.5px; color:var(--texte-2); }
+.champ { display:block; margin-bottom:12px; }
+.champ span { display:block; margin-bottom:4px; font-size:13px; color:var(--texte-2); }
+.champ input, .champ select { width:100%; padding:9px 11px; border:1px solid var(--trait); border-radius:8px; background:var(--panneau-2); color:var(--texte); font:inherit; }
+.bascule { display:grid; grid-template-columns:1fr 1fr; gap:0; margin-bottom:12px; border:1px solid var(--trait); border-radius:8px; overflow:hidden; }
+.bascule button { padding:8px; border:0; background:var(--panneau-2); color:var(--texte-2); }
+.bascule button[aria-pressed="true"] { background:var(--laiton); color:#10151c; font-weight:600; }
+.lecture { display:flex; gap:10px; margin:2px 0 14px; padding:10px 12px; border:1px solid var(--trait); border-radius:10px; background:var(--panneau-2); font-size:13px; color:var(--texte-2); }
+.actions { display:flex; justify-content:flex-end; gap:10px; margin-top:6px; }
+.retour { margin-right:auto; border:0; background:none; color:var(--texte-2); padding:9px 0; }
+</style>
+</head>
+<body>
+
+<div class="regie" role="toolbar" aria-label="Contrôles de la maquette">
+  <b>Maquette</b>
+  <button data-etat="tr" aria-pressed="true">Trade Republic choisi</button>
+  <button data-etat="tuile">Tuile ouverte</button>
+  <button data-etat="choix">Dialogue : choisir le courtier</button>
+  <button data-etat="ig-form">Dialogue : formulaire IG</button>
+  <button data-etat="tr-form">Dialogue : formulaire TR</button>
+  <button data-etat="ig">IG choisi</button>
+  <button data-etat="aucun">Aucun courtier connecté</button>
+  <span class="sep"></span>
+  <button id="theme" aria-pressed="false">Thème clair</button>
+</div>
+
+<div class="fenetre" id="fenetre">
+  <header class="barre">
+    <span class="nom-app">Vigie</span>
+    <span class="vide-barre"></span>
+    <div class="courtier" id="courtier">
+      <button class="courtier-bouton" id="bouton" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="tuile" title="Mes courtiers"></button>
+      <div class="tuile" id="tuile" role="dialog" aria-label="Mes courtiers" hidden>
+        <h3>Mes courtiers</h3>
+        <div id="liste"></div>
+        <button class="ligne ajout" id="ajouter" type="button">
+          <span class="logo plus" aria-hidden="true">+</span>
+          <span class="texte"><span class="titre">Connecter un courtier</span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenu"></main>
+
+  <div class="voile" id="voile" hidden>
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="dialogueTitre" id="dialogue"></div>
+  </div>
+</div>
+
+<script>
+const COURTIERS = {
+  tr: { nom:'Trade Republic', sigle:'TR', classe:'tr', sous:'PEA · CTO · Crypto', etat:['À jour',''] },
+  ig: { nom:'IG',             sigle:'IG', classe:'ig', sous:'Spread betting · CFD', etat:['À jour',''] },
+};
+const etat = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null };
+
+const $ = (id) => document.getElementById(id);
+const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const pastille = (id, grand) => `<span class="logo ${COURTIERS[id].classe}${grand ? ' grand' : ''}" aria-hidden="true">${COURTIERS[id].sigle}</span>`;
+
+function dessiner() {
+  // le bouton en haut à droite : le logo du courtier choisi
+  const bouton = $('bouton');
+  bouton.setAttribute('aria-expanded', String(etat.tuile));
+  if (etat.choisi) {
+    const c = COURTIERS[etat.choisi];
+    bouton.className = 'courtier-bouton';
+    bouton.innerHTML = `${pastille(etat.choisi)}<span class="nom">${c.nom}</span>${chevron}`;
+  } else {
+    bouton.className = 'courtier-bouton aucun';
+    bouton.innerHTML = `Choisir un courtier${chevron}`;
+  }
+  // la tuile : les courtiers connectés
+  $('tuile').hidden = !etat.tuile;
+  $('liste').innerHTML = etat.connectes.length ? etat.connectes.map((id) => {
+    const c = COURTIERS[id];
+    return `<button class="ligne" type="button" data-courtier="${id}" ${id === etat.choisi ? 'aria-current="true"' : ''}>
+      ${pastille(id)}
+      <span class="texte"><span class="titre">${c.nom}</span><span class="sous">${c.sous}</span></span>
+      <span class="etat"><i></i>${c.etat[0]}</span></button>`;
+  }).join('') : '<p style="margin:4px 10px 10px;color:var(--texte-2)">Aucun courtier connecté.</p>';
+  // l'espace du courtier choisi, ou l'écran vide
+  if (etat.choisi) {
+    const c = COURTIERS[etat.choisi];
+    $('contenu').innerHTML = `<section class="espace">
+      <div class="espace-tete">${pastille(etat.choisi, true)}<h1>${c.nom}</h1><span class="etat"><i></i>${c.etat[0]}</span></div>
+      <p class="note">${c.sous}. Cet espace ne montre que ${c.nom} : rien d'un autre courtier n'y entre, ni dans un total, ni dans une liste.</p>
+      <div class="blocs">
+        <div class="bloc"><b>Capital</b>à dessiner</div>
+        <div class="bloc"><b>Gain du jour</b>à dessiner</div>
+        <div class="bloc"><b>Dernière synchronisation</b>à dessiner</div>
+        <div class="bloc large"><b>Positions</b>à dessiner, après la validation de cette maquette</div>
+      </div></section>`;
+  } else {
+    $('contenu').innerHTML = `<section class="vide"><div>
+      <span class="logo plus grand" aria-hidden="true">+</span>
+      <h1>Aucun courtier connecté</h1>
+      <p>Connecte un courtier pour voir ses comptes. Vigie ne fait que lire : jamais d'ordre.</p>
+      <button class="primaire" type="button" data-action="ajouter">Connecter un courtier</button></div></section>`;
+  }
+  dessinerDialogue();
+}
+
+function dessinerDialogue() {
+  const voile = $('voile'); const d = $('dialogue');
+  voile.hidden = !etat.dialogue;
+  if (!etat.dialogue) return;
+  const entete = (titre) => `<header><h2 id="dialogueTitre">${titre}</h2><button class="fermer" type="button" data-action="fermer" aria-label="Fermer">×</button></header>`;
+  if (etat.dialogue === 'choix') {
+    const carte = (id, texte) => {
+      const deja = etat.connectes.includes(id);
+      return `<button class="carte" type="button" data-nouveau="${id}" ${deja ? 'disabled' : ''}>${pastille(id, true)}
+        <span class="titre">${COURTIERS[id].nom}</span><span class="sous">${COURTIERS[id].sous}</span>
+        <span class="etiquette">${deja ? 'Déjà connecté' : texte}</span></button>`;
+    };
+    d.innerHTML = entete('Connecter un courtier') + `<div class="corps"><p>Choisis le courtier à ajouter. Chacun garde son espace : rien ne se mélange.</p>
+      <div class="choix">${carte('tr', 'Accès non officiel')}${carte('ig', 'API officielle')}</div></div>`;
+  } else if (etat.dialogue === 'ig') {
+    d.innerHTML = entete('Connexion à IG') + `<div class="corps">
+      <div class="bascule" role="group" aria-label="Environnement"><button type="button" aria-pressed="true">Démo</button><button type="button" aria-pressed="false">Réel</button></div>
+      <label class="champ"><span>Clé d'API</span><input type="password" placeholder="••••••••••••••••" autocomplete="off"></label>
+      <label class="champ"><span>Identifiant</span><input type="text" placeholder="identifiant IG" autocomplete="off"></label>
+      <label class="champ"><span>Mot de passe</span><input type="password" placeholder="••••••••" autocomplete="off"></label>
+      <div class="lecture"><span aria-hidden="true">👁</span><span>Vigie ne fait que lire tes comptes CFD et spread betting. Il ne passe jamais d'ordre. Tes identifiants restent dans le coffre de cet ordinateur.</span></div>
+      <div class="actions"><button class="retour" type="button" data-action="choix">‹ Retour</button><button class="secondaire" type="button" data-action="fermer">Annuler</button><button class="primaire" type="button" data-action="fermer">Se connecter</button></div></div>`;
+  } else if (etat.dialogue === 'tr') {
+    d.innerHTML = entete('Connexion à Trade Republic') + `<div class="corps">
+      <label class="champ"><span>Numéro de téléphone</span><input type="tel" placeholder="+33 6 00 00 00 00" autocomplete="off"></label>
+      <label class="champ"><span>Code PIN</span><input type="password" placeholder="••••" inputmode="numeric" autocomplete="off"></label>
+      <div class="lecture"><span aria-hidden="true">👁</span><span>Un code de confirmation arrivera sur ton téléphone à l'étape suivante. Vigie ne fait que lire.</span></div>
+      <div class="actions"><button class="retour" type="button" data-action="choix">‹ Retour</button><button class="secondaire" type="button" data-action="fermer">Annuler</button><button class="primaire" type="button" data-action="fermer">Continuer</button></div></div>`;
+  }
+}
+
+function aller(nom) {
+  const base = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null };
+  Object.assign(etat, base);
+  if (nom === 'tuile') etat.tuile = true;
+  if (nom === 'ig') etat.choisi = 'ig';
+  if (nom === 'aucun') Object.assign(etat, { connectes:[], choisi:null });
+  if (nom === 'choix') { etat.connectes = ['tr']; etat.dialogue = 'choix'; }
+  if (nom === 'ig-form') { etat.connectes = ['tr']; etat.dialogue = 'ig'; }
+  if (nom === 'tr-form') { etat.connectes = ['ig']; etat.choisi = 'ig'; etat.dialogue = 'tr'; }
+  document.querySelectorAll('.regie [data-etat]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.etat === nom)));
+  dessiner();
+}
+
+document.addEventListener('click', (e) => {
+  const cible = e.target.closest('button'); if (!cible) { if (!e.target.closest('#courtier')) { etat.tuile = false; dessiner(); } return; }
+  if (cible.dataset.etat) return aller(cible.dataset.etat);
+  if (cible.id === 'theme') {
+    const clair = document.documentElement.dataset.theme !== 'light';
+    document.documentElement.dataset.theme = clair ? 'light' : 'dark';
+    cible.setAttribute('aria-pressed', String(clair)); cible.textContent = clair ? 'Thème sombre' : 'Thème clair'; return;
+  }
+  if (cible.id === 'bouton') { etat.tuile = !etat.tuile; return dessiner(); }
+  if (cible.dataset.courtier) { etat.choisi = cible.dataset.courtier; etat.tuile = false; return dessiner(); }
+  if (cible.id === 'ajouter') { etat.tuile = false; etat.dialogue = 'choix'; return dessiner(); }
+  if (cible.dataset.action === 'ajouter') { etat.dialogue = 'choix'; return dessiner(); }
+  if (cible.dataset.action === 'fermer') { etat.dialogue = null; return dessiner(); }
+  if (cible.dataset.action === 'choix') { etat.dialogue = 'choix'; return dessiner(); }
+  if (cible.dataset.nouveau) { etat.dialogue = cible.dataset.nouveau; return dessiner(); }
+  if (!cible.closest('#tuile')) { etat.tuile = false; dessiner(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { etat.tuile = false; etat.dialogue = null; dessiner(); } });
+dessiner();
+</script>
+</body>
+</html>
