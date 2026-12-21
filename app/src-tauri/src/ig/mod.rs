@@ -571,7 +571,7 @@ fn describe(status: u16, code: &str) -> String {
     }
     if code.contains("stockbroking") {
         return format!(
-            "Ce compte IG est un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Vérifie le compte et l'environnement choisis{tail}."
+            "Le compte par défaut de cet identifiant IG est un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Dans les paramètres de ton compte IG, mets ton compte CFD ou spread betting en vue par défaut, puis réessaie{tail}."
         );
     }
     if code.contains("api-key") {
