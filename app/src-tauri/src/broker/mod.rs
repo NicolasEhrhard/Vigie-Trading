@@ -77,6 +77,8 @@ pub enum Connector {
     TradeRepublic,
     /// A leveraged broker: read by `sync::leverage`, not through `Access`.
     Ig,
+    /// Read from a file the user gives (`xtb`), not through `Access`.
+    Xtb,
     /// A broker that exists only in the tests: the proof that a connector is added here and in
     /// `broker/`, and nowhere else.
     #[cfg(test)]
@@ -89,6 +91,7 @@ impl Connector {
         match code {
             catalogue::TRADE_REPUBLIC => Some(Connector::TradeRepublic),
             catalogue::IG => Some(Connector::Ig),
+            catalogue::XTB => Some(Connector::Xtb),
             #[cfg(test)]
             fictif::FICTIF => Some(Connector::Fictif),
             _ => None,
@@ -100,6 +103,7 @@ impl Connector {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC,
             Connector::Ig => catalogue::IG,
+            Connector::Xtb => catalogue::XTB,
             #[cfg(test)]
             Connector::Fictif => fictif::FICTIF,
         }
@@ -109,6 +113,7 @@ impl Connector {
         match self {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC_CAPABILITIES,
             Connector::Ig => catalogue::IG_CAPABILITIES,
+            Connector::Xtb => catalogue::XTB_CAPABILITIES,
             #[cfg(test)]
             Connector::Fictif => fictif::CAPABILITIES,
         }
@@ -136,7 +141,8 @@ pub struct Links<'a> {
 impl Connector {
     /// The connector with its links open. The only `match` of the synchronisation of the cash
     /// accounts on a broker. `None` for a leveraged connector: it is read by `sync::leverage`,
-    /// which writes the tables of version 10 (PLAN-9).
+    /// which writes the tables of version 10 (PLAN-9). `None` too for a broker read from a file:
+    /// there is nothing to open.
     pub fn open<'a>(self, links: Links<'a>) -> Option<Access<'a>> {
         match self {
             Connector::TradeRepublic => {
@@ -145,7 +151,7 @@ impl Connector {
                     session: links.session,
                 }))
             }
-            Connector::Ig => None,
+            Connector::Ig | Connector::Xtb => None,
             #[cfg(test)]
             Connector::Fictif => Some(Access::Fictif(fictif::Fictif)),
         }

@@ -28,6 +28,18 @@ pub const IG_CAPABILITIES: Capabilities = Capabilities {
     watchlist: false,
 };
 
+pub const XTB: &str = "XTB";
+
+/// XTB: no interface open to its clients, so the file they export (PLAN-11). Its watch list is
+/// kept by Vigie.
+pub const XTB_CAPABILITIES: Capabilities = Capabilities {
+    access: AccessKind::FileImport,
+    families: &[Family::Cash],
+    live_prices: false,
+    tax_document: false,
+    watchlist: true,
+};
+
 /// A broker Vigie knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -62,6 +74,15 @@ pub const CATALOGUE: &[Entry] = &[
         families: IG_CAPABILITIES.families,
         error_source: crate::ig::SOURCE,
         colour: "#e4572e",
+    },
+    Entry {
+        code: XTB,
+        name: "XTB",
+        country: "PL",
+        access: XTB_CAPABILITIES.access,
+        families: XTB_CAPABILITIES.families,
+        error_source: crate::xtb::SOURCE,
+        colour: "#a3122b",
     },
     #[cfg(test)]
     super::fictif::ENTRY,

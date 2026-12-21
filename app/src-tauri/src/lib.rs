@@ -16,6 +16,7 @@ pub mod tr;
 pub mod tray;
 pub mod update;
 pub mod views;
+pub mod xtb;
 
 #[cfg(test)]
 mod photographie;

@@ -298,6 +298,8 @@ impl AppState {
         match Connector::of_broker(&broker) {
             Some(Connector::TradeRepublic) => self.session.logout(),
             Some(Connector::Ig) => self.ig.logout(),
+            // A file has no session and no secret.
+            Some(Connector::Xtb) => Ok(()),
             #[cfg(test)]
             Some(Connector::Fictif) => Ok(()),
             None => Err(AppError::Invalid(format!("Courtier inconnu : {broker}"))),

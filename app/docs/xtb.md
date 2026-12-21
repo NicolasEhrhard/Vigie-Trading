@@ -37,9 +37,9 @@ Colonnes : `Type`, `Instrument`, `Ticker`, `Category`, `Time`, `Amount`, `ID`, `
 | `Stock purchase` | achat, action ou fonds coté | `BUY` |
 | `Stocks/ETF sale` | vente | `SELL` |
 | `Dividend` | dividende brut ; pas de `Position ID` | `DIVIDEND` |
-| `Withholding tax` | retenue à la source, ligne séparée, même titre et même heure que le dividende | impôt du dividende |
+| `Withholding tax` | retenue à la source, ligne séparée, même titre et même heure que le dividende | retirée du dividende, notée comme son impôt. Sans dividende correspondant : ligne à part, signalée |
 | `SEC fee` | frais sur vente américaine, **un ou plusieurs jours après** la vente | frais, ligne à part |
-| `Tax IFTT` | taxe française sur les transactions, après l'achat | taxe, ligne à part |
+| `Tax IFTT` | taxe française sur les transactions, après l'achat | frais, ligne à part : la page Frais ne compte que les frais des ordres |
 | `Free funds interest` | intérêts sur les espèces | `INTEREST` |
 | `Deposit`, `Withdrawal` | versement, retrait | `DEPOSIT`, `WITHDRAWAL` |
 | `PEA deposit` | argent qui **quitte** ce compte vers le PEA (montant négatif) | `WITHDRAWAL` |
@@ -63,7 +63,8 @@ Le prix est dans la devise de cotation, le montant en euros. Le prix en euros es
 4. **`Product` vaut `My Trades` partout**, même pour les virements vers le PEA. Il ne dit pas si le compte est un CTO : la question de la maquette reste nécessaire.
 5. **Aucun ISIN.** Seulement le symbole XTB et un nom court.
 6. **Les frais de change ne sont pas écrits.** Ils sont compris dans le taux : Vigie ne peut pas les montrer et doit le dire.
-7. `Closed Positions` recopie des chiffres de `Cash Operations`. Elle sert au contrôle, pas à l'import.
+7. `Closed Positions` recopie des chiffres de `Cash Operations`. Vigie ne la lit pas.
+8. **Les positions ouvertes sont celles du jour de l'export**, même si la période demandée s'arrête avant : elles ne contrôlent les opérations que si la période va jusqu'à ce jour.
 
 ## Pas encore vu
 
@@ -80,5 +81,5 @@ Le chemin exact dans xStation n'a pas pu être contrôlé : l'aide publique de X
 | `type-inconnu.xlsx` | lu, un type signalé |
 | `montant-change.xlsx` | après `complet.xlsx` : une opération connue diffère, rien n'est importé |
 | `ecart-positions.xlsx` | écart de quantité montré avant l'ajout |
-| `ligne-illisible.xlsx`, `colonne-absente.xlsx`, `en-dollars.xlsx`, `etranger.xlsx` | refusés |
+| `ligne-illisible.xlsx`, `colonne-absente.xlsx`, `en-dollars.xlsx`, `total-faux.xlsx`, `etranger.xlsx` | refusés |
 | `vide.xlsx` | aucune opération |

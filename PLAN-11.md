@@ -77,7 +77,7 @@ La migration tient dans une transaction, comme les précédentes : si elle écho
 
 **Lot 107 — Séparer les commandes et les écrans.** Portefeuille, courbe du jour, Bilan, Fiscalité, Projection, Répartition, Frais, Briefing, Actualités, Fiche, liste de suivi, Claude. Relever ce que Claude garde par jour (le brief) et le séparer. Changer de courtier relit la page affichée.
 
-**Lot 108 — Lire le fichier.** `src-tauri/src/xtb/` : lecture des feuilles avec `calamine`, puis traduction vers `BrokerOperation` et `BrokerPosition`. Fonctions pures, taille du fichier limitée. Ligne `XTB` du catalogue : `FILE_IMPORT`, `CASH`.
+**Lot 108 — Lire le fichier.** *Fait.* `src-tauri/src/xtb/` : lecture des feuilles avec `calamine`, puis traduction vers `BrokerOperation` et `BrokerPosition`. Fonctions pures, taille du fichier limitée. Ligne `XTB` du catalogue : `FILE_IMPORT`, `CASH`.
 
 **Lot 109 — Associer les titres.** D4, et la création de la fiche minimale d'un titre que Vigie ne connaît pas.
 

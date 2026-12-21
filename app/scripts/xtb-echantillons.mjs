@@ -110,11 +110,11 @@ const OUVERTES = [
 ];
 
 const somme = (l, c) => Math.round(l.reduce((s, x) => s + x[c], 0) * 100) / 100;
-function export_({ ops = OPERATIONS, entete = E_ESPECES, fin = '2025-07-10', devise = 'EUR', fermees = FERMEES, ouvertes = OUVERTES } = {}) {
+function export_({ ops = OPERATIONS, entete = E_ESPECES, fin = '2025-07-10', devise = 'EUR', fermees = FERMEES, ouvertes = OUVERTES, total = 0 } = {}) {
   const tete = (nom) => [['Account number', COMPTE], [nom, ''], ['Date from (UTC)', D('2006-01-01 00:00:00')], ['Date to (UTC)', D(`${fin} 20:00:00`)]];
   return classeur([
     ['Closed Positions', [...tete('Closed Positions'), E_FERMEES, ...fermees, ['Profit/loss', ...Array(9), somme(fermees, 10), somme(fermees, 11)]]],
-    ['Cash Operations', [...tete('Cash Operations'), entete, ...ops, ['Total', ...Array(4), somme(ops, 5)]]],
+    ['Cash Operations', [...tete('Cash Operations'), entete, ...ops, ['Total', ...Array(4), somme(ops, 5) + total]]],
     ['Open Positions', [['Account number', COMPTE], ['Open Positions', ''], ['Data as of report generated', D(`${fin} 20:00:01`)], ['Product', 'Metric', 'Amount', 'Currency'],
       [M, 'Open position value', somme(ouvertes.filter((l) => l[4] === ''), 6), devise], [M, 'Open position profit', somme(ouvertes.filter((l) => l[4] === ''), 13), devise], [],
       ['Note', 'Summary values and open positions are shown as of the report generation time'], E_OUVERTES, ...ouvertes]],
@@ -134,6 +134,7 @@ ecrire('ligne-illisible.xlsx', export_({ ops: remplace('900000004', 7, 'OPEN BUY
 ecrire('colonne-absente.xlsx', export_({ entete: E_ESPECES.map((t) => (t === 'ID' ? 'Reference' : t)) }));
 ecrire('montant-change.xlsx', export_({ ops: remplace('900000003', 5, -551) }));
 ecrire('ecart-positions.xlsx', export_({ ouvertes: OUVERTES.slice(0, 2) }));
+ecrire('total-faux.xlsx', export_({ total: 0.1 }));
 ecrire('en-dollars.xlsx', export_({ devise: 'USD' }));
 ecrire('vide.xlsx', export_({ ops: [], fermees: [], ouvertes: [] }));
 ecrire('etranger.xlsx', classeur([['Feuil1', [['Date', 'Libellé'], [D('2025-01-01 00:00:00'), 'Un autre tableau']]]]));

@@ -45,6 +45,7 @@ urlencoding = "2.1"
 quick-xml = "0.42"
 gethostname = "1.1"
 getrandom = "0.3"
+calamine = { version = "0.40.0", default-features = false }
 
 # The store of secrets of each system; without one, the codes would not be kept.
 [target.'cfg(windows)'.dependencies]

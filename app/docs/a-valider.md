@@ -1585,8 +1585,23 @@ Limites :
 
 ## Étape 11 — Lot 105 : un vrai export lu
 
-Fait après les lots 106 et 107, à la réception du fichier. Le format est décrit dans `docs/xtb.md` ; dix échantillons inventés dans `docs/xtb-samples/`, refabriqués par `scripts/xtb-echantillons.mjs`. Aucun code de l'app ne change.
+Fait après les lots 106 et 107, à la réception du fichier. Le format est décrit dans `docs/xtb.md` ; des échantillons inventés dans `docs/xtb-samples/`, refabriqués par `scripts/xtb-echantillons.mjs`. Aucun code de l'app ne change.
 
 Vérifié sur le vrai fichier, hors du dépôt : total des espèces, quantités et gains fermés se recoupent exactement. `complet.xlsx` passe les mêmes contrôles.
 
 À confirmer : le chemin exact du menu d'export dans xStation, et un export de PEA (jamais vu).
+
+## Étape 11 — Lot 108 : lire le fichier de XTB
+
+`src/xtb/` transforme les octets du fichier en `Statement` : compte, période, opérations, positions, lignes de CFD laissées de côté. Fonctions pures : ni base, ni réseau, ni écriture. Rien ne l'appelle encore, l'import arrive au lot 110. XTB est au catalogue ; dans « Connecter un courtier », il apparaît grisé, « Pas encore disponible ».
+
+- **Refusé en entier**, avec une phrase claire : fichier étranger, abîmé ou de plus de 20 Mo, colonne absente, achat ou vente non compris, identifiant en double, total différent de celui de XTB, compte dans une autre devise, catégorie de titre inconnue.
+- **Gardé et signalé** : un type d'opération inconnu, une retenue sans dividende.
+- **Nouvelle dépendance** : `calamine` 0.40 (MIT), prévue au plan.
+
+Vérifié : les échantillons, et le vrai export lu hors du dépôt (test ignoré, `VIGIE_XTB_EXPORT`) : aucun type inconnu, quantités égales aux positions ouvertes.
+
+Limites, à reprendre au lot 110 :
+1. Sur un compte PEA, un versement devra devenir `PEA_DEPOSIT` : le fichier ne dit pas si le compte est un PEA.
+2. Les frais américains et la taxe française sont comptés dans Frais, pas retirés du gain du titre.
+3. Un export sans résumé des positions ne dit pas sa devise (`currency` vide) : l'aperçu devra le demander.
