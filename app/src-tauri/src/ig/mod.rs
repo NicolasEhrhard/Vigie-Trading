@@ -467,7 +467,7 @@ impl IgClient {
     }
 
     /// The third version: an access token for a minute, and the account named on each call: the
-    /// one that was read, else the one IG opened on.
+    /// one that was being read, if any.
     async fn open_oauth(&self, previous: Option<String>) -> Result<SessionBody, Failure> {
         let reply = self.login_call(Call::LoginOauth).await?;
         let body: OauthSessionBody = read(reply.json).map_err(Failure::Other)?;
@@ -481,7 +481,9 @@ impl IgClient {
         tokens.bearer = Some(body.oauth_token.access_token);
         // A margin: a call that starts just before the end would fail on the way.
         tokens.expires_at = Some(Instant::now() + Duration::from_secs(seconds.saturating_sub(10)));
-        tokens.account = Some(previous.unwrap_or_else(|| body.account_id.clone()));
+        // No account is named until one is chosen: the one IG opened on is the refused one, and
+        // naming it would make IG refuse the list of the accounts too.
+        tokens.account = previous;
         Ok(SessionBody {
             current_account_id: body.account_id,
             account_type: None,
@@ -893,7 +895,8 @@ mod tests {
             assert_eq!(call.header("authorization"), Some("Bearer acces-1"));
             assert_eq!(call.header("cst"), None);
         }
-        assert_eq!(reads[0].header("ig-account-id"), Some("SSSSS"));
+        // The list of the accounts names none: the one IG opened on is the refused one.
+        assert_eq!(reads[0].header("ig-account-id"), None);
         assert_eq!(reads[1].header("ig-account-id"), Some("BBBBB"));
     }
 
