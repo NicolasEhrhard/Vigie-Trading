@@ -106,9 +106,11 @@ type Dialog = { step: "list" } | { step: "form"; code: string; fromList: boolean
 /**
  * « Mes courtiers » (PLAN-10): the broker chosen at the top right, the tile of the connected ones
  * with its « + », the dialog of connection, and the space of the chosen broker. Nothing of one
- * broker enters the space of another: the space draws the card of that connection alone.
+ * broker enters the space of another. A broker of cash accounts (Trade Republic) opens the pages
+ * of Vigie as they were; a broker of leveraged accounts (IG) opens its own space, drawn here.
+ * `onKind` is told when the kind of the broker chosen changes, once Vigie is started.
  */
-export function createCourtiers() {
+export function createCourtiers(onKind: (cash: boolean) => void) {
   const trigger = document.querySelector<HTMLButtonElement>("#courtierBouton")!;
   const tile = document.querySelector<HTMLElement>("#tuileCourtiers")!;
   const space = document.querySelector<HTMLElement>("#espaceCourtier")!;
@@ -117,6 +119,9 @@ export function createCourtiers() {
   const wrapper = document.querySelector<HTMLElement>("#courtier")!;
 
   let tileOpen = false;
+  /** Whether the chosen broker keeps cash accounts; null before the first draw. */
+  let kind: boolean | null = null;
+  let started = false;
   /** The connection that asks for the confirmation of its disconnection, in the tile. */
   let confirming: string | null = null;
   let dialog: Dialog | null = null;
@@ -473,10 +478,20 @@ export function createCourtiers() {
     space.replaceChildren(section);
   }
 
+  /** Tells the pages when the kind of broker changes: cash accounts, or an account to leverage. */
+  function notifyKind(): void {
+    const card = chosen();
+    const cash = card?.capabilities.families.includes("CASH") ?? false;
+    if (cash === kind) return;
+    kind = cash;
+    if (started) onKind(cash);
+  }
+
   function renderAll(): void {
     renderTrigger();
     renderTile();
     renderSpace();
+    notifyKind();
   }
 
   onConnectionsView(() => {
@@ -486,9 +501,12 @@ export function createCourtiers() {
   // The amounts shown in the space are masked here, not by the core.
   onDiscret(() => renderSpace());
   renderAll();
+  started = true;
   refreshConnections().catch(report);
 
   return {
+    /** Whether the broker chosen keeps cash accounts: the pages of Vigie as they were. */
+    cashChosen: (): boolean => chosen()?.capabilities.families.includes("CASH") ?? false,
     /** The tile of the brokers, from anywhere (a connection that fails, the state of the bar). */
     openTile,
     /** The dialog that offers a broker to connect. */

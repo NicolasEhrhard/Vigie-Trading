@@ -203,38 +203,6 @@ export interface Gain {
   pct?: number;
 }
 
-/**
- * A line of the gain of the day. For an account to leverage, `leveraged` is true and `isin`
- * is the account: there is no instrument to open.
- */
-export type DayLine = Gain & {
-  isin: string;
-  name: string;
-  account: string;
-  dayChangePct?: number;
-  leveraged?: boolean;
-};
-
-export interface ConnectionDay {
-  /** `ConnectionCard.id`. */
-  connection: string;
-  /** What it is worth; for a leveraged connection its capital, never its exposure. */
-  total: number;
-  totalIsClose: boolean;
-  today: Gain;
-  todayLines: DayLine[];
-}
-
-export interface DayPoint {
-  t: number;
-  gain: number;
-}
-
-export interface DayCurves {
-  all: DayPoint[];
-  byConnection: Record<string, DayPoint[]>;
-}
-
 export interface PortfolioSummary {
   total: number;
   totalIsClose: boolean;
@@ -243,12 +211,7 @@ export interface PortfolioSummary {
    * The gain of the day by line, the best first; they add up to `today`. `dayChangePct` is
    * the move of the price itself, a figure of the market.
    */
-  todayLines: DayLine[];
-  /**
-   * The same by connection, when there are two or more: what the tabs of the detail of the day
-   * show. They add up to the whole.
-   */
-  byConnection?: ConnectionDay[];
+  todayLines: (Gain & { isin: string; name: string; account: string; dayChangePct?: number })[];
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
   positions: { isin: string; name: string; value: number; gainPct?: number }[];
@@ -1042,7 +1005,7 @@ export const chartEvents = (isin: string) => invoke<ChartEvents>("chart_events",
 export const portfolioSummary = (scope: Scope) =>
   invoke<PortfolioSummary>("portfolio_summary", { scope });
 /** Gain of the day through the day, from the Trade Republic prices every ten minutes. */
-export const dayCurve = () => invoke<DayCurves>("day_curve");
+export const dayCurve = () => invoke<{ t: number; gain: number }[]>("day_curve");
 /** Price of each instrument of the list through the day, from the previous close to now. */
 export const daySparks = () => invoke<Record<string, number[]>>("day_sparks");
 export const positionDetail = (isin: string) =>

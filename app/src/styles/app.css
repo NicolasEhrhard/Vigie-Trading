@@ -44,13 +44,7 @@ body.jour-ouvert .tip-jour { display: none !important; }
 .detail-courbe line { stroke: var(--texte-3); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .detail-courbe polyline { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .detail-lignes { list-style: none; min-height: 0; overflow: auto; border-top: 1px solid var(--trait); font-size: 13px; }
-.detail-onglets { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 14px 8px; }
-.detail-onglets .onglet { padding: 3px 10px; border: 1px solid var(--trait); border-radius: 999px; font-size: 12px; color: var(--texte-2); }
-.detail-onglets .onglet:hover { border-color: var(--texte-3); }
-.detail-onglets .onglet[aria-selected="true"] { border-color: var(--accent, var(--texte-2)); color: var(--texte); background: var(--panneau-2); }
-.detail-total { display: flex; justify-content: space-between; padding: 0 14px 8px; font-size: 13px; }
-.detail-total[hidden] { display: none; }
-.detail-lignes .ligne-levier, .detail-lignes button, .detail-lignes .aucune { display: grid; grid-template-columns: 1fr 48px 90px 68px; gap: 8px; width: 100%; padding: 6px 14px; text-align: right; }
+.detail-lignes button, .detail-lignes .aucune { display: grid; grid-template-columns: 1fr 48px 90px 68px; gap: 8px; width: 100%; padding: 6px 14px; text-align: right; }
 .detail-lignes .aucune { display: block; text-align: left; }
 .detail-lignes button:hover { background: var(--panneau-2); }
 .detail-lignes .nom { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

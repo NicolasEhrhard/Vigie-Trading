@@ -37,7 +37,7 @@ import {
   watchlistGet,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
-import { loadState, remember, showForNow, state, type Mode } from "./state";
+import { loadState, remember, state, type Mode, type View } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
@@ -71,6 +71,15 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
+/** Ctrl 1 to 5 (Cmd on a Mac). */
+const VIEW_KEYS: Record<string, View> = {
+  "1": "marches",
+  "2": "bilan",
+  "3": "fiscalite",
+  "4": "actualites",
+  "5": "projection",
+};
+
 const report = (error: unknown) => console.error(error);
 
 /** Runs `task` once after `delay`, however many times it is asked meanwhile. */
@@ -90,7 +99,9 @@ async function start(): Promise<void> {
   adaptShortcuts();
   const updates = createMiseAJour();
   // The selector of the brokers, its tile and the dialog of connection hang from the top bar.
-  const courtiers = createCourtiers();
+  // The pages are built below: a change of broker is followed only once they are.
+  let pagesReady = false;
+  const courtiers = createCourtiers((cash) => pagesReady && showBroker(cash));
   const showConnexions = () => courtiers.openTile();
   const indicator = createStatusPanel(updates.section, showConnexions);
   updates.start().catch(report);
@@ -198,6 +209,12 @@ async function start(): Promise<void> {
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
   });
+
+  /** The top bar and the pages follow the kind of the broker chosen. */
+  function showBroker(cash: boolean): void {
+    document.querySelector(".barre")!.classList.toggle("barre-courtiers", !cash);
+    views.forBroker(cash);
+  }
 
   // Light, dark or as the system; the charts draw their colours themselves.
   const themeButton = document.querySelector<HTMLButtonElement>("#theme")!;
@@ -382,6 +399,11 @@ async function start(): Promise<void> {
         event.preventDefault();
         views.openSheet(state.isin);
       }
+      const shortcut = isMod(event) ? VIEW_KEYS[key] : undefined;
+      if (shortcut && !typing) {
+        event.preventDefault();
+        views.show(shortcut);
+      }
       if (key === "s" && plain && !menu && !dialogs.isOpen() && !document.querySelector('.dialogue-fond[data-ouvert="true"]')) {
         simulateCurrent();
       }
@@ -407,9 +429,9 @@ async function start(): Promise<void> {
     if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
     dayCurveAt = Date.now();
     try {
-      const curves = await dayCurve();
-      drawDayCurve(curves.all);
-      dayPanel.showCurve(curves);
+      const points = await dayCurve();
+      drawDayCurve(points);
+      dayPanel.showCurve(points);
     } catch (error) {
       // Not connected yet, or no answer: asked again sooner.
       dayCurveAt -= DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
@@ -523,8 +545,9 @@ async function start(): Promise<void> {
   });
 
   createEtatVide(() => courtiers.openAdd());
-  // Vigie opens on the space of a broker, whatever page it was left on.
-  showForNow("courtier");
+  // Vigie opens on the broker chosen: its pages as they were (cash), or its own space.
+  pagesReady = true;
+  showBroker(courtiers.cashChosen());
   // Everything shows at once from the cache.
   views.render();
   if (state.isin) open(state.isin);

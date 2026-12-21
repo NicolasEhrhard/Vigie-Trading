@@ -3,6 +3,7 @@
 /* La barre ne garde que le nom, le thème, l'avis de mise à jour et le courtier : le reste revient avec ses pages. */
 .barre-courtiers > :not(.nom-app):not(.theme):not(.courtier):not(.maj):not(.connexion) { display: none; }
 .barre-courtiers .theme { margin-left: auto; }
+.barre .courtier { margin-left: 0; }
 
 .logo-courtier { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
 .logo-courtier.grand { width: 44px; height: 44px; font-size: 15px; }

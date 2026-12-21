@@ -161,36 +161,6 @@ pub fn latest_balance(conn: &Connection, account_id: &str) -> Result<Option<LevB
         .optional()?)
 }
 
-/// The readings of an account for the day that begins after `last_night`: the last one taken
-/// at or before it (where the day starts from), then every later one, the oldest first. When
-/// nothing was read before, the first reading of the day stands as the start.
-pub fn balances_for_day(
-    conn: &Connection,
-    account_id: &str,
-    last_night: i64,
-) -> Result<Vec<LevBalance>, AppError> {
-    let mut statement = conn.prepare(
-        "SELECT account_id, as_of, balance, deposit, profit_loss, available FROM lev_balances
-         WHERE account_id = ?1
-           AND as_of >= COALESCE(
-             (SELECT MAX(as_of) FROM lev_balances WHERE account_id = ?1 AND as_of <= ?2), 0)
-         ORDER BY as_of",
-    )?;
-    let rows = statement
-        .query_map(params![account_id, last_night], |row| {
-            Ok(LevBalance {
-                account_id: row.get(0)?,
-                as_of: row.get(1)?,
-                balance: row.get(2)?,
-                deposit: row.get(3)?,
-                profit_loss: row.get(4)?,
-                available: row.get(5)?,
-            })
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
-}
-
 /// Writes a market, or updates what the broker says of it.
 pub fn upsert_instrument(
     conn: &Connection,
@@ -697,10 +667,12 @@ mod tests {
             }
             // Before the middle of day 12: the last reading of days 10 and 11 stays, day 12 is whole.
             assert_eq!(thin_balances(conn, "ig:AAAAA", 12 * day)?, 3);
-            let kept: Vec<f64> = balances_for_day(conn, "ig:AAAAA", 0)?
-                .iter()
-                .map(|reading| reading.balance)
-                .collect();
+            let kept: Vec<f64> = conn
+                .prepare(
+                    "SELECT balance FROM lev_balances WHERE account_id = 'ig:AAAAA' ORDER BY as_of",
+                )?
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
             assert_eq!(kept, [3.0, 5.0, 6.0, 7.0]);
             Ok(())
         })

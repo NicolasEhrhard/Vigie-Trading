@@ -63,8 +63,7 @@ mockIPC((name, args) => {
     case "search": return { hits: [{ isin: "FR0000130809", name: "Société Générale" }], limited: !(scenarios[scenario]?.marketLive) };
     case "watchlist_get": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "day_sparks_list":
       return [];
-    case "day_sparks": return {};
-    case "day_curve": return { all: [], byConnection: {} };
+    case "day_curve": case "day_sparks": return name === "day_sparks" ? {} : [];
     case "update_check": return null;
     default: return null;
   }

@@ -1,79 +1,4 @@
 {
-  "byConnection": [
-    {
-      "connection": "ig",
-      "today": {"gain":40.0,"pct":0.3147623544224111},
-      "todayLines": [
-        {
-          "account": "SPREADBET",
-          "gain": 40.0,
-          "isin": "ig:AAAAA",
-          "leveraged": true,
-          "name": "Spread bet",
-          "pct": 0.3918495297805642
-        },
-        {"account":"CFD","gain":0.0,"isin":"ig:BBBBB","leveraged":true,"name":"CFD","pct":0.0}
-      ],
-      "total": 12748.0,
-      "totalIsClose": false
-    },
-    {
-      "connection": "tr",
-      "today": {"gain":-147.24999999999977,"pct":-2.1339806528748926},
-      "todayLines": [
-        {
-          "account": "CTO",
-          "dayChangePct": 0.682593856655278,
-          "gain": 7.2000000000000455,
-          "isin": "US0000000002",
-          "name": "Beta Corp",
-          "pct": 1.2354152367879283
-        },
-        {
-          "account": "CRYPTO",
-          "dayChangePct": 1.9607843137254832,
-          "gain": -11.699999999999989,
-          "isin": "XX0000000007",
-          "name": "Coin Two",
-          "pct": -4.306220095693776
-        },
-        {
-          "account": "CRYPTO",
-          "dayChangePct": 1.0638297872340496,
-          "gain": -12.270000000000039,
-          "isin": "XX0000000006",
-          "name": "Coin One",
-          "pct": -4.127560803310135
-        },
-        {
-          "account": "CTO",
-          "dayChangePct": 0.42194092827005925,
-          "gain": -21.5,
-          "isin": "XX0000000003",
-          "name": "Gamma World ETF",
-          "pct": -2.2085259373394965
-        },
-        {
-          "account": "PEA",
-          "dayChangePct": 0.6954102920723182,
-          "gain": -44.47999999999979,
-          "isin": "XX0000000001",
-          "name": "Alpha SA",
-          "pct": -2.3985160260558103
-        },
-        {
-          "account": "PEA",
-          "dayChangePct": 0.42194092827005925,
-          "gain": -64.5,
-          "isin": "XX0000000003",
-          "name": "Gamma World ETF",
-          "pct": -2.2085259373394965
-        }
-      ],
-      "total": 6753.0,
-      "totalIsClose": false
-    }
-  ],
   "curve": [
     {"day":"2025-12-15","value":7424.620000000001},
     {"day":"2025-12-16","value":7364.02},
@@ -339,7 +264,7 @@
     {"day":"2026-12-15","value":6753.0}
   ],
   "periods": [
-    {"gain":-107.25,"label":"Aujourd'hui","pct":-0.5469636505042521},
+    {"gain":-147.25,"label":"Aujourd'hui","pct":-2.1339806528748957},
     {"gain":-131.52499999999964,"label":"Cette semaine","pct":-1.9104440756624406},
     {"gain":-144.89999999999964,"label":"Ce mois-ci","pct":-2.100639325011955},
     {"gain":627.2599999999995,"label":"Depuis le 1er janvier","pct":10.239742463767634},
@@ -353,16 +278,8 @@
     {"gainPct":89.24302788844622,"isin":"XX0000000006","name":"Coin One","value":285.0},
     {"gainPct":158.70646766169156,"isin":"XX0000000007","name":"Coin Two","value":260.0}
   ],
-  "today": {"gain":-107.25,"pct":-0.5469636505042521},
+  "today": {"gain":-147.25,"pct":-2.1339806528748957},
   "todayLines": [
-    {
-      "account": "SPREADBET",
-      "gain": 40.0,
-      "isin": "ig:AAAAA",
-      "leveraged": true,
-      "name": "Spread bet",
-      "pct": 0.3918495297805642
-    },
     {
       "account": "CTO",
       "dayChangePct": 0.682593856655278,
@@ -371,7 +288,6 @@
       "name": "Beta Corp",
       "pct": 1.2354152367879283
     },
-    {"account":"CFD","gain":0.0,"isin":"ig:BBBBB","leveraged":true,"name":"CFD","pct":0.0},
     {
       "account": "CRYPTO",
       "dayChangePct": 1.9607843137254832,
@@ -413,6 +329,6 @@
       "pct": -2.2085259373394965
     }
   ],
-  "total": 19501.0,
+  "total": 6753.0,
   "totalIsClose": false
 }

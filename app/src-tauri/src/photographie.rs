@@ -616,18 +616,12 @@ async fn photographie_d_ig() {
         );
     }
     let entries = db.call(read_entries).await.unwrap();
-    let last_night = crate::domain::perf::end_of_day(today().pred_opt().unwrap());
-    let leveraged = db
-        .call(move |conn| crate::views::leverage_day::read_days(conn, last_night, NOW))
-        .await
-        .unwrap();
     shots.json(
         "courbe-du-jour",
-        Ok::<_, AppError>(crate::commands::day_curves(
+        Ok::<_, AppError>(crate::commands::day_points(
             &entries,
             &day_history(),
             &prices,
-            &leveraged,
             today(),
             NOW,
         )),
