@@ -1582,3 +1582,11 @@ Limites :
 2. L'alerte sur le gain du jour du portefeuille porte sur le courtier affiché.
 3. `the_connection_refreshes_every_minute_and_reads_whole_when_the_funds_move` (IG) a échoué une fois sur les passages de ce lot, puis réussi onze fois de suite : il dépend de délais de 60 à 250 ms, et ce lot ne touche pas à ce code.
 4. Pas essayé dans la fenêtre native : une base v11 ne s'ouvrirait plus avec la 0.12.0 installée.
+
+## Étape 11 — Lot 105 : un vrai export lu
+
+Fait après les lots 106 et 107, à la réception du fichier. Le format est décrit dans `docs/xtb.md` ; dix échantillons inventés dans `docs/xtb-samples/`, refabriqués par `scripts/xtb-echantillons.mjs`. Aucun code de l'app ne change.
+
+Vérifié sur le vrai fichier, hors du dépôt : total des espèces, quantités et gains fermés se recoupent exactement. `complet.xlsx` passe les mêmes contrôles.
+
+À confirmer : le chemin exact du menu d'export dans xStation, et un export de PEA (jamais vu).
