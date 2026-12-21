@@ -59,6 +59,31 @@ const scenarios = {
   panne: () => view([tr, ig("FAILING")]),
 };
 const empty = { total: 0, totalIsClose: false, today: { gain: 0, pct: 0 }, todayLines: [], periods: [], curve: [], positions: [] };
+// Invented figures. With IG connected the whole counts its capital and its gain of the day, and the
+// detail of the day has a tab per connection; the tabs add up to the whole.
+const noon = Math.floor(Date.now() / 1000);
+const trLines = [
+  { isin: "FR0000000001", name: "Titre fictif 1", account: "CTO", gain: 90, pct: 0.9 },
+  { isin: "FR0000000002", name: "Titre fictif 2", account: "PEA", gain: 30, pct: 0.4 },
+];
+const igLines = [
+  { isin: "ig:AAAAA", name: "Spread bet", account: "SPREADBET", gain: 208, pct: 2.1, leveraged: true },
+  { isin: "ig:BBBBB", name: "CFD", account: "CFD", gain: -12.5, pct: -0.5, leveraged: true },
+];
+const withIg = {
+  total: 41250.37 + 12708, totalIsClose: false, today: { gain: 315.5, pct: 0.6 },
+  todayLines: [...trLines, ...igLines].sort((a, b) => b.gain - a.gain),
+  byConnection: [
+    { connection: "ig", total: 12708, totalIsClose: false, today: { gain: 195.5, pct: 1.6 }, todayLines: igLines },
+    { connection: "tr", total: 41250.37, totalIsClose: false, today: { gain: 120, pct: 0.3 }, todayLines: trLines },
+  ],
+  periods: [], curve: [], positions: [],
+};
+const curve = (gains) => gains.map((gain, i) => ({ t: noon - (gains.length - 1 - i) * 1800, gain }));
+const curves = {
+  all: curve([0, 40, 90, 60, 150, 220, 315.5]),
+  byConnection: { tr: curve([0, 30, 50, 20, 60, 90, 120]), ig: curve([0, 10, 40, 40, 90, 130, 195.5]) },
+};
 window.__calls = [];
 mockIPC((name, args) => {
   window.__calls.push({ name, args });
@@ -79,11 +104,12 @@ mockIPC((name, args) => {
     case "connection_logout": scenario = "deconnecte"; return null;
     case "settings_get": return null;
     case "app_version": return "0.11.0";
-    case "portfolio_summary": return empty;
+    case "portfolio_summary": return scenario === "connecte" ? withIg : empty;
     case "search": return { hits: [], limited: false };
     case "watchlist_get": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "day_sparks_list":
       return [];
-    case "day_curve": case "day_sparks": return name === "day_sparks" ? {} : [];
+    case "day_sparks": return {};
+    case "day_curve": return scenario === "connecte" ? curves : { all: [], byConnection: {} };
     case "update_check": return null;
     default: return null;
   }

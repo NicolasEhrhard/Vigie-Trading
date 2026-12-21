@@ -1,7 +1,15 @@
-import { openLink, whyMoving, type PortfolioSummary, type WhyMoving } from "../api";
+import {
+  openLink,
+  whyMoving,
+  type DayCurves,
+  type DayPoint,
+  type PortfolioSummary,
+  type WhyMoving,
+} from "../api";
 import {
   dateFr,
   estDiscret,
+  montant,
   montantSigne,
   nomCompte,
   parisDay,
@@ -9,10 +17,14 @@ import {
   pctPerso,
   sensPerso,
 } from "../format";
+import { connectionsNow, onConnectionsView } from "../marche";
 import { points as enPoints } from "./outils";
 import { clock } from "./topbar";
 
 type DayLine = PortfolioSummary["todayLines"][number];
+
+/** What the panel shows: the whole portfolio, or one connection. */
+const ALL = "ALL";
 
 const ACCOUNTS = ["PEA", "CTO", "CRYPTO"] as const;
 const SVG = "http://www.w3.org/2000/svg";
@@ -76,11 +88,19 @@ export function createDayPanel(
   zone.append(curve, dot, tip);
   const list = node("ul", "detail-lignes");
   const accounts = node("div", "detail-comptes");
-  panel.append(head, zone, list, accounts);
+  // One tab per connection, only when there are two or more (PLAN-9 D13).
+  const tabs = node("div", "detail-onglets");
+  tabs.setAttribute("role", "tablist");
+  tabs.hidden = true;
+  const total = node("div", "detail-total");
+  panel.append(head, tabs, total, zone, list, accounts);
   document.body.appendChild(panel);
 
   let summary: PortfolioSummary | undefined;
-  let points: { t: number; gain: number }[] = [];
+  let curves: DayCurves = { all: [], byConnection: {} };
+  /** « Tous », or the identifier of a connection. */
+  let selected = ALL;
+  let points: DayPoint[] = [];
   /** The curve as drawn: `x` from 0 to 1 across, `y` in pixels from the top. */
   let plotted: { x: number; y: number; t: number; gain: number }[] = [];
   /** Where the mouse is across the curve, from 0 to 1. */
@@ -89,6 +109,13 @@ export function createDayPanel(
   let unfolded: { key: string; isin: string; why?: WhyMoving } | undefined;
 
   const report = (error: unknown) => console.error(error);
+
+  /** What the connections are called, and whether one is of the kind that has a capital. */
+  function card(id: string) {
+    return connectionsNow()?.connections.find((one) => one.id === id);
+  }
+  const isLeveraged = (id: string) =>
+    card(id)?.capabilities.families.includes("LEVERAGED") ?? false;
   const keyOf = (found: DayLine) => `${found.isin} ${found.account}`;
 
   async function load(): Promise<void> {
@@ -205,7 +232,23 @@ export function createDayPanel(
     showTip();
   });
 
+  /** An account to leverage: its gain of the day, and nothing to open nor to explain. */
+  function accountLine(found: DayLine): HTMLLIElement {
+    const row = node("div", "ligne-levier");
+    row.dataset.cle = keyOf(found);
+    row.append(
+      node("span", "nom", found.name),
+      node("span", "compte", "Levier"),
+      node("span", `num ${sensPerso(found.gain)}`, montantSigne(found.gain)),
+      node("span", `num ${sensPerso(found.gain)}`, pctPerso(found.pct)),
+    );
+    const item = node("li", "");
+    item.appendChild(row);
+    return item;
+  }
+
   function line(found: DayLine): HTMLLIElement {
+    if (found.leveraged) return accountLine(found);
     const button = node("button", "");
     button.type = "button";
     button.dataset.cle = keyOf(found);
@@ -272,9 +315,51 @@ export function createDayPanel(
     );
   }
 
+  /** The tabs: « Tous » and one per connection, named as the connection is. */
+  function drawTabs(): void {
+    const byConnection = summary?.byConnection ?? [];
+    tabs.hidden = byConnection.length < 2;
+    if (tabs.hidden) return;
+    const choices = [
+      { id: ALL, name: "Tous" },
+      ...byConnection.map((one) => ({ id: one.connection, name: card(one.connection)?.label ?? one.connection })),
+    ];
+    tabs.replaceChildren(
+      ...choices.map((choice) => {
+        const tab = node("button", "onglet", choice.name);
+        tab.type = "button";
+        tab.dataset.cle = `onglet ${choice.id}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", String(choice.id === selected));
+        tab.addEventListener("click", () => {
+          if (selected === choice.id) return;
+          selected = choice.id;
+          unfolded = undefined;
+          hover = undefined;
+          draw();
+        });
+        return tab;
+      }),
+    );
+  }
+
   function draw(): void {
     if (panel.hidden || !summary) return;
-    const { today, todayLines } = summary;
+    // A connection that is no longer there leaves the whole.
+    const tab = summary.byConnection?.find((one) => one.connection === selected);
+    if (!tab) selected = ALL;
+    const today = tab ? tab.today : summary.today;
+    const todayLines = tab ? tab.todayLines : summary.todayLines;
+    points = tab ? (curves.byConnection[selected] ?? []) : curves.all;
+    drawTabs();
+    // What it is worth: the capital of a connection to leverage, not the value of its lines.
+    total.hidden = !tab;
+    if (tab) {
+      total.replaceChildren(
+        node("span", "discret", isLeveraged(selected) ? "Capital" : "Valeur"),
+        node("span", "num", montant(tab.total, 0)),
+      );
+    }
     head.replaceChildren(
       node("h2", "", "Gain du jour"),
       node("span", `num montant ${sensPerso(today.gain)}`, montantSigne(today.gain)),
@@ -359,6 +444,8 @@ export function createDayPanel(
   window.addEventListener("resize", () => {
     if (!panel.hidden) place();
   });
+  // The names of the tabs are those of the connections.
+  onConnectionsView(() => draw());
 
   return {
     close,
@@ -381,8 +468,8 @@ export function createDayPanel(
       summary = latest;
       draw();
     },
-    showCurve(latest: { t: number; gain: number }[]): void {
-      points = latest;
+    showCurve(latest: DayCurves): void {
+      curves = latest;
       draw();
     },
   };

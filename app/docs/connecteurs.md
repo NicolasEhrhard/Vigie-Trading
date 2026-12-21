@@ -180,6 +180,14 @@ Le **gain en cours d'une position** est calculé par Vigie : achat `(cours de ve
 
 À l'écran : la carte montre le capital et « gains en cours » ; « Voir le détail » ouvre, sous la carte, chaque compte (capital, gains en cours, marge utilisée, disponible, exposition, levier) et ses positions (marché, sens, taille, niveau d'ouverture, cours, gain en cours). Le mode discret masque les montants et les tailles. Les écrans lisent `views/leverage.rs` (commande `leverage_view`) et ce que la connexion *peut faire* (la famille `LEVERAGED`), jamais son nom. **Fiscalité** : aucun calcul pour ces comptes ; une phrase le dit une fois, dès qu'une connexion en a un.
 
+## Le total du haut et le détail du jour (étape 9, lot 101)
+
+La barre du haut garde un **total général** et un **gain du jour général** : le capital des comptes à levier (en euros, lus au moins une fois) s'y ajoute, jamais leur exposition. Le gain du jour d'un compte à levier est la variation de son capital depuis la dernière lecture de la veille (à défaut, la première du jour), **moins les dépôts et retraits** survenus depuis : un dépôt n'est pas un gain. Sa courbe vient des lectures enregistrées à chaque synchronisation (`lev_balances`), sans appel de plus à IG. Le détail est dans `views/leverage_day.rs`.
+
+Un clic sur le gain du jour ouvre le détail, avec la rangée d'onglets **« Tous »** puis **un par connexion**, nommés d'après la connexion (`connections_list`). La rangée n'existe qu'à partir de deux connexions. Un onglet donne le total de la connexion (« Capital » pour un compte à levier, « Valeur » sinon), son gain du jour, sa courbe et ses lignes ; chaque compte à levier est une ligne, sans titre à ouvrir ni « Pourquoi ? ». La somme des onglets est « Tous », au centime près (tests `day_curve_tests`) : chaque ligne part de la même clôture que le portefeuille entier.
+
+Ce qui ne change pas : les périodes autres qu'« Aujourd'hui », la courbe des derniers jours, les positions, l'icône de la barre des tâches et les outils de Claude restent ceux des comptes au comptant (aucun historique des comptes à levier). Les comptes hors euro sont laissés de côté, sans conversion.
+
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 
 Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).

@@ -30,6 +30,7 @@ use crate::tr::topics;
 use crate::tray;
 use crate::views::evenements;
 use crate::views::fiche::chart_series;
+use crate::views::leverage_day::{self, AccountDay};
 
 const ERRORS_SHOWN: u32 = 20;
 const SEARCH_LIMIT: usize = 20;
@@ -120,6 +121,28 @@ pub struct DayLine {
     /// How much the price itself moved today, for « Pourquoi ? ».
     #[serde(skip_serializing_if = "Option::is_none")]
     day_change_pct: Option<f64>,
+    /// The line of an account to leverage: `isin` is then the account, and there is no
+    /// instrument to open nor price to explain.
+    #[serde(skip_serializing_if = "is_false")]
+    leveraged: bool,
+}
+
+fn is_false(flag: &bool) -> bool {
+    !*flag
+}
+
+/// The day of one connection (PLAN-9 D13): what the tab of the detail of the day shows. The
+/// tabs add up to the whole.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionDay {
+    /// `connections.id`.
+    connection: String,
+    /// What it is worth: a cash connection its holdings, a leveraged one its capital (D5).
+    total: f64,
+    total_is_close: bool,
+    today: TodayGain,
+    today_lines: Vec<DayLine>,
 }
 
 #[derive(Serialize)]
@@ -130,6 +153,9 @@ pub struct PortfolioSummary {
     pub(crate) today: TodayGain,
     /// The gain of the day line by line; the lines add up to `today`.
     today_lines: Vec<DayLine>,
+    /// The same by connection, when there are two or more (PLAN-9 D13).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    by_connection: Vec<ConnectionDay>,
     periods: Vec<PeriodGain>,
     curve: Vec<CurvePoint>,
     positions: Vec<PositionLine>,
@@ -160,6 +186,7 @@ pub struct PositionDetail {
 }
 
 /// What one account holds, or held, of one instrument.
+#[derive(Clone)]
 pub(crate) struct Entry {
     pub(crate) account_kind: String,
     /// The connection the account belongs to (`connections.id`).
@@ -507,11 +534,146 @@ pub(crate) async fn portfolio_summary_at(
     today: NaiveDate,
     now: i64,
 ) -> Result<PortfolioSummary, AppError> {
-    let mut entries = db.call(read_entries).await?;
+    let last_night = perf::end_of_day(today.pred_opt().unwrap_or(today));
+    let (mut entries, leveraged) = db
+        .call(move |conn| {
+            Ok((
+                read_entries(conn)?,
+                leverage_day::read_days(conn, last_night, now)?,
+            ))
+        })
+        .await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
+        return Ok(summarise(&entries, prices, today, now));
     }
-    Ok(summarise(&entries, prices, today, now))
+    let mut summary = summarise(&entries, prices, today, now);
+    add_leveraged(&mut summary, &entries, &leveraged, prices, today, now);
+    Ok(summary)
+}
+
+/// The accounts to leverage join the whole portfolio, and the tabs by connection are made
+/// (PLAN-9 D13). Their capital is added to the total, never their exposure; their gain of the
+/// day to the gain of the day. The other periods and the curve of the days stay those of the
+/// cash accounts: nothing is stored of the past of the others. With one connection there is
+/// nothing to split, and nothing is added.
+fn add_leveraged(
+    summary: &mut PortfolioSummary,
+    entries: &[Entry],
+    leveraged: &[AccountDay],
+    prices: &PriceBoard,
+    today: NaiveDate,
+    now: i64,
+) {
+    if leveraged.is_empty() {
+        return;
+    }
+    let cash_total = summary.total;
+    let cash_gain = summary.today.gain;
+    // Rebuilds what the percentage of the day compares the gain with.
+    let cash_base = match summary.today.pct {
+        Some(pct) if cash_gain.abs() > 1e-9 => cash_gain / pct * 100.0,
+        Some(_) => (cash_total - cash_gain).max(0.0),
+        None => 0.0,
+    };
+    let gain = cash_gain + leveraged.iter().map(|day| day.gain).sum::<f64>();
+    let base = cash_base + leveraged.iter().map(|day| day.base).sum::<f64>();
+    let pct = (base > 1e-9).then(|| gain / base * 100.0);
+    summary.total += leveraged.iter().map(|day| day.total).sum::<f64>();
+    summary.today = TodayGain { gain, pct };
+    summary.periods[0].gain = gain;
+    summary.periods[0].pct = pct;
+    let lines: Vec<DayLine> = leveraged.iter().map(leveraged_line).collect();
+    summary.by_connection = connection_days(entries, leveraged, prices, today, now);
+    summary.today_lines.extend(lines);
+    summary
+        .today_lines
+        .sort_by(|a, b| b.gain.total_cmp(&a.gain));
+}
+
+fn leveraged_line(day: &AccountDay) -> DayLine {
+    DayLine {
+        isin: day.account_id.clone(),
+        name: day.label.clone(),
+        account: day.kind.clone(),
+        gain: day.gain,
+        pct: day.pct(),
+        day_change_pct: None,
+        leveraged: true,
+    }
+}
+
+/// One tab per connection that holds something: its total, its gain of the day and its lines.
+/// Every cash line starts from the same close as the whole portfolio, so that the tabs add up to
+/// the figure of the bar.
+fn connection_days(
+    entries: &[Entry],
+    leveraged: &[AccountDay],
+    prices: &PriceBoard,
+    today: NaiveDate,
+    now: i64,
+) -> Vec<ConnectionDay> {
+    let ids: BTreeSet<&str> = entries
+        .iter()
+        .map(|entry| entry.connection_id.as_str())
+        .chain(leveraged.iter().map(|day| day.connection_id.as_str()))
+        .collect();
+    if ids.len() < 2 {
+        return Vec::new();
+    }
+    let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
+    let day = perf::start_day(
+        &perf::trading_days(&holdings),
+        today.pred_opt().unwrap_or(today),
+    );
+    ids.into_iter()
+        .map(|id| {
+            let own: Vec<Entry> = entries
+                .iter()
+                .filter(|entry| entry.connection_id == id)
+                .cloned()
+                .collect();
+            let accounts: Vec<&AccountDay> = leveraged
+                .iter()
+                .filter(|account| account.connection_id == id)
+                .collect();
+            let mut lines = lines_of(&own, prices, day, now);
+            let held: Vec<Holding> = own.iter().map(|entry| entry.holding.clone()).collect();
+            let value: f64 = own.iter().map(|entry| entry.value(prices)).sum();
+            let start = perf::end_of_day(day);
+            let cash = match perf::first_operation_if_empty(&held, start) {
+                Some(first) => perf::gain(&held, first - 1, 0.0, now, value),
+                None => perf::gain(&held, start, perf::value_at(&held, day), now, value),
+            };
+            lines.extend(accounts.iter().map(|account| leveraged_line(account)));
+            lines.sort_by(|a, b| b.gain.total_cmp(&a.gain));
+            let gain: f64 = lines.iter().map(|line| line.gain).sum();
+            let base = cash_base(cash, value) + accounts.iter().map(|a| a.base).sum::<f64>();
+            let total_is_close = own
+                .iter()
+                .filter(|entry| entry.qty > 0.0)
+                .any(|entry| entry.price(prices).is_none_or(|(_, is_close)| is_close));
+            ConnectionDay {
+                connection: id.to_owned(),
+                total: value + accounts.iter().map(|account| account.total).sum::<f64>(),
+                total_is_close,
+                today: TodayGain {
+                    gain,
+                    pct: (base > 1e-9).then(|| gain / base * 100.0),
+                },
+                today_lines: lines,
+            }
+        })
+        .collect()
+}
+
+/// What the percentage of a cash gain compares it with.
+fn cash_base(found: perf::Gain, value: f64) -> f64 {
+    match found.pct {
+        Some(pct) if found.gain.abs() > 1e-9 => found.gain / pct * 100.0,
+        Some(_) => (value - found.gain).max(0.0),
+        None => 0.0,
+    }
 }
 
 pub(crate) fn summarise(
@@ -569,6 +731,7 @@ pub(crate) fn summarise(
         total_is_close,
         today: today_gain,
         today_lines: day_lines(entries, prices, today, now),
+        by_connection: Vec::new(),
         periods,
         curve,
         positions,
@@ -582,6 +745,11 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
     let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();
     let yesterday = today.pred_opt().unwrap_or(today);
     let day = perf::start_day(&perf::trading_days(&holdings), yesterday);
+    lines_of(entries, prices, day, now)
+}
+
+/// The lines of `entries`, measured from the close of `day`.
+fn lines_of(entries: &[Entry], prices: &PriceBoard, day: NaiveDate, now: i64) -> Vec<DayLine> {
     let start = perf::end_of_day(day);
     let mut lines: Vec<DayLine> = entries
         .iter()
@@ -611,6 +779,7 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
                 day_change_pct: prices
                     .get(&entry.isin)
                     .and_then(|live| live.day_change_pct()),
+                leveraged: false,
             }
         })
         .collect();
@@ -716,16 +885,96 @@ pub(crate) fn day_points(
     points
 }
 
-/// Gain of the whole portfolio through the day, from the Trade Republic prices.
+/// The curves of the gain of the day: the whole portfolio, and each connection (PLAN-9 D13).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayCurves {
+    all: Vec<DayPoint>,
+    by_connection: BTreeMap<String, Vec<DayPoint>>,
+}
+
+fn points_of(curve: &[(i64, f64)]) -> Vec<DayPoint> {
+    curve
+        .iter()
+        .map(|(t, gain)| DayPoint { t: *t, gain: *gain })
+        .collect()
+}
+
+/// The curves from the cash points of the day and the accounts to leverage. The whole is empty
+/// while a cash account has no price of the day yet, as before: the screen then draws the
+/// recent days. The curve of an account to leverage comes from the readings stored.
+pub(crate) fn day_curves(
+    entries: &[Entry],
+    history: &DayPrices,
+    prices: &PriceBoard,
+    leveraged: &[AccountDay],
+    today: NaiveDate,
+    now: i64,
+) -> DayCurves {
+    let cash = day_points(entries, history, prices, today, now);
+    if leveraged.is_empty() {
+        return DayCurves {
+            all: cash,
+            by_connection: BTreeMap::new(),
+        };
+    }
+    let as_pairs = |points: &[DayPoint]| -> Vec<(i64, f64)> {
+        points.iter().map(|point| (point.t, point.gain)).collect()
+    };
+    let mut by_connection = BTreeMap::new();
+    let ids: BTreeSet<&str> = entries
+        .iter()
+        .map(|entry| entry.connection_id.as_str())
+        .collect();
+    let mut curves: Vec<Vec<(i64, f64)>> = Vec::new();
+    for id in ids {
+        let own: Vec<Entry> = entries
+            .iter()
+            .filter(|entry| entry.connection_id == id)
+            .cloned()
+            .collect();
+        let points = as_pairs(&day_points(&own, history, prices, today, now));
+        by_connection.insert(id.to_owned(), points_of(&points));
+        curves.push(points);
+    }
+    for account in leveraged {
+        curves.push(account.curve.clone());
+    }
+    let leveraged_ids: BTreeSet<&str> = leveraged
+        .iter()
+        .map(|account| account.connection_id.as_str())
+        .collect();
+    for id in leveraged_ids {
+        let own: Vec<&[(i64, f64)]> = leveraged
+            .iter()
+            .filter(|account| account.connection_id == id)
+            .map(|account| account.curve.as_slice())
+            .collect();
+        by_connection.insert(id.to_owned(), points_of(&leverage_day::add_curves(&own)));
+    }
+    let cash_known = entries.is_empty() || !cash.is_empty();
+    let all = if cash_known {
+        let parts: Vec<&[(i64, f64)]> = curves.iter().map(Vec::as_slice).collect();
+        points_of(&leverage_day::add_curves(&parts))
+    } else {
+        Vec::new()
+    };
+    DayCurves { all, by_connection }
+}
+
+/// Gain of the day through the day: the cash accounts from the Trade Republic prices, the
+/// accounts to leverage from their readings.
 #[tauri::command]
-pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppError> {
+pub async fn day_curve(state: State<'_, AppState>) -> Result<DayCurves, AppError> {
     let channel = state.history_channel()?;
     let today = today();
     let last_night = perf::end_of_day(today.pred_opt().unwrap_or(today));
-    let (entries, wanted) = state
+    let now = Utc::now().timestamp();
+    let (entries, wanted, leveraged) = state
         .db
         .call(move |conn| {
             let entries = read_entries(conn)?;
+            let leveraged = leverage_day::read_days(conn, last_night, now)?;
             // Held now, or traded today.
             let mut wanted = BTreeMap::new();
             for entry in entries.iter().filter(|entry| {
@@ -736,7 +985,7 @@ pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppE
                     .unwrap_or_else(|| sync::DEFAULT_EXCHANGE.into());
                 wanted.insert(entry.isin.clone(), exchange);
             }
-            Ok((entries, wanted))
+            Ok((entries, wanted, leveraged))
         })
         .await?;
 
@@ -754,12 +1003,13 @@ pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppE
         .await?
         .into_iter()
         .collect();
-    Ok(day_points(
+    Ok(day_curves(
         &entries,
         &history,
         &state.prices,
+        &leveraged,
         today,
-        Utc::now().timestamp(),
+        now,
     ))
 }
 
@@ -1703,6 +1953,158 @@ mod day_curve_tests {
         // Bought today: compared with what was paid.
         let pct = summary.today_lines[2].pct.unwrap();
         assert!((pct - 14.0 / 190.0 * 100.0).abs() < 0.01, "{pct}");
+    }
+
+    fn account_day(connection: &str, id: &str, gain: f64, total: f64) -> AccountDay {
+        AccountDay {
+            connection_id: connection.into(),
+            account_id: id.into(),
+            label: id.into(),
+            kind: "SPREADBET".into(),
+            total,
+            gain,
+            base: total - gain,
+            curve: vec![(at(10), gain / 2.0), (at(12), gain)],
+        }
+    }
+
+    /// Two cash connections, one of them with two accounts, and an account to leverage.
+    fn three_connections() -> Vec<Entry> {
+        let held = entry(10.0, vec![movement(at(8), Kind::Dividend, 0.0, 7.0)]);
+        let mut sold = entry(0.0, vec![movement(at(10), Kind::Sell, 10.0, 1040.0)]);
+        sold.account_kind = "PEA".into();
+        let mut other = entry(2.0, Vec::new());
+        other.isin = OTHER.into();
+        other.connection_id = "second".into();
+        other.holding.movements = vec![movement(at(9), Kind::Buy, 2.0, 190.0)];
+        vec![held, sold, other]
+    }
+
+    #[test]
+    fn the_tabs_by_connection_add_up_to_the_whole_to_the_cent() {
+        let entries = three_connections();
+        let leveraged = [
+            account_day("ig", "ig:A", 208.0, 10_208.0),
+            account_day("ig", "ig:B", -12.5, 2_487.5),
+        ];
+        let mut summary = summarise(&entries, &board(102.0), date(2), at(12));
+        let cash = (summary.total, summary.today.gain);
+        add_leveraged(
+            &mut summary,
+            &entries,
+            &leveraged,
+            &board(102.0),
+            date(2),
+            at(12),
+        );
+
+        // The whole counts the capital of the accounts and their gain, nothing else.
+        assert!((summary.total - (cash.0 + 12_695.5)).abs() < 1e-9);
+        assert!((summary.today.gain - (cash.1 + 195.5)).abs() < 1e-9);
+        assert!((summary.periods[0].gain - summary.today.gain).abs() < 1e-9);
+        let tabs = &summary.by_connection;
+        let ids: Vec<&str> = tabs.iter().map(|tab| tab.connection.as_str()).collect();
+        assert_eq!(ids, ["ig", "second", "tr"]);
+        let total: f64 = tabs.iter().map(|tab| tab.total).sum();
+        let gain: f64 = tabs.iter().map(|tab| tab.today.gain).sum();
+        assert!(
+            (total - summary.total).abs() < 0.005,
+            "{total} {}",
+            summary.total
+        );
+        assert!(
+            (gain - summary.today.gain).abs() < 0.005,
+            "{gain} {}",
+            summary.today.gain
+        );
+        // The lines of the tabs are those of the whole.
+        let lines: usize = tabs.iter().map(|tab| tab.today_lines.len()).sum();
+        assert_eq!(lines, summary.today_lines.len());
+        // An account to leverage is a line of its own, that opens no instrument.
+        let first = tabs.iter().find(|tab| tab.connection == "ig").unwrap();
+        assert!(first.today_lines.iter().all(|line| line.leveraged));
+        assert_eq!(first.total, 12_695.5);
+        assert!((first.today.gain - 195.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn with_one_connection_there_is_nothing_to_split() {
+        let entries = [entry(10.0, Vec::new())];
+        let mut summary = summarise(&entries, &board(102.0), date(2), at(12));
+        add_leveraged(&mut summary, &entries, &[], &board(102.0), date(2), at(12));
+        assert!(summary.by_connection.is_empty());
+        // Only an account to leverage: it counts in the whole, and there is still no tab.
+        let mut alone = summarise(&[], &board(102.0), date(2), at(12));
+        let leveraged = [account_day("ig", "ig:A", 50.0, 1_000.0)];
+        add_leveraged(&mut alone, &[], &leveraged, &board(102.0), date(2), at(12));
+        assert!(alone.by_connection.is_empty());
+        assert_eq!((alone.total, alone.today.gain), (1_000.0, 50.0));
+        assert_eq!(alone.today_lines.len(), 1);
+    }
+
+    #[test]
+    fn the_curves_by_connection_add_up_to_the_curve_of_the_whole() {
+        let entries = three_connections();
+        let history = HashMap::from([
+            (ISIN.to_owned(), vec![(at(9), 101.0), (at(11), 104.0)]),
+            (OTHER.to_owned(), vec![(at(10), 99.0)]),
+        ]);
+        let leveraged = [account_day("ig", "ig:A", 208.0, 10_208.0)];
+        let curves = day_curves(
+            &entries,
+            &history,
+            &board(102.0),
+            &leveraged,
+            date(2),
+            at(12),
+        );
+        let at_time = |points: &[DayPoint], t: i64| {
+            points
+                .iter()
+                .rev()
+                .find(|point| point.t <= t)
+                .map_or(0.0, |point| point.gain)
+        };
+        assert_eq!(curves.by_connection.len(), 3);
+        for point in &curves.all {
+            let sum: f64 = curves
+                .by_connection
+                .values()
+                .map(|points| at_time(points, point.t))
+                .sum();
+            assert!(
+                (sum - point.gain).abs() < 1e-9,
+                "{} {sum} {}",
+                point.t,
+                point.gain
+            );
+        }
+        assert_eq!(curves.all.last().unwrap().t, at(12));
+        // Without an account to leverage nothing changes: the cash curve, and no tab.
+        let cash = day_curves(&entries, &history, &board(102.0), &[], date(2), at(12));
+        assert!(cash.by_connection.is_empty());
+        assert_eq!(
+            cash.all.len(),
+            day_points(&entries, &history, &board(102.0), date(2), at(12)).len()
+        );
+    }
+
+    #[test]
+    fn the_curve_of_the_whole_waits_for_a_price_of_the_day() {
+        let entries = three_connections();
+        let leveraged = [account_day("ig", "ig:A", 208.0, 10_208.0)];
+        let curves = day_curves(
+            &entries,
+            &HashMap::new(),
+            &board(102.0),
+            &leveraged,
+            date(2),
+            at(12),
+        );
+        // As before: nothing for the whole, the screen draws the recent days. The tab of the
+        // account to leverage has its own curve.
+        assert!(curves.all.is_empty());
+        assert!(!curves.by_connection["ig"].is_empty());
     }
 
     #[test]

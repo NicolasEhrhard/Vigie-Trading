@@ -161,6 +161,36 @@ pub fn latest_balance(conn: &Connection, account_id: &str) -> Result<Option<LevB
         .optional()?)
 }
 
+/// The readings of an account for the day that begins after `last_night`: the last one taken
+/// at or before it (where the day starts from), then every later one, the oldest first. When
+/// nothing was read before, the first reading of the day stands as the start.
+pub fn balances_for_day(
+    conn: &Connection,
+    account_id: &str,
+    last_night: i64,
+) -> Result<Vec<LevBalance>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT account_id, as_of, balance, deposit, profit_loss, available FROM lev_balances
+         WHERE account_id = ?1
+           AND as_of >= COALESCE(
+             (SELECT MAX(as_of) FROM lev_balances WHERE account_id = ?1 AND as_of <= ?2), 0)
+         ORDER BY as_of",
+    )?;
+    let rows = statement
+        .query_map(params![account_id, last_night], |row| {
+            Ok(LevBalance {
+                account_id: row.get(0)?,
+                as_of: row.get(1)?,
+                balance: row.get(2)?,
+                deposit: row.get(3)?,
+                profit_loss: row.get(4)?,
+                available: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 /// Writes a market, or updates what the broker says of it.
 pub fn upsert_instrument(
     conn: &Connection,

@@ -1476,3 +1476,22 @@ Vérifié (21 tests de plus, **527 en tout, tous passent**, photographie identiq
 5. **Exposition et gains d'un compte hors euro** : montrés dans la devise du compte, jamais convertis ; la valeur de la carte reste absente tant qu'un compte n'est pas en euros.
 
 Pas vérifié : l'écran dans la vraie fenêtre Tauri ; la formule du gain sur un vrai marché d'IG (le contrôle à chaque lecture est fait pour ça) ; la phrase de la Fiscalité en affichage « Dashboard ».
+
+## Étape 9 — Lot 101 : le total du haut et les onglets par courtier
+
+Livré :
+- **Total général** : le capital des comptes à levier en euros (lus au moins une fois) s'ajoute au total du haut ; leur gain du jour s'ajoute au gain général (et à « Aujourd'hui » de `Mes gains`). Jamais l'exposition. Gain d'un compte à levier = variation du capital depuis la dernière lecture de la veille (sinon la première du jour), moins dépôts et retraits (`views/leverage_day.rs`).
+- **`byConnection`** dans `portfolio_summary` (seulement avec au moins deux connexions) : total, gain, pourcentage et lignes de chaque connexion ; **`DayCurves`** dans `day_curve` : la courbe du tout et celle de chaque connexion (courbe d'un compte à levier = ses lectures enregistrées).
+- **`dayPanel.ts`** : rangée « Tous » + un onglet par connexion (noms lus dans `connections_list`, jamais de code de courtier), masquée à moins de deux connexions ; « Capital » pour une connexion à levier (capacité `LEVERAGED`), « Valeur » sinon ; les comptes à levier sont des lignes sans clic.
+- Rien n'est ajouté tant qu'il n'y a pas de compte à levier : la sortie de `portfolio_summary` est identique (champs absents), la photographie ne bouge pas.
+
+Vérifié (11 tests de plus, **538 en tout, tous passent**, photographie identique et jamais réenregistrée, `fmt`, `clippy --all-targets -D warnings`, `tsc` propres) :
+- Somme des onglets = « Tous » au centime près, pour le total et le gain, et mêmes lignes ; somme des courbes des onglets = courbe de « Tous » à chaque instant ; un seul connexion : pas d'onglet, mais le capital d'un compte seul compte dans le total.
+- Dépôt et retrait écartés du gain, première lecture du jour comme départ, rien lu = pas de jour, pourcentage absent si la base n'est pas positive ; lecture dans la base : compte en dollars écarté, compte jamais lu sans jour.
+- Banc d'essai (chiffres inventés) : « 2 courtiers · à jour », total 53 958 € et gain +315,50 € ; onglets Tous / IG / Trade Republic ; l'onglet IG dit « Capital 12 708 € », +195,50 €, deux lignes de compte.
+
+Écarts au plan :
+1. **Périodes, courbe des jours, positions, icône de la barre des tâches, outils de Claude** : inchangés (comptes au comptant seulement), faute d'historique des comptes à levier. Seul « Aujourd'hui » est général.
+2. **Le départ du jour d'un compte à levier** est la dernière lecture de la veille : sans lecture ce jour-là, le gain compte depuis la première lecture d'aujourd'hui, donc il est à 0 à la première synchronisation. À regarder sur le compte démo.
+3. **Courbe du tout sans compte au comptant** : elle dépend encore de la connexion à Trade Republic (`day_curve` demande ses cours) ; un utilisateur IG seul n'aurait pas de courbe du haut. L'onglet IG a la sienne.
+4. **Vérifié au banc seulement** : pas dans la vraie fenêtre Tauri.

@@ -432,9 +432,9 @@ async function start(): Promise<void> {
     if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
     dayCurveAt = Date.now();
     try {
-      const points = await dayCurve();
-      drawDayCurve(points);
-      dayPanel.showCurve(points);
+      const curves = await dayCurve();
+      drawDayCurve(curves.all);
+      dayPanel.showCurve(curves);
     } catch (error) {
       // Not connected yet, or no answer: asked again sooner.
       dayCurveAt -= DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
