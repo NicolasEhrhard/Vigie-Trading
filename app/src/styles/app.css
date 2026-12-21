@@ -10,7 +10,11 @@ body { overflow: hidden; }
 
 /* Workstation mode */
 .barre { grid-area: barre; display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); }
-.nom-app { font-weight: 600; white-space: nowrap; }
+.nom-app { display: flex; align-items: center; gap: 0; height: 30px; margin: 0 -8px; padding: 0 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; }
+.nom-app:hover, .nom-app:focus-visible { background: var(--panneau-2); }
+/* L'icône verte des mises à jour : elle n'est là que lorsqu'une version attend. */
+.nom-app .maj-icone { flex: none; margin-left: 7px; color: var(--hausse); }
+.nom-app .maj-icone[hidden] { display: none; }
 .nom-app small { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--texte-3); }
 .recherche { flex: 0 1 460px; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-3); text-align: left; }
 .recherche:hover { color: var(--texte-2); }

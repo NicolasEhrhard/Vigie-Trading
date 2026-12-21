@@ -111,7 +111,10 @@ mockIPC((name, args) => {
       return [];
     case "day_sparks": return {};
     case "day_curve": return scenario === "connecte" ? curves : { all: [], byConnection: {} };
-    case "update_check": return null;
+    // ?maj : le banc trouve une version plus récente que celle installée.
+    case "update_check": return new URLSearchParams(location.search).has("maj")
+      ? { version: "0.13.0", date: "2026-12-20", notes: "- Le nombre de titres sous chaque position.\n- L'icône verte des mises à jour." }
+      : null;
     default: return null;
   }
 });

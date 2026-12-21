@@ -46,7 +46,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::PendingUpdate::default())
         .manage(tray::Tray::default())
-        .on_window_event(tray::window_event)
         .setup(|app| {
             let data_dir = app.path().data_dir()?.join(state::APP_DIR_NAME);
             // Development builds only: try a version on a copy, never on the real database.

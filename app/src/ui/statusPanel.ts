@@ -1,7 +1,5 @@
 import {
   errorsRecent,
-  settingsGet,
-  settingsSet,
   type ConnectionCard,
   type ConnectionsView,
   type ErrorRow,
@@ -43,28 +41,6 @@ function time(ts: number): string {
   const clock = [hour, minute, second].map((part) => String(part).padStart(2, "0")).join(":");
   const day = parisDay(ts);
   return day === parisDay(Date.now() / 1000) ? clock : `${dateFr(day)} ${clock}`;
-}
-
-/** Section « Fenêtre »: whether closing the window leaves Vigie in the notification area. */
-function windowSection(): HTMLElement {
-  const key = "tray.keep";
-  // The same look as the section « Version » above it.
-  const section = node("div", "version-app");
-  const label = node("label");
-  const box = node("input");
-  box.type = "checkbox";
-  label.append(box, " Garder Vigie dans la zone de notification quand je ferme la fenêtre");
-  section.append(node("h3", "", "Fenêtre"), label);
-  const report = (error: unknown) => console.error(error);
-  settingsGet(key)
-    .then((value) => {
-      box.checked = value === "1";
-    })
-    .catch(report);
-  box.addEventListener("change", () => {
-    settingsSet(key, box.checked ? "1" : "0").catch(report);
-  });
-  return section;
 }
 
 /** What a connection says of itself in a few words. */
@@ -112,7 +88,6 @@ export function summary(view: ConnectionsView | null): { etat: string; text: str
  * builds its section, and the indicator of the full screen ribbon opens that panel.
  */
 export function createStatusPanel(
-  extra: HTMLElement | undefined,
   onManage: () => void,
   onOpen: () => void,
 ) {
@@ -127,8 +102,6 @@ export function createStatusPanel(
   const manage = node("button", "bascule", "Gérer les connexions");
   manage.type = "button";
   panel.append(node("h2", "", "Courtiers"), lines, manage, failures, list);
-  if (extra) panel.append(extra);
-  panel.append(windowSection());
 
   let errors: ErrorRow[] = [];
 

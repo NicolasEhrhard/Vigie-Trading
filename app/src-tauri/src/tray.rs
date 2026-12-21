@@ -1,5 +1,5 @@
-//! The icon of the notification area (§ 5.2 of PLAN-4): the gain of the day under the mouse, a
-//! short menu, and the window kept there when the user asks for it.
+//! The icon of the notification area (§ 5.2 of PLAN-4): the gain of the day under the mouse and a
+//! short menu. Closing the window quits Vigie: it is not kept here.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -9,8 +9,7 @@ use chrono::{DateTime, Utc};
 use chrono_tz::Europe::Paris;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Window, WindowEvent, Wry};
-use tauri_plugin_notification::NotificationExt;
+use tauri::{AppHandle, Manager, Wry};
 
 use crate::alerts;
 use crate::commands::{read_entries, summarise, today, Entry};
@@ -19,12 +18,8 @@ use crate::events;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
 
-/// Closing the window hides it instead of quitting.
-const KEEP_KEY: &str = "tray.keep";
 /// Copy of the discreet mode of the screen.
 const DISCREET_KEY: &str = "ui.discret";
-/// The notification of the first hiding has been shown.
-const NOTICE_KEY: &str = "tray.notice_shown";
 
 const ID: &str = "vigie";
 const WINDOW: &str = "main";
@@ -34,11 +29,9 @@ const QUIT: &str = "quitter";
 const REFRESH: Duration = Duration::from_secs(5);
 /// Windows cuts a longer tooltip.
 const TOOLTIP_UNITS: usize = 127;
-const NOTICE: &str = "Vigie continue de veiller dans la zone de notification.";
 
 #[derive(Default)]
 pub struct Tray {
-    keep: AtomicBool,
     /// The entries kept in memory must be read again.
     stale: AtomicBool,
     discreet: Mutex<Option<CheckMenuItem<Wry>>>,
@@ -143,10 +136,8 @@ pub fn setting_changed(app: &AppHandle, key: &str, value: &str) {
     let Some(tray) = app.try_state::<Tray>() else {
         return;
     };
-    match key {
-        KEEP_KEY => tray.keep.store(value == "1", Ordering::Relaxed),
-        DISCREET_KEY => tray.check_discreet(value == "1"),
-        _ => {}
+    if key == DISCREET_KEY {
+        tray.check_discreet(value == "1");
     }
 }
 
@@ -157,69 +148,9 @@ pub fn portfolio_changed(app: &AppHandle) {
     }
 }
 
-/// Hides the window instead of closing it, when the setting asks for it.
-pub fn window_event(window: &Window, event: &WindowEvent) {
-    let WindowEvent::CloseRequested { api, .. } = event else {
-        return;
-    };
-    let app = window.app_handle();
-    // A hidden window without an icon could not be brought back.
-    let keep = app
-        .try_state::<Tray>()
-        .is_some_and(|tray| tray.keep.load(Ordering::Relaxed))
-        && app.tray_by_id(ID).is_some();
-    if window.label() != WINDOW || !keep {
-        return;
-    }
-    match window.hide() {
-        Ok(()) => {
-            api.prevent_close();
-            tell_once(app.clone());
-        }
-        Err(error) => tracing::warn!(%error, "could not hide the window"),
-    }
-}
-
-fn tell_once(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
-        let first = app
-            .state::<AppState>()
-            .db
-            .call(|conn| {
-                let first = repo::setting_get(conn, NOTICE_KEY)?.is_none();
-                repo::setting_set(conn, NOTICE_KEY, "1")?;
-                Ok(first)
-            })
-            .await;
-        if !matches!(first, Ok(true)) {
-            return;
-        }
-        let shown = app
-            .notification()
-            .builder()
-            .title("Vigie")
-            .body(NOTICE)
-            .show();
-        if let Err(error) = shown {
-            tracing::warn!(%error, "could not show a notification");
-        }
-    });
-}
-
 /// Writes the tooltip every few seconds, only when its text changes. The entries are read again
 /// after a synchronisation only, not at each price.
 async fn follow(app: AppHandle) {
-    let keep = app
-        .state::<AppState>()
-        .db
-        .call(|conn| repo::setting_get(conn, KEEP_KEY))
-        .await;
-    if let Ok(keep) = keep {
-        app.state::<Tray>()
-            .keep
-            .store(keep.as_deref() == Some("1"), Ordering::Relaxed);
-    }
-
     let mut entries: Option<Vec<Entry>> = None;
     let mut written: Option<Texts> = None;
     let mut turns = tokio::time::interval(REFRESH);

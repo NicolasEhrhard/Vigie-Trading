@@ -28,7 +28,7 @@ Les Vigie installées vérifient au lancement, puis toutes les 6 heures, s'il ex
    git push origin main vx.y.z
    ```
 4. Suivre l'action « Publier une version » dans l'onglet « Actions » de GitHub. Elle construit Windows, puis Mac. À la fin, la « Release » `vx.y.z` contient l'installeur Windows, le `.dmg` Mac, les archives de mise à jour avec leurs signatures (`.sig`) et `latest.json`. Si seul le Mac échoue, Windows est déjà publié ; corriger puis relancer le job « mac » de la même exécution.
-5. Les Vigie installées la proposent dans les 6 heures, ou tout de suite par le panneau d'état (l'indicateur de connexion, en haut) → « Rechercher maintenant ».
+5. Les Vigie installées la proposent dans les 6 heures, ou tout de suite en cliquant sur « Vigie » et le numéro de version, en haut à gauche → « Rechercher maintenant ». Une icône verte s'y affiche dès qu'une version attend.
 
 Si l'action échoue sur « Vérifier le numéro de version », un des trois fichiers n'a pas le même numéro que le tag. Sur « Notes de version », la section `## x.y.z` manque dans `NOUVEAUTES.md`.
 

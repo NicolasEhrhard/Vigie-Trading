@@ -105,7 +105,7 @@ async function start(): Promise<void> {
   const courtiers = createCourtiers((cash) => pagesReady && showBroker(cash));
   const showConnexions = () => courtiers.openTile();
   // The state of the brokers is a section of the panel of the settings (the cog), built below.
-  const indicator = createStatusPanel(updates.section, showConnexions, () => reglages.open());
+  const indicator = createStatusPanel(showConnexions, () => reglages.open());
   updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
   indicator.errorsChanged();

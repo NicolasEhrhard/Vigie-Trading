@@ -1,7 +1,7 @@
 /* Mes courtiers (PLAN-10) : le choix du courtier en haut à droite, sa tuile, le dialogue de connexion et son espace. */
 
 /* La barre ne garde que le nom, le thème, l'avis de mise à jour et le courtier : le reste revient avec ses pages. */
-.barre-courtiers > :not(.nom-app):not(.reglages):not(.courtier):not(.maj):not(.cloche) { display: none; }
+.barre-courtiers > :not(.nom-app):not(.reglages):not(.courtier):not(.cloche) { display: none; }
 .barre-courtiers .cloche { margin-left: auto; }
 .barre .courtier { margin-left: 0; }
 
