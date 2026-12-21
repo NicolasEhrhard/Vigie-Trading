@@ -27,6 +27,22 @@ pub struct SessionBody {
     pub dealing_enabled: Option<bool>,
 }
 
+/// The body of `POST /session` (version 3): the account it opens on, and the tokens of the session.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OauthSessionBody {
+    pub account_id: String,
+    pub oauth_token: OauthToken,
+}
+
+/// The access token, valid for `expires_in` seconds, and the one that renews it.
+#[derive(Debug, Deserialize)]
+pub struct OauthToken {
+    pub access_token: String,
+    /// IG writes the number of seconds as text.
+    pub expires_in: Option<String>,
+}
+
 /// What IG says when it refuses a call.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

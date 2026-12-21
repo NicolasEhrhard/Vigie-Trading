@@ -134,7 +134,7 @@ fn the_code_sends_only_through_the_table() {
         .flat_map(|line| line.split('"').skip(1).step_by(2))
         .filter(|literal| literal.starts_with('/'))
         .count();
-    assert_eq!(literals, Call::ALL.len() - 1, "{paths:?}");
+    assert_eq!(literals, paths.len(), "{paths:?}");
 }
 
 #[test]

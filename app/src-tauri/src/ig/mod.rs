@@ -14,6 +14,7 @@ mod read_only;
 
 use std::collections::VecDeque;
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
@@ -22,7 +23,9 @@ use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use crate::error::AppError;
-use models::{read, Accounts, ErrorBody, Markets, Positions, SessionBody, Transactions};
+use models::{
+    read, Accounts, ErrorBody, Markets, OauthSessionBody, Positions, SessionBody, Transactions,
+};
 
 pub const LIVE_URL: &str = "https://api.ig.com/gateway/deal";
 pub const DEMO_URL: &str = "https://demo-api.ig.com/gateway/deal";
@@ -119,6 +122,9 @@ const MARKETS_PER_CALL: usize = 50;
 pub enum Call {
     /// Opens the session. Sends the identifier and the password; places no order.
     Login,
+    /// Opens the session by the third version, which names the account on each call instead of
+    /// taking the default one. Sends the same two things; places no order.
+    LoginOauth,
     /// Chooses the account the session reads. Places no order and changes nothing at the account.
     ChooseAccount,
     Accounts,
@@ -128,8 +134,9 @@ pub enum Call {
 }
 
 impl Call {
-    pub const ALL: [Call; 6] = [
+    pub const ALL: [Call; 7] = [
         Call::Login,
+        Call::LoginOauth,
         Call::ChooseAccount,
         Call::Accounts,
         Call::Positions,
@@ -139,7 +146,7 @@ impl Call {
 
     pub fn method(self) -> Method {
         match self {
-            Call::Login => Method::POST,
+            Call::Login | Call::LoginOauth => Method::POST,
             Call::ChooseAccount => Method::PUT,
             Call::Accounts | Call::Positions | Call::Transactions | Call::Markets => Method::GET,
         }
@@ -147,7 +154,7 @@ impl Call {
 
     pub fn path(self) -> &'static str {
         match self {
-            Call::Login | Call::ChooseAccount => "/session",
+            Call::Login | Call::LoginOauth | Call::ChooseAccount => "/session",
             Call::Accounts => "/accounts",
             Call::Positions => "/positions",
             Call::Transactions => "/history/transactions",
@@ -159,6 +166,7 @@ impl Call {
     pub fn version(self) -> &'static str {
         match self {
             Call::Login | Call::Positions | Call::Transactions | Call::Markets => "2",
+            Call::LoginOauth => "3",
             Call::ChooseAccount | Call::Accounts => "1",
         }
     }
@@ -235,6 +243,9 @@ impl Default for Settings {
 struct Tokens {
     cst: Option<String>,
     security: Option<String>,
+    /// The access token of the third version, and when it stops being good.
+    bearer: Option<String>,
+    expires_at: Option<Instant>,
     /// The account the session reads now.
     account: Option<String>,
 }
@@ -251,6 +262,8 @@ enum Failure {
     /// The tokens are no longer good: log in again.
     Unauthorized,
     Quota,
+    /// IG refuses the account the session opened on (a share dealing one): the sentence says so.
+    DefaultAccount(AppError),
     Other(AppError),
 }
 
@@ -268,6 +281,9 @@ pub struct IgClient {
     credentials: Credentials,
     settings: Settings,
     tokens: Mutex<Tokens>,
+    /// Whether the session is the third version: set once IG has refused the default account of
+    /// the second, and kept for the life of the client.
+    oauth: AtomicBool,
     budget: Mutex<Budget>,
     /// Held by each public method for its whole duration.
     turn: Mutex<()>,
@@ -295,6 +311,7 @@ impl IgClient {
             credentials,
             settings,
             tokens: Mutex::new(Tokens::default()),
+            oauth: AtomicBool::new(false),
             budget: Mutex::new(Budget::new(
                 settings.calls_per_minute,
                 Duration::from_secs(60),
@@ -370,10 +387,15 @@ impl IgClient {
 
     /// Makes the session read `account`, unless it already does.
     async fn choose(&self, account: &str) -> Result<(), AppError> {
-        if self.tokens.lock().await.cst.is_none() {
+        if self.needs_session().await {
             self.open_session().await?;
         }
         if self.tokens.lock().await.account.as_deref() == Some(account) {
+            return Ok(());
+        }
+        // The third version names the account on each call: nothing to change at IG.
+        if self.oauth.load(Ordering::Relaxed) {
+            self.tokens.lock().await.account = Some(account.to_owned());
             return Ok(());
         }
         self.read(
@@ -386,31 +408,98 @@ impl IgClient {
         Ok(())
     }
 
-    async fn open_session(&self) -> Result<SessionBody, AppError> {
-        {
-            let mut tokens = self.tokens.lock().await;
-            *tokens = Tokens::default();
+    /// Whether a session has to be opened before the next call: none yet, or the access token
+    /// of the third version is about to stop being good.
+    async fn needs_session(&self) -> bool {
+        let tokens = self.tokens.lock().await;
+        if self.oauth.load(Ordering::Relaxed) {
+            return match (&tokens.bearer, tokens.expires_at) {
+                (Some(_), Some(until)) => Instant::now() >= until,
+                _ => true,
+            };
         }
-        let reply = self
-            .raw(
-                Call::Login,
-                &[],
-                Some(json!({
-                    "identifier": self.credentials.identifier,
-                    "password": self.credentials.password,
-                })),
-            )
+        tokens.cst.is_none()
+    }
+
+    /// Opens the session: by the second version, and by the third when IG refuses the account it
+    /// opens on (a share dealing one), which the third version lets Vigie leave aside.
+    async fn open_session(&self) -> Result<SessionBody, AppError> {
+        let previous = {
+            let mut tokens = self.tokens.lock().await;
+            let account = tokens.account.take();
+            *tokens = Tokens::default();
+            account
+        };
+        if !self.oauth.load(Ordering::Relaxed) {
+            match self.open_classic().await {
+                Ok(body) => return Ok(body),
+                Err(Failure::DefaultAccount(first)) => {
+                    return match self.open_oauth(None).await {
+                        Ok(body) => {
+                            self.oauth.store(true, Ordering::Relaxed);
+                            Ok(body)
+                        }
+                        // The refusal that matters is the first: it says what to change.
+                        Err(_) => Err(first),
+                    };
+                }
+                Err(other) => return Err(self.failed(other)),
+            }
+        }
+        self.open_oauth(previous)
             .await
-            .map_err(|failure| self.failed(failure))?;
-        let body: SessionBody = read(reply.json)?;
+            .map_err(|failure| self.failed(failure))
+    }
+
+    async fn open_classic(&self) -> Result<SessionBody, Failure> {
+        let reply = self.login_call(Call::Login).await?;
+        let body: SessionBody = read(reply.json).map_err(Failure::Other)?;
         let mut tokens = self.tokens.lock().await;
         tokens.cst = reply.cst;
         tokens.security = reply.security;
         if tokens.cst.is_none() || tokens.security.is_none() {
-            return Err(refused("IG n'a pas ouvert la session (jetons absents)."));
+            return Err(Failure::Other(refused(
+                "IG n'a pas ouvert la session (jetons absents).",
+            )));
         }
         tokens.account = Some(body.current_account_id.clone());
         Ok(body)
+    }
+
+    /// The third version: an access token for a minute, and the account named on each call: the
+    /// one that was read, else the one IG opened on.
+    async fn open_oauth(&self, previous: Option<String>) -> Result<SessionBody, Failure> {
+        let reply = self.login_call(Call::LoginOauth).await?;
+        let body: OauthSessionBody = read(reply.json).map_err(Failure::Other)?;
+        let seconds = body
+            .oauth_token
+            .expires_in
+            .as_deref()
+            .and_then(|text| text.parse::<u64>().ok())
+            .unwrap_or(60);
+        let mut tokens = self.tokens.lock().await;
+        tokens.bearer = Some(body.oauth_token.access_token);
+        // A margin: a call that starts just before the end would fail on the way.
+        tokens.expires_at = Some(Instant::now() + Duration::from_secs(seconds.saturating_sub(10)));
+        tokens.account = Some(previous.unwrap_or_else(|| body.account_id.clone()));
+        Ok(SessionBody {
+            current_account_id: body.account_id,
+            account_type: None,
+            currency_iso_code: None,
+            dealing_enabled: None,
+        })
+    }
+
+    async fn login_call(&self, call: Call) -> Result<Reply, Failure> {
+        self.raw(
+            call,
+            &[],
+            Some(json!({
+                "identifier": self.credentials.identifier,
+                "password": self.credentials.password,
+            })),
+        )
+        .await
     }
 
     /// A call that needs the session. If the tokens have expired, logs in again, chooses the
@@ -421,7 +510,7 @@ impl IgClient {
         query: &[(&str, String)],
         body: Option<Value>,
     ) -> Result<Value, AppError> {
-        if self.tokens.lock().await.cst.is_none() {
+        if self.needs_session().await {
             self.open_session().await?;
         }
         match self.raw(call, query, body.clone()).await {
@@ -429,7 +518,9 @@ impl IgClient {
             Err(Failure::Unauthorized) => {
                 let wanted = self.tokens.lock().await.account.clone();
                 let session = self.open_session().await?;
-                if let Some(account) = wanted.filter(|id| *id != session.current_account_id) {
+                let account = wanted.filter(|id| *id != session.current_account_id);
+                // The third version names the account on each call: nothing to choose again.
+                if let Some(account) = account.filter(|_| !self.oauth.load(Ordering::Relaxed)) {
                     self.raw(
                         Call::ChooseAccount,
                         &[],
@@ -451,6 +542,7 @@ impl IgClient {
     fn failed(&self, failure: Failure) -> AppError {
         match failure {
             Failure::Unauthorized => refused("IG a refusé la session : reconnecte-toi."),
+            Failure::DefaultAccount(error) => error,
             Failure::Quota => {
                 refused("IG limite le nombre de requêtes : Vigie réessaiera plus tard.")
             }
@@ -479,12 +571,18 @@ impl IgClient {
                 .header("X-IG-API-KEY", &self.credentials.api_key)
                 .header("Accept", "application/json; charset=UTF-8")
                 .header("Version", call.version());
-            if call != Call::Login {
+            if !matches!(call, Call::Login | Call::LoginOauth) {
                 let tokens = self.tokens.lock().await;
                 if let (Some(cst), Some(security)) = (&tokens.cst, &tokens.security) {
                     request = request
                         .header("CST", cst)
                         .header("X-SECURITY-TOKEN", security);
+                }
+                if let Some(bearer) = &tokens.bearer {
+                    request = request.header("Authorization", format!("Bearer {bearer}"));
+                    if let Some(account) = &tokens.account {
+                        request = request.header("IG-ACCOUNT-ID", account);
+                    }
                 }
             }
             if let Some(body) = &body {
@@ -535,8 +633,15 @@ impl IgClient {
             }
             // A refusal of the account itself is not an expired session: logging in again would
             // only hide IG's reason.
-            if call != Call::Login
-                && !code.contains("stockbroking")
+            if code.contains("stockbroking") {
+                let error = refused(describe(status.as_u16(), &code));
+                return Err(if matches!(call, Call::Login) {
+                    Failure::DefaultAccount(error)
+                } else {
+                    Failure::Other(error)
+                });
+            }
+            if !matches!(call, Call::Login | Call::LoginOauth)
                 && (status.as_u16() == 401 || code == "error.security.client-token-invalid")
             {
                 return Err(Failure::Unauthorized);
@@ -571,7 +676,7 @@ fn describe(status: u16, code: &str) -> String {
     }
     if code.contains("stockbroking") {
         return format!(
-            "Le compte par défaut de cet identifiant IG est un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Dans les paramètres de ton compte IG, mets ton compte CFD ou spread betting en vue par défaut, puis réessaie{tail}."
+            "IG refuse un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Vigie a aussi essayé une session qui ne passe pas par le compte par défaut (version 3) : sans succès. Mets ton compte CFD ou spread betting en vue par défaut dans les paramètres d'IG{tail}."
         );
     }
     if code.contains("api-key") {
@@ -741,6 +846,89 @@ mod tests {
             .filter(|call| call.method == "POST" && call.path == "/session")
             .count();
         assert_eq!(logins, 1);
+    }
+
+    const SHARE_DEALING: &str =
+        r#"{"errorCode":"error.public-api.failure.stockbroking-not-supported"}"#;
+
+    fn oauth_session(expires_in: &str) -> FauxReply {
+        FauxReply::json(
+            200,
+            &format!(
+                r#"{{"accountId":"SSSSS","clientId":"1","oauthToken":{{"access_token":"acces-1","refresh_token":"renouveau-1","scope":"profile","token_type":"Bearer","expires_in":"{expires_in}"}}}}"#
+            ),
+        )
+    }
+
+    fn logins(server: &FauxServeur) -> Vec<String> {
+        server
+            .seen()
+            .iter()
+            .filter(|call| call.method == "POST" && call.path == "/session")
+            .map(|call| call.header("version").unwrap_or("").to_owned())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_refused_default_account_opens_a_third_version_session_that_names_the_account() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "POST",
+            "/session",
+            vec![FauxReply::json(401, SHARE_DEALING), oauth_session("60")],
+        );
+        let ig = client(&server);
+        let session = ig.login().await.unwrap();
+        assert_eq!(session.current_account_id, "SSSSS");
+        assert_eq!(logins(&server), ["2", "3"]);
+
+        ig.accounts().await.unwrap();
+        // Another account is named on the call: nothing is changed at IG.
+        ig.positions("BBBBB").await.unwrap();
+        let seen = server.seen();
+        assert!(seen.iter().all(|call| call.method != "PUT"));
+        let reads: Vec<_> = seen.iter().filter(|call| call.method == "GET").collect();
+        assert_eq!(reads.len(), 2);
+        for call in &reads {
+            assert_eq!(call.header("authorization"), Some("Bearer acces-1"));
+            assert_eq!(call.header("cst"), None);
+        }
+        assert_eq!(reads[0].header("ig-account-id"), Some("SSSSS"));
+        assert_eq!(reads[1].header("ig-account-id"), Some("BBBBB"));
+    }
+
+    #[tokio::test]
+    async fn the_third_version_opens_again_when_the_access_token_is_spent() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "POST",
+            "/session",
+            vec![FauxReply::json(401, SHARE_DEALING), oauth_session("5")],
+        );
+        let ig = client(&server);
+        ig.login().await.unwrap();
+        // The token is spent as soon as it is given: each read opens a session again, on the
+        // account that was being read.
+        ig.positions("BBBBB").await.unwrap();
+        let seen = server.seen();
+        let read = seen.iter().rfind(|call| call.path == "/positions").unwrap();
+        assert_eq!(read.header("ig-account-id"), Some("BBBBB"));
+        assert!(logins(&server).len() >= 4, "{:?}", logins(&server));
+        assert!(seen.iter().all(|call| call.method != "PUT"));
+    }
+
+    #[tokio::test]
+    async fn when_both_versions_refuse_the_first_reason_is_the_one_told() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "POST",
+            "/session",
+            vec![FauxReply::json(401, SHARE_DEALING)],
+        );
+        let ig = client(&server);
+        let error = ig.login().await.unwrap_err().to_string();
+        assert!(error.contains("compte d'actions"), "{error}");
+        assert_eq!(logins(&server), ["2", "3"]);
     }
 
     #[tokio::test]

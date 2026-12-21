@@ -211,6 +211,7 @@ Colonnes : méthode, chemin, version (en-tête `Version`), accès (`lecture` ou 
 | Méthode | Chemin | Version | Accès | Raison |
 |---|---|---|---|---|
 | POST | `/session` | 2 | session | ouvre la session avec l'identifiant et le mot de passe ; ne passe aucun ordre |
+| POST | `/session` | 3 | session | ouvre la session sans le compte par défaut, quand IG refuse celui-ci (un compte d'actions) : les jetons durent une minute, Vigie rouvre alors la session au lieu de les renouveler ; ne passe aucun ordre |
 | PUT | `/session` | 1 | session | choisit le compte que la session lit, sans en faire le compte par défaut ; ne passe aucun ordre |
 | GET | `/accounts` | 1 | lecture | les comptes du client et leurs chiffres |
 | GET | `/positions` | 2 | lecture | les positions ouvertes du compte lu |
