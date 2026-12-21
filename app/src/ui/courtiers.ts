@@ -108,9 +108,10 @@ type Dialog = { step: "list" } | { step: "form"; code: string; fromList: boolean
  * with its « + », the dialog of connection, and the space of the chosen broker. Nothing of one
  * broker enters the space of another. A broker of cash accounts (Trade Republic) opens the pages
  * of Vigie as they were; a broker of leveraged accounts (IG) opens its own space, drawn here.
- * `onKind` is told when the kind of the broker chosen changes, once Vigie is started.
+ * `onPages` is told each time the broker of the pages may have changed, before `onKind`, which is
+ * told when the kind of the broker chosen changes; both once Vigie is started.
  */
-export function createCourtiers(onKind: (cash: boolean) => void) {
+export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => void) {
   const trigger = document.querySelector<HTMLButtonElement>("#courtierBouton")!;
   const tile = document.querySelector<HTMLElement>("#tuileCourtiers")!;
   const space = document.querySelector<HTMLElement>("#espaceCourtier")!;
@@ -481,16 +482,27 @@ export function createCourtiers(onKind: (cash: boolean) => void) {
   /** Tells the pages when the kind of broker changes: cash accounts, or an account to leverage. */
   function notifyKind(): void {
     const card = chosen();
-    const cash = card?.capabilities.families.includes("CASH") ?? false;
+    const cash = card !== null && isCash(card);
     if (cash === kind) return;
     kind = cash;
     if (started) onKind(cash);
+  }
+
+  const isCash = (card: ConnectionCard) => card.capabilities.families.includes("CASH");
+
+  /** The broker the pages show; the one of Vigie since its first version while there is none. */
+  function ofPages(): string {
+    const card = chosen();
+    if (card && isCash(card)) return card.id;
+    const cash = cards().filter(isCash);
+    return (cash.find((one) => one.id === state.courtierComptant) ?? cash[0])?.id ?? "tr";
   }
 
   function renderAll(): void {
     renderTrigger();
     renderTile();
     renderSpace();
+    if (started) onPages();
     notifyKind();
   }
 
@@ -507,6 +519,8 @@ export function createCourtiers(onKind: (cash: boolean) => void) {
   return {
     /** Whether the broker chosen keeps cash accounts: the pages of Vigie as they were. */
     cashChosen: (): boolean => chosen()?.capabilities.families.includes("CASH") ?? false,
+    /** The connection whose accounts the pages show. */
+    ofPages,
     /** The tile of the brokers, from anywhere (a connection that fails, the state of the bar). */
     openTile,
     /** The dialog that offers a broker to connect. */

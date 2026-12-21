@@ -307,10 +307,12 @@ pub fn indicator_catalog() -> &'static [Definition] {
 pub async fn chart_data(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
     unit: String,
     indicators: Vec<IndicatorSpec>,
 ) -> Result<ChartData, AppError> {
+    let whose = Whose::Of(connection);
     let (interval, group) = candles::chart_unit(&unit)
         .ok_or_else(|| AppError::Invalid(format!("unknown unit: {unit}")))?;
     let key = isin.clone();
@@ -328,7 +330,7 @@ pub async fn chart_data(
                 }
                 None => None,
             };
-            let mut entries = read_entries(conn, &repo::Whose::Every)?;
+            let mut entries = read_entries(conn, &whose)?;
             entries.retain(|entry| entry.isin == key);
             Ok((series, entries))
         })
@@ -491,10 +493,13 @@ fn chart_pru(
 #[tauri::command]
 pub async fn portfolio_summary(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
 ) -> Result<PortfolioSummary, AppError> {
+    let whose = Whose::Of(connection);
     portfolio_summary_at(
         &state.db,
+        &whose,
         &state.prices,
         &scope,
         today(),
@@ -505,13 +510,17 @@ pub async fn portfolio_summary(
 
 pub(crate) async fn portfolio_summary_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     today: NaiveDate,
     now: i64,
 ) -> Result<PortfolioSummary, AppError> {
     let mut entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
@@ -727,14 +736,18 @@ pub(crate) fn day_points(
 
 /// Gain of the whole portfolio through the day, from the Trade Republic prices.
 #[tauri::command]
-pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppError> {
+pub async fn day_curve(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<Vec<DayPoint>, AppError> {
+    let whose = Whose::Of(connection);
     let channel = state.history_channel()?;
     let today = today();
     let last_night = perf::end_of_day(today.pred_opt().unwrap_or(today));
     let (entries, wanted) = state
         .db
         .call(move |conn| {
-            let entries = read_entries(conn, &repo::Whose::Every)?;
+            let entries = read_entries(conn, &whose)?;
             // Held now, or traded today.
             let mut wanted = BTreeMap::new();
             for entry in entries.iter().filter(|entry| {
@@ -789,13 +802,17 @@ fn day_spark_points(series: &[(i64, f64)], live: LivePrice, last_night: i64, now
 /// Curves of the day of the instruments of the list, by instrument. One without a price now,
 /// or without an answer for its history, has none.
 #[tauri::command]
-pub async fn day_sparks(state: State<'_, AppState>) -> Result<HashMap<String, Vec<f64>>, AppError> {
+pub async fn day_sparks(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<HashMap<String, Vec<f64>>, AppError> {
+    let whose = Whose::Of(connection);
     let channel = state.history_channel()?;
     let wanted = state
         .db
-        .call(|conn| {
+        .call(move |conn| {
             let mut wanted = BTreeMap::new();
-            for (isin, _) in watch_lines(conn)? {
+            for (isin, _) in watch_lines(conn, &whose)? {
                 let exchange = repo::instrument_get(conn, &isin)?
                     .and_then(|row| row.tr_exchange)
                     .unwrap_or_else(|| sync::DEFAULT_EXCHANGE.into());
@@ -834,10 +851,13 @@ pub async fn day_sparks(state: State<'_, AppState>) -> Result<HashMap<String, Ve
 #[tauri::command]
 pub async fn position_detail(
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<Option<PositionDetail>, AppError> {
+    let whose = Whose::Of(connection);
     position_detail_at(
         &state.db,
+        &whose,
         &state.prices,
         &isin,
         today(),
@@ -848,13 +868,17 @@ pub async fn position_detail(
 
 pub(crate) async fn position_detail_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     isin: &str,
     today: NaiveDate,
     now: i64,
 ) -> Result<Option<PositionDetail>, AppError> {
     let mut entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     entries.retain(|entry| entry.isin == isin);
     Ok(detail(&entries, prices, today, now))
@@ -996,12 +1020,14 @@ pub struct InstrumentView {
 pub async fn instrument_get(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
     cached: Option<bool>,
 ) -> Result<InstrumentView, AppError> {
+    let whose = Whose::Of(connection);
     // A simulation must not switch the chart's live subscription.
     if cached.unwrap_or(false) {
-        return instrument_view(&state, isin).await;
+        return instrument_view(&state, whose, isin).await;
     }
     let known = {
         let isin = isin.clone();
@@ -1027,7 +1053,7 @@ pub async fn instrument_get(
     let _ = state.market.resolve(std::slice::from_ref(&isin)).await;
     state.request_sync(Request::Display(isin.clone()));
     evenements::update_in_background(&app, isin.clone(), false);
-    instrument_view(&state, isin).await
+    instrument_view(&state, whose, isin).await
 }
 
 #[tauri::command]
@@ -1046,8 +1072,10 @@ pub async fn chart_choose_source(
 #[tauri::command]
 pub async fn chart_refresh_sources(
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<InstrumentView, AppError> {
+    let whose = Whose::Of(connection);
     {
         let isin = isin.clone();
         state
@@ -1056,21 +1084,25 @@ pub async fn chart_refresh_sources(
             .await?;
     }
     let _ = state.market.resolve_again(&isin).await;
-    instrument_view(&state, isin).await
+    instrument_view(&state, whose, isin).await
 }
 
-async fn instrument_view(state: &AppState, isin: String) -> Result<InstrumentView, AppError> {
+async fn instrument_view(
+    state: &AppState,
+    whose: Whose,
+    isin: String,
+) -> Result<InstrumentView, AppError> {
     let live = state.prices.get(&isin);
     state
         .db
         .call(move |conn| {
             let instrument = repo::instrument_get(conn, &isin)?
                 .ok_or_else(|| AppError::Invalid(format!("unknown instrument: {isin}")))?;
-            let held_in = repo::held(conn, &repo::Whose::Every)?
+            let held_in = repo::held(conn, &whose)?
                 .into_iter()
                 .find(|row| row.isin == isin)
                 .map(|row| row.account_kind);
-            let watched = repo::watchlist(conn)?.contains(&isin);
+            let watched = repo::watched(conn, &whose)?.contains(&isin);
             let sources = repo::sources(conn, &isin)?
                 .into_iter()
                 .map(SourceView::from)
@@ -1169,11 +1201,13 @@ pub async fn alerts_list(
 #[tauri::command]
 pub async fn alert_add(
     state: State<'_, AppState>,
+    connection: String,
     isin: Option<String>,
     kind: String,
     params: serde_json::Value,
     rearm: bool,
 ) -> Result<(), AppError> {
+    let whose = Whose::Of(connection);
     let rule = Rule::parse(&kind, &params)
         .ok_or_else(|| AppError::Invalid(format!("invalid alert: {kind} {params}")))?;
     let portfolio = matches!(rule, Rule::PortfolioDay { .. });
@@ -1189,7 +1223,7 @@ pub async fn alert_add(
             .db
             .call(move |conn| {
                 if matches!(rule, Rule::VsPru { .. }) {
-                    let held = repo::held(conn, &repo::Whose::Every)?
+                    let held = repo::held(conn, &whose)?
                         .iter()
                         .any(|row| Some(&row.isin) == isin.as_ref() && row.qty > 0.0);
                     if !held {
@@ -1259,13 +1293,13 @@ pub async fn alert_log(state: State<'_, AppState>) -> Result<Vec<AlertLogView>, 
 }
 
 /// Held instruments by account, then the watched ones that are not held.
-fn watch_lines(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
-    let held = repo::held(conn, &repo::Whose::Every)?;
+fn watch_lines(conn: &Connection, whose: &Whose) -> Result<Vec<(String, String)>, AppError> {
+    let held = repo::held(conn, whose)?;
     let mut lines: Vec<(String, String)> = held
         .iter()
         .map(|row| (row.isin.clone(), row.account_kind.clone()))
         .collect();
-    for isin in repo::watchlist(conn)? {
+    for isin in repo::watched(conn, whose)? {
         if !held.iter().any(|row| row.isin == isin) {
             lines.push((isin, WATCHED_GROUP.to_owned()));
         }
@@ -1274,17 +1308,23 @@ fn watch_lines(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
 }
 
 #[tauri::command]
-pub async fn watchlist_get(state: State<'_, AppState>) -> Result<Vec<WatchItem>, AppError> {
-    watchlist_items(&state.db, &state.prices).await
+pub async fn watchlist_get(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<Vec<WatchItem>, AppError> {
+    let whose = Whose::Of(connection);
+    watchlist_items(&state.db, &whose, &state.prices).await
 }
 
 pub(crate) async fn watchlist_items(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
 ) -> Result<Vec<WatchItem>, AppError> {
+    let whose = whose.clone();
     let mut items = db
-        .call(|conn| {
-            watch_lines(conn)?
+        .call(move |conn| {
+            watch_lines(conn, &whose)?
                 .into_iter()
                 .map(|(isin, group)| {
                     let instrument = repo::instrument_get(conn, &isin)?;
@@ -1318,7 +1358,22 @@ pub(crate) async fn watchlist_items(
 }
 
 #[tauri::command]
-pub async fn watchlist_add(state: State<'_, AppState>, isin: String) -> Result<(), AppError> {
+pub async fn watchlist_add(
+    state: State<'_, AppState>,
+    connection: String,
+    isin: String,
+) -> Result<(), AppError> {
+    let whose = Whose::Of(connection);
+    if !repo::list_of_broker(&whose) {
+        // A broker whose list Vigie cannot read: the list is kept here, and nothing is sent.
+        let added = isin.clone();
+        state
+            .db
+            .call(move |conn| repo::local_watch_add(conn, &whose, &added))
+            .await?;
+        state.request_sync(Request::WatchlistChanged);
+        return Ok(());
+    }
     let channel = state.channel()?;
     topics::add_to_watchlist(&channel, &isin).await?;
     state.request_sync(Request::WatchlistChanged);
@@ -1326,7 +1381,20 @@ pub async fn watchlist_add(state: State<'_, AppState>, isin: String) -> Result<(
 }
 
 #[tauri::command]
-pub async fn watchlist_remove(state: State<'_, AppState>, isin: String) -> Result<(), AppError> {
+pub async fn watchlist_remove(
+    state: State<'_, AppState>,
+    connection: String,
+    isin: String,
+) -> Result<(), AppError> {
+    let whose = Whose::Of(connection);
+    if !repo::list_of_broker(&whose) {
+        state
+            .db
+            .call(move |conn| repo::local_watch_remove(conn, &whose, &isin))
+            .await?;
+        state.request_sync(Request::WatchlistChanged);
+        return Ok(());
+    }
     let channel = state.channel()?;
     topics::remove_from_watchlist(&channel, &isin).await?;
     state.request_sync(Request::WatchlistChanged);
@@ -1344,7 +1412,12 @@ pub struct SearchResults {
 /// The instruments returned by the Trade Republic search; without a connection, those Vigie
 /// already knows (PLAN-8 § 5.4), without asking anyone.
 #[tauri::command]
-pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchResults, AppError> {
+pub async fn search(
+    state: State<'_, AppState>,
+    connection: String,
+    query: String,
+) -> Result<SearchResults, AppError> {
+    let whose = Whose::Of(connection);
     let query = query.trim();
     if query.is_empty() {
         return Ok(SearchResults {
@@ -1353,7 +1426,7 @@ pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchR
         });
     }
     let Ok(channel) = state.channel() else {
-        let hits = search_known(&state.db, &state.prices, query).await?;
+        let hits = search_known(&state.db, &whose, &state.prices, query).await?;
         return Ok(SearchResults {
             hits,
             limited: true,
@@ -1373,7 +1446,7 @@ pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchR
     let mut hits = state
         .db
         .call(move |conn| {
-            let held = repo::held(conn, &repo::Whose::Every)?;
+            let held = repo::held(conn, &whose)?;
             answer
                 .results
                 .into_iter()
@@ -1412,6 +1485,7 @@ pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchR
 /// held ones first. Only the database is read.
 pub(crate) async fn search_known(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     query: &str,
 ) -> Result<Vec<SearchHit>, AppError> {
@@ -1422,9 +1496,10 @@ pub(crate) async fn search_known(
     if words.is_empty() {
         return Ok(Vec::new());
     }
+    let whose = whose.clone();
     let mut hits = db
         .call(move |conn| {
-            let held = repo::held(conn, &repo::Whose::Every)?;
+            let held = repo::held(conn, &whose)?;
             let mut found: Vec<(String, String)> = repo::instruments_to_search(conn)?
                 .into_iter()
                 .filter(|(isin, name, symbol)| {
@@ -1898,7 +1973,7 @@ mod local_search_tests {
     }
 
     async fn names(db: &Db, query: &str) -> Vec<String> {
-        search_known(db, &PriceBoard::default(), query)
+        search_known(db, &Whose::Every, &PriceBoard::default(), query)
             .await
             .unwrap()
             .into_iter()
@@ -1932,7 +2007,7 @@ mod local_search_tests {
         // The one held (n = 29) comes before the others, which keep the order of the names.
         assert_eq!(found[0], "Fonds monde 29");
         assert_eq!(found[1], "Fonds monde 00");
-        let hits = search_known(&db, &PriceBoard::default(), "fonds monde 29")
+        let hits = search_known(&db, &Whose::Every, &PriceBoard::default(), "fonds monde 29")
             .await
             .unwrap();
         assert_eq!(hits[0].held_in.as_deref(), Some("CTO"));
@@ -1950,7 +2025,9 @@ mod local_search_tests {
                 day: None,
             },
         );
-        let hits = search_known(&db, &prices, "total").await.unwrap();
+        let hits = search_known(&db, &Whose::Every, &prices, "total")
+            .await
+            .unwrap();
         assert_eq!(hits[0].price, Some(60.0));
         assert!((hits[0].day_change_pct.unwrap() - 20.0).abs() < 1e-9);
     }

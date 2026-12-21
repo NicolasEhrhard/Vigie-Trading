@@ -11,6 +11,7 @@ import {
   portfolioSummary,
   type AiRunningEvent,
   type Scope,
+  brokerNow,
 } from "../api";
 import { onDiscret, parisDay } from "../format";
 import { BILAN_AXES, remember, state, type View } from "../state";
@@ -150,7 +151,7 @@ export function createDashboardView(
       if (request !== ticket) return;
     }
     year = wanted;
-    const key = `${scope}|${state.bilanBenchmark}`;
+    const key = `${brokerNow()}|${scope}|${state.bilanBenchmark}`;
     const kept = data && key === extraKey ? data : null;
     const next: Data = {
       bilan,

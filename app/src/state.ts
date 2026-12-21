@@ -139,6 +139,11 @@ interface State {
   ficheIsin: string | null;
   /** The connection whose space is shown (« Mes courtiers »); null while there is none. */
   courtier: string | null;
+  /**
+   * The broker of cash accounts the pages show: the one chosen or, in the space of a leveraged
+   * one, the last that was. The icon of the notification area reads it too.
+   */
+  courtierComptant: string | null;
   bilanScope: Scope;
   bilanRange: BilanRange;
   bilanBenchmark: BilanBenchmark;
@@ -165,6 +170,7 @@ export const state: Readonly<State> = {
   view: "marches",
   ficheIsin: null,
   courtier: null,
+  courtierComptant: null,
   bilanScope: "ALL",
   bilanRange: "YTD",
   bilanBenchmark: "MSCI_WORLD",
@@ -216,6 +222,7 @@ export async function loadState(): Promise<void> {
     }),
     read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "courtier")),
     read("courtier", (text) => text),
+    read("courtierComptant", (text) => text),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("bilanRange", oneOf(...BILAN_RANGES)),

@@ -7,7 +7,7 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::repo;
+use crate::db::repo::{self, Whose};
 use crate::domain::outlook::{self, Case};
 use crate::error::AppError;
 use crate::market::candles::Interval;
@@ -100,8 +100,10 @@ fn build(closes: &BTreeMap<NaiveDate, f64>, currency: String, line: Line) -> Opt
 #[tauri::command]
 pub async fn outlook_get(
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<Option<Outlook>, AppError> {
+    let whose = Whose::Of(connection);
     let series = fiche::chart_series(&state.db, &isin).await?;
     let (closes, currency) = match series {
         Some(series) => {
@@ -134,7 +136,7 @@ pub async fn outlook_get(
                     |row| row.get(0),
                 )
                 .optional()?;
-            let qty = repo::held(conn, &repo::Whose::Every)?
+            let qty = repo::held(conn, &whose)?
                 .iter()
                 .filter(|row| row.isin == key)
                 .map(|row| row.qty)

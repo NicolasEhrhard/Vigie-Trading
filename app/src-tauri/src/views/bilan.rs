@@ -12,7 +12,7 @@ use tauri::State;
 use crate::broker::model::AccountKind;
 use crate::commands::{read_entries, Entry};
 use crate::db::funds;
-use crate::db::repo;
+use crate::db::repo::{self, Whose};
 use crate::db::Db;
 use crate::domain::bilan::{self, CurvePoint, DayGain, Group, MonthGain};
 use crate::domain::classify::Kind;
@@ -474,13 +474,14 @@ struct Spending {
 
 fn read_known(
     conn: &rusqlite::Connection,
+    whose: &Whose,
     entries: &[Entry],
     scope: &str,
     today: NaiveDate,
 ) -> Result<Known, AppError> {
     let metas = read_metas(conn, entries)?;
     let quotes = read_quotes(conn, &metas, today)?;
-    let spending = read_spending(conn, entries, scope, today)?;
+    let spending = read_spending(conn, whose, entries, scope, today)?;
     Ok(Known {
         metas,
         quotes,
@@ -490,12 +491,13 @@ fn read_known(
 
 fn read_spending(
     conn: &rusqlite::Connection,
+    whose: &Whose,
     entries: &[Entry],
     scope: &str,
     today: NaiveDate,
 ) -> Result<Spending, AppError> {
     let all = scope == ALL_ACCOUNTS;
-    let charges = repo::charges(conn, &repo::Whose::Every)?
+    let charges = repo::charges(conn, whose)?
         .into_iter()
         .filter(|(account, _)| all || account == scope)
         .map(|(_, charge)| charge)
@@ -519,7 +521,7 @@ fn read_spending(
     }
     Ok(Spending {
         charges,
-        taxes: fiscalite::taxes_left(conn, account, today)?,
+        taxes: fiscalite::taxes_left(conn, whose, account, today)?,
         funds,
     })
 }
@@ -665,22 +667,24 @@ fn measure_costs(
 /// The lines held in `scope`, once per instrument, as the stress tests cut them.
 pub(crate) async fn stress_positions(
     state: &AppState,
+    whose: &Whose,
     scope: &str,
 ) -> Result<Vec<stress::Position>, AppError> {
-    stress_positions_at(&state.db, &state.prices, scope, today()).await
+    stress_positions_at(&state.db, whose, &state.prices, scope, today()).await
 }
 
 pub(crate) async fn stress_positions_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     today: NaiveDate,
 ) -> Result<Vec<stress::Position>, AppError> {
     check_scope(scope)?;
-    let wanted = scope.to_owned();
+    let (wanted, whose) = (scope.to_owned(), whose.clone());
     let (entries, metas) = db
         .call(move |conn| {
-            let mut entries = read_entries(conn, &repo::Whose::Every)?;
+            let mut entries = read_entries(conn, &whose)?;
             if wanted != ALL_ACCOUNTS {
                 entries.retain(|entry| entry.account_kind == wanted);
             }
@@ -835,10 +839,11 @@ pub(crate) fn check_scope_set(scope: &str) -> Result<(), AppError> {
 /// Every entry and what the views know of them, for any scope.
 pub(crate) fn read_everything(
     conn: &mut rusqlite::Connection,
+    whose: &Whose,
     today: NaiveDate,
 ) -> Result<(Vec<Entry>, Known), AppError> {
-    let entries = read_entries(conn, &repo::Whose::Every)?;
-    let known = read_known(conn, &entries, ALL_ACCOUNTS, today)?;
+    let entries = read_entries(conn, whose)?;
+    let known = read_known(conn, whose, &entries, ALL_ACCOUNTS, today)?;
     Ok((entries, known))
 }
 
@@ -940,9 +945,11 @@ pub(crate) fn scope_curve(
 #[tauri::command]
 pub async fn bilan_get(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     year: i32,
 ) -> Result<BilanView, AppError> {
+    let whose = Whose::Of(connection);
     check_scope(&scope)?;
     let now = Utc::now().timestamp();
     // For the next time: the view never waits for the network. A failure is recorded.
@@ -955,6 +962,7 @@ pub async fn bilan_get(
     }
     bilan_at(
         &state.db,
+        &whose,
         &state.prices,
         &scope,
         year,
@@ -967,6 +975,7 @@ pub async fn bilan_get(
 /// The view, from what is stored and the prices known: no network, no clock.
 pub(crate) async fn bilan_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     year: i32,
@@ -974,11 +983,11 @@ pub(crate) async fn bilan_at(
     now: i64,
 ) -> Result<BilanView, AppError> {
     check_scope(scope)?;
-    let wanted = scope.to_owned();
+    let (wanted, whose) = (scope.to_owned(), whose.clone());
     let (entries, known) = db
         .call(move |conn| {
-            let entries = read_entries(conn, &repo::Whose::Every)?;
-            let known = read_known(conn, &entries, &wanted, today)?;
+            let entries = read_entries(conn, &whose)?;
+            let known = read_known(conn, &whose, &entries, &wanted, today)?;
             Ok((entries, known))
         })
         .await?;
@@ -989,9 +998,11 @@ pub(crate) async fn bilan_at(
 #[tauri::command]
 pub async fn benchmark_curve(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     key: String,
 ) -> Result<BenchmarkCurve, AppError> {
+    let whose = Whose::Of(connection);
     check_scope(&scope)?;
     let (_, label, symbol) = BENCHMARKS
         .iter()
@@ -1022,19 +1033,23 @@ pub async fn benchmark_curve(
         return Err(AppError::Invalid(NOT_IN_EUROS.into()));
     }
 
-    benchmark_at(&state.db, &scope, label, &candles, today()).await
+    benchmark_at(&state.db, &whose, &scope, label, &candles, today()).await
 }
 
 /// The money put into `scope`, had it followed the closes of `candles`.
 pub(crate) async fn benchmark_at(
     db: &Db,
+    whose: &Whose,
     scope: &str,
     label: &'static str,
     candles: &[Candle],
     today: NaiveDate,
 ) -> Result<BenchmarkCurve, AppError> {
     let mut entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
@@ -1131,7 +1146,7 @@ mod tests {
         let (entries, known) = db
             .call(move |conn| {
                 let entries = read_entries(conn, &repo::Whose::Every)?;
-                let known = read_known(conn, &entries, &wanted, today())?;
+                let known = read_known(conn, &Whose::Every, &entries, &wanted, today())?;
                 Ok((entries, known))
             })
             .await

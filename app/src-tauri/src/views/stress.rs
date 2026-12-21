@@ -8,6 +8,7 @@ use chrono_tz::Europe::Paris;
 use serde::Serialize;
 use tauri::State;
 
+use crate::db::repo::Whose;
 use crate::domain::stress::{self, Exposure, Inside};
 use crate::error::AppError;
 use crate::state::AppState;
@@ -86,9 +87,11 @@ fn today() -> NaiveDate {
 #[tauri::command]
 pub async fn exposure_get(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
 ) -> Result<ExposureView, AppError> {
-    let positions = bilan::stress_positions(&state, &scope).await?;
+    let whose = Whose::Of(connection);
+    let positions = bilan::stress_positions(&state, &whose, &scope).await?;
     Ok(exposure_view(&positions, today()))
 }
 

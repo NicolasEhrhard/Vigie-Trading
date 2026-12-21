@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::today;
+use crate::db::repo::Whose;
 use crate::db::Db;
 use crate::domain::bilan::{self, paris_day};
 use crate::domain::projection::{check_plan, project, Plan, Projection};
@@ -22,14 +23,17 @@ use crate::views::bilan::{check_scope_set, read_everything, scope_curve, BENCHMA
 #[tauri::command]
 pub async fn projection_run(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     plan: Plan,
 ) -> Result<Projection, AppError> {
-    projection_at(&state.db, &state.prices, &scope, &plan, today()).await
+    let whose = Whose::Of(connection);
+    projection_at(&state.db, &whose, &state.prices, &scope, &plan, today()).await
 }
 
 pub(crate) async fn projection_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     plan: &Plan,
@@ -37,7 +41,12 @@ pub(crate) async fn projection_at(
 ) -> Result<Projection, AppError> {
     check_scope_set(scope)?;
     check_plan(plan, day).map_err(AppError::Invalid)?;
-    let (entries, _) = db.call(move |conn| read_everything(conn, day)).await?;
+    let (entries, _) = db
+        .call({
+            let whose = whose.clone();
+            move |conn| read_everything(conn, &whose, day)
+        })
+        .await?;
     let (_, value, _) = scope_curve(&entries, prices, scope, day);
     Ok(project(value, plan, day))
 }
@@ -100,7 +109,12 @@ fn whole_rate(closes: &BTreeMap<NaiveDate, f64>) -> Option<(f64, NaiveDate, Naiv
 }
 
 #[tauri::command]
-pub async fn past_rates(state: State<'_, AppState>, scope: String) -> Result<PastRates, AppError> {
+pub async fn past_rates(
+    state: State<'_, AppState>,
+    connection: String,
+    scope: String,
+) -> Result<PastRates, AppError> {
+    let whose = Whose::Of(connection);
     // Only what is already on this computer: no request is made here.
     let (_, _, symbol) = BENCHMARKS[0];
     let candles = state
@@ -110,6 +124,7 @@ pub async fn past_rates(state: State<'_, AppState>, scope: String) -> Result<Pas
         .unwrap_or_default();
     past_rates_at(
         &state.db,
+        &whose,
         &state.prices,
         &scope,
         &candles,
@@ -121,6 +136,7 @@ pub async fn past_rates(state: State<'_, AppState>, scope: String) -> Result<Pas
 
 pub(crate) async fn past_rates_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     candles: &[Candle],
@@ -128,7 +144,12 @@ pub(crate) async fn past_rates_at(
     now: i64,
 ) -> Result<PastRates, AppError> {
     check_scope_set(scope)?;
-    let (entries, _) = db.call(move |conn| read_everything(conn, day)).await?;
+    let (entries, _) = db
+        .call({
+            let whose = whose.clone();
+            move |conn| read_everything(conn, &whose, day)
+        })
+        .await?;
     let (_, total, holdings) = scope_curve(&entries, prices, scope, day);
     let annual = bilan::annual_return(&holdings, now, total);
     let first = holdings

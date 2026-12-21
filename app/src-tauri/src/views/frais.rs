@@ -118,14 +118,17 @@ fn yearly_orders(conn: &Connection, whose: &Whose, scope: &str, now: i64) -> Res
 #[tauri::command]
 pub async fn fees_projection(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     years: u32,
     rate_pct: f64,
     monthly: f64,
     with_orders: bool,
 ) -> Result<FeesView, AppError> {
+    let whose = Whose::Of(connection);
     fees_at(
         &state.db,
+        &whose,
         &state.prices,
         &scope,
         years,
@@ -141,6 +144,7 @@ pub async fn fees_projection(
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn fees_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     years: u32,
@@ -154,10 +158,10 @@ pub(crate) async fn fees_at(
     check(years, rate_pct, monthly)?;
     let (entries, known, extra) = db
         .call({
-            let scope = scope.to_owned();
+            let (scope, whose) = (scope.to_owned(), whose.clone());
             move |conn| {
-                let (entries, known) = read_everything(conn, today)?;
-                let orders = yearly_orders(conn, &Whose::Every, &scope, now)?;
+                let (entries, known) = read_everything(conn, &whose, today)?;
+                let orders = yearly_orders(conn, &whose, &scope, now)?;
                 let mut indices = std::collections::HashMap::new();
                 for entry in &entries {
                     if !indices.contains_key(&entry.isin) {
@@ -422,8 +426,10 @@ fn equivalents_of(
 #[tauri::command]
 pub async fn fund_equivalents(
     state: State<'_, AppState>,
+    connection: String,
     asked: LineAsked,
 ) -> Result<EquivalentsView, AppError> {
+    let whose = Whose::Of(connection);
     check(asked.years, asked.rate_pct, 0.0)?;
     if !asked.value.is_finite() || !asked.latent.is_finite() {
         return Err(AppError::Invalid("Valeur illisible.".into()));
@@ -436,7 +442,7 @@ pub async fn fund_equivalents(
             let index = equivalents::index_of(&isin, underlying(conn, &isin)?.as_deref());
             let mine = store::user_funds(conn, &isin)?;
             let rates = fiscalite::flat_rates(conn, day.year())?;
-            Ok((index, mine, last_order_fee(conn, &Whose::Every)?, rates))
+            Ok((index, mine, last_order_fee(conn, &whose)?, rates))
         })
         .await?;
     let tax_rate = rates.ir + rates.ps;

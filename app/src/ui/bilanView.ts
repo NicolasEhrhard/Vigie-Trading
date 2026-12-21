@@ -25,6 +25,7 @@ import {
   type Inside,
   type RiskStats,
   type Scope,
+  brokerNow,
 } from "../api";
 import {
   css,
@@ -965,7 +966,7 @@ export function createBilanView(
     if (full) loadDollar(scope).catch(report);
     if (full) fees.refresh(scope).catch(report);
     if (full) showTarget();
-    const key = `${scope}|${state.bilanBenchmark}`;
+    const key = `${brokerNow()}|${scope}|${state.bilanBenchmark}`;
     if (state.bilanBenchmark === "NONE" || benchmarkKey !== key) {
       benchmark = null;
       benchmarkKey = "";

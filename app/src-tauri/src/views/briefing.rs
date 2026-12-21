@@ -9,7 +9,8 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::repo;
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
+use crate::db::repo::{self, Whose};
 use crate::domain::bilan::paris_day;
 use crate::domain::briefing::{self, Item, Kind};
 use crate::error::AppError;
@@ -49,6 +50,7 @@ fn name_of(conn: &Connection, isin: &str) -> Result<String, AppError> {
 
 fn publications(
     conn: &Connection,
+    whose: &Whose,
     scope: &str,
     since: NaiveDate,
     today: NaiveDate,
@@ -57,7 +59,7 @@ fn publications(
     let oldest = today
         .checked_sub_days(Days::new(RECENT_PERIOD))
         .unwrap_or(today);
-    for isin in evenements::agenda_isins(conn, scope)? {
+    for isin in evenements::agenda_isins(conn, whose, scope)? {
         let reported = attentes::read_known(conn, &isin)?.reported;
         // Only the latest period: the earlier ones are history.
         let Some(line) = reported.iter().max_by_key(|line| line.period_end) else {
@@ -87,7 +89,7 @@ fn publications(
 
 fn exposure(
     conn: &Connection,
-    whose: &repo::Whose,
+    whose: &Whose,
     scope: &str,
     since_at: i64,
     found: &mut Vec<Item>,
@@ -118,20 +120,30 @@ fn exposure(
     Ok(())
 }
 
+/// What was read is kept for each broker. The key of Trade Republic is the one it always had.
+fn key(name: &str, whose: &Whose) -> String {
+    match whose.connection() {
+        None | Some(TRADE_REPUBLIC_CONNECTION) => name.to_owned(),
+        Some(connection) => format!("{name}:{connection}"),
+    }
+}
+
 /// The keys acknowledged, the oldest first.
-fn seen(conn: &Connection) -> Result<Vec<String>, AppError> {
-    Ok(repo::setting_get(conn, SEEN)?
+fn seen(conn: &Connection, whose: &Whose) -> Result<Vec<String>, AppError> {
+    Ok(repo::setting_get(conn, &key(SEEN, whose))?
         .and_then(|json| serde_json::from_str(&json).ok())
         .unwrap_or_default())
 }
 
 pub(crate) fn read(
     conn: &Connection,
+    whose: &Whose,
     scope: &str,
     today: NaiveDate,
     now: i64,
 ) -> Result<Briefing, AppError> {
-    let read_at = repo::setting_get(conn, READ_AT)?.and_then(|at| at.parse::<i64>().ok());
+    let read_at =
+        repo::setting_get(conn, &key(READ_AT, whose))?.and_then(|at| at.parse::<i64>().ok());
     let first = today
         .checked_sub_days(Days::new(FIRST_VISIT))
         .unwrap_or(today);
@@ -139,17 +151,28 @@ pub(crate) fn read(
     let since_at = read_at.unwrap_or(now - FIRST_VISIT as i64 * 86_400);
     let mut found = Vec::new();
     let mut coverage = Vec::new();
-    publications(conn, scope, since, today, &mut found)?;
-    exposure(conn, &repo::Whose::Every, scope, since_at, &mut found)?;
-    let closes: Option<String> =
-        conn.query_row("SELECT max(day) FROM tr_daily_close", [], |row| row.get(0))?;
-    coverage.push(match closes {
-        Some(day) => format!("Trade Republic : derniers cours du {day}."),
-        None => "Trade Republic : aucune synchronisation.".to_owned(),
+    publications(conn, whose, scope, since, today, &mut found)?;
+    exposure(conn, whose, scope, since_at, &mut found)?;
+    let last_close = |table: &str| -> Result<Option<String>, AppError> {
+        Ok(
+            conn.query_row(&format!("SELECT max(day) FROM {table}"), [], |row| {
+                row.get(0)
+            })?,
+        )
+    };
+    coverage.push(match whose.connection() {
+        None | Some(TRADE_REPUBLIC_CONNECTION) => match last_close("tr_daily_close")? {
+            Some(day) => format!("Trade Republic : derniers cours du {day}."),
+            None => "Trade Republic : aucune synchronisation.".to_owned(),
+        },
+        Some(_) => match last_close("market_daily_close")? {
+            Some(day) => format!("Derniers cours du {day}."),
+            None => "Aucun cours lu.".to_owned(),
+        },
     });
     // The dates of the companies, from the cache.
     let near = today.checked_add_days(Days::new(NEAR)).unwrap_or(today);
-    for line in evenements::upcoming(conn, scope, today)? {
+    for line in evenements::upcoming(conn, whose, scope, today)? {
         if line.day > near {
             continue;
         }
@@ -163,7 +186,7 @@ pub(crate) fn read(
             private: false,
         });
     }
-    let read: HashSet<String> = seen(conn)?.into_iter().collect();
+    let read: HashSet<String> = seen(conn, whose)?.into_iter().collect();
     let (items, waiting) = briefing::select(found, &read);
     Ok(Briefing {
         since,
@@ -178,32 +201,38 @@ pub(crate) fn read(
 /// fall before it and be lost.
 fn mark(
     conn: &Connection,
+    whose: &Whose,
     scope: &str,
     keys: Vec<String>,
     today: NaiveDate,
     now: i64,
 ) -> Result<(), AppError> {
-    let mut kept = seen(conn)?;
+    let mut kept = seen(conn, whose)?;
     kept.retain(|key| !keys.contains(key));
     kept.extend(keys);
     let extra = kept.len().saturating_sub(SEEN_KEPT);
     kept.drain(..extra);
     let json =
         serde_json::to_string(&kept).map_err(|error| AppError::Invalid(error.to_string()))?;
-    repo::setting_set(conn, SEEN, &json)?;
-    if read(conn, scope, today, now)?.items.is_empty() {
-        repo::setting_set(conn, READ_AT, &now.to_string())?;
+    repo::setting_set(conn, &key(SEEN, whose), &json)?;
+    if read(conn, whose, scope, today, now)?.items.is_empty() {
+        repo::setting_set(conn, &key(READ_AT, whose), &now.to_string())?;
     }
     Ok(())
 }
 
 #[tauri::command]
-pub async fn briefing_get(state: State<'_, AppState>, scope: String) -> Result<Briefing, AppError> {
+pub async fn briefing_get(
+    state: State<'_, AppState>,
+    connection: String,
+    scope: String,
+) -> Result<Briefing, AppError> {
+    let whose = Whose::Of(connection);
     let today = Utc::now().with_timezone(&Paris).date_naive();
     let now = Utc::now().timestamp();
     state
         .db
-        .call(move |conn| read(conn, &scope, today, now))
+        .call(move |conn| read(conn, &whose, &scope, today, now))
         .await
 }
 
@@ -211,14 +240,16 @@ pub async fn briefing_get(state: State<'_, AppState>, scope: String) -> Result<B
 #[tauri::command]
 pub async fn briefing_mark_read(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     keys: Vec<String>,
 ) -> Result<(), AppError> {
+    let whose = Whose::Of(connection);
     let today = Utc::now().with_timezone(&Paris).date_naive();
     let now = Utc::now().timestamp();
     state
         .db
-        .call(move |conn| mark(conn, &scope, keys, today, now))
+        .call(move |conn| mark(conn, &whose, &scope, keys, today, now))
         .await
 }
 
@@ -241,18 +272,18 @@ mod tests {
                  VALUES('t', 'a', ?1, 'BUY', 'demo', 'X', 100.0, '{}')",
                 [now - 100],
             )?;
-            let first = read(conn, "ALL", today, now)?;
+            let first = read(conn, &Whose::Every, "ALL", today, now)?;
             assert!(first.first_visit);
             assert_eq!(first.items.len(), 1);
             assert_eq!(first.coverage.len(), 1);
             let keys = first.items.iter().map(|i| i.key.clone()).collect();
-            mark(conn, "ALL", keys, today, now)?;
-            let again = read(conn, "ALL", today, now)?;
+            mark(conn, &Whose::Every, "ALL", keys, today, now)?;
+            let again = read(conn, &Whose::Every, "ALL", today, now)?;
             assert!(again.items.is_empty());
             assert!(!again.first_visit);
             // A later trade is a change.
             conn.execute("UPDATE transactions SET ts = ?1", [now + 50])?;
-            assert_eq!(read(conn, "ALL", today, now)?.items.len(), 1);
+            assert_eq!(read(conn, &Whose::Every, "ALL", today, now)?.items.len(), 1);
             Ok(())
         })
         .await

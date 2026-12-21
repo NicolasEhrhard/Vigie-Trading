@@ -12,7 +12,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tokio::time::sleep;
 
-use crate::db::{repo, Db};
+use crate::db::repo::{self, Whose};
+use crate::db::Db;
 use crate::error::AppError;
 use crate::events;
 use crate::market::google_news::{self, Headline};
@@ -89,11 +90,14 @@ fn followed(conn: &rusqlite::Connection, isin: &str) -> Result<Option<Followed>,
 }
 
 /// The held stocks and cryptos, once each, and how many held funds are left out.
-fn held_followed(conn: &rusqlite::Connection) -> Result<(Vec<Followed>, usize), AppError> {
+fn held_followed(
+    conn: &rusqlite::Connection,
+    whose: &Whose,
+) -> Result<(Vec<Followed>, usize), AppError> {
     let mut seen = HashSet::new();
     let mut kept = Vec::new();
     let mut left_out = 0;
-    for row in repo::held(conn, &repo::Whose::Every)? {
+    for row in repo::held(conn, whose)? {
         if !seen.insert(row.isin.clone()) {
             continue;
         }
@@ -290,8 +294,8 @@ pub struct NewsFeed {
 }
 
 /// Everything kept, most recent first.
-fn read_feed(conn: &rusqlite::Connection) -> Result<NewsFeed, AppError> {
-    let (instruments, left_out) = held_followed(conn)?;
+fn read_feed(conn: &rusqlite::Connection, whose: &Whose) -> Result<NewsFeed, AppError> {
+    let (instruments, left_out) = held_followed(conn, whose)?;
     let mut feed = NewsFeed {
         enabled: true,
         followed: instruments.len(),
@@ -355,15 +359,20 @@ fn all_searches(instruments: &[Followed]) -> Vec<Wanted> {
 pub async fn news_feed(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     force: bool,
 ) -> Result<NewsFeed, AppError> {
+    let whose = Whose::Of(connection);
     let read = state
         .db
-        .call(|conn| {
+        .call(move |conn| {
             if !enabled(conn)? {
                 return Ok(None);
             }
-            Ok(Some((read_feed(conn)?, held_followed(conn)?.0)))
+            Ok(Some((
+                read_feed(conn, &whose)?,
+                held_followed(conn, &whose)?.0,
+            )))
         })
         .await?;
     let Some((mut feed, instruments)) = read else {

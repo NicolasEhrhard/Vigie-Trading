@@ -8,7 +8,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 
-use crate::db::repo;
+use crate::db::repo::{self, Whose};
 use crate::domain::closes::close_at;
 use crate::error::AppError;
 use crate::market::candles::{Candle, Interval};
@@ -44,11 +44,12 @@ fn build(value: f64, rates: &BTreeMap<NaiveDate, f64>) -> Option<Dollar> {
 /// The worth today of the American shares of `scope`, in euros.
 pub(crate) fn american(
     conn: &Connection,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
 ) -> Result<f64, AppError> {
     let mut value = 0.0;
-    for row in repo::held(conn, &repo::Whose::Every)? {
+    for row in repo::held(conn, whose)? {
         if (scope != "ALL" && row.account_kind != scope) || !row.isin.starts_with("US") {
             continue;
         }
@@ -74,12 +75,14 @@ pub(crate) fn american(
 #[tauri::command]
 pub async fn dollar_effect(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
 ) -> Result<Option<Dollar>, AppError> {
+    let whose = Whose::Of(connection);
     let prices = state.prices.clone();
     let value = state
         .db
-        .call(move |conn| american(conn, &prices, &scope))
+        .call(move |conn| american(conn, &whose, &prices, &scope))
         .await?;
     if value <= 0.0 {
         return Ok(None);

@@ -23,7 +23,8 @@ use crate::ai::tools::{self, Env};
 use crate::commands::{
     day_points, portfolio_summary_at, position_detail_at, read_entries, watchlist_items, DayPrices,
 };
-use crate::db::{repo, Db};
+use crate::db::repo::{self, Whose};
+use crate::db::Db;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Candle;
 use crate::market::Market;
@@ -310,8 +311,86 @@ async fn candles_of(db: &Db, source: &'static str, symbol: &'static str) -> Vec<
 
 #[tokio::test]
 async fn photographie_des_ecrans() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
     let (db, path) = open_frozen();
+    photographier(db, path).await;
+}
+
+/// Les pages de Trade Republic ne changent pas d'un octet quand un autre courtier détient les
+/// mêmes titres, en suit d'autres, et a sa propre cible, ses lectures et son brief (PLAN-11 D1).
+#[tokio::test]
+async fn photographie_des_ecrans_avec_un_second_courtier() {
+    if std::env::var(RECORD).is_ok() {
+        return;
+    }
+    let (db, path) = open_frozen();
+    db.call(|conn| {
+        conn.execute_batch(
+            "INSERT INTO connections(id, broker, label, environment)
+               VALUES('xtb', 'XTB', 'XTB', 'LIVE');
+             INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency) VALUES
+               ('xtb:1', 'CTO', 'CTO', 'xtb', '1', 'CASH', 'EUR'),
+               ('xtb:2', 'PEA', 'PEA', 'xtb', '2', 'CASH', 'EUR');"
+        )?;
+        for (index, isin) in [ALPHA, BETA, GAMMA, ZETA].into_iter().enumerate() {
+            for account in ["xtb:1", "xtb:2"] {
+                conn.execute(
+                    "INSERT INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+                     VALUES(?1, ?2, 40, ?3, 'xtb')",
+                    rusqlite::params![account, isin, NOW],
+                )?;
+                for (kind, day, amount) in
+                    [("BUY", 400, 5_000.0), ("SELL", 200, 900.0), ("DIVIDEND", 3, 70.0)]
+                {
+                    conn.execute(
+                        "INSERT INTO transactions(id, account_id, ts, kind, broker_type, flow, isin,
+                                                  shares, price, amount, fee, tax, raw, connection_id)
+                         VALUES(?1, ?2, ?3, ?4, ?4, 'NONE', ?5, 45, 10, ?6, 3, 2, '{}', 'xtb')",
+                        rusqlite::params![
+                            format!("{account}:{index}:{kind}"),
+                            account,
+                            NOW - day * 86_400,
+                            kind,
+                            isin,
+                            amount
+                        ],
+                    )?;
+                }
+            }
+        }
+        repo::local_watch_add(conn, &Whose::of("xtb"), COIN_TWO)?;
+        repo::setting_set(conn, "briefing.read_at:xtb", &NOW.to_string())?;
+        let half = |label: &str| crate::domain::allocation::Target {
+            label: label.into(),
+            pct: 50.0,
+        };
+        crate::db::choices::target_save(
+            conn,
+            "xtb",
+            "ALL",
+            "kind",
+            &[half("Actions"), half("ETF")],
+            None,
+            NOW,
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    // Ce courtier a bien ses chiffres à lui.
+    let other = portfolio_summary_at(&db, &Whose::of("xtb"), &price_board(), "ALL", today(), NOW)
+        .await
+        .unwrap();
+    assert!(
+        serde_json::to_value(other).unwrap()["total"]
+            .as_f64()
+            .unwrap()
+            > 0.0
+    );
+    photographier(db, path).await;
+}
+
+async fn photographier(db: Db, path: PathBuf) {
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let prices = price_board();
     let mut shots = Shots::new();
     let today = today();
@@ -320,17 +399,17 @@ async fn photographie_des_ecrans() {
     for scope in SCOPES {
         shots.json(
             &format!("marches-resume-{scope}"),
-            portfolio_summary_at(&db, &prices, scope, today, NOW).await,
+            portfolio_summary_at(&db, &Whose::of("tr"), &prices, scope, today, NOW).await,
         );
     }
     for (name, isin) in [("alpha", ALPHA), ("beta", BETA), ("coin-one", COIN_ONE)] {
         shots.json(
             &format!("marches-position-{name}"),
-            position_detail_at(&db, &prices, isin, today, NOW).await,
+            position_detail_at(&db, &Whose::of("tr"), &prices, isin, today, NOW).await,
         );
     }
     let entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call(|conn| read_entries(conn, &Whose::of("tr")))
         .await
         .unwrap();
     shots.json(
@@ -339,7 +418,7 @@ async fn photographie_des_ecrans() {
     );
     shots.json(
         "marches-liste-de-suivi",
-        watchlist_items(&db, &prices).await,
+        watchlist_items(&db, &Whose::of("tr"), &prices).await,
     );
 
     // Bilan
@@ -348,14 +427,14 @@ async fn photographie_des_ecrans() {
         for year in [2025, 2026] {
             shots.json(
                 &format!("bilan-{scope}-{year}"),
-                bilan_at(&db, &prices, scope, year, today, NOW).await,
+                bilan_at(&db, &Whose::of("tr"), &prices, scope, year, today, NOW).await,
             );
         }
         shots.json(
             &format!("bilan-reference-{scope}"),
-            benchmark_at(&db, scope, "MSCI World", &world, today).await,
+            benchmark_at(&db, &Whose::of("tr"), scope, "MSCI World", &world, today).await,
         );
-        let positions = stress_positions_at(&db, &prices, scope, today).await;
+        let positions = stress_positions_at(&db, &Whose::of("tr"), &prices, scope, today).await;
         shots.text(
             &format!("bilan-positions-simulation-{scope}.txt"),
             format!("{positions:#?}\n"),
@@ -369,7 +448,7 @@ async fn photographie_des_ecrans() {
         let dollars = candles_of(&db, "YAHOO", "EURUSD=X").await;
         let (held, wanted) = (prices.clone(), scope.to_owned());
         let value = db
-            .call(move |conn| american(conn, &held, &wanted))
+            .call(move |conn| american(conn, &Whose::of("tr"), &held, &wanted))
             .await
             .unwrap();
         shots.json(
@@ -386,11 +465,11 @@ async fn photographie_des_ecrans() {
     for year in [2024, 2025, 2026] {
         shots.json(
             &format!("fiscalite-calcul-{year}"),
-            fiscalite::compute(&db, &prices, year, today).await,
+            fiscalite::compute(&db, &Whose::of("tr"), &prices, year, today).await,
         );
         shots.json(
             &format!("fiscalite-ecran-{year}"),
-            fiscalite::screen(&db, &prices, year, today).await,
+            fiscalite::screen(&db, &Whose::of("tr"), &prices, year, today).await,
         );
     }
 
@@ -404,21 +483,33 @@ async fn photographie_des_ecrans() {
         for years in [10, 30] {
             shots.json(
                 &format!("frais-{scope}-{years}-ans"),
-                frais::fees_at(&db, &prices, scope, years, 5.0, 100.0, true, today, NOW).await,
+                frais::fees_at(
+                    &db,
+                    &Whose::of("tr"),
+                    &prices,
+                    scope,
+                    years,
+                    5.0,
+                    100.0,
+                    true,
+                    today,
+                    NOW,
+                )
+                .await,
             );
         }
         shots.json(
             &format!("projection-{scope}"),
-            projection_at(&db, &prices, scope, &plan, today).await,
+            projection_at(&db, &Whose::of("tr"), &prices, scope, &plan, today).await,
         );
         shots.json(
             &format!("taux-passes-{scope}"),
-            past_rates_at(&db, &prices, scope, &world, today, NOW).await,
+            past_rates_at(&db, &Whose::of("tr"), &prices, scope, &world, today, NOW).await,
         );
         for axis in AXES {
             shots.json(
                 &format!("cible-{scope}-{axis}"),
-                target_at(&db, &prices, scope, axis, today).await,
+                target_at(&db, &Whose::of("tr"), &prices, scope, axis, today).await,
             );
         }
     }
@@ -428,7 +519,7 @@ async fn photographie_des_ecrans() {
         let wanted = scope.to_owned();
         shots.json(
             &format!("tableau-de-bord-{scope}"),
-            db.call(move |conn| briefing::read(conn, &wanted, today, NOW))
+            db.call(move |conn| briefing::read(conn, &Whose::of("tr"), &wanted, today, NOW))
                 .await,
         );
     }
@@ -437,7 +528,7 @@ async fn photographie_des_ecrans() {
     for (name, isin) in [("alpha", ALPHA), ("gamma", GAMMA), ("coin-one", COIN_ONE)] {
         let wanted = isin.to_owned();
         let stored = db
-            .call(move |conn| read_stored(conn, &wanted))
+            .call(move |conn| read_stored(conn, &Whose::of("tr"), &wanted))
             .await
             .unwrap();
         shots.json(
@@ -454,7 +545,8 @@ async fn photographie_des_ecrans() {
     let errors = ErrorLog::new(db.clone(), || {});
     let market = Market::new(db.clone(), errors).unwrap();
     for (name, isin) in [("alpha", ALPHA), ("gamma", GAMMA), ("coin-one", COIN_ONE)] {
-        let context = instrument_context(&db, &market, &prices, isin, today).await;
+        let context =
+            instrument_context(&db, &Whose::of("tr"), &market, &prices, isin, today).await;
         shots.json(
             &format!("claude-instrument-{name}"),
             context.map(|context| context.json),
@@ -462,10 +554,11 @@ async fn photographie_des_ecrans() {
     }
     shots.json(
         "claude-brief",
-        brief_context(&db, &prices, today, NOW).await,
+        brief_context(&db, &Whose::of("tr"), &prices, today, NOW).await,
     );
     let env = Env {
         db: &db,
+        whose: Whose::of("tr"),
         market: &market,
         prices: &prices,
     };
@@ -616,11 +709,11 @@ async fn photographie_d_ig() {
     for scope in ["ALL", "CTO"] {
         shots.json(
             &format!("resume-{scope}"),
-            portfolio_summary_at(&db, &prices, scope, today(), NOW).await,
+            portfolio_summary_at(&db, &Whose::of("tr"), &prices, scope, today(), NOW).await,
         );
     }
     let entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call(|conn| read_entries(conn, &Whose::of("tr")))
         .await
         .unwrap();
     shots.json(
@@ -647,7 +740,7 @@ async fn la_valeur_des_connexions_est_le_total_du_portefeuille() {
     use crate::views::connexions::connections_at;
     let (db, path) = open_frozen();
     let prices = price_board();
-    let total = portfolio_summary_at(&db, &prices, "ALL", today(), NOW)
+    let total = portfolio_summary_at(&db, &Whose::Every, &prices, "ALL", today(), NOW)
         .await
         .unwrap()
         .total;
@@ -673,10 +766,17 @@ async fn la_valeur_des_connexions_est_le_total_du_portefeuille() {
         .await
         .unwrap();
     assert!(closes.connections[0].value_is_close);
-    let closes_total = portfolio_summary_at(&db, &PriceBoard::default(), "ALL", today(), NOW)
-        .await
-        .unwrap()
-        .total;
+    let closes_total = portfolio_summary_at(
+        &db,
+        &Whose::Every,
+        &PriceBoard::default(),
+        "ALL",
+        today(),
+        NOW,
+    )
+    .await
+    .unwrap()
+    .total;
     let value = closes.connections[0].value.unwrap();
     assert!((value - closes_total).abs() < 0.005);
 
@@ -760,7 +860,7 @@ async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
         .unwrap();
     assert_eq!(view.connections.len(), 2);
     let entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call(|conn| read_entries(conn, &Whose::Every))
         .await
         .unwrap();
     let cash = account_id(CONNECTION, crate::broker::fictif::CASH_ACCOUNT);
@@ -784,7 +884,7 @@ async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
     let leveraged = account_id(CONNECTION, crate::broker::fictif::LEVERAGED_ACCOUNT);
     let held: Vec<String> = db
         .call(|conn| {
-            Ok(repo::held(conn, &repo::Whose::Every)?
+            Ok(repo::held(conn, &Whose::Every)?
                 .into_iter()
                 .map(|row| row.account_id)
                 .collect())

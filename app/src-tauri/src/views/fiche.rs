@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::commands::{read_entries, Entry};
-use crate::db::repo::{self, HistoryRow};
+use crate::db::repo::{self, HistoryRow, Whose};
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::domain::classify::Kind;
@@ -462,15 +462,19 @@ pub(crate) struct Stored {
     pub(crate) history: Vec<HistoryRow>,
 }
 
-pub(crate) fn read_stored(conn: &mut rusqlite::Connection, isin: &str) -> Result<Stored, AppError> {
+pub(crate) fn read_stored(
+    conn: &mut rusqlite::Connection,
+    whose: &Whose,
+    isin: &str,
+) -> Result<Stored, AppError> {
     Ok(Stored {
         kind: repo::instrument_get(conn, isin)?.map_or_else(|| "OTHER".to_owned(), |row| row.kind),
         tags: repo::tags(conn, isin)?,
         details: repo::document_get(conn, isin, STOCK_DETAILS)?,
         news_at: repo::document_get(conn, isin, NEON_NEWS)?.map(|(_, at)| at),
         instrument: repo::document_get(conn, isin, "instrument")?.map(|(json, _)| json),
-        entries: read_entries(conn, &repo::Whose::Every)?,
-        history: repo::history(conn, &repo::Whose::Every, isin)?,
+        entries: read_entries(conn, whose)?,
+        history: repo::history(conn, whose, isin)?,
     })
 }
 
@@ -554,12 +558,14 @@ pub(crate) fn high_low_52(candles: &[Candle]) -> Option<(f64, f64)> {
 /// Also gives when the detailed sheet and the news were read.
 pub(crate) async fn build_sheet(
     db: &Db,
+    whose: &Whose,
     market: &Market,
     prices: &PriceBoard,
     isin: &str,
 ) -> Result<(SheetView, Option<i64>, Option<i64>), AppError> {
     let key = isin.to_owned();
-    let stored = db.call(move |conn| read_stored(conn, &key)).await?;
+    let owner = whose.clone();
+    let stored = db.call(move |conn| read_stored(conn, &owner, &key)).await?;
     let ages = (stored.details.as_ref().map(|(_, at)| *at), stored.news_at);
 
     let details: StockDetails = stored
@@ -617,10 +623,12 @@ pub(crate) async fn build_sheet(
 pub async fn instrument_sheet(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<SheetView, AppError> {
+    let whose = Whose::Of(connection);
     let (view, details_at, news_at) =
-        build_sheet(&state.db, &state.market, &state.prices, &isin).await?;
+        build_sheet(&state.db, &whose, &state.market, &state.prices, &isin).await?;
     refresh_in_background(&app, &state, &isin, details_at, news_at);
     Ok(view)
 }

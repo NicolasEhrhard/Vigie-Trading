@@ -13,6 +13,7 @@ import {
   type FeesView,
   type PastRates,
   type Scope,
+  brokerNow,
 } from "../api";
 import { dateFr, estDiscret, montant, nombre, nomCompte, onDiscret, sensPerso } from "../format";
 
@@ -421,11 +422,13 @@ export function createFeesSection(host: HTMLElement) {
   });
   onDiscret(render);
 
+  let broker = brokerNow();
   return {
-    /** Asks again for `next`; the rates taken from the past are asked once per scope. */
+    /** Asks again for `next`; the rates taken from the past are asked once per scope and broker. */
     async refresh(next: Scope): Promise<void> {
-      const changed = next !== scope || !rates;
+      const changed = next !== scope || broker !== brokerNow() || !rates;
       scope = next;
+      broker = brokerNow();
       if (changed) {
         pastRates(next)
           .then((found) => {

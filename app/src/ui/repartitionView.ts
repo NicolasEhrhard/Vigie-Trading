@@ -8,6 +8,7 @@ import {
   type AllocationAxis,
   type Scope,
   type TargetView,
+  brokerNow,
 } from "../api";
 import { dateFr, estDiscret, MASQUE, montant, onDiscret, parisDay } from "../format";
 
@@ -214,9 +215,11 @@ export function createTargetPanel(host: HTMLElement) {
   });
   onDiscret(render);
 
+  let broker = brokerNow();
   return {
     async show(nextScope: Scope, nextAxis: AllocationAxis): Promise<void> {
-      if (nextScope !== scope || nextAxis !== axis) editing = false;
+      if (nextScope !== scope || nextAxis !== axis || broker !== brokerNow()) editing = false;
+      broker = brokerNow();
       scope = nextScope;
       axis = nextAxis;
       await load().catch(fail);
@@ -240,13 +243,14 @@ export interface TargetGap {
  * Nothing when no target is set.
  */
 /** The simulator asks at every move of its slider: the targets are read again after a minute. */
-const kept = new Map<AllocationAxis, { at: number; view: Promise<TargetView> }>();
+const kept = new Map<string, { at: number; view: Promise<TargetView> }>();
 function allTargets(axis: AllocationAxis): Promise<TargetView> {
-  const found = kept.get(axis);
+  const key = `${brokerNow()}|${axis}`;
+  const found = kept.get(key);
   if (found && Date.now() - found.at < 60_000) return found.view;
   const view = allocationTarget("ALL", axis);
-  kept.set(axis, { at: Date.now(), view });
-  view.catch(() => kept.delete(axis));
+  kept.set(key, { at: Date.now(), view });
+  view.catch(() => kept.delete(key));
   return view;
 }
 

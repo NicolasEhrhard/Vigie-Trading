@@ -1,6 +1,36 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+// ---- The broker on screen (PLAN-11 D1) ----
+
+/** The connection whose accounts the pages show; the core is told it with every question. */
+let broker = "tr";
+export const brokerNow = () => broker;
+/** Set by the start of the screen alone, which then asks the pages for their figures again. */
+export function setBroker(connection: string): void {
+  broker = connection;
+}
+
+/** What changes something, or costs something: asked once, for the broker of that moment. */
+const askFor = <T>(command: string, args: Record<string, unknown> = {}) =>
+  invoke<T>(command, { ...args, connection: broker });
+
+/**
+ * What is only read. An answer that comes after a change of broker is dropped and the question
+ * asked again: the figures of one broker never show in the space of another.
+ */
+async function readOf<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  for (;;) {
+    const connection = broker;
+    try {
+      const answer = await invoke<T>(command, { ...args, connection });
+      if (connection === broker) return answer;
+    } catch (error) {
+      if (connection === broker) throw error;
+    }
+  }
+}
+
 export type ConnectionState =
   | "loggedOut"
   | "waitingConfirmation"
@@ -965,25 +995,25 @@ export const igLogin = (
   account: string,
 ) => invoke<void>("ig_login", { apiKey, identifier, password, environment, account });
 
-export const watchlistGet = () => invoke<WatchItem[]>("watchlist_get");
-export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { isin });
-export const watchlistRemove = (isin: string) => invoke<void>("watchlist_remove", { isin });
+export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
+export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });
+export const watchlistRemove = (isin: string) => askFor<void>("watchlist_remove", { isin });
 /** `limited`: nothing answered for the market, so only the instruments already known were searched. */
 export const search = (query: string) =>
-  invoke<{ hits: SearchHit[]; limited: boolean }>("search", { query });
+  readOf<{ hits: SearchHit[]; limited: boolean }>("search", { query });
 
 export const connectionsList = () => invoke<ConnectionsView>("connections_list");
 export const catalogueList = () => invoke<CatalogueEntry[]>("catalogue_list");
 export const connectionSync = (id: string) => invoke<void>("connection_sync", { id });
 export const connectionsSyncAll = () => invoke<void>("connections_sync_all");
 
-export const instrumentGet = (isin: string, cached = false) => invoke<Instrument>("instrument_get", { isin, cached });
+export const instrumentGet = (isin: string, cached = false) => readOf<Instrument>("instrument_get", { isin, cached });
 export const chartChooseSource = (isin: string, source: string, symbol: string) =>
   invoke<void>("chart_choose_source", { isin, source, symbol });
 export const chartRefreshSources = (isin: string) =>
-  invoke<Instrument>("chart_refresh_sources", { isin });
+  readOf<Instrument>("chart_refresh_sources", { isin });
 export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
-  invoke<ChartData>("chart_data", { isin, unit, indicators });
+  readOf<ChartData>("chart_data", { isin, unit, indicators });
 /** Another exchange with candles in this unit, or `null`. */
 export const chartOtherSource = (isin: string, unit: Unit) =>
   invoke<Instrument["sources"][number] | null>("chart_other_source", { isin, unit });
@@ -997,31 +1027,31 @@ export const compareData = (target: string, unit: Unit) =>
 export const chartEvents = (isin: string) => invoke<ChartEvents>("chart_events", { isin });
 
 export const portfolioSummary = (scope: Scope) =>
-  invoke<PortfolioSummary>("portfolio_summary", { scope });
+  readOf<PortfolioSummary>("portfolio_summary", { scope });
 /** Gain of the day through the day, from the Trade Republic prices every ten minutes. */
-export const dayCurve = () => invoke<{ t: number; gain: number }[]>("day_curve");
+export const dayCurve = () => readOf<{ t: number; gain: number }[]>("day_curve");
 /** Price of each instrument of the list through the day, from the previous close to now. */
-export const daySparks = () => invoke<Record<string, number[]>>("day_sparks");
+export const daySparks = () => readOf<Record<string, number[]>>("day_sparks");
 export const positionDetail = (isin: string) =>
-  invoke<PositionDetail | null>("position_detail", { isin });
+  readOf<PositionDetail | null>("position_detail", { isin });
 
 export const bilanGet = (scope: Scope, year: number) =>
-  invoke<Bilan>("bilan_get", { scope, year });
+  readOf<Bilan>("bilan_get", { scope, year });
 export const benchmarkCurve = (scope: Scope, key: BenchmarkKey) =>
-  invoke<BenchmarkCurve>("benchmark_curve", { scope, key });
+  readOf<BenchmarkCurve>("benchmark_curve", { scope, key });
 
-export const instrumentSheet = (isin: string) => invoke<Sheet>("instrument_sheet", { isin });
+export const instrumentSheet = (isin: string) => readOf<Sheet>("instrument_sheet", { isin });
 export const technicalSheet = (isin: string) => invoke<Technical>("technical_sheet", { isin });
 export const newsList = (isin: string) => invoke<NewsItem[]>("news_list", { isin });
-export const newsFeed = (force: boolean) => invoke<NewsFeed>("news_feed", { force });
+export const newsFeed = (force: boolean) => readOf<NewsFeed>("news_feed", { force });
 export const openLink = (url: string) => invoke<void>("open_link", { url });
-export const agenda = (scope: Scope) => invoke<AgendaLine[]>("agenda", { scope });
+export const agenda = (scope: Scope) => readOf<AgendaLine[]>("agenda", { scope });
 export const whyMoving = (isin: string) => invoke<WhyMoving>("why_moving", { isin });
 
-export const taxYear = (year: number) => invoke<TaxScreen>("tax_year", { year });
+export const taxYear = (year: number) => readOf<TaxScreen>("tax_year", { year });
 export const taxSimulate = (request: SimRequest | null) =>
-  invoke<Simulator>("tax_simulate", { request });
-export const taxExport = (year: number) => invoke<string>("tax_export", { year });
+  readOf<Simulator>("tax_simulate", { request });
+export const taxExport = (year: number) => askFor<string>("tax_export", { year });
 export const openFolder = (path: string) => invoke<void>("open_folder", { path });
 /** Mac only: under Windows the screen calls `window.print()`. */
 export const printPage = () => invoke<void>("print_page");
@@ -1037,24 +1067,24 @@ export const aiTest = () => invoke<string>("ai_test");
 export const aiRunning = () => invoke<AiRunning[]>("ai_running");
 
 export const aiAnalyzeInstrument = (isin: string) =>
-  invoke<AnalysisView>("ai_analyze_instrument", { isin });
-export const aiAnalysesList = (isin: string) => invoke<AnalysisItem[]>("ai_analyses_list", { isin });
+  askFor<AnalysisView>("ai_analyze_instrument", { isin });
+export const aiAnalysesList = (isin: string) => readOf<AnalysisItem[]>("ai_analyses_list", { isin });
 export const aiAnalysisGet = (id: number) => invoke<AnalysisView>("ai_analysis_get", { id });
-export const aiBriefToday = () => invoke<AnalysisView | null>("ai_brief_today");
-export const aiBriefRun = () => invoke<AnalysisView>("ai_brief_run");
+export const aiBriefToday = () => readOf<AnalysisView | null>("ai_brief_today");
+export const aiBriefRun = () => askFor<AnalysisView>("ai_brief_run");
 
 /** With `alone`, a new conversation where only `text` is sent: Claude can read nothing else. */
 export const assistantSend = (text: string, alone = false) =>
-  invoke<AssistantReply>("assistant_send", { text, alone });
+  askFor<AssistantReply>("assistant_send", { text, alone });
 export const assistantReset = () => invoke<void>("assistant_reset");
 export const analyzeSimulation = (text: string) =>
-  invoke<AssistantReply>("assistant_send", { text, isolated: true });
+  askFor<AssistantReply>("assistant_send", { text, isolated: true });
 
 /** Every alert, or those of one instrument. */
 export const alertsList = (isin?: string) =>
   invoke<Alert[]>("alerts_list", { isin: isin ?? null });
 export const alertAdd = (isin: string | null, kind: AlertKind, params: AlertParams, rearm: boolean) =>
-  invoke<void>("alert_add", { isin, kind, params, rearm });
+  askFor<void>("alert_add", { isin, kind, params, rearm });
 export const alertRemove = (id: number) => invoke<void>("alert_remove", { id });
 export const alertLog = () => invoke<AlertLine[]>("alert_log");
 
@@ -1329,7 +1359,7 @@ export interface FundSnapshot {
   lines: number;
 }
 
-export const exposureGet = (scope: Scope) => invoke<ExposureView>("exposure_get", { scope });
+export const exposureGet = (scope: Scope) => readOf<ExposureView>("exposure_get", { scope });
 // ---- Briefing (PLAN-5 § 5.10) ----
 
 export interface BriefingItem {
@@ -1350,8 +1380,8 @@ export interface Briefing {
   coverage: string[];
 }
 
-export const briefingGet = (scope: Scope) => invoke<Briefing>("briefing_get", { scope });
-export const briefingMarkRead = (scope: Scope, keys: string[]) => invoke<void>("briefing_mark_read", { scope, keys });
+export const briefingGet = (scope: Scope) => readOf<Briefing>("briefing_get", { scope });
+export const briefingMarkRead = (scope: Scope, keys: string[]) => askFor<void>("briefing_mark_read", { scope, keys });
 
 // ---- « Dans 12 mois » ----
 
@@ -1374,7 +1404,7 @@ export interface PriceOutlook {
   analysts?: OutlookCases & { count: number };
 }
 
-export const outlookGet = (isin: string) => invoke<PriceOutlook | null>("outlook_get", { isin });
+export const outlookGet = (isin: string) => readOf<PriceOutlook | null>("outlook_get", { isin });
 
 // ---- « Le dollar, sur un an » ----
 
@@ -1384,7 +1414,7 @@ export interface Dollar {
   rateThen: number;
 }
 
-export const dollarEffect = (scope: Scope) => invoke<Dollar | null>("dollar_effect", { scope });
+export const dollarEffect = (scope: Scope) => readOf<Dollar | null>("dollar_effect", { scope });
 
 // ---- Step 6 (PLAN-6) ----
 
@@ -1451,7 +1481,7 @@ export interface UserFund {
 }
 
 export const feesProjection = (scope: ScopeSet, years: number, ratePct: number, monthly: number, withOrders: boolean) =>
-  invoke<FeesView>("fees_projection", { scope, years, ratePct, monthly, withOrders });
+  readOf<FeesView>("fees_projection", { scope, years, ratePct, monthly, withOrders });
 export const fundEquivalents = (asked: {
   isin: string;
   account: AccountKind;
@@ -1460,7 +1490,7 @@ export const fundEquivalents = (asked: {
   ter?: number;
   years: number;
   ratePct: number;
-}) => invoke<EquivalentsView>("fund_equivalents", { asked });
+}) => readOf<EquivalentsView>("fund_equivalents", { asked });
 export const fundEquivalentSave = (fund: UserFund) => invoke<void>("fund_equivalent_save", { fund });
 export const fundEquivalentDelete = (id: number) => invoke<void>("fund_equivalent_delete", { id });
 
@@ -1514,8 +1544,8 @@ export interface PastRates {
   passive: PastRate[];
 }
 
-export const projectionRun = (scope: ScopeSet, plan: ProjectionPlan) => invoke<Projection>("projection_run", { scope, plan });
-export const pastRates = (scope: ScopeSet) => invoke<PastRates>("past_rates", { scope });
+export const projectionRun = (scope: ScopeSet, plan: ProjectionPlan) => readOf<Projection>("projection_run", { scope, plan });
+export const pastRates = (scope: ScopeSet) => readOf<PastRates>("past_rates", { scope });
 
 export type AllocationAxis = "account" | "kind" | "sector" | "country";
 
@@ -1535,10 +1565,10 @@ export interface TargetView {
 }
 
 export const allocationTarget = (scope: Scope, axis: AllocationAxis) =>
-  invoke<TargetView>("allocation_target", { scope, axis });
+  readOf<TargetView>("allocation_target", { scope, axis });
 export const allocationTargetSave = (
   scope: Scope,
   axis: AllocationAxis,
   rows: { label: string; pct: number }[],
   baseRevision: number | null,
-) => invoke<number>("allocation_target_save", { scope, axis, rows, baseRevision });
+) => askFor<number>("allocation_target_save", { scope, axis, rows, baseRevision });

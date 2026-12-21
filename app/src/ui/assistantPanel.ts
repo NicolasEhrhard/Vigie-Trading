@@ -214,6 +214,8 @@ export function createAssistantPanel(dialogs: Dialogs) {
       open();
       await ask(text, true);
     },
+    /** A new conversation: what was said of one broker is not told in the space of another. */
+    reset,
     /** Opens with a question written but not sent. */
     prefill(text: string): void {
       area.value = text;

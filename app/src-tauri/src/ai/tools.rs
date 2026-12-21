@@ -11,7 +11,7 @@ use crate::ai::context::{
     account_name, day_text, instrument_context, kind_label, r2, rows as candle_rows,
 };
 use crate::commands::read_entries;
-use crate::db::repo::{self, TransactionFilter};
+use crate::db::repo::{self, TransactionFilter, Whose};
 use crate::db::Db;
 use crate::domain::bilan::{self, paris_day};
 use crate::domain::dossier::Provenance;
@@ -47,6 +47,8 @@ pub const SEARCH: &str = "search_instruments";
 /// What the tools read.
 pub struct Env<'a> {
     pub db: &'a Db,
+    /// The accounts the answers are about: those of the broker on screen.
+    pub whose: Whose,
     pub market: &'a Market,
     pub prices: &'a PriceBoard,
 }
@@ -192,7 +194,10 @@ async fn portfolio_summary(
     let scope = scope_of(input)?.to_owned();
     let mut entries = env
         .db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = env.whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     if scope != "ALL" {
         entries.retain(|entry| entry.account_kind == scope);
@@ -277,11 +282,10 @@ async fn transactions(env: &Env<'_>, input: &Value) -> Result<Value, AppError> {
         to: day_of(&input["to"])?.map(end_of_day),
         kind: kind.to_owned(),
     };
+    let whose = env.whose.clone();
     let mut rows = env
         .db
-        .call(move |conn| {
-            repo::transactions_filtered(conn, &repo::Whose::Every, &filter, MAX_OPERATIONS + 1)
-        })
+        .call(move |conn| repo::transactions_filtered(conn, &whose, &filter, MAX_OPERATIONS + 1))
         .await?;
     let truncated = rows.len() > MAX_OPERATIONS as usize;
     rows.truncate(MAX_OPERATIONS as usize);
@@ -331,7 +335,10 @@ async fn gains_by_month(
         .ok_or_else(|| invalid("Année invalide."))?;
     let mut entries = env
         .db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = env.whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     if scope != "ALL" {
         entries.retain(|entry| entry.account_kind == scope);
@@ -431,7 +438,8 @@ fn recent_results(events: &[EarningsEvent]) -> Vec<&EarningsEvent> {
 
 async fn instrument(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Value, AppError> {
     let isin = known_isin(env, input).await?;
-    let context = instrument_context(env.db, env.market, env.prices, isin, today).await?;
+    let context =
+        instrument_context(env.db, &env.whose, env.market, env.prices, isin, today).await?;
     let mut sheet = context.without_candles();
     if let Some(data) = fiche::technical_data(env.db, env.market, isin, today).await? {
         let levels = technique::levels(&data.daily, data.view.atr);
@@ -502,14 +510,15 @@ async fn search(env: &Env<'_>, input: &Value) -> Result<Value, AppError> {
         .split_whitespace()
         .map(str::to_owned)
         .collect();
+    let whose = env.whose.clone();
     let (all, held, watched) = env
         .db
-        .call(|conn| {
-            let held: HashSet<String> = repo::held(conn, &repo::Whose::Every)?
+        .call(move |conn| {
+            let held: HashSet<String> = repo::held(conn, &whose)?
                 .into_iter()
                 .map(|row| row.isin)
                 .collect();
-            let watched: HashSet<String> = repo::watchlist(conn)?.into_iter().collect();
+            let watched: HashSet<String> = repo::watched(conn, &whose)?.into_iter().collect();
             Ok((repo::instrument_names(conn)?, held, watched))
         })
         .await?;
@@ -571,7 +580,7 @@ async fn tax_year(env: &Env<'_>, input: &Value, today: NaiveDate) -> Result<Valu
         .and_then(|year| i32::try_from(year).ok())
         .filter(|year| (1970..=today.year() + 1).contains(year))
         .ok_or_else(|| invalid("Année invalide."))?;
-    let result = compute(env.db, env.prices, year, today).await?;
+    let result = compute(env.db, &env.whose, env.prices, year, today).await?;
     let value = serde_json::to_value(result).map_err(|error| invalid(error.to_string()))?;
     Ok(rounded(value))
 }
@@ -722,6 +731,7 @@ mod tests {
         let (db, market, prices) = env_with_operations().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -775,6 +785,7 @@ mod tests {
         let (db, market, prices) = env_with_operations().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -811,6 +822,7 @@ mod tests {
         let (db, market, prices) = env_with_operations().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -841,6 +853,7 @@ mod tests {
         let (db, market, prices) = env_with_operations().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -897,6 +910,7 @@ mod tests {
         let (db, market, prices) = env_with_operations().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -935,6 +949,7 @@ mod tests {
         let (db, market, prices) = database().await;
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };
@@ -1006,6 +1021,7 @@ mod tests {
         .unwrap();
         let env = Env {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
         };

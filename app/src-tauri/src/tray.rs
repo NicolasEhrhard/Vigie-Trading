@@ -12,14 +12,18 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::alerts;
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
 use crate::commands::{read_entries, summarise, today, Entry};
-use crate::db::{connections, repo};
+use crate::db::connections;
+use crate::db::repo::{self, Whose};
 use crate::events;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
 
 /// Copy of the discreet mode of the screen.
 const DISCREET_KEY: &str = "ui.discret";
+/// The broker whose pages the screen shows, written by the screen.
+const SHOWN_BROKER: &str = "ui.courtierComptant";
 
 const ID: &str = "vigie";
 const WINDOW: &str = "main";
@@ -152,18 +156,29 @@ pub fn portfolio_changed(app: &AppHandle) {
 /// after a synchronisation only, not at each price.
 async fn follow(app: AppHandle) {
     let mut entries: Option<Vec<Entry>> = None;
+    let mut read_for = String::new();
     let mut written: Option<Texts> = None;
     let mut turns = tokio::time::interval(REFRESH);
     loop {
         turns.tick().await;
         let state = app.state::<AppState>();
         let tray = app.state::<Tray>();
-        if tray.stale.swap(false, Ordering::Relaxed) || entries.is_none() {
-            match state
-                .db
-                .call(|conn| read_entries(conn, &repo::Whose::Every))
-                .await
-            {
+        // The icon speaks of the broker on screen, and so does the alert of the portfolio.
+        let shown = state
+            .db
+            .call(|conn| repo::setting_get(conn, SHOWN_BROKER))
+            .await
+            .unwrap_or(None)
+            .unwrap_or_else(|| TRADE_REPUBLIC_CONNECTION.to_owned());
+        let stale = tray.stale.swap(false, Ordering::Relaxed);
+        if stale || entries.is_none() || shown != read_for {
+            let whose = Whose::of(&shown);
+            // The figures of another broker are never shown for this one.
+            if shown != read_for {
+                entries = None;
+                read_for = shown;
+            }
+            match state.db.call(move |conn| read_entries(conn, &whose)).await {
                 Ok(read) => entries = Some(read),
                 Err(error) => {
                     tracing::warn!(%error, "could not read the portfolio for the tray");

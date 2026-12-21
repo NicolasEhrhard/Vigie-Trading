@@ -789,6 +789,8 @@ mod tests {
         for (name, kept) in &before {
             if name == "allocation_targets" {
                 assert_eq!(after[name].1, targets);
+            } else if name == "ai_analyses" {
+                assert_eq!(after[name].1, kept.1);
             } else {
                 assert_eq!(after.get(name), Some(kept), "{name} changed");
             }
@@ -875,6 +877,41 @@ mod tests {
         assert_eq!(repo::movements(&conn, &xtb).unwrap().len(), 4);
         // An unknown connection has nothing, rather than everything.
         assert!(repo::held(&conn, &repo::Whose::of("zzz"))
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn each_broker_has_its_own_watch_list() {
+        let db = Db::init(frozen_v8()).unwrap();
+        let mut conn = db.0.lock().unwrap();
+        conn.execute(
+            "INSERT INTO connections(id, broker, label, environment) VALUES('xtb', 'XTB', 'XTB', 'LIVE')",
+            [],
+        )
+        .unwrap();
+        let (tr, xtb) = (repo::Whose::of("tr"), repo::Whose::of("xtb"));
+        repo::watchlist_replace(&mut conn, &["A".into(), "B".into()]).unwrap();
+        for isin in ["C", "B", "C"] {
+            repo::local_watch_add(&conn, &xtb, isin).unwrap();
+        }
+        assert_eq!(repo::watched(&conn, &tr).unwrap(), ["A", "B"]);
+        assert_eq!(repo::watched(&conn, &xtb).unwrap(), ["C", "B"]);
+        assert_eq!(
+            repo::watched(&conn, &repo::Whose::Every).unwrap(),
+            ["A", "B", "C"]
+        );
+        // The prices of both lists are followed.
+        assert!(repo::tracked_isins(&conn)
+            .unwrap()
+            .contains(&"C".to_owned()));
+        // A new reading of the list of Trade Republic leaves the other alone.
+        repo::watchlist_replace(&mut conn, &[]).unwrap();
+        repo::local_watch_remove(&conn, &xtb, "C").unwrap();
+        assert_eq!(repo::watched(&conn, &xtb).unwrap(), ["B"]);
+        // A connection that does not exist keeps nothing.
+        repo::local_watch_add(&conn, &repo::Whose::of("zzz"), "D").unwrap();
+        assert!(repo::watched(&conn, &repo::Whose::of("zzz"))
             .unwrap()
             .is_empty());
     }

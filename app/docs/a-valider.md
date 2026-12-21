@@ -1565,3 +1565,20 @@ Fait avant le lot 105, qui attend un export de l'utilisateur (PLAN-11 § 7). Mig
 Toute lecture des positions ou des opérations demande maintenant à qui elles sont (`repo::Whose` : une connexion, ou `Every`). Les appelants passent encore `Every` ou `tr` : rien ne change à l'écran, le lot 107 leur donne le courtier choisi.
 
 Vérifié : photographie identique ; sur la base figée, un XTB inventé qui détient le même titre ne change aucune des huit lectures de Trade Republic ; une connexion inconnue ne lit rien ; v10 vers v11 sans perte, échec en route sans effet, base v12 refusée.
+
+## Étape 11 — Lot 107 : les pages d'un seul courtier
+
+Chaque commande qui rend des chiffres personnels (36) reçoit la connexion de l'écran ; aucune ne lit plus « tous les comptes ». Restent communs : les données de marché, les alertes de cours, et la carte « Mes courtiers » qui additionne connexion par connexion.
+
+- **À l'écran** : changer de courtier relit la page affichée, la liste, la courbe du jour, le graphique, et commence une nouvelle conversation avec Claude. Une réponse qui arrive après le changement est jetée et la question reposée (`readOf`, `api.ts`).
+- **Un courtier à levier choisi (IG)** : ses pages à lui, comme avant ; l'icône et Claude parlent du dernier courtier comptant (`ui.courtierComptant`).
+- **Séparés aussi** : la liste de suivi (locale pour un courtier dont Vigie ne lit pas la liste, D8), les cibles, les nouvelles déjà lues du tableau de bord, le brief du jour et les analyses de Claude (`ai_analyses.connection_id`, ajoutée à la v11 : ce qui existe est à `tr`), l'export fiscal (`fiscalite-xtb-2026.csv`).
+- **Trouvé par le test** : l'écart de quantité aurait accusé Trade Republic pour un compte XTB ; il ne regarde plus que Trade Republic.
+
+Vérifié : les photographies des écrans sont rejouées sur une base où un XTB inventé détient les mêmes titres, avec sa cible et sa liste : pas un octet ne change. Banc d'essai `scripts/etape11.html` (deux courtiers comptants, réponses de Trade Republic retardées de 1,5 s) : jamais un chiffre de l'un chez l'autre. `cargo fmt`, `clippy`, `tsc` propres ; 531 tests passés, 10 ignorés.
+
+Limites :
+1. L'alerte « prix de revient » d'un titre détenu chez deux courtiers est jugée sur le prix de revient des deux réunis : une alerte ne dit pas encore pour quel courtier elle est. À régler au lot 110, avant le premier import.
+2. L'alerte sur le gain du jour du portefeuille porte sur le courtier affiché.
+3. `the_connection_refreshes_every_minute_and_reads_whole_when_the_funds_move` (IG) a échoué une fois sur les passages de ce lot, puis réussi onze fois de suite : il dépend de délais de 60 à 250 ms, et ce lot ne touche pas à ce code.
+4. Pas essayé dans la fenêtre native : une base v11 ne s'ouvrirait plus avec la 0.12.0 installée.

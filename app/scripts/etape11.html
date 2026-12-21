@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 11 : deux courtiers comptants (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page et le vrai `main.ts` avec un cœur simulé (`mockIPC`) et des chiffres inventés :
+  1 111 € chez Trade Republic, 2 222 € chez XTB. `npx vite --port 1420`, puis
+  `http://127.0.0.1:1420/scripts/etape11.html#lent` : les réponses de Trade Republic arrivent après
+  1,5 s, pour voir qu'une réponse en retard ne s'affiche jamais dans l'espace de l'autre courtier.
+  `window.__calls` garde chaque question posée au cœur, avec sa connexion.
+-->
+<script type="module">
+import { mockIPC } from "@tauri-apps/api/mocks";
+
+const slow = location.hash === "#lent";
+const NOW = Math.floor(Date.now() / 1000);
+const caps = (access, livePrices) => ({ access, families: ["CASH"], livePrices, taxDocument: false, watchlist: livePrices });
+const card = (id, broker, label, colour, capabilities, value) => ({
+  id, broker, brokerName: label, country: "DE", label, environment: "LIVE", colour, capabilities,
+  lastSyncAt: NOW - 90, dataAsOf: NOW - 90, status: "UP_TO_DATE", accounts: ["PEA", "CTO"], value, valueIsClose: false,
+});
+const igCaps = { access: "OFFICIAL_API", families: ["LEVERAGED"], livePrices: false, taxDocument: false, watchlist: false };
+const connections = [
+  card("tr", "TRADE_REPUBLIC", "Trade Republic", "#c3cad5", caps("UNOFFICIAL", true), 1111),
+  card("xtb", "XTB", "XTB", "#d63a2f", caps("FILE_IMPORT", false), 2222),
+  { ...card("ig", "IG", "IG", "#e4572e", igCaps, 3333), accounts: ["CFD"] },
+];
+const figures = { tr: { total: 1111, name: "Titre TR" }, xtb: { total: 2222, name: "Titre XTB" } };
+const isin = (connection) => (connection === "xtb" ? "FR0000000002" : "FR0000000001");
+const saved = new Map();
+window.__calls = [];
+const answer = (name, args) => {
+  const mine = figures[args?.connection];
+  switch (name) {
+    case "connections_list": return { connections, marketLive: true, toReview: 0, serviceFailing: false };
+    case "catalogue_list": return [];
+    case "auth_status": return { state: "connected" };
+    case "settings_get": return saved.get(args.key) ?? null;
+    case "settings_set": saved.set(args.key, args.value); return null;
+    case "app_version": return "0.12.0";
+    case "leverage_view": return { accounts: [] };
+    case "portfolio_summary": return {
+      total: mine.total, totalIsClose: false, today: { gain: mine.total / 100, pct: 1 },
+      todayLines: [{ isin: isin(args.connection), name: mine.name, account: "CTO", gain: mine.total / 100, pct: 1 }],
+      periods: [], curve: [], positions: [],
+    };
+    case "watchlist_get": return [{ isin: isin(args.connection), name: mine.name, group: "CTO", price: 10, dayChangePct: 1 }];
+    case "day_curve": return [{ t: NOW - 3600, gain: 0 }, { t: NOW, gain: mine.total / 100 }];
+    case "day_sparks": return {};
+    case "search": return { hits: [], limited: false };
+    case "chart_data": return { candles: [], indicators: [], trades: [], pruConverted: false, loadFailed: false };
+    case "instrument_get": return { isin: args.isin, name: args.isin, kind: "STOCK", watched: false, sources: [], sheetRead: true };
+    case "news_feed": return { enabled: false, refreshing: false, positions: [], market: [], followed: 0, leftOut: 0 };
+    case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "ai_running": return [];
+    default: return null;
+  }
+};
+mockIPC((name, args) => {
+  window.__calls.push({ name, connection: args?.connection });
+  if (args?.connection !== "tr" || !slow) return answer(name, args);
+  return new Promise((done) => setTimeout(() => done(answer(name, args)), 1500));
+}, { shouldMockEvents: true });
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

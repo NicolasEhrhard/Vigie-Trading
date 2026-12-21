@@ -1,7 +1,8 @@
 -- Version 11 (PLAN-11 § 3): several brokers of cash accounts, one of them read from a file (XTB).
 --
 -- Three tables are added. `allocation_targets` is rebuilt to say whose accounts a target is for:
--- its key has to change, and no table points to it. No other table is touched: `accounts`,
+-- its key has to change, and no table points to it. `ai_analyses` says whose position
+-- was told to Claude. No other table is touched: `accounts`,
 -- `transactions` and `broker_positions` have had `connection_id` since version 9.
 
 -- The daily closes, in euros, of what is held at a broker that gives no price. The closes of
@@ -49,3 +50,6 @@ INSERT INTO allocation_targets_v11(connection_id, scope, axis, revision, label, 
 SELECT 'tr', scope, axis, revision, label, weight_bp, created_at FROM allocation_targets;
 DROP TABLE allocation_targets;
 ALTER TABLE allocation_targets_v11 RENAME TO allocation_targets;
+
+-- The analyses and the briefs written so far are about Trade Republic.
+ALTER TABLE ai_analyses ADD COLUMN connection_id TEXT NOT NULL DEFAULT 'tr';

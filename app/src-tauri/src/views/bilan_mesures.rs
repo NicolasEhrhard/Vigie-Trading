@@ -7,6 +7,7 @@ use std::time::Instant;
 use super::*;
 use crate::broker::model::BrokerOperation;
 use crate::commands::read_entries;
+use crate::db::repo::Whose;
 use crate::db::Db;
 use crate::market::candles::Candle;
 
@@ -141,7 +142,9 @@ fn measure_step5(conn: &mut rusqlite::Connection, today: NaiveDate) {
     println!("exposition : médiane {median:.1} ms, 95e centile {p95:.1} ms");
     let now = perf::end_of_day(today);
     let (median, p95) = timed(|| {
-        std::hint::black_box(crate::views::briefing::read(conn, "ALL", today, now).unwrap());
+        std::hint::black_box(
+            crate::views::briefing::read(conn, &Whose::Every, "ALL", today, now).unwrap(),
+        );
     });
     println!(
         "synthèse depuis la dernière visite : médiane {median:.1} ms, 95e centile {p95:.1} ms"
@@ -175,8 +178,8 @@ async fn mesures_etape5() {
         fill(conn, today)?;
         let now = perf::end_of_day(today);
         let (median, p95) = timed(|| {
-            let entries = read_entries(conn, &crate::db::repo::Whose::Every).unwrap();
-            let known = read_known(conn, &entries, ALL_ACCOUNTS, today).unwrap();
+            let entries = read_entries(conn, &Whose::Every).unwrap();
+            let known = read_known(conn, &Whose::Every, &entries, ALL_ACCOUNTS, today).unwrap();
             let view = build(
                 entries,
                 &known,
@@ -254,9 +257,17 @@ async fn mesures_etape7() {
     let bilan = |db: &Db| {
         let db = db.clone();
         async move {
-            let view = bilan_at(&db, &PriceBoard::default(), ALL_ACCOUNTS, 2026, today, now)
-                .await
-                .unwrap();
+            let view = bilan_at(
+                &db,
+                &Whose::Every,
+                &PriceBoard::default(),
+                ALL_ACCOUNTS,
+                2026,
+                today,
+                now,
+            )
+            .await
+            .unwrap();
             std::hint::black_box(serde_json::to_string(&view).unwrap());
         }
     };
@@ -280,7 +291,9 @@ async fn mesures_etape7() {
     );
     let prices = PriceBoard::default();
     let start = Instant::now();
-    let first = fiscalite::compute(&db, &prices, 2026, today).await.unwrap();
+    let first = fiscalite::compute(&db, &Whose::Every, &prices, 2026, today)
+        .await
+        .unwrap();
     std::hint::black_box(serde_json::to_string(&first).unwrap());
     println!(
         "fiscalité, première lecture : {:.1} ms",
@@ -289,7 +302,9 @@ async fn mesures_etape7() {
     let mut times = Vec::new();
     for _ in 0..RUNS {
         let start = Instant::now();
-        let year = fiscalite::compute(&db, &prices, 2026, today).await.unwrap();
+        let year = fiscalite::compute(&db, &Whose::Every, &prices, 2026, today)
+            .await
+            .unwrap();
         std::hint::black_box(serde_json::to_string(&year).unwrap());
         times.push(start.elapsed().as_secs_f64() * 1_000.0);
     }
@@ -402,7 +417,7 @@ async fn mesures_etape8() {
         let mut found = 0;
         for _ in 0..RUNS {
             let start = Instant::now();
-            let hits = crate::commands::search_known(&db, &prices, query)
+            let hits = crate::commands::search_known(&db, &Whose::Every, &prices, query)
                 .await
                 .unwrap();
             found = hits.len();
@@ -541,9 +556,10 @@ async fn mesures_etape9() {
     let mut times = Vec::new();
     for _ in 0..RUNS {
         let start = Instant::now();
-        let view = crate::commands::portfolio_summary_at(&db, &prices, "ALL", today, now)
-            .await
-            .unwrap();
+        let view =
+            crate::commands::portfolio_summary_at(&db, &Whose::Every, &prices, "ALL", today, now)
+                .await
+                .unwrap();
         std::hint::black_box(serde_json::to_string(&view).unwrap());
         times.push(start.elapsed().as_secs_f64() * 1_000.0);
     }
@@ -551,9 +567,10 @@ async fn mesures_etape9() {
     let mut times = Vec::new();
     for _ in 0..RUNS {
         let start = Instant::now();
-        let view = crate::commands::portfolio_summary_at(&db, &prices, "CTO", today, now)
-            .await
-            .unwrap();
+        let view =
+            crate::commands::portfolio_summary_at(&db, &Whose::Every, &prices, "CTO", today, now)
+                .await
+                .unwrap();
         std::hint::black_box(serde_json::to_string(&view).unwrap());
         times.push(start.elapsed().as_secs_f64() * 1_000.0);
     }

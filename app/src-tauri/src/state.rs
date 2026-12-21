@@ -147,8 +147,8 @@ pub struct AppState {
     pub code: ClaudeCode,
     /// The requests to Claude in progress: feature, and instrument for an analysis.
     pub ai_running: Mutex<HashSet<(&'static str, Option<String>)>>,
-    /// The conversation of the assistant, kept in memory only.
-    pub conversation: tokio::sync::Mutex<Vec<serde_json::Value>>,
+    /// The connection the assistant speaks of and the conversation, kept in memory only.
+    pub conversation: tokio::sync::Mutex<(Option<String>, Vec<serde_json::Value>)>,
     emit: Emit,
     connections: Connections,
     /// The connection of the leveraged broker: its session and its synchronisation (PLAN-9).

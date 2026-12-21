@@ -7,6 +7,7 @@ use tauri::State;
 use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
 use crate::commands::today;
 use crate::db::choices::{self as store, SavedTarget};
+use crate::db::repo::Whose;
 use crate::db::Db;
 use crate::domain::allocation::{self, Comparison, Target};
 use crate::error::AppError;
@@ -47,17 +48,25 @@ fn groups_of(allocation: Allocation, axis: &str) -> Vec<(String, f64)> {
         .collect()
 }
 
+/// The connection a target belongs to.
+fn owner(whose: &Whose) -> &str {
+    whose.connection().unwrap_or(TRADE_REPUBLIC_CONNECTION)
+}
+
 #[tauri::command]
 pub async fn allocation_target(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     axis: String,
 ) -> Result<TargetView, AppError> {
-    target_at(&state.db, &state.prices, &scope, &axis, today()).await
+    let whose = Whose::Of(connection);
+    target_at(&state.db, &whose, &state.prices, &scope, &axis, today()).await
 }
 
 pub(crate) async fn target_at(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     scope: &str,
     axis: &str,
@@ -66,10 +75,10 @@ pub(crate) async fn target_at(
     check(scope, axis)?;
     let (entries, known, saved) = db
         .call({
-            let (scope, axis) = (scope.to_owned(), axis.to_owned());
+            let (scope, axis, whose) = (scope.to_owned(), axis.to_owned(), whose.clone());
             move |conn| {
-                let (entries, known) = read_everything(conn, today)?;
-                let saved = store::target_get(conn, TRADE_REPUBLIC_CONNECTION, &scope, &axis)?;
+                let (entries, known) = read_everything(conn, &whose, today)?;
+                let saved = store::target_get(conn, owner(&whose), &scope, &axis)?;
                 Ok((entries, known, saved))
             }
         })
@@ -88,11 +97,13 @@ pub(crate) async fn target_at(
 #[tauri::command]
 pub async fn allocation_target_save(
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
     axis: String,
     rows: Vec<Target>,
     base_revision: Option<u32>,
 ) -> Result<u32, AppError> {
+    let whose = Whose::Of(connection);
     check(&scope, &axis)?;
     let rows: Vec<Target> = rows
         .into_iter()
@@ -116,7 +127,7 @@ pub async fn allocation_target_save(
         .call(move |conn| {
             store::target_save(
                 conn,
-                TRADE_REPUBLIC_CONNECTION,
+                owner(&whose),
                 &scope,
                 &axis,
                 &rows,

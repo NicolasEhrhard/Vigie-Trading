@@ -7,7 +7,8 @@ use serde_json::{json, Map, Value};
 
 use crate::ai::analysis::Chart;
 use crate::commands::read_entries;
-use crate::db::{repo, Db};
+use crate::db::repo::{self, Whose};
+use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::domain::perf::{self, Holding};
 use crate::domain::technique;
@@ -172,12 +173,13 @@ fn season_window_text(today: NaiveDate) -> String {
 /// displayed exchange, the news and the position. Reads the cache only.
 pub async fn instrument_context(
     db: &Db,
+    whose: &Whose,
     market: &Market,
     prices: &PriceBoard,
     isin: &str,
     today: NaiveDate,
 ) -> Result<InstrumentContext, AppError> {
-    let (sheet, _, _) = fiche::build_sheet(db, market, prices, isin).await?;
+    let (sheet, _, _) = fiche::build_sheet(db, whose, market, prices, isin).await?;
     let technical = fiche::technical_data(db, market, isin, today).await?;
     let news = fiche::news_items(db, isin).await?;
     let key = isin.to_owned();
@@ -346,12 +348,16 @@ pub async fn instrument_context(
 /// The change of the day of the portfolio and of each position (§ 7.8).
 pub async fn brief_context(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     today: NaiveDate,
     now: i64,
 ) -> Result<Value, AppError> {
     let entries = db
-        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .call({
+            let whose = whose.clone();
+            move |conn| read_entries(conn, &whose)
+        })
         .await?;
     let held: Vec<_> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
     let total: f64 = held.iter().map(|entry| entry.value(prices)).sum();
@@ -544,9 +550,10 @@ mod tests {
     #[tokio::test]
     async fn the_data_of_an_instrument_have_no_number_of_account() {
         let (db, market, prices) = database().await;
-        let context = instrument_context(&db, &market, &prices, ISIN, day(2026, 11, 3))
-            .await
-            .unwrap();
+        let context =
+            instrument_context(&db, &Whose::Every, &market, &prices, ISIN, day(2026, 11, 3))
+                .await
+                .unwrap();
         let text = context.json.to_string();
         assert!(!text.contains(SECRET_ACCOUNT));
         assert!(!text.contains("ACC-"));
@@ -576,9 +583,15 @@ mod tests {
     #[tokio::test]
     async fn the_brief_has_the_day_of_each_position_without_account_number() {
         let (db, _, prices) = database().await;
-        let brief = brief_context(&db, &prices, day(2026, 11, 30), 1_796_000_000)
-            .await
-            .unwrap();
+        let brief = brief_context(
+            &db,
+            &Whose::Every,
+            &prices,
+            day(2026, 11, 30),
+            1_796_000_000,
+        )
+        .await
+        .unwrap();
         let text = brief.to_string();
         assert!(!text.contains(SECRET_ACCOUNT));
         assert_eq!(brief["positions"][0]["nom"], "TotalEnergies");

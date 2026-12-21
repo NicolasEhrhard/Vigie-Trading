@@ -9,7 +9,8 @@ use chrono_tz::Europe::Paris;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::db::{repo, Db};
+use crate::db::repo::{self, Whose};
+use crate::db::Db;
 use crate::domain::dossier;
 use crate::domain::earnings::{self, CalendarEntry, CalendarKind, ChartEvents};
 use crate::error::AppError;
@@ -80,15 +81,16 @@ fn read_dated(
 /// watched.
 pub(crate) fn agenda_isins(
     conn: &rusqlite::Connection,
+    whose: &Whose,
     scope: &str,
 ) -> Result<Vec<String>, AppError> {
-    let mut isins: Vec<String> = repo::held(conn, &repo::Whose::Every)?
+    let mut isins: Vec<String> = repo::held(conn, whose)?
         .into_iter()
         .filter(|row| scope == "ALL" || row.account_kind == scope)
         .map(|row| row.isin)
         .collect();
     if scope == "ALL" {
-        isins.extend(repo::watchlist(conn)?);
+        isins.extend(repo::watched(conn, whose)?);
     }
     let mut seen = HashSet::new();
     isins.retain(|isin| seen.insert(isin.clone()));
@@ -136,11 +138,12 @@ impl AgendaLine {
 /// The agenda from the cache alone.
 pub(crate) fn upcoming(
     conn: &rusqlite::Connection,
+    whose: &Whose,
     scope: &str,
     today: NaiveDate,
 ) -> Result<Vec<AgendaLine>, AppError> {
     let mut found = Vec::new();
-    for isin in agenda_isins(conn, scope)? {
+    for isin in agenda_isins(conn, whose, scope)? {
         found.extend(read_dated(conn, &isin, today)?);
     }
     Ok(agenda_lines(&found, today))
@@ -152,14 +155,16 @@ pub(crate) fn upcoming(
 pub async fn agenda(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     scope: String,
 ) -> Result<Vec<AgendaLine>, AppError> {
+    let whose = Whose::Of(connection);
     let today = Utc::now().with_timezone(&Paris).date_naive();
     let instruments = state
         .db
         .call(move |conn| {
             let mut found = Vec::new();
-            for isin in agenda_isins(conn, &scope)? {
+            for isin in agenda_isins(conn, &whose, &scope)? {
                 found.extend(read_dated(conn, &isin, today)?);
             }
             Ok(found)
@@ -648,10 +653,10 @@ mod tests {
         let found = db
             .call(move |conn| {
                 let mut found = Vec::new();
-                for isin in agenda_isins(conn, "ALL")? {
+                for isin in agenda_isins(conn, &Whose::Every, "ALL")? {
                     found.extend(read_dated(conn, &isin, today)?);
                 }
-                assert!(agenda_isins(conn, "PEA")?.is_empty());
+                assert!(agenda_isins(conn, &Whose::Every, "PEA")?.is_empty());
                 Ok(found)
             })
             .await

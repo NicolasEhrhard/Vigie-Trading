@@ -17,7 +17,8 @@ use crate::ai::{
     self, mcp, prompts, tools, Access, ApiResponse, Claude, Mode, Options, Request, Source, Tally,
     AI_BUSY, AI_NO_CONSENT, AI_NO_KEY, OPUS, SONNET,
 };
-use crate::db::repo::{self, AnalysisRow, UsageRow};
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
+use crate::db::repo::{self, AnalysisRow, UsageRow, Whose};
 use crate::db::Db;
 use crate::domain::perf::end_of_day;
 use crate::error::AppError;
@@ -285,6 +286,8 @@ fn with_search_limit(system: String, web_search: bool, searches: u32) -> String 
 /// What the calls of Claude need; the commands take it from `AppState`.
 pub(crate) struct Services<'a> {
     pub db: &'a Db,
+    /// The accounts Claude reads: those of the broker on screen.
+    pub whose: Whose,
     pub market: &'a Market,
     pub prices: &'a PriceBoard,
     pub claude: &'a Claude,
@@ -292,9 +295,10 @@ pub(crate) struct Services<'a> {
 }
 
 impl<'a> Services<'a> {
-    pub(crate) fn of(state: &'a AppState) -> Self {
+    pub(crate) fn of(state: &'a AppState, whose: Whose) -> Self {
         Self {
             db: &state.db,
+            whose,
             market: &state.market,
             prices: &state.prices,
             claude: &state.claude,
@@ -391,12 +395,14 @@ async fn save(
     now: i64,
 ) -> Result<AnalysisView, AppError> {
     let usage = tally.usage_row(new.kind, now);
+    let whose = services.whose.clone();
     let row = services
         .db
         .call(move |conn| {
             repo::ai_analysis_save(
                 conn,
                 &repo::NewAnalysis {
+                    connection: whose.connection().unwrap_or(TRADE_REPUBLIC_CONNECTION),
                     kind: new.kind,
                     isin: new.isin.as_deref(),
                     day: &new.day,
@@ -485,8 +491,15 @@ pub(crate) async fn run_instrument(
     now: i64,
 ) -> Result<AnalysisView, AppError> {
     let options = options_for(services.db, access).await?;
-    let context =
-        instrument_context(services.db, services.market, services.prices, isin, today).await?;
+    let context = instrument_context(
+        services.db,
+        &services.whose,
+        services.market,
+        services.prices,
+        isin,
+        today,
+    )
+    .await?;
     let Some(chart) = context.chart else {
         return Err(AppError::Invalid(NO_CHART.to_owned()));
     };
@@ -586,7 +599,7 @@ pub(crate) async fn run_brief(
     now: i64,
 ) -> Result<AnalysisView, AppError> {
     let options = options_for(services.db, access).await?;
-    let data = brief_context(services.db, services.prices, today, now).await?;
+    let data = brief_context(services.db, &services.whose, services.prices, today, now).await?;
     if data["positions"].as_array().is_none_or(Vec::is_empty) {
         return Err(AppError::Invalid(NO_POSITION.to_owned()));
     }
@@ -695,15 +708,17 @@ async fn refresh_candles(state: &AppState, isin: &str) {
 pub async fn ai_analyze_instrument(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<AnalysisView, AppError> {
+    let whose = Whose::Of(connection);
     let access = require_access(&state).await?;
     require_consent(&state, access.mode()).await?;
     let running = Running::start(&app, "INSTRUMENT", Some(isin.clone()))?;
     let work = tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         refresh_candles(&state, &isin).await;
-        let services = Services::of(&state);
+        let services = Services::of(&state, whose);
         let now = Utc::now().timestamp();
         let result = run_instrument(&services, &access, &isin, today(), now).await;
         drop(running);
@@ -715,11 +730,15 @@ pub async fn ai_analyze_instrument(
 
 /// The brief of the day, or `None` when none was written today.
 #[tauri::command]
-pub async fn ai_brief_today(state: State<'_, AppState>) -> Result<Option<AnalysisView>, AppError> {
+pub async fn ai_brief_today(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<Option<AnalysisView>, AppError> {
+    let whose = Whose::Of(connection);
     let day = today().to_string();
     let row = state
         .db
-        .call(move |conn| repo::ai_brief_of_day(conn, &day))
+        .call(move |conn| repo::ai_brief_of_day(conn, &whose, &day))
         .await?;
     match row {
         Some(row) => Ok(Some(analysis_view(&state.db, row).await?)),
@@ -732,13 +751,15 @@ pub async fn ai_brief_today(state: State<'_, AppState>) -> Result<Option<Analysi
 pub async fn ai_brief_run(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
 ) -> Result<AnalysisView, AppError> {
+    let whose = Whose::Of(connection);
     let access = require_access(&state).await?;
     require_consent(&state, access.mode()).await?;
     let running = Running::start(&app, "BRIEF", None)?;
     let work = tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
-        let services = Services::of(&state);
+        let services = Services::of(&state, whose);
         let result = run_brief(&services, &access, today(), Utc::now().timestamp()).await;
         drop(running);
         result
@@ -759,11 +780,13 @@ pub struct AnalysisItem {
 #[tauri::command]
 pub async fn ai_analyses_list(
     state: State<'_, AppState>,
+    connection: String,
     isin: String,
 ) -> Result<Vec<AnalysisItem>, AppError> {
+    let whose = Whose::Of(connection);
     let rows = state
         .db
-        .call(move |conn| repo::ai_analyses_list(conn, &isin))
+        .call(move |conn| repo::ai_analyses_list(conn, &whose, &isin))
         .await?;
     Ok(rows
         .into_iter()
@@ -938,6 +961,7 @@ async fn ask_through_code(
     let context = mcp::Context {
         env: tools::Env {
             db: services.db,
+            whose: services.whose.clone(),
             market: services.market,
             prices: services.prices,
         },
@@ -1007,6 +1031,7 @@ pub(crate) async fn run_assistant(
     conversation.push(json!({ "role": "user", "content": content }));
     let env = tools::Env {
         db: services.db,
+        whose: services.whose.clone(),
         market: services.market,
         prices: services.prices,
     };
@@ -1085,10 +1110,12 @@ pub(crate) async fn run_assistant(
 pub async fn assistant_send(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     text: String,
     alone: Option<bool>,
     isolated: Option<bool>,
 ) -> Result<AssistantReply, AppError> {
+    let whose = Whose::Of(connection);
     // Simulations send only the preview and never read or replace the chat history.
     let isolated = isolated.unwrap_or(false);
     let alone = isolated || alone.unwrap_or(false);
@@ -1100,7 +1127,8 @@ pub async fn assistant_send(
     let running = Running::start(&app, "ASSISTANT", None)?;
     let work = tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
-        let services = Services::of(&state);
+        let owner = whose.connection().map(str::to_owned);
+        let services = Services::of(&state, whose);
         let for_steps = app.clone();
         let emit = move |label: String| events::assistant_step(&for_steps, label);
         let mut preview = Vec::new();
@@ -1109,7 +1137,11 @@ pub async fn assistant_send(
             &mut preview
         } else {
             history = state.conversation.lock().await;
-            &mut *history
+            // What was said of one broker is not told in the space of another.
+            if history.0 != owner {
+                *history = (owner, Vec::new());
+            }
+            &mut history.1
         };
         if alone {
             conversation.clear();
@@ -1135,7 +1167,7 @@ pub async fn assistant_send(
 /// Starts a new conversation: nothing of the previous one is kept.
 #[tauri::command]
 pub async fn assistant_reset(state: State<'_, AppState>) -> Result<(), AppError> {
-    state.conversation.lock().await.clear();
+    state.conversation.lock().await.1.clear();
     Ok(())
 }
 
@@ -1216,6 +1248,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![analysis_reply(), analysis_reply()]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1258,7 +1291,7 @@ mod tests {
         assert_ne!(second.id, view.id);
         assert_ne!(second.created_at, view.created_at);
         let list = db
-            .call(|conn| repo::ai_analyses_list(conn, ISIN))
+            .call(|conn| repo::ai_analyses_list(conn, &Whose::Every, ISIN))
             .await
             .unwrap();
         assert_eq!(list.len(), 2);
@@ -1286,6 +1319,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![analysis_reply()]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1307,6 +1341,7 @@ mod tests {
         let (claude, _) = claude(&db, vec![(401, refused)]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1322,7 +1357,7 @@ mod tests {
         let (list, errors) = db
             .call(|conn| {
                 Ok((
-                    repo::ai_analyses_list(conn, ISIN)?,
+                    repo::ai_analyses_list(conn, &Whose::Every, ISIN)?,
                     repo::app_errors_recent(conn, 10)?,
                 ))
             })
@@ -1339,6 +1374,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1362,6 +1398,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![reply("end_turn", text)]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1369,7 +1406,7 @@ mod tests {
         };
         let today = day(2026, 11, 30);
         assert!(db
-            .call(|conn| repo::ai_brief_of_day(conn, "2026-11-30"))
+            .call(|conn| repo::ai_brief_of_day(conn, &Whose::of("tr"), "2026-11-30"))
             .await
             .unwrap()
             .is_none());
@@ -1388,14 +1425,20 @@ mod tests {
             .unwrap()
             .starts_with("Explique ma journée. Date du jour : 30/11/2026."));
         let kept = db
-            .call(|conn| repo::ai_brief_of_day(conn, "2026-11-30"))
+            .call(|conn| repo::ai_brief_of_day(conn, &Whose::of("tr"), "2026-11-30"))
             .await
             .unwrap()
             .unwrap();
         assert_eq!(kept.id, view.id);
+        // The brief of a broker is not the one of another.
+        assert!(db
+            .call(|conn| repo::ai_brief_of_day(conn, &Whose::of("xtb"), "2026-11-30"))
+            .await
+            .unwrap()
+            .is_none());
         // Another day has none.
         assert!(db
-            .call(|conn| repo::ai_brief_of_day(conn, "2026-12-01"))
+            .call(|conn| repo::ai_brief_of_day(conn, &Whose::of("tr"), "2026-12-01"))
             .await
             .unwrap()
             .is_none());
@@ -1460,6 +1503,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![answer_reply(), answer_reply()]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1502,6 +1546,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![tool_round(), answer_reply(), answer_reply()]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1616,6 +1661,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![paused, done]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1638,6 +1684,7 @@ mod tests {
         let (claude, mock) = claude(&db, vec![tool_round(); 12]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1662,6 +1709,7 @@ mod tests {
         let (claude, _) = claude(&db, vec![answer_reply(), (429, refused)]).await;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1739,6 +1787,7 @@ mod tests {
         );
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,
@@ -1800,6 +1849,7 @@ mod tests {
         code.accept_key = false;
         let services = Services {
             db: &db,
+            whose: Whose::Every,
             market: &market,
             prices: &prices,
             claude: &claude,

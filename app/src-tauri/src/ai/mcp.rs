@@ -269,6 +269,7 @@ mod tests {
         let context = Context {
             env: tools::Env {
                 db: &db,
+                whose: crate::db::repo::Whose::Every,
                 market: &market,
                 prices: &prices,
             },

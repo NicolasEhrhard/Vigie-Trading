@@ -17,6 +17,7 @@ import {
   type AiStatus,
   type AnalysisItem,
   type AnalysisView,
+  brokerNow,
 } from "../api";
 import { dateFr, nombre, parisDay, parisParts } from "../format";
 import { notReady, type createClaudeDialogs } from "./claudeDialogs";
@@ -330,7 +331,10 @@ export function createInstrumentBanner(deps: {
     running = true;
     render();
     try {
+      const broker = brokerNow();
       const view = await aiAnalyzeInstrument(target);
+      // Written about the position held at the broker shown before.
+      if (broker !== brokerNow() && target === isin) return void (await load(target, true));
       if (target === isin) {
         analysis = view;
         items = await aiAnalysesList(target);
@@ -513,8 +517,12 @@ export function createBriefCard(deps: { host: HTMLElement; dialogs: Dialogs }) {
     failure = null;
     running = true;
     render();
+    const broker = brokerNow();
     try {
-      brief = await aiBriefRun();
+      const written = await aiBriefRun();
+      // Written about the broker shown before: it waits in its own space.
+      if (broker !== brokerNow()) return void (await load());
+      brief = written;
     } catch (error) {
       const problem = failureOf(error);
       if (problem?.kind === "not-ready" && status) status.ready = false;

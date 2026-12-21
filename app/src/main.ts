@@ -34,6 +34,8 @@ import {
   daySparks,
   portfolioSummary,
   watchlistGet,
+  brokerNow,
+  setBroker,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
 import { loadState, remember, state, type Mode, type View } from "./state";
@@ -101,7 +103,10 @@ async function start(): Promise<void> {
   // The selector of the brokers, its tile and the dialog of connection hang from the top bar.
   // The pages are built below: a change of broker is followed only once they are.
   let pagesReady = false;
-  const courtiers = createCourtiers((cash) => pagesReady && showBroker(cash));
+  const courtiers = createCourtiers(
+    () => pagesReady && followBroker(),
+    (cash) => pagesReady && showBroker(cash),
+  );
   const showConnexions = () => courtiers.openTile();
   // The state of the brokers is a section of the panel of the settings (the cog), built below.
   const indicator = createStatusPanel(showConnexions, () => reglages.open());
@@ -210,6 +215,28 @@ async function start(): Promise<void> {
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
   });
+
+  /** The pages show the accounts of another broker: nothing of the previous one stays. */
+  function followBroker(): void {
+    const next = courtiers.ofPages();
+    if (state.courtierComptant !== next) remember("courtierComptant", next);
+    if (next === brokerNow()) return;
+    setBroker(next);
+    dayPanel.close();
+    assistant.reset();
+    dayCurveAt = 0;
+    daySparksAt = 0;
+    drawDayCurve([]);
+    dayPanel.showCurve([]);
+    refreshAll();
+    void showDaySparks();
+    if (state.view === "bilan") {
+      bilan.refresh().catch(report);
+      bilan.loadBrief().catch(report);
+    }
+    if (state.view === "actualites") actualites.load().catch(report);
+    if (state.view === "fiche") fiche.show().catch(report);
+  }
 
   /** The top bar and the pages follow the kind of the broker chosen. */
   function showBroker(cash: boolean): void {
@@ -534,6 +561,7 @@ async function start(): Promise<void> {
   createEtatVide(() => courtiers.openAdd());
   // Vigie opens on the broker chosen: its pages as they were (cash), or its own space.
   pagesReady = true;
+  followBroker();
   showBroker(courtiers.cashChosen());
   // Everything shows at once from the cache.
   views.render();

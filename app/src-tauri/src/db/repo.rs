@@ -551,12 +551,63 @@ pub fn watchlist(conn: &Connection) -> Result<Vec<String>, AppError> {
     strings(conn, "SELECT isin FROM watchlist ORDER BY position", [])
 }
 
+/// Whether what `whose` watches is the list kept by the broker itself, rather than by Vigie.
+pub fn list_of_broker(whose: &Whose) -> bool {
+    whose.connection() == Some(catalogue::TRADE_REPUBLIC_CONNECTION)
+}
+
+/// What is watched in the space of a connection; for all of them, each instrument once.
+pub fn watched(conn: &Connection, whose: &Whose) -> Result<Vec<String>, AppError> {
+    let local = |connection: Option<&str>| {
+        strings(
+            conn,
+            "SELECT isin FROM local_watchlist WHERE ?1 IS NULL OR connection_id = ?1
+             ORDER BY connection_id, position",
+            params![connection],
+        )
+    };
+    match whose {
+        Whose::Of(_) if list_of_broker(whose) => watchlist(conn),
+        Whose::Of(connection) => local(Some(connection)),
+        Whose::Every => {
+            let mut all = watchlist(conn)?;
+            for isin in local(None)? {
+                if !all.contains(&isin) {
+                    all.push(isin);
+                }
+            }
+            Ok(all)
+        }
+    }
+}
+
+/// Adds an instrument at the end of the list Vigie keeps for a connection.
+pub fn local_watch_add(conn: &Connection, whose: &Whose, isin: &str) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR IGNORE INTO local_watchlist(connection_id, isin, position)
+         SELECT id, ?2, (SELECT COALESCE(MAX(position) + 1, 0) FROM local_watchlist
+                         WHERE connection_id = ?1)
+         FROM connections WHERE id = ?1",
+        params![whose.connection(), isin],
+    )?;
+    Ok(())
+}
+
+pub fn local_watch_remove(conn: &Connection, whose: &Whose, isin: &str) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM local_watchlist WHERE connection_id = ?1 AND isin = ?2",
+        params![whose.connection(), isin],
+    )?;
+    Ok(())
+}
+
 /// Instruments held or watched.
 pub fn tracked_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
     strings(
         conn,
         "SELECT isin FROM broker_positions WHERE qty > 0
-         UNION SELECT isin FROM watchlist ORDER BY 1",
+         UNION SELECT isin FROM watchlist
+         UNION SELECT isin FROM local_watchlist ORDER BY 1",
         [],
     )
 }
@@ -1277,6 +1328,8 @@ pub struct AnalysisRow {
 
 /// What an analysis is saved with.
 pub struct NewAnalysis<'a> {
+    /// The connection whose position was told to Claude.
+    pub connection: &'a str,
     pub kind: &'a str,
     pub isin: Option<&'a str>,
     /// Paris day, `YYYY-MM-DD`.
@@ -1311,8 +1364,9 @@ pub fn ai_analysis_save(
         ts += 1;
     }
     tx.execute(
-        "INSERT INTO ai_analyses(kind, isin, day, created_at, model, text, sources, truncated)
-         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO ai_analyses(kind, isin, day, created_at, model, text, sources, truncated,
+                                 connection_id)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             analysis.kind,
             analysis.isin,
@@ -1321,7 +1375,8 @@ pub fn ai_analysis_save(
             analysis.model,
             analysis.text,
             analysis.sources,
-            analysis.truncated
+            analysis.truncated,
+            analysis.connection
         ],
     )?;
     let id = tx.last_insert_rowid();
@@ -1374,17 +1429,20 @@ pub fn ai_analysis_get(conn: &Connection, id: i64) -> Result<Option<AnalysisRow>
     Ok(row)
 }
 
-/// `(id, created_at, model)` of the analyses of an instrument, most recent first.
+/// `(id, created_at, model)` of the analyses of an instrument, most recent first. An analysis
+/// tells the position of the broker it was asked for: it stays in the space of this broker.
 pub fn ai_analyses_list(
     conn: &Connection,
+    whose: &Whose,
     isin: &str,
 ) -> Result<Vec<(i64, i64, String)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT id, created_at, model FROM ai_analyses
-         WHERE kind = 'INSTRUMENT' AND isin = ?1 ORDER BY created_at DESC, id DESC",
+         WHERE kind = 'INSTRUMENT' AND isin = ?1 AND (?2 IS NULL OR connection_id = ?2)
+         ORDER BY created_at DESC, id DESC",
     )?;
     let rows = statement
-        .query_map(params![isin], |row| {
+        .query_map(params![isin, whose.connection()], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -1392,14 +1450,19 @@ pub fn ai_analyses_list(
 }
 
 /// The last brief written for a Paris day.
-pub fn ai_brief_of_day(conn: &Connection, day: &str) -> Result<Option<AnalysisRow>, AppError> {
+pub fn ai_brief_of_day(
+    conn: &Connection,
+    whose: &Whose,
+    day: &str,
+) -> Result<Option<AnalysisRow>, AppError> {
     let row = conn
         .query_row(
             &format!(
                 "SELECT {ANALYSIS_COLUMNS} FROM ai_analyses
-                 WHERE kind = 'BRIEF' AND day = ?1 ORDER BY created_at DESC, id DESC LIMIT 1"
+                 WHERE kind = 'BRIEF' AND day = ?1 AND (?2 IS NULL OR connection_id = ?2)
+                 ORDER BY created_at DESC, id DESC LIMIT 1"
             ),
-            params![day],
+            params![day, whose.connection()],
             analysis_row,
         )
         .optional()?;

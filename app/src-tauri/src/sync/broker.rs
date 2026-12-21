@@ -323,15 +323,17 @@ fn follow_gaps(
 /// once. Trade Republic shows a new position at once but its export only later: a gap
 /// that soon closes is that delay, not a mistake.
 pub(crate) fn quantity_gaps(conn: &Connection, now: i64) -> Result<Vec<String>, AppError> {
+    // A broker read from a file is checked when its file is, not here.
+    let trade_republic_only = repo::Whose::of(crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION);
     let mut quantities: BTreeMap<(String, String), (Vec<Movement>, f64)> = BTreeMap::new();
-    for (account, isin, movement) in repo::movements(conn, &repo::Whose::Every)? {
+    for (account, isin, movement) in repo::movements(conn, &trade_republic_only)? {
         quantities
             .entry((account, isin))
             .or_default()
             .0
             .push(movement);
     }
-    for row in repo::held(conn, &repo::Whose::Every)? {
+    for row in repo::held(conn, &trade_republic_only)? {
         quantities.entry((row.account_id, row.isin)).or_default().1 = row.qty;
     }
     let rounded = |qty: f64| (qty * 1e6).round() / 1e6;

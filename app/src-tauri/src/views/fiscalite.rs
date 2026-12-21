@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
 use crate::commands::{read_entries, Entry};
-use crate::db::repo;
+use crate::db::repo::{self, Whose};
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::domain::declaration::{self, Declaration};
@@ -138,10 +139,11 @@ fn crypto_closes(conn: &Connection, ops: &[Op]) -> Result<Closes, AppError> {
 /// one type of account or all of them (PLAN-4 § 5.8).
 pub(crate) fn taxes_left(
     conn: &Connection,
+    whose: &Whose,
     account: Option<Account>,
     today: NaiveDate,
 ) -> Result<BTreeMap<i32, f64>, AppError> {
-    let mut ops = repo::tax_operations(conn, &repo::Whose::Every)?;
+    let mut ops = repo::tax_operations(conn, whose)?;
     if let Some(account) = account {
         ops.retain(|op| op.account == account);
     }
@@ -169,11 +171,11 @@ pub(crate) fn taxes_left(
     Ok(left)
 }
 
-fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
-    let ops = repo::tax_operations(conn, &repo::Whose::Every)?;
+fn load(conn: &mut Connection, whose: &Whose, year: i32) -> Result<Loaded, AppError> {
+    let ops = repo::tax_operations(conn, whose)?;
     let closes = crypto_closes(conn, &ops)?;
     Ok(Loaded {
-        entries: read_entries(conn, &repo::Whose::Every)?,
+        entries: read_entries(conn, whose)?,
         settings: read_settings(conn, year)?,
         ops,
         closes,
@@ -191,12 +193,18 @@ fn pea_value(entries: &[Entry], prices: &PriceBoard) -> f64 {
 /// The estimate of a calendar year (§ 6.2), from the operations and the settings.
 pub async fn compute(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     year: i32,
     today: NaiveDate,
 ) -> Result<TaxYear, AppError> {
     check_year(year)?;
-    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let loaded = db
+        .call({
+            let whose = whose.clone();
+            move |conn| load(conn, &whose, year)
+        })
+        .await?;
     Ok(estimate_loaded(&loaded, prices, year, today))
 }
 
@@ -248,12 +256,18 @@ pub struct TaxScreen {
 
 pub(crate) async fn screen(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     year: i32,
     today: NaiveDate,
 ) -> Result<TaxScreen, AppError> {
     check_year(year)?;
-    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let loaded = db
+        .call({
+            let whose = whose.clone();
+            move |conn| load(conn, &whose, year)
+        })
+        .await?;
     let tax = estimate_loaded(&loaded, prices, year, today);
     let results = tax::results_by_year(&tax::cto_sales_all(&loaded.ops));
     Ok(TaxScreen {
@@ -273,8 +287,13 @@ pub(crate) async fn screen(
 }
 
 #[tauri::command]
-pub async fn tax_year(state: State<'_, AppState>, year: i32) -> Result<TaxScreen, AppError> {
-    screen(&state.db, &state.prices, year, today()).await
+pub async fn tax_year(
+    state: State<'_, AppState>,
+    connection: String,
+    year: i32,
+) -> Result<TaxScreen, AppError> {
+    let whose = Whose::Of(connection);
+    screen(&state.db, &whose, &state.prices, year, today()).await
 }
 
 // ---- The five years of the PEA (PLAN-4 § 5.9 c) ----
@@ -365,12 +384,18 @@ fn sold<'a>(held: &'a [HeldLine], isin: &str, qty: f64, price: f64) -> Option<(&
 /// Nothing is written: a simulation only reads.
 pub async fn simulate(
     db: &Db,
+    whose: &Whose,
     prices: &PriceBoard,
     request: Option<SimRequest>,
     today: NaiveDate,
 ) -> Result<Simulator, AppError> {
     let year = today.year();
-    let loaded = db.call(move |conn| load(conn, year)).await?;
+    let loaded = db
+        .call({
+            let whose = whose.clone();
+            move |conn| load(conn, &whose, year)
+        })
+        .await?;
     let rates = loaded.settings.rates;
     let cto = held_on("CTO", &loaded.entries, prices);
     let crypto = held_on("CRYPTO", &loaded.entries, prices);
@@ -421,9 +446,11 @@ pub async fn simulate(
 #[tauri::command]
 pub async fn tax_simulate(
     state: State<'_, AppState>,
+    connection: String,
     request: Option<SimRequest>,
 ) -> Result<Simulator, AppError> {
-    simulate(&state.db, &state.prices, request, today()).await
+    let whose = Whose::Of(connection);
+    simulate(&state.db, &whose, &state.prices, request, today()).await
 }
 
 // ---- Export ----
@@ -674,16 +701,33 @@ fn export_text(tax: &TaxYear, year: i32, declaration: Option<&Declaration>) -> S
     text
 }
 
-/// Writes `fiscalite-<year>.csv` in `dir`, replacing an older file.
+/// Name of the file of a year; the one of another broker than Trade Republic says whose it is.
+fn export_name(whose: &Whose, year: i32) -> String {
+    let broker: String = whose
+        .connection()
+        .filter(|connection| *connection != TRADE_REPUBLIC_CONNECTION)
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+    if broker.is_empty() {
+        format!("fiscalite-{year}.csv")
+    } else {
+        format!("fiscalite-{broker}-{year}.csv")
+    }
+}
+
+/// Writes the file of a year in `dir`, replacing an older one.
 fn write_export(
     dir: &Path,
+    whose: &Whose,
     year: i32,
     tax: &TaxYear,
     declaration: Option<&Declaration>,
 ) -> Result<PathBuf, AppError> {
     let write = || -> std::io::Result<PathBuf> {
         std::fs::create_dir_all(dir)?;
-        let path = dir.join(format!("fiscalite-{year}.csv"));
+        let path = dir.join(export_name(whose, year));
         std::fs::write(&path, export_text(tax, year, declaration))?;
         Ok(path)
     };
@@ -703,12 +747,14 @@ fn export_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
 pub async fn tax_export(
     app: AppHandle,
     state: State<'_, AppState>,
+    connection: String,
     year: i32,
 ) -> Result<String, AppError> {
+    let whose = Whose::Of(connection);
     let today = today();
-    let tax = compute(&state.db, &state.prices, year, today).await?;
+    let tax = compute(&state.db, &whose, &state.prices, year, today).await?;
     let declaration = declared(&tax, year, today);
-    let path = write_export(&export_dir(&app)?, year, &tax, declaration.as_ref())?;
+    let path = write_export(&export_dir(&app)?, &whose, year, &tax, declaration.as_ref())?;
     Ok(path.display().to_string())
 }
 
@@ -798,13 +844,13 @@ mod tests {
         let db = database().await;
         let prices = PriceBoard::default();
         for year in [2024, 2025, 2026] {
-            let result = compute(&db, &prices, year, day(2026, 11, 30))
+            let result = compute(&db, &Whose::Every, &prices, year, day(2026, 11, 30))
                 .await
                 .unwrap();
             assert_eq!(result.years, [2026]);
             assert_eq!(result.cto_sales.len(), usize::from(year == 2026));
         }
-        let result = compute(&db, &prices, 2026, day(2026, 11, 30))
+        let result = compute(&db, &Whose::Every, &prices, 2026, day(2026, 11, 30))
             .await
             .unwrap();
         // Bought at 100.10, sold 4 for 520: 520 - 400.40.
@@ -821,9 +867,11 @@ mod tests {
         assert!((result.pea.deposits - 2000.0).abs() < 1e-9);
         assert_eq!(result.pea.opened, Some(day(2026, 1, 3)));
         assert_eq!(result.rates.ps, 18.6);
-        assert!(compute(&db, &prices, 1900, day(2026, 11, 30))
-            .await
-            .is_err());
+        assert!(
+            compute(&db, &Whose::Every, &prices, 1900, day(2026, 11, 30))
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]
@@ -831,7 +879,7 @@ mod tests {
         let db = database().await;
         let prices = PriceBoard::default();
         let at = day(2026, 11, 30);
-        let asked = |request| simulate(&db, &prices, request, at);
+        let asked = |request| simulate(&db, &Whose::Every, &prices, request, at);
         let empty = asked(None).await.unwrap();
         assert!(empty.result.is_none() && empty.crypto.is_empty());
         // 6 shares left, worth 130 each; nothing on the PEA but its cash.
@@ -867,7 +915,9 @@ mod tests {
         ] {
             assert!(asked(Some(nothing)).await.unwrap().result.is_none());
         }
-        let after = compute(&db, &prices, 2026, at).await.unwrap();
+        let after = compute(&db, &Whose::Every, &prices, 2026, at)
+            .await
+            .unwrap();
         assert_eq!(after.cto_sales.len(), 1);
     }
 
@@ -882,9 +932,15 @@ mod tests {
         })
         .await
         .unwrap();
-        let result = compute(&db, &PriceBoard::default(), 2026, day(2026, 11, 30))
-            .await
-            .unwrap();
+        let result = compute(
+            &db,
+            &Whose::Every,
+            &PriceBoard::default(),
+            2026,
+            day(2026, 11, 30),
+        )
+        .await
+        .unwrap();
         assert_eq!(result.rates.ir, 10.5);
         // The text is not a number: the default stays.
         assert_eq!(result.rates.ps, 18.6);
@@ -898,7 +954,7 @@ mod tests {
         let db = database().await;
         let prices = PriceBoard::default();
         let at = day(2026, 11, 30);
-        let shown = screen(&db, &prices, 2026, at).await.unwrap();
+        let shown = screen(&db, &Whose::Every, &prices, 2026, at).await.unwrap();
         assert!(shown.comparison.is_none());
         assert_eq!(shown.current_year, 2026);
         assert_eq!(shown.expiring, 0.0);
@@ -908,7 +964,7 @@ mod tests {
         db.call(|conn| repo::setting_set(conn, "tax.tmi", "30"))
             .await
             .unwrap();
-        let shown = screen(&db, &prices, 2026, at).await.unwrap();
+        let shown = screen(&db, &Whose::Every, &prices, 2026, at).await.unwrap();
         let comparison = shown.comparison.unwrap();
         assert_eq!(comparison.tmi, 30.0);
         // 119.60 of gain, 10.20 of dividends and 0.50 of interest.
@@ -919,7 +975,7 @@ mod tests {
         db.call(|conn| repo::setting_set(conn, "tax.tmi", "25"))
             .await
             .unwrap();
-        assert!(screen(&db, &prices, 2026, at)
+        assert!(screen(&db, &Whose::Every, &prices, 2026, at)
             .await
             .unwrap()
             .comparison
@@ -951,12 +1007,27 @@ mod tests {
     #[tokio::test]
     async fn the_export_starts_with_the_bom_and_has_the_four_blocks() {
         let db = database().await;
-        let result = compute(&db, &PriceBoard::default(), 2026, day(2026, 11, 30))
-            .await
-            .unwrap();
+        let result = compute(
+            &db,
+            &Whose::Every,
+            &PriceBoard::default(),
+            2026,
+            day(2026, 11, 30),
+        )
+        .await
+        .unwrap();
         let dir = std::env::temp_dir().join(format!("mon-suivi-export-{}", std::process::id()));
-        let path = write_export(&dir, 2026, &result, None).unwrap();
+        let path = write_export(&dir, &Whose::of("tr"), 2026, &result, None).unwrap();
         assert_eq!(path.file_name().unwrap(), "fiscalite-2026.csv");
+        // Another broker does not replace the file; nothing it is called leaves the folder.
+        assert_eq!(
+            export_name(&Whose::of("xtb"), 2026),
+            "fiscalite-xtb-2026.csv"
+        );
+        assert_eq!(
+            export_name(&Whose::of("../x"), 2026),
+            "fiscalite-x-2026.csv"
+        );
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(bytes[..3], [0xEF, 0xBB, 0xBF]);
         let text = String::from_utf8(bytes[3..].to_vec()).unwrap();
@@ -975,7 +1046,7 @@ mod tests {
         assert!(text.contains("Dividendes du CTO;10,20;3,77;6,43\r\n"));
         assert!(text.contains("Aucune cession de crypto-monnaie en 2026.\r\n"));
         // A second export replaces the file.
-        write_export(&dir, 2026, &result, None).unwrap();
+        write_export(&dir, &Whose::of("tr"), 2026, &result, None).unwrap();
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
 
         // Only what is inside the folder may be shown.
@@ -991,10 +1062,14 @@ mod tests {
     async fn adds_the_tax_return_of_a_finished_year_only() {
         let db = database().await;
         let prices = PriceBoard::default();
-        let during = screen(&db, &prices, 2026, day(2026, 12, 31)).await.unwrap();
+        let during = screen(&db, &Whose::Every, &prices, 2026, day(2026, 12, 31))
+            .await
+            .unwrap();
         assert!(during.declaration.is_none());
         assert!(!export_text(&during.tax, 2026, None).contains("déclaration"));
-        let after = screen(&db, &prices, 2026, day(2027, 1, 1)).await.unwrap();
+        let after = screen(&db, &Whose::Every, &prices, 2026, day(2027, 1, 1))
+            .await
+            .unwrap();
         let declaration = after.declaration.unwrap();
         let text = export_text(&after.tax, 2026, Some(&declaration));
         // Last block of the file.
