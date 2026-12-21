@@ -103,7 +103,8 @@ async function start(): Promise<void> {
   let pagesReady = false;
   const courtiers = createCourtiers((cash) => pagesReady && showBroker(cash));
   const showConnexions = () => courtiers.openTile();
-  const indicator = createStatusPanel(updates.section, showConnexions);
+  // The state of the brokers is a section of the panel of the alerts, built just below.
+  const indicator = createStatusPanel(updates.section, showConnexions, () => alertes.open());
   updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
   indicator.errorsChanged();
@@ -166,7 +167,7 @@ async function start(): Promise<void> {
     if (state.view === "marches") open(isin);
     else views.openSheet(isin);
   };
-  const alertes = createAlertesPanel(showInstrument);
+  const alertes = createAlertesPanel(showInstrument, indicator.section, () => indicator.errorsChanged());
   const simulation = createSimulation(dialogs, {
     sheet: (isin) => views.openSheet(isin),
     chart: (isin) => {

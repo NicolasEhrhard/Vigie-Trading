@@ -90,7 +90,11 @@ const isPersonal = (message: string) =>
   message.startsWith("Ton portefeuille") || message.includes("ton prix de revient");
 
 /** The panel of the bell: « Mes alertes » and « Dernières alertes ». */
-export function createAlertesPanel(onSelect: (isin: string) => void) {
+export function createAlertesPanel(
+  onSelect: (isin: string) => void,
+  brokers: HTMLElement,
+  onOpened: () => void,
+) {
   const bell = document.querySelector<HTMLButtonElement>("#cloche")!;
   const panel = node("div", "panneau-alertes");
   panel.id = "panneauAlertes";
@@ -116,6 +120,7 @@ export function createAlertesPanel(onSelect: (isin: string) => void) {
     waiting.hidden = live;
   });
   panel.append(
+    brokers,
     waiting,
     node("h2", "", "Mes alertes"),
     form,
@@ -213,6 +218,7 @@ export function createAlertesPanel(onSelect: (isin: string) => void) {
   async function open(): Promise<void> {
     panel.hidden = false;
     bell.setAttribute("aria-expanded", "true");
+    onOpened();
     const typed = await settingsGet(PORTFOLIO_KEY);
     input.value = typed && !estDiscret() ? typed.replace(".", ",") : "";
     await refresh();

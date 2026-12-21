@@ -107,30 +107,30 @@ export function summary(view: ConnectionsView | null): { etat: string; text: str
   return { etat: failing ? "erreur" : COLOUR_OF[worst], text };
 }
 
-/** State of the connections, shown in the top bar and in the full screen ribbon. */
-export function createStatusPanel(extra: HTMLElement | undefined, onManage: () => void) {
+/**
+ * State of the connections. It lives in the panel of the alerts (the bell of the top bar): this
+ * builds its section, and the indicator of the full screen ribbon opens that panel.
+ */
+export function createStatusPanel(
+  extra: HTMLElement | undefined,
+  onManage: () => void,
+  onOpen: () => void,
+) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
+  const bell = document.querySelector<HTMLButtonElement>("#cloche");
 
-  const panel = node("div", "panneau-etat");
-  panel.hidden = true;
+  const panel = node("section", "panneau-etat integre");
   const list = node("ul");
-  const close = node("button", "bascule", "Fermer");
-  close.type = "button";
-  const foot = node("div", "pied");
-  foot.append(close);
-  panel.append(list);
-  if (extra) panel.append(extra);
-  panel.append(windowSection(), foot);
-  document.body.appendChild(panel);
-
-  let errors: ErrorRow[] = [];
-
+  const failures = node("h3", "", "Dernières pannes");
   /** One line per connection, above the failures: dot, name, state. */
   const lines = node("ul", "etat-connexions");
-  panel.insertBefore(lines, list);
   const manage = node("button", "bascule", "Gérer les connexions");
   manage.type = "button";
-  panel.insertBefore(manage, list);
+  panel.append(node("h2", "", "Courtiers"), lines, manage, failures, list);
+  if (extra) panel.append(extra);
+  panel.append(windowSection());
+
+  let errors: ErrorRow[] = [];
 
   function render(): void {
     const view = connectionsNow();
@@ -142,6 +142,9 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
       // In a narrow window only the dot stays; the title says what it means.
       indicator.title = shown.text;
     }
+    // The bell tells that a broker needs a look, as it tells a new alert.
+    bell?.classList.toggle("a-revoir", shown.etat === "erreur" || shown.etat === "attente");
+    if (bell) bell.title = shown.etat === "erreur" || shown.etat === "attente" ? `Alertes · ${shown.text}` : "Alertes";
     lines.replaceChildren(
       ...(view?.connections ?? []).map((card) => {
         const line = node("li");
@@ -154,6 +157,7 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
   }
 
   function renderList(): void {
+    failures.hidden = errors.length === 0;
     list.replaceChildren(
       ...errors.map((row) => {
         const line = node("li");
@@ -171,7 +175,7 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
   async function readErrors(): Promise<void> {
     errors = await errorsRecent();
     render();
-    if (!panel.hidden) renderList();
+    renderList();
   }
 
   // Many failures can come together: one read for all of them.
@@ -187,34 +191,18 @@ export function createStatusPanel(extra: HTMLElement | undefined, onManage: () =
 
   for (const indicator of indicators) {
     indicator.addEventListener("click", (event) => {
+      // The panel closes on a click outside of it: this one opens it.
       event.stopPropagation();
-      panel.hidden = !panel.hidden;
-      if (panel.hidden) return;
-      const box = indicator.getBoundingClientRect();
-      const left = Math.max(8, Math.min(box.left, innerWidth - panel.offsetWidth - 8));
-      panel.style.left = `${left}px`;
-      panel.style.top = `${box.bottom + 4}px`;
-      renderList();
+      onOpen();
       errorsChanged();
     });
   }
-  close.addEventListener("click", () => {
-    panel.hidden = true;
-  });
-  manage.addEventListener("click", () => {
-    panel.hidden = true;
-    onManage();
-  });
-  document.addEventListener("click", (event) => {
-    if (!panel.contains(event.target as Node)) panel.hidden = true;
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") panel.hidden = true;
-  });
+  manage.addEventListener("click", onManage);
   onConnectionsView(render);
   render();
+  renderList();
   // A failure ends by itself ten minutes after the last one, with no event to say so.
   setInterval(() => void refreshConnections().catch((error) => console.error(error)), CHECK_EVERY_MS);
 
-  return { errorsChanged };
+  return { errorsChanged, section: panel };
 }
