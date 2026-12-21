@@ -533,7 +533,10 @@ impl IgClient {
                 }
                 return Err(Failure::Quota);
             }
+            // A refusal of the account itself is not an expired session: logging in again would
+            // only hide IG's reason.
             if call != Call::Login
+                && !code.contains("stockbroking")
                 && (status.as_u16() == 401 || code == "error.security.client-token-invalid")
             {
                 return Err(Failure::Unauthorized);
@@ -565,6 +568,11 @@ fn describe(status: u16, code: &str) -> String {
     };
     if code == "error.security.invalid-details" {
         return format!("IG refuse l'identifiant ou le mot de passe{tail}.");
+    }
+    if code.contains("stockbroking") {
+        return format!(
+            "Ce compte IG est un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Vérifie le compte et l'environnement choisis{tail}."
+        );
     }
     if code.contains("api-key") {
         return format!(
@@ -709,6 +717,30 @@ mod tests {
             assert_eq!(sends_it, call.method == "POST" && call.path == "/session");
             assert!(!call.query.contains("mot-de-passe"));
         }
+    }
+
+    #[tokio::test]
+    async fn a_share_dealing_account_is_named_not_taken_for_an_expired_session() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "GET",
+            "/positions",
+            vec![FauxReply::json(
+                401,
+                r#"{"errorCode":"error.public-api.failure.stockbroking-not-supported"}"#,
+            )],
+        );
+        let ig = client(&server);
+        let error = ig.positions("BBBBB").await.unwrap_err().to_string();
+        assert!(error.contains("compte d'actions"), "{error}");
+        assert!(error.contains("stockbroking-not-supported"), "{error}");
+        // No second login: the refusal is about the account.
+        let logins = server
+            .seen()
+            .iter()
+            .filter(|call| call.method == "POST" && call.path == "/session")
+            .count();
+        assert_eq!(logins, 1);
     }
 
     #[tokio::test]
