@@ -2,15 +2,8 @@ import { settingsGet, settingsSet, type Scope, type Unit } from "./api";
 import { isKnown, loadCatalog } from "./indicatorCatalog";
 
 export type Mode = "desk" | "focus";
-export type View =
-  | "marches"
-  | "bilan"
-  | "fiche"
-  | "fiscalite"
-  | "actualites"
-  | "projection"
-  | "screener"
-  | "courtier";
+export const VIEWS = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener", "courtier"] as const;
+export type View = (typeof VIEWS)[number];
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -123,6 +116,12 @@ const FIRST_INDICATORS: Indicator[] = [
   EVENTS,
 ];
 
+/** Where a broker was left. */
+export interface Place {
+  page: View;
+  isin?: string;
+}
+
 interface State {
   isin: string | null;
   mode: Mode;
@@ -145,6 +144,10 @@ interface State {
    * one, the last that was. The icon of the notification area reads it too.
    */
   courtierComptant: string | null;
+  /** The connections in the order of their tabs, once the person moved one. */
+  ordreCourtiers: string[];
+  /** The page and the instrument each broker was left on, by connection. */
+  placeCourtiers: Record<string, Place>;
   bilanScope: Scope;
   bilanRange: BilanRange;
   bilanBenchmark: BilanBenchmark;
@@ -172,6 +175,8 @@ export const state: Readonly<State> = {
   ficheIsin: null,
   courtier: null,
   courtierComptant: null,
+  ordreCourtiers: [],
+  placeCourtiers: {},
   bilanScope: "ALL",
   bilanRange: "YTD",
   bilanBenchmark: "MSCI_WORLD",
@@ -221,9 +226,30 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener", "courtier")),
+    read("view", oneOf(...VIEWS)),
     read("courtier", (text) => text),
     read("courtierComptant", (text) => text),
+    read("ordreCourtiers", (text) => {
+      try {
+        const saved: unknown = JSON.parse(text);
+        return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : null;
+      } catch {
+        return null;
+      }
+    }),
+    read("placeCourtiers", (text) => {
+      try {
+        const saved = JSON.parse(text) as Record<string, Partial<Place>>;
+        const places: Record<string, Place> = {};
+        for (const [id, place] of Object.entries(saved)) {
+          const page = VIEWS.find((view) => view === place?.page);
+          if (page) places[id] = { page, isin: typeof place.isin === "string" ? place.isin : undefined };
+        }
+        return places;
+      } catch {
+        return null;
+      }
+    }),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("bilanRange", oneOf(...BILAN_RANGES)),

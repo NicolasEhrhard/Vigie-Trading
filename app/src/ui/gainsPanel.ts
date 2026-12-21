@@ -169,6 +169,15 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
   });
 
   return {
+    /** Another broker opens: nothing of the last one stays, and all its accounts are shown. */
+    reset(): void {
+      showScope();
+      periods.replaceChildren();
+      curve = [];
+      area.setData([]);
+      held = [];
+      showPositions();
+    },
     show(summary: PortfolioSummary): void {
       periods.replaceChildren(
         ...summary.periods.map((period) => {

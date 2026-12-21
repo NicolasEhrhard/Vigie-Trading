@@ -144,16 +144,18 @@ export function createDialogue(onOpen: () => void, onDone: (connection: string) 
   veil.addEventListener("click", (event) => {
     if (event.target === veil) closeDialog();
   });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || dialog === null) return;
-    event.stopImmediatePropagation();
-    closeDialog();
-  });
 
   return {
     /** Offers a broker to connect. */
     openAdd,
     openForm: (code: string) => openForm(code, false),
+    isOpen: () => dialog !== null,
+    /** Tells whether it was open. */
+    close(): boolean {
+      if (dialog === null) return false;
+      closeDialog();
+      return true;
+    },
     /** The connections were read again. */
     sync: syncDialog,
   };

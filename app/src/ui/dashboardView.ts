@@ -87,6 +87,7 @@ export function createDashboardView(
           renderFilters();
           refresh(true).catch(report);
         });
+        result.dataset.c = scope;
         result.setAttribute("aria-pressed", String(scope === state.bilanScope));
         return result;
       }),

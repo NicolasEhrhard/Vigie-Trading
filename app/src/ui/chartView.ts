@@ -1008,10 +1008,14 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     drawComparison();
   }
 
+  /** Drawn while another page hid the chart: without a width, its range means nothing. */
+  let unseen = false;
+
   /** The last candles, and room on the right for the results to come. */
   function showRecent(): void {
     const data = shown;
     if (!drawn || !data || !data.candles.length) return;
+    unseen = host.clientWidth === 0;
     const scene = eventsScene();
     const margin = Math.max(scene ? eventsMargin(scene) : 0, data.later.length);
     drawn.chart.timeScale().applyOptions({ rightOffset: margin - data.later.length });
@@ -1210,6 +1214,10 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     drawingKey: drawings.key,
     /** Keeps the same candles on screen while the chart changes size. */
     fit(): void {
+      if (unseen) {
+        requestAnimationFrame(() => requestAnimationFrame(showRecent));
+        return;
+      }
       const range = drawn?.chart.timeScale().getVisibleLogicalRange();
       if (!range) return;
       // The chart takes its new size at the next frames.

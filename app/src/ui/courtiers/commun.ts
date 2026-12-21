@@ -22,14 +22,6 @@ const STATE_TEXT: Record<Exclude<ConnectionCard["status"], "ACTION_NEEDED">, str
   FAILING: "Ne répond plus",
   DISCONNECTED: "Déconnecté",
 };
-export const STATE_COLOUR: Record<ConnectionCard["status"], string> = {
-  NOT_SET_UP: "gris",
-  UP_TO_DATE: "ok",
-  CONNECTING: "attente",
-  ACTION_NEEDED: "attente",
-  FAILING: "erreur",
-  DISCONNECTED: "gris",
-};
 
 /** Beyond this, a file no longer says much of what is held. */
 const OLD_FILE_DAYS = 30;
@@ -39,13 +31,17 @@ export const fromFile = (card: ConnectionCard) => card.capabilities.access === "
 export const isOld = (card: ConnectionCard) =>
   card.dataAsOf !== undefined && Date.now() / 1000 - card.dataAsOf > OLD_FILE_DAYS * 86_400;
 
-/** What the connection says of itself, in words. */
-export function stateText(card: ConnectionCard): string {
-  if (fromFile(card) && card.dataAsOf !== undefined) {
-    return `Au ${dateFr(parisDay(card.dataAsOf)).replace(/ \d{4}$/, "")}`;
-  }
-  if (card.status !== "ACTION_NEEDED") return STATE_TEXT[card.status];
-  return card.action === "CODE" ? "Code demandé" : "Confirmation attendue";
+/** What the connection says of itself and how old its data is: « À jour, données du 15 déc. 2026 à 18:02 ». */
+export function freshness(card: ConnectionCard): string {
+  const asOf = card.dataAsOf ?? card.lastSyncAt;
+  if (fromFile(card) && asOf !== undefined) return `Fichier du ${dateFr(parisDay(asOf))}`;
+  const says =
+    card.status !== "ACTION_NEEDED"
+      ? STATE_TEXT[card.status]
+      : card.action === "CODE"
+        ? "Code demandé"
+        : "Confirmation attendue";
+  return asOf === undefined ? says : `${says}, ${dataDate(asOf).toLowerCase()}`;
 }
 
 export function node<K extends keyof HTMLElementTagNameMap>(
@@ -97,24 +93,6 @@ export function dataDate(ts: number): string {
 
 export function report(error: unknown): void {
   console.error(error);
-}
-
-/** The state of a connection: a dot of its colour, and words. */
-export function stateBadge(card: ConnectionCard): HTMLElement {
-  const badge = node("span", "etat-courtier", stateText(card));
-  badge.dataset.etat = fromFile(card) && isOld(card) ? "attente" : STATE_COLOUR[card.status];
-  return badge;
-}
-
-/** « Connecter »: the button of a connection that waits for the person; null when nothing does. */
-export function connectAction(card: ConnectionCard, openForm: (code: string) => void): HTMLButtonElement | null {
-  if (card.status === "DISCONNECTED") {
-    return button("Se connecter", "action-ligne", () => openForm(card.broker));
-  }
-  if (card.status === "ACTION_NEEDED" && card.action === "CODE") {
-    return button("Saisir le code", "action-ligne", () => openForm(card.broker));
-  }
-  return null;
 }
 
 export const removeName = (card: ConnectionCard) => `${fromFile(card) ? "Retirer" : "Déconnecter"} ${card.label}`;

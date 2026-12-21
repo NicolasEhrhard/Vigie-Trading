@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 12 : un onglet par courtier (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page et le vrai `main.ts` avec un cœur simulé et des chiffres inventés, ceux de la
+  maquette : les deux se comparent. `npx vite --port 1420`, puis
+  `http://127.0.0.1:1420/scripts/etape12.html`, avec au besoin :
+  `#zero`, `#un`, `#huit` (le nombre de courtiers), `#etats` (un code demandé, un fichier ancien, un
+  courtier déconnecté), `#deux` (deux comptes IG de devises différentes), `#lent` (les réponses de
+  Trade Republic arrivent après 1,5 s). `?neuf` oublie les réglages gardés.
+  `window.essai` porte la situation et chaque question posée au cœur ; `window.relire()` la relit.
+-->
+<script type="module">
+import { emit } from "@tauri-apps/api/event";
+if (location.search === "?neuf") sessionStorage.removeItem("etape12");
+const { NOW, essai, installer } = await import("./etape12-coeur.mjs");
+const Vraie = Date, decalage = NOW * 1000 - Vraie.now();
+globalThis.Date = class extends Vraie {
+  constructor(...a) { if (a.length) super(...a); else super(Vraie.now() + decalage); }
+  static now() { return Vraie.now() + decalage; }
+};
+const cas = location.hash.slice(1);
+if (cas === "zero") essai.liste = [];
+if (cas === "un") essai.liste = ["tr"];
+if (cas === "huit") essai.liste = ["tr", "xtb", "ig", "bb", "ib", "kr", "dg", "et"];
+if (cas === "etats") {
+  essai.etats = {
+    tr: { status: "ACTION_NEEDED", action: "CODE", date: NOW - 3 * 86400 },
+    xtb: { date: NOW - 47 * 86400 },
+    ig: { status: "DISCONNECTED", date: NOW - 3 * 86400 },
+  };
+}
+if (cas === "deux") essai.comptesIg = 2;
+if (cas === "lent") essai.lent = { tr: 1500 };
+window.essai = essai;
+window.relire = () => emit("connections-changed");
+installer();
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

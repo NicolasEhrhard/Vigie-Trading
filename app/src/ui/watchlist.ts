@@ -149,17 +149,25 @@ export function createWatchlist(onSelect: (isin: string) => void) {
   });
   showSort();
 
-  filters.addEventListener("click", (event) => {
-    const button = (event.target as Element).closest("button");
-    if (!button) return;
+  function choose(button: HTMLButtonElement): void {
     filters.querySelectorAll("button").forEach((other) => {
       other.setAttribute("aria-pressed", String(other === button));
     });
     filter = FILTERS[button.dataset.f ?? "Tous"] ?? null;
     render();
+  }
+  filters.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (button) choose(button);
   });
 
   return {
+    /** Another broker opens: its whole list, and nothing of the last one. */
+    reset(): void {
+      items = [];
+      days = {};
+      choose(filters.querySelector("button")!);
+    },
     show(next: WatchItem[]): void {
       items = next;
       render();

@@ -1,99 +1,98 @@
-import { dateFr, onDiscret, parisDay } from "../format";
-import { onConnectionsView, refreshConnections } from "../marche";
-import { remember } from "../state";
-import { chosen, isCash, ofPages } from "./courtiers/choix";
-import { button, fromFile, isOld, node, report } from "./courtiers/commun";
+import type { ConnectionCard } from "../api";
+import { onDiscret } from "../format";
+import { connectionsNow, onConnectionsView, refreshConnections } from "../marche";
+import { remember, state } from "../state";
+import { createBandeau } from "./courtiers/bandeau";
+import { chosen, ofPages } from "./courtiers/choix";
+import { report } from "./courtiers/commun";
 import { createDialogue } from "./courtiers/dialogue";
 import { createEspace } from "./courtiers/espace";
-import { createSelecteur } from "./courtiers/selecteur";
+import { createOnglets } from "./courtiers/onglets";
 
 /**
- * « Mes courtiers » (PLAN-10): the broker chosen at the top right, the tile of the connected ones
- * with its « + », the dialog of connection, and the space of the chosen broker. Nothing of one
- * broker enters the space of another. A broker of cash accounts (Trade Republic) opens the pages
- * of Vigie as they were; a broker of leveraged accounts (IG) opens its own space, drawn here.
- * `onPages` is told each time the broker of the pages may have changed, before `onKind`, which is
- * told when the kind of the broker chosen changes; both once Vigie is started.
+ * « Mes courtiers » (PLAN-12): one tab per broker at the top of the window, the dialog of
+ * connection, the line that says how fresh a broker is, and the space of the ones that have no
+ * pages. Nothing of one broker enters the space of another. `onLeave` is told before another
+ * broker opens, `onShown` each time the one open may have changed, `onDays` when the gains of the
+ * day were read; all three once Vigie is started.
  */
-export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => void) {
-  /** Whether the chosen broker keeps cash accounts; null before the first draw. */
-  let kind: boolean | null = null;
+export function createCourtiers(on: { leave: () => void; shown: () => void; days: () => void }) {
   let started = false;
 
   const dialog = createDialogue(
-    () => selector.close(),
+    () => tabs.closeMenu(),
     (connection) => {
+      leave(connection);
       remember("courtier", connection);
       refreshConnections().catch(report);
     },
   );
   const space = createEspace(dialog);
-  const selector = createSelecteur(dialog, (connection) => {
-    remember("courtier", connection);
-    renderAll();
-  });
+  const banner = createBandeau(dialog.openForm);
+  const tabs = createOnglets(dialog, choose, () => started && on.days());
 
-  /** Tells the pages when the kind of broker changes: cash accounts, or an account to leverage. */
-  function notifyKind(): void {
-    const card = chosen();
-    const cash = card !== null && isCash(card);
-    if (cash === kind) return;
-    kind = cash;
-    if (started) onKind(cash);
+  function leave(next: string): void {
+    if (started && chosen() !== null && chosen()?.id !== next) on.leave();
   }
 
-  /** How old the pages are, when they come from a file, and the way to bring the rest (D9). */
-  const banner = node("div", "bandeau-import");
-  document.querySelector(".barre")!.after(banner);
-
-  function renderBanner(): void {
-    const card = chosen();
-    banner.hidden = card === null || !fromFile(card) || card.dataAsOf === undefined;
-    if (banner.hidden || card?.dataAsOf === undefined) return;
-    const old = isOld(card);
-    const day = dateFr(parisDay(card.dataAsOf));
-    banner.classList.toggle("vieux", old);
-    const text = node("span");
-    text.append(
-      node("strong", "", old ? `Ton fichier ${card.label} date du ${day}.` : `Opérations jusqu'au ${day}`),
-      old ? " Si tu as acheté ou vendu depuis, importe la suite." : "",
-    );
-    banner.replaceChildren(
-      text,
-      button("Importer la suite", old ? "principal" : "secondaire petit", () => dialog.openForm(card.broker)),
-    );
+  function choose(connection: string): void {
+    if (chosen()?.id === connection && state.courtier === connection) return;
+    leave(connection);
+    remember("courtier", connection);
+    renderAll();
   }
 
   function renderAll(): void {
-    selector.render();
-    renderBanner();
+    const card = chosen();
+    if (card) document.documentElement.style.setProperty("--m", card.colour);
+    tabs.render();
+    banner.render();
     space.render();
-    if (started) onPages();
-    notifyKind();
+    if (started) on.shown();
+  }
+
+  /** A broker that left Vigie comes back at the end of the row, not at its old place. */
+  function forgetGone(): void {
+    const known = connectionsNow()?.connections.map((card) => card.id);
+    if (!known) return;
+    const kept = state.ordreCourtiers.filter((id) => known.includes(id));
+    if (kept.length !== state.ordreCourtiers.length) remember("ordreCourtiers", kept);
   }
 
   onConnectionsView(() => {
+    forgetGone();
     renderAll();
     dialog.sync();
+    tabs.readSoon();
   });
-  // The amounts shown in the space are masked here, not by the core.
-  onDiscret(() => space.render());
+  // The amounts shown here are masked by the screen, not by the core.
+  onDiscret(() => {
+    tabs.render();
+    space.render();
+  });
+  // What hangs under the two rows, and the line of freshness, follows their height.
+  const frame = document.querySelector<HTMLElement>(".cadre")!;
+  new ResizeObserver(() => {
+    if (frame.offsetHeight) document.documentElement.style.setProperty("--haut", `${frame.offsetHeight}px`);
+  }).observe(frame);
   renderAll();
   started = true;
   refreshConnections().catch(report);
 
   return {
-    /** Whether the broker chosen keeps cash accounts: the pages of Vigie as they were. */
-    cashChosen(): boolean {
-      const card = chosen();
-      return card !== null && isCash(card);
-    },
+    /** The broker whose tab is open; null while there is none. */
+    current: (): ConnectionCard | null => chosen(),
     /** The connection whose accounts the pages show. */
     ofPages,
     /** Draws again, once the broker chosen last time is read: the connections may come before it. */
     render: renderAll,
-    /** The tile of the brokers, from anywhere (a connection that fails, the state of the bar). */
-    openTile: selector.open,
+    choose,
+    step: tabs.step,
+    dayOf: tabs.dayOf,
+    showGain: tabs.showGain,
+    /** Closes the menu of a tab or the dialog; tells whether one was open. */
+    closeTop: (): boolean => tabs.closeMenu() || dialog.close(),
+    dialogOpen: dialog.isOpen,
     /** The dialog that offers a broker to connect. */
     openAdd: dialog.openAdd,
   };

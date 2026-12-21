@@ -980,6 +980,16 @@ export interface LeverageView {
 export const leverageView = (connection: string) =>
   invoke<LeverageView>("leverage_view", { connection });
 
+/** The day of one connection, from its own accounts; no gain while nothing tells it. */
+export interface BrokerDay {
+  connection: string;
+  gain?: number;
+  pct?: number;
+  /** Leveraged connections only. */
+  curve: { t: number; gain: number }[];
+}
+export const brokersDay = () => invoke<BrokerDay[]>("brokers_day");
+
 export const authStatus = () => invoke<AuthStatus>("auth_status");
 export const authLogin = (phone: string, pin: string) =>
   invoke<void>("auth_login", { phone, pin });

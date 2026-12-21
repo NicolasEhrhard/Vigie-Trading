@@ -81,7 +81,7 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 @keyframes pulse { 50% { opacity: 0.25; } }
 
 /* Assistant drawer */
-.tiroir { position: fixed; top: calc(60px + var(--bandeau, 0px)); right: 0; bottom: 0; z-index: 15; width: 440px; display: none; flex-direction: column; border-left: 1px solid var(--trait); background: var(--panneau); box-shadow: -12px 0 30px var(--ombre); }
+.tiroir { position: fixed; top: var(--haut, 114px); right: 0; bottom: 0; z-index: 15; width: 440px; display: none; flex-direction: column; border-left: 1px solid var(--trait); background: var(--panneau); box-shadow: -12px 0 30px var(--ombre); }
 .tiroir[data-ouvert="true"] { display: flex; }
 .tiroir > header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--trait); }
 .tiroir > header h2 { flex: 1; }
@@ -271,7 +271,7 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 #vueFiche .fiche-tri { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; margin-right: 8px; vertical-align: 1px; }
 #vueFiche .fiche-tri.achat { border-bottom: 8px solid var(--hausse); } #vueFiche .fiche-tri.vente { border-top: 8px solid var(--baisse); }
 #vueFiche .rond { display: inline-block; width: 8px; height: 8px; margin: 0 9px 0 1px; border-radius: 50%; background: var(--laiton); }
-#vueFiche .fiche-droite { position: sticky; top: 66px; display: grid; gap: 14px; max-height: calc(100vh - 80px); overflow: auto; }
+#vueFiche .fiche-droite { position: sticky; top: 66px; display: grid; gap: 14px; max-height: calc(100vh - var(--haut, 114px) - 20px); overflow: auto; }
 #vueFiche .bloc { border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); padding: 12px 14px 14px; }
 #vueFiche .bloc h2 { font-size: 16px; margin-bottom: 2px; }
 #vueFiche .bloc .sous { color: var(--texte-3); font-size: 12px; margin-bottom: 8px; }
@@ -308,7 +308,7 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 @media (max-width: 1150px) { #vueFiscalite .deux { grid-template-columns: 1fr; } #vueFiscalite .resume { grid-template-columns: repeat(3, 1fr); } #vueFiscalite .pea { grid-template-columns: 1fr 1fr; } }
 
 /* Switching between the views */
-.app.vue-page { grid-template-areas: "barre" "page"; grid-template-rows: 60px 1fr; grid-template-columns: minmax(0, 1fr); }
+.app.vue-page { grid-template-areas: "barre" "page"; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .app.vue-page .liste, .app.vue-page .centre, .app.vue-page .perf, .app.vue-page .cote, .app.vue-page .ruban { display: none; }
 .app:not(.vue-page) .page-vue { display: none; }
 .page-vue { grid-area: page; min-height: 0; overflow: auto; }

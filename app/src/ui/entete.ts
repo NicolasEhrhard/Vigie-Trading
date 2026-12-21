@@ -1,0 +1,48 @@
+// The row of the broker open: its kind, and for a leveraged one its leverage, its margin, its
+// capital and its gain of the day. The figures of the cash brokers come from their portfolio.
+import type { ConnectionCard, LeverageView } from "../api";
+import { nombre } from "../format";
+import { clearTotals, showDayCurve, showFigures } from "./topbar";
+import { FAMILY } from "./courtiers/commun";
+import type { DayOfBroker } from "./courtiers/onglets";
+
+const find = (id: string) => document.querySelector<HTMLElement>(id)!;
+
+/** The kind of the broker and the filters of its accounts: those that exist, and no other. */
+export function showBrokerKind(card: ConnectionCard | null): void {
+  find("#typeCourtier").textContent = card?.capabilities.families.map((one) => FAMILY[one]).join(" · ") ?? "";
+  const leveraged = card !== null && !card.capabilities.families.includes("CASH");
+  for (const id of ["#enteteLevier", "#enteteMarge"]) find(id).hidden = !leveraged;
+  const root = document.documentElement;
+  if (card?.accounts.length) root.dataset.comptes = card.accounts.join(" ");
+  else delete root.dataset.comptes;
+}
+
+/** The sum over the accounts, when all are in euros and all have the figure: nothing is converted. */
+function sum(view: LeverageView, of: "capital" | "margin" | "exposure"): number | undefined {
+  let total = 0;
+  for (const account of view.accounts) {
+    const value = account[of];
+    if (value === undefined || (account.currency !== "EUR" && view.accounts.length > 1)) return undefined;
+    total += value;
+  }
+  return view.accounts.length ? total : undefined;
+}
+
+export function showLeverage(view: LeverageView, day: DayOfBroker | undefined): void {
+  const capital = sum(view, "capital");
+  const part = (value: number | undefined, text: (ratio: number) => string) =>
+    value === undefined || capital === undefined || capital <= 0 ? "—" : text(value / capital);
+  find("#enteteLevier .num").textContent = part(sum(view, "exposure"), (ratio) => `× ${nombre(ratio)}`);
+  find("#enteteMarge .num").textContent = part(sum(view, "margin"), (ratio) => `${nombre(ratio * 100, 0)} %`);
+  // The bar is in euros; an account in another currency says its capital in its page.
+  const euros = view.accounts.every((account) => account.currency === "EUR") ? capital : undefined;
+  showFigures(euros, day?.gain === undefined ? undefined : { gain: day.gain, pct: day.pct });
+  showDayCurve(day?.curve ?? []);
+}
+
+/** Nothing of the broker that was open stays while the figures of the next one are read. */
+export function clearHeader(): void {
+  for (const id of ["#enteteLevier .num", "#enteteMarge .num"]) find(id).textContent = "";
+  clearTotals();
+}

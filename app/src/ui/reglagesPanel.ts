@@ -1,5 +1,5 @@
-// The settings: the panel of the cog of the top bar. The theme, the discreet mode and the state of
-// the brokers are here; the alerts keep their own panel, the bell next to it.
+// The settings: the panel of the cog of the top bar. The theme and the discreet mode are here; the
+// brokers have their tabs, and the alerts keep their own panel, the bell next to it.
 import { estDiscret, onDiscret } from "../format";
 import { onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "../theme";
 
@@ -67,18 +67,15 @@ function discretSection(toggle: () => void): HTMLElement {
   return section;
 }
 
-/**
- * The panel of the cog. `brokers` is the section of the state of the connections; `toggleDiscret`
- * turns the discreet mode on or off.
- */
-export function createReglagesPanel(brokers: HTMLElement, toggleDiscret: () => void) {
+/** The panel of the cog. `toggleDiscret` turns the discreet mode on or off. */
+export function createReglagesPanel(toggleDiscret: () => void) {
   const cog = document.querySelector<HTMLButtonElement>("#reglagesApp")!;
   const panel = node("div", "panneau-alertes panneau-reglages");
   panel.id = "panneauReglages";
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Réglages");
-  panel.append(themeSection(), discretSection(toggleDiscret), brokers);
+  panel.append(themeSection(), discretSection(toggleDiscret));
   document.body.appendChild(panel);
 
   function open(): void {

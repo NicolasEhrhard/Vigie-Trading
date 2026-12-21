@@ -18,6 +18,7 @@ import "./styles/etape6.css";
 import "./styles/etape8.css";
 import "./styles/courtiers.css";
 import "./styles/screener.css";
+import "./styles/onglets.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   onAlertTriggered,
@@ -36,10 +37,11 @@ import {
   portfolioSummary,
   watchlistGet,
   brokerNow,
+  leverageView,
   setBroker,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
-import { loadState, remember, state, type Mode, type View } from "./state";
+import { loadState, remember, state, type Mode } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
@@ -57,6 +59,8 @@ import { createGainsPanel } from "./ui/gainsPanel";
 import { marketLive, onConnectionsView, onMarketChange, startMarket } from "./marche";
 import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
+import { isCash } from "./ui/courtiers/choix";
+import { clearHeader, showBrokerKind, showLeverage } from "./ui/entete";
 import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
@@ -64,9 +68,9 @@ import { createRibbon } from "./ui/ribbon";
 import { createScreenerView } from "./ui/screenerView";
 import { createSommaire } from "./ui/sommaire";
 import { createReglagesPanel } from "./ui/reglagesPanel";
-import { createStatusPanel } from "./ui/statusPanel";
+import { createStatus } from "./ui/statusPanel";
 import { showDayCurve as drawDayCurve, showTotals } from "./ui/topbar";
-import { createViews } from "./ui/views";
+import { createViews, viewsOf } from "./ui/views";
 import { createWatchlist } from "./ui/watchlist";
 import { initTheme, onThemeChange } from "./theme";
 
@@ -75,16 +79,8 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
-/** Ctrl 1 to 6 (Cmd on a Mac). */
-const VIEW_KEYS: Record<string, View> = {
-  "1": "marches",
-  "2": "bilan",
-  "3": "fiscalite",
-  "4": "actualites",
-  "5": "projection",
-  "6": "screener",
-};
-
+/** The longest the chart stays hidden while the instrument of another broker is read. */
+const ARRIVAL_MS = 4000;
 const report = (error: unknown) => console.error(error);
 
 /** Runs `task` once after `delay`, however many times it is asked meanwhile. */
@@ -103,16 +99,23 @@ function throttled(task: () => Promise<void>, delay: number): () => void {
 async function start(): Promise<void> {
   adaptShortcuts();
   const updates = createMiseAJour();
-  // The selector of the brokers, its tile and the dialog of connection hang from the top bar.
-  // The pages are built below: a change of broker is followed only once they are.
+  // The tabs of the brokers and the dialog of connection. The pages are built below: a change of
+  // broker is followed only once they are.
   let pagesReady = false;
-  const courtiers = createCourtiers(
-    () => pagesReady && followBroker(),
-    (cash) => pagesReady && showBroker(cash),
-  );
-  const showConnexions = () => courtiers.openTile();
-  // The state of the brokers is a section of the panel of the settings (the cog), built below.
-  const indicator = createStatusPanel(showConnexions, () => reglages.open());
+  const courtiers = createCourtiers({
+    leave: () => pagesReady && keepPlace(),
+    shown: () => pagesReady && followBroker(),
+    days: () => pagesReady && !onCash() && void showGains().catch(report),
+  });
+  /** Whether the broker open has the pages of cash accounts. */
+  const onCash = () => {
+    const card = courtiers.current();
+    return card !== null && isCash(card);
+  };
+  // Full screen hides the tabs, where each broker says its state.
+  createStatus(() => {
+    if (state.mode === "focus") toggleMode();
+  });
   updates.start().catch(report);
   // Before anything is drawn: the screens ask it what the source of the market allows.
   await startMarket();
@@ -170,11 +173,13 @@ async function start(): Promise<void> {
     dialogs,
   });
   const showInstrument = (isin: string) => {
+    // An alert may be about a title of the cash broker, seen from another one.
+    if (!onCash()) courtiers.choose(courtiers.ofPages());
     if (state.view === "marches") open(isin);
     else views.openSheet(isin);
   };
   const alertes = createAlertesPanel(showInstrument)
-  const reglages = createReglagesPanel(indicator.section, discret.toggle);
+  const reglages = createReglagesPanel(discret.toggle);
   const simulation = createSimulation(dialogs, {
     sheet: (isin) => views.openSheet(isin),
     chart: (isin) => {
@@ -198,8 +203,9 @@ async function start(): Promise<void> {
     showInstrument,
     () => alertes.open(),
     () => views.show("projection"),
-    showConnexions,
+    () => courtiers.openAdd(),
     () => views.show("screener"),
+    () => views.offers("screener"),
   );
   const screener = createScreenerView({
     sheet: (isin) => views.openSheet(isin),
@@ -225,32 +231,73 @@ async function start(): Promise<void> {
     if (view === "screener") screener.refresh().catch(report);
   });
 
-  /** The pages show the accounts of another broker: nothing of the previous one stays. */
-  function followBroker(): void {
-    const next = courtiers.ofPages();
-    if (state.courtierComptant !== next) remember("courtierComptant", next);
-    if (next === brokerNow()) return;
-    setBroker(next);
-    dayPanel.close();
-    assistant.reset();
-    dayCurveAt = 0;
-    daySparksAt = 0;
-    drawDayCurve([]);
-    dayPanel.showCurve([]);
-    refreshAll();
-    void showDaySparks();
-    if (state.view === "bilan") {
-      bilan.refresh().catch(report);
-      bilan.loadBrief().catch(report);
-    }
-    if (state.view === "actualites") actualites.load().catch(report);
-    if (state.view === "fiche") fiche.show().catch(report);
+  /** The page and the instrument a broker is left on, for when its tab is opened again. */
+  function keepPlace(): void {
+    const card = courtiers.current();
+    if (!card) return;
+    const isin = onCash() ? (state.isin ?? undefined) : undefined;
+    remember("placeCourtiers", { ...state.placeCourtiers, [card.id]: { page: views.place(), isin } });
   }
 
-  /** The top bar and the pages follow the kind of the broker chosen. */
-  function showBroker(cash: boolean): void {
-    document.querySelector(".barre")!.classList.toggle("barre-courtiers", !cash);
-    views.forBroker(cash);
+  /** The broker the screen shows; undefined before the first one. */
+  let shown: string | null | undefined;
+  /** A broker has just opened: its list says whether it still has the instrument it was left on. */
+  let arriving = false;
+
+  /** The instrument of the last broker is hidden until the one of the next broker is read. */
+  let uncover: number | undefined;
+  function hideCentre(): void {
+    document.body.classList.add("courtier-arrive");
+    window.clearTimeout(uncover);
+    // Whatever happens, the page comes back.
+    uncover = window.setTimeout(showCentre, ARRIVAL_MS);
+  }
+  function showCentre(): void {
+    window.clearTimeout(uncover);
+    document.body.classList.remove("courtier-arrive");
+  }
+
+  /** Another broker is open: its row, its pages, and nothing of the previous one. */
+  function followBroker(): void {
+    const card = courtiers.current();
+    const next = courtiers.ofPages();
+    // Its accounts may be read after it is set up.
+    showBrokerKind(card);
+    if (state.courtierComptant !== next) remember("courtierComptant", next);
+    const first = shown === undefined;
+    const pages = next !== brokerNow();
+    if (!first && !pages && shown === (card?.id ?? null)) return;
+    shown = card?.id ?? null;
+    const place = first || !card ? undefined : state.placeCourtiers[card.id];
+    document.body.classList.toggle("courtier-levier", !onCash());
+    clearHeader();
+    dayPanel.enable(onCash());
+    if (pages) {
+      setBroker(next);
+      dayPanel.close();
+      assistant.reset();
+      dayPanel.showCurve([]);
+      daySparksAt = 0;
+      if (!first) {
+        remember("scope", "ALL");
+        remember("bilanScope", "ALL");
+        gains.reset();
+        watchlist.reset();
+        ribbon.show([]);
+        arriving = true;
+        hideCentre();
+        if (place?.isin) open(place.isin);
+        else {
+          chart.refresh().catch(report);
+          focus.refresh().catch(report);
+        }
+        showList().catch(report);
+        alertes.refresh().catch(report);
+        void showDaySparks();
+      }
+    }
+    views.forBroker(viewsOf(card), place?.page);
+    if (!first) showGains().catch(report);
   }
 
   // Light, dark or as the system (chosen in the settings); the charts draw their colours themselves.
@@ -278,7 +325,12 @@ async function start(): Promise<void> {
     remember("isin", isin);
     watchlist.select(isin);
     ribbon.select(isin);
-    chart.open(isin).catch(report);
+    chart
+      .open(isin)
+      .catch(report)
+      .finally(() => {
+        if (isin === state.isin) showCentre();
+      });
     focus.open(isin).catch(report);
   }
 
@@ -368,11 +420,17 @@ async function start(): Promise<void> {
       }
       if (isMod(event) && key === "k") {
         event.preventDefault();
-        palette.open();
+        if (onCash()) palette.open();
         return;
       }
       if (palette.isOpen()) {
         palette.key(event);
+        return;
+      }
+      // From one broker to the next: Ctrl Tab, or Ctrl Page down where the window keeps Ctrl Tab.
+      if (event.ctrlKey && ["tab", "pagedown", "pageup"].includes(key) && !dialogs.isOpen() && !courtiers.dialogOpen()) {
+        event.preventDefault();
+        courtiers.step(key === "pageup" || event.shiftKey ? -1 : 1);
         return;
       }
       // In every view, also from the box of the panel; not while the search is open.
@@ -387,7 +445,7 @@ async function start(): Promise<void> {
       const menu = document.querySelector(".menu-indicateurs:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || reglages.close() || dayPanel.close() || closePanel() || closeGains())) {
+      if (key === "escape" && (updates.closeTop() || courtiers.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || reglages.close() || dayPanel.close() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
@@ -422,10 +480,10 @@ async function start(): Promise<void> {
         event.preventDefault();
         views.openSheet(state.isin);
       }
-      const shortcut = isMod(event) ? VIEW_KEYS[key] : undefined;
-      if (shortcut && !typing) {
+      // Ctrl 1, 2… (Cmd on a Mac): the pages of the broker, in the order of its row.
+      if (isMod(event) && !typing && /^[1-9]$/.test(key)) {
         event.preventDefault();
-        views.show(shortcut);
+        views.showNth(Number(key));
       }
       if (key === "s" && plain && !menu && !dialogs.isOpen() && !document.querySelector('.dialogue-fond[data-ouvert="true"]')) {
         simulateCurrent();
@@ -435,8 +493,20 @@ async function start(): Promise<void> {
   );
 
   async function showGains(): Promise<void> {
+    const card = courtiers.current();
+    if (card && !isCash(card)) {
+      const view = await leverageView(card.id);
+      if (courtiers.current()?.id !== card.id) return;
+      const day = courtiers.dayOf(card.id);
+      showLeverage(view, day);
+      courtiers.showGain(card.id, day?.gain);
+      return;
+    }
     const scope = state.scope;
     const all = await portfolioSummary("ALL");
+    // The tab of another kind of broker was opened meanwhile.
+    if (!onCash()) return;
+    courtiers.showGain(brokerNow(), all.today.gain);
     showTotals(all);
     dayPanel.show(all);
     void showDayCurve();
@@ -444,20 +514,33 @@ async function start(): Promise<void> {
     if (scope === state.scope) gains.show(shown);
   }
 
-  /** The curve of the day moves slowly: asked once a minute at most. */
-  let dayCurveAt = 0;
+  /** The curve of the day moves slowly: asked once a minute at most, for each broker. */
+  const dayCurves = new Map<string, { at: number; points: { t: number; gain: number }[] }>();
   async function showDayCurve(): Promise<void> {
+    const id = brokerNow();
+    const kept = dayCurves.get(id);
+    // Back on a broker seen a moment ago: its curve is still good.
+    const fresh = kept !== undefined && Date.now() - kept.at < DAY_CURVE_MS;
+    if (fresh && kept.points.length) {
+      drawDayCurve(kept.points);
+      dayPanel.showCurve(kept.points);
+    }
     // Nothing is asked without a source of the market: it is asked again when one answers.
-    if (!marketLive()) return;
-    if (Date.now() - dayCurveAt < DAY_CURVE_MS) return;
-    dayCurveAt = Date.now();
+    if (fresh || !marketLive()) return;
+    dayCurves.set(id, { at: Date.now(), points: [] });
     try {
       const points = await dayCurve();
+      if (brokerNow() !== id) {
+        dayCurves.delete(id);
+        return;
+      }
+      dayCurves.set(id, { at: Date.now(), points });
+      if (!onCash()) return;
       drawDayCurve(points);
       dayPanel.showCurve(points);
     } catch (error) {
       // Not connected yet, or no answer: asked again sooner.
-      dayCurveAt -= DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
+      dayCurves.set(id, { at: Date.now() - DAY_CURVE_MS + DAY_CURVE_RETRY_MS, points: [] });
       report(error);
     }
   }
@@ -490,8 +573,10 @@ async function start(): Promise<void> {
     }
     watchlist.show(items);
     ribbon.show(items);
-    // First start: nothing was open yet.
-    if (!state.isin && items.length) open(items[0].isin);
+    // First start: nothing was open yet. Another broker: what it was left on may be gone.
+    const lost = arriving && !items.some((item) => item.isin === state.isin);
+    arriving = false;
+    if ((!state.isin || lost) && items.length) open(items[0].isin);
   }
 
   const gainsAfterPrices = throttled(showGains, PRICE_REFRESH_MS);
@@ -569,12 +654,9 @@ async function start(): Promise<void> {
 
   createEtatVide(() => courtiers.openAdd());
   // Vigie opens on the broker chosen: its pages as they were (cash), or its own space.
-  pagesReady = true;
-  followBroker();
-  courtiers.render();
-  showBroker(courtiers.cashChosen());
   // Everything shows at once from the cache.
-  views.render();
+  pagesReady = true;
+  courtiers.render();
   if (state.isin) open(state.isin);
   await Promise.all([showList(), showGains()]);
   // On a clock: with the market closed, no price change would ask for the curves.
@@ -583,7 +665,7 @@ async function start(): Promise<void> {
   // The curves wait for a source of the market: they are asked as soon as one answers.
   onMarketChange((live) => {
     if (!live) return;
-    dayCurveAt = 0;
+    dayCurves.clear();
     daySparksAt = 0;
     void showDayCurve();
     void showDaySparks();

@@ -3,7 +3,15 @@ import type { ConnectionCard } from "../../api";
 import { connectionsNow } from "../../marche";
 import { state } from "../../state";
 
-export const cards = (): ConnectionCard[] => connectionsNow()?.connections ?? [];
+/** The connections in the order of their tabs; a new one comes last. */
+export function cards(): ConnectionCard[] {
+  const all = connectionsNow()?.connections ?? [];
+  const place = (card: ConnectionCard) => {
+    const at = state.ordreCourtiers.indexOf(card.id);
+    return at < 0 ? state.ordreCourtiers.length : at;
+  };
+  return [...all].sort((a, b) => place(a) - place(b));
+}
 
 /** The broker whose space is shown: the one chosen, else the first connected. */
 export function chosen(): ConnectionCard | null {

@@ -338,8 +338,10 @@ export function createDayPanel(
     return true;
   }
 
+  /** A leveraged broker has no line per instrument to unfold. */
+  let enabled = true;
   const toggle = () => {
-    if (!close()) open();
+    if (!close() && enabled) open();
   };
   trigger.addEventListener("click", toggle);
   trigger.addEventListener("keydown", (event) => {
@@ -360,8 +362,17 @@ export function createDayPanel(
     if (!panel.hidden) place();
   });
 
+  const usual = trigger.title;
   return {
     close,
+    enable(on: boolean): void {
+      enabled = on;
+      if (!on) close();
+      trigger.setAttribute("aria-disabled", String(!on));
+      trigger.title = on
+        ? usual
+        : "Gain du jour : ce que le capital a gagné ou perdu depuis la veille au soir, sans tes dépôts ni tes retraits";
+    },
     /** News or dates of an instrument arrived: the unfolded line reads them again. */
     updated(isin: string): void {
       if (unfolded?.isin === isin) load().catch(report);

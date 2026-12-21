@@ -1,0 +1,88 @@
+/* Un onglet par courtier (PLAN-12) : la rangée commune à tous, celle du courtier à sa couleur, et l'avis de fraîcheur. */
+
+/* La couleur du courtier ouvert (`--m`), dosée pour rester lisible sous le texte dans les deux thèmes. */
+:root { --teinte: 22%; --tete: color-mix(in srgb, var(--m, var(--panneau)) var(--teinte), var(--panneau)); }
+:root[data-theme="light"] { --teinte: 24%; }
+.cadre { grid-area: barre; position: relative; z-index: 14; min-width: 0; }
+.cadre [hidden], .menu-c [hidden] { display: none; }
+
+/* Première rangée : Vigie et sa version, les onglets, puis ce qui est commun. */
+.barre.rangee-onglets { height: 54px; gap: 6px; border-bottom: 0; background: var(--fond); }
+.rangee-onglets .nom-app { display: grid; grid-template-columns: auto auto; align-content: center; justify-items: start; height: 42px; margin: 0 10px 0 -8px; line-height: 1.15; }
+.rangee-onglets .nom-app small { grid-row: 2; grid-column: 1 / -1; margin: 1px 0 0; }
+.rangee-onglets .recherche { flex: 0 1 260px; margin-left: auto; }
+.rangee-onglets .cloche, .rangee-onglets .reglages { margin-left: 0; }
+.barre .onglets-courtiers { flex: 0 1 auto; align-self: flex-end; display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+.onglet-c { flex: none; display: flex; align-items: center; height: 46px; border-radius: 10px 10px 0 0; background: var(--panneau); color: var(--texte-2); }
+.onglet-c:hover { background: var(--panneau-2); color: var(--texte); }
+.onglet-c.actif { background: var(--tete); color: var(--texte); }
+.onglet-c.cible { box-shadow: inset 3px 0 0 var(--laiton); }
+.onglet-c.cible.apres { box-shadow: inset -3px 0 0 var(--laiton); }
+.onglet-c .aller { display: flex; align-items: center; gap: 9px; height: 100%; padding: 0 14px 0 9px; border-radius: inherit; line-height: 1.2; text-align: left; white-space: nowrap; }
+.onglet-c .aller b { display: block; font-weight: 600; }
+.onglet-c .aller small { display: block; font-size: 12px; }
+.onglet-c button:focus-visible { outline-offset: -3px; }
+.onglet-c .logo-courtier, .menu-c .logo-courtier { width: 28px; height: 28px; font-size: 11px; }
+.onglet-c.actif .aller { padding-right: 4px; }
+.onglet-c .plus { width: 26px; height: 26px; margin-right: 7px; border-radius: 6px; font-size: 16px; line-height: 1; }
+.onglet-c .plus:hover { background: var(--fond); }
+.onglet-c.deco .logo-courtier { filter: grayscale(1); opacity: 0.6; }
+.onglets-courtiers.serre .onglet-c:not(.actif) b { display: none; }
+.onglets-courtiers.serre .onglet-c:not(.actif) .aller { padding-right: 10px; }
+.cadre .attend { color: #eba92f; }
+:root[data-theme="light"] .cadre .attend { color: #8a5f00; }
+.cadre .eteint { color: var(--texte-3); }
+.onglet-c.actif .eteint { color: color-mix(in srgb, var(--texte) 75%, transparent); }
+.cadre .panne { color: var(--baisse); }
+.reste-c { height: 30px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
+.ajouter-c { width: 30px; height: 30px; border: 1.5px dashed var(--texte-3); border-radius: 50%; color: var(--texte-2); font-size: 18px; line-height: 1; }
+.ajouter-c:hover, .reste-c:hover { border-color: var(--laiton); color: var(--texte); }
+
+/* Le menu d'un onglet, et celui des onglets sans place. */
+.menu-c { position: absolute; top: 58px; z-index: 30; width: 270px; padding: 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); font-size: 13px; }
+.menu-c > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 6px; text-align: left; }
+.menu-c > button:hover:not(:disabled), .menu-c > button:focus-visible { background: var(--panneau-2); }
+.menu-c > button:disabled { opacity: 0.4; cursor: default; }
+.menu-c > button span:nth-child(2) { flex: 1; }
+.menu-c .info { padding: 6px 10px 8px; color: var(--texte-2); }
+.menu-c hr { margin: 5px 0; border: 0; border-top: 1px solid var(--trait); }
+.menu-c .rouge { color: var(--baisse); }
+.menu-c .actions-dialogue { padding: 4px 8px 6px; }
+
+/* Seconde rangée : le courtier ouvert, ses pages et ses chiffres. */
+.barre.rangee-courtier { height: 60px; background: var(--tete); }
+.type-c { padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--texte) 35%, transparent); border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.rangee-courtier .vues { margin-right: auto; }
+.rangee-courtier .vues button { color: color-mix(in srgb, var(--texte) 78%, transparent); }
+.rangee-courtier .vues button:hover { color: var(--texte); }
+.rangee-courtier .vues button[aria-current="page"] { background: var(--fond); color: var(--texte); }
+.rangee-courtier .total { margin-left: 0; }
+.rangee-courtier .total small { color: color-mix(in srgb, var(--texte) 75%, transparent); }
+/* La place gagnée par la première rangée garde la courbe du jour dans une fenêtre étroite. */
+.rangee-courtier .jour-courbe { display: block; }
+.jour.inconnu { color: var(--texte-2); }
+.jour.inconnu .jour-ico, .jour.inconnu .jour-courbe { visibility: hidden; }
+.jour[aria-disabled="true"] { cursor: default; }
+.jour[aria-disabled="true"]:hover { border-color: var(--trait); }
+
+/* La fraîcheur du courtier, ou ce qu'il attend. */
+.bandeau-courtier { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); color: var(--texte-2); font-size: 13px; }
+.bandeau-courtier::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--hausse); }
+.bandeau-courtier[data-etat="attente"]::before { background: #eba92f; }
+.bandeau-courtier[data-etat="gris"]::before { background: var(--texte-3); }
+.bandeau-courtier[data-etat="panne"]::before { background: var(--baisse); }
+.bandeau-courtier strong { color: var(--texte); font-weight: 600; }
+.bandeau-courtier .bascule { margin-left: auto; }
+.bandeau-courtier .bascule.fort { border-color: var(--laiton); color: var(--laiton); }
+
+/* Les filtres par compte : ceux des comptes que le courtier a. */
+:root[data-comptes]:not([data-comptes~="PEA"]) :is([data-f="PEA"], [data-c="PEA"]),
+:root[data-comptes]:not([data-comptes~="CTO"]) :is([data-f="CTO"], [data-c="CTO"]),
+:root[data-comptes]:not([data-comptes~="Crypto"]) :is([data-f="Crypto"], [data-c="Crypto"], [data-c="CRYPTO"]) { display: none; }
+
+/* La recherche porte sur les titres d'un courtier au comptant ; sans courtier, il n'y a que son bouton. */
+.courtier-levier .rangee-onglets .recherche, .sans-courtier .rangee-courtier { display: none; }
+.courtier-levier .rangee-onglets .cloche { margin-left: auto; }
+
+/* Le titre du courtier quitté ne reste pas sous l'onglet du suivant. */
+.courtier-arrive .centre > *, .courtier-arrive .cote { visibility: hidden; }

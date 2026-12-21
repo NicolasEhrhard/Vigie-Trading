@@ -31,7 +31,7 @@
 
 /* The tabs that bring a folded panel back, on the edge of the window. */
 .onglet-liste, .onglet-gains {
-  display: none; position: fixed; top: calc(76px + var(--bandeau, 0px)); z-index: 13; padding: 12px 6px;
+  display: none; position: fixed; top: calc(var(--haut, 114px) + 16px); z-index: 13; padding: 12px 6px;
   border: 1px solid var(--trait); background: var(--panneau); color: var(--texte-2);
   font-size: 13px; white-space: nowrap; writing-mode: vertical-rl;
 }
@@ -47,7 +47,6 @@
 @media (max-width: 1500px) {
   .barre { gap: 12px; }
   .barre kbd { display: none; }
-  .jour-courbe { display: none; }
   .app { --larg-liste: clamp(230px, 19vw, 280px); --larg-gains: clamp(270px, 22vw, 320px); }
 }
 
@@ -55,7 +54,6 @@
   .barre .connexion, .barre .theme { font-size: 0; gap: 0; }
   .barre .connexion { padding: 0 4px; }
   .barre .theme { padding: 0 9px; }
-  .nom-app small { display: none; }
 }
 
 /* Wide enough: « Mes gains » is a column that the user can fold. */
@@ -72,7 +70,7 @@
   .app:not(.focus):not(.vue-page) { grid-template-columns: var(--larg-liste) 1fr; grid-template-areas: "barre barre" "liste centre"; }
   .app:not(.focus):not(.vue-page) .centre { padding-right: 30px; }
   .app .perf {
-    display: block; position: fixed; top: calc(60px + var(--bandeau, 0px)); right: 0; bottom: 0; z-index: 12; width: 320px;
+    display: block; position: fixed; top: var(--haut, 114px); right: 0; bottom: 0; z-index: 12; width: 320px;
     transform: translateX(100%); visibility: hidden;
     transition: transform 0.18s ease, visibility 0s 0.18s;
     box-shadow: -12px 0 30px var(--ombre);

@@ -2,23 +2,36 @@ import type { PortfolioSummary } from "../api";
 import { montant, montantSigne, parisParts, pctPerso, sensPerso } from "../format";
 import type { View } from "../state";
 
+/** The total and the gain of the day of the broker open; « — » for what is not known. */
+export function showFigures(value: number | undefined, day: { gain: number; pct?: number } | undefined): void {
+  const today = document.querySelector<HTMLElement>("#totalJour")!;
+  document.querySelector("#total")!.textContent = value === undefined ? "—" : montant(value, 0);
+  today.className = `jour ${day ? sensPerso(day.gain) : "inconnu"}`;
+  today.querySelector("#jourIcone")!.innerHTML = !day ? "" : day.gain >= 0 ? ARROW_UP : ARROW_DOWN;
+  today.querySelector("#jourMontant")!.textContent = day ? montantSigne(day.gain) : "—";
+  today.querySelector("#jourPct")!.textContent =
+    day?.pct === undefined ? "aujourd'hui" : `${pctPerso(day.pct)} aujourd'hui`;
+  todayGain = day?.gain ?? 0;
+}
+
+/** Empties the bar: another broker opens, and its figures are not read yet. */
+export function clearTotals(): void {
+  showFigures(undefined, undefined);
+  dayPoints = [];
+  drawCurve([]);
+}
+
 /** Value of the whole portfolio and gain of the day. */
 export function showTotals(summary: PortfolioSummary): void {
   const total = document.querySelector<HTMLElement>("#total")!;
-  const today = document.querySelector<HTMLElement>("#totalJour")!;
-  total.textContent = montant(summary.total, 0);
+  const { gain, pct: change } = summary.today;
+  showFigures(summary.total, { gain, pct: change });
   // The note stands under the figure, so that the bar keeps its height in a narrow window.
   if (summary.totalIsClose) {
     const note = document.createElement("small");
     note.textContent = "cours de clôture";
     total.appendChild(note);
   }
-  const { gain, pct: change } = summary.today;
-  today.className = `jour ${sensPerso(gain)}`;
-  today.querySelector("#jourIcone")!.innerHTML = gain >= 0 ? ARROW_UP : ARROW_DOWN;
-  today.querySelector("#jourMontant")!.textContent = montantSigne(gain);
-  today.querySelector("#jourPct")!.textContent = `${pctPerso(change)} aujourd'hui`;
-  todayGain = gain;
   if (dayPoints.length) {
     drawDay();
     return;
@@ -138,13 +151,20 @@ function drawCurve(points: { x: number; value: number }[]): void {
   zero.setAttribute("y2", y(zeroValue));
 }
 
-/** The tabs of the top bar; the active one carries `aria-current`. */
+/** The pages of the broker open, in its row; the active one carries `aria-current`. */
 export function createTabs(onSelect: (view: View) => void) {
   const tabs = [...document.querySelectorAll<HTMLButtonElement>(".vues button")];
   for (const tab of tabs) {
     tab.addEventListener("click", () => onSelect(tab.dataset.vue as View));
   }
   return {
+    /** Only the pages of the broker open have their tab. */
+    offer(views: readonly View[]): void {
+      for (const tab of tabs) tab.hidden = !views.includes(tab.dataset.vue as View);
+    },
+    /** The page of the nth tab on screen, from 1. */
+    nth: (rank: number): View | undefined =>
+      tabs.filter((tab) => !tab.hidden)[rank - 1]?.dataset.vue as View | undefined,
     mark(view: View): void {
       for (const tab of tabs) {
         if (tab.dataset.vue === view) tab.setAttribute("aria-current", "page");

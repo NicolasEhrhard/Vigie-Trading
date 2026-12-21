@@ -2,14 +2,14 @@ body { overflow: hidden; }
 .app {
   display: grid; height: 100vh;
   grid-template-areas: "barre barre barre" "liste centre perf";
-  grid-template-rows: 60px 1fr; grid-template-columns: 280px 1fr 320px;
+  grid-template-rows: auto minmax(0, 1fr); grid-template-columns: 280px 1fr 320px;
 }
 .app.focus { grid-template-areas: "ruban ruban" "centre cote"; grid-template-rows: 58px 1fr; grid-template-columns: 1fr 300px; }
-.app.focus .barre, .app.focus .liste, .app.focus .perf { display: none; }
+.app.focus .cadre, .app.focus .liste, .app.focus .perf { display: none; }
 .app:not(.focus) .ruban, .app:not(.focus) .cote { display: none; }
 
 /* Workstation mode */
-.barre { grid-area: barre; display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); }
+.barre { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); }
 .nom-app { display: flex; align-items: center; gap: 0; height: 30px; margin: 0 -8px; padding: 0 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; }
 .nom-app:hover, .nom-app:focus-visible { background: var(--panneau-2); }
 /* L'icône verte des mises à jour : elle n'est là que lorsqu'une version attend. */
@@ -34,7 +34,7 @@ kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--trait); border-
 .jour[role="button"] { cursor: pointer; }
 .jour[role="button"]:hover, .jour[aria-expanded="true"] { border-color: var(--texte-3); }
 body.jour-ouvert .tip-jour { display: none !important; }
-.detail-jour { position: fixed; z-index: 20; display: flex; flex-direction: column; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 80px); border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); }
+.detail-jour { position: fixed; z-index: 20; display: flex; flex-direction: column; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - var(--haut, 114px) - 20px); border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); }
 .detail-jour[hidden] { display: none; }
 .detail-tete { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 8px; }
 .detail-tete h2 { margin-right: auto; font-size: 14px; font-weight: 600; }
@@ -195,7 +195,7 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .liste-indicateurs > p[hidden] { display: none; }
 
 /* « Comparer » : the indices, then the search of any instrument. */
-.menu-comparer { width: 280px; max-height: calc(100vh - 160px); overflow-y: auto; }
+.menu-comparer { width: 280px; max-height: calc(100vh - var(--haut, 114px) - 100px); overflow-y: auto; }
 .menu-comparer input { width: 100%; margin-top: 2px; flex: none; }
 .menu-comparer .resultats { display: flex; flex-direction: column; gap: 2px; }
 .menu-comparer .resultats p { padding: 5px 10px; font-size: 13px; }
@@ -239,13 +239,6 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .connexion[hidden], .ruban > button.cmd.connexion[hidden] { display: none; }
 .connexion[data-etat="attente"]::before { background: var(--cto); }
 .connexion[data-etat="erreur"]::before { background: var(--baisse); }
-.panneau-etat { position: fixed; z-index: 25; display: flex; flex-direction: column; width: min(620px, 94vw); max-height: 70vh; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
-.panneau-etat[hidden] { display: none; }
-.panneau-etat ul { list-style: none; overflow: auto; font-size: 13px; }
-.panneau-etat li { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 12px; padding: 7px 14px; border-bottom: 1px solid var(--trait); }
-.panneau-etat .pied { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; font-size: 13px; }
-.panneau-etat .pied button:first-child { color: var(--texte-2); }
-.panneau-etat .pied button:first-child:hover { color: var(--texte); }
 
 /* Login screen */
 .form-connexion { display: flex; align-items: flex-start; }

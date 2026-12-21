@@ -31,6 +31,8 @@ export function createPalette(
   onGoals: () => void,
   onConnections: () => void,
   onScreener: () => void,
+  /** Whether the broker open has this page. */
+  hasScreener: () => boolean,
 ) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
@@ -69,14 +71,16 @@ export function createPalette(
   const COMMANDS = [
     { name: "Alertes", hint: "Mes alertes", run: onAlerts },
     { name: "Projection", hint: "Versements, retraits et rendement moyen", run: onGoals },
-    { name: "Courtiers", hint: "Mes courtiers et leur état", run: onConnections },
+    { name: "Courtiers", hint: "Connecter un courtier", run: onConnections },
     { name: "Screener", hint: "Classer les sociétés selon ce qui compte pour toi", run: onScreener },
   ];
   /** A command is offered above the instruments when the start of its name is typed. */
   const command = () => {
     const query = input.value.trim().toLowerCase();
     if (query.length < 3) return undefined;
-    return COMMANDS.find(({ name }) => name.toLowerCase().startsWith(query));
+    return COMMANDS.find(
+      ({ name, run }) => name.toLowerCase().startsWith(query) && (run !== onScreener || hasScreener()),
+    );
   };
   /** Rows taken by the command, above the instruments. */
   const above = () => (command() ? 1 : 0);

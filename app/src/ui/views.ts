@@ -1,4 +1,6 @@
+import type { ConnectionCard } from "../api";
 import { remember, showForNow, state, type View } from "../state";
+import { isCash } from "./courtiers/choix";
 import { createTabs } from "./topbar";
 
 const PAGES: Record<Exclude<View, "marches">, string> = {
@@ -11,21 +13,23 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   courtier: "#vueCourtier",
 };
 
-/** The pages of a broker of cash accounts (Trade Republic): the whole of Vigie as it was. */
-const CASH_VIEWS: readonly View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener"];
-/** The page of a broker of leveraged accounts: its own space, and nothing else. */
-const SPACE_VIEWS: readonly View[] = ["courtier"];
+/** The pages of a broker, from what its connection can do. */
+export function viewsOf(card: ConnectionCard | null): readonly View[] {
+  // The page of a broker of leveraged accounts is its own space, and nothing else.
+  if (card === null || !isCash(card)) return ["courtier"];
+  const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection"];
+  // The screener looks for a title to follow or to look up at the source of the market.
+  return card.capabilities.livePrices ? [...views, "screener"] : views;
+}
 
 /** Switches between the views. Only Marchés keeps the layout of step 1. */
 export function createViews(onShown: (view: View) => void) {
   const app = document.querySelector<HTMLElement>("#app")!;
   const tabs = createTabs((view) => show(view));
-  /** The views that can be opened, by the kind of the broker chosen. */
-  let open: readonly View[] = CASH_VIEWS;
-  /** The page of a cash broker Vigie comes back to when it is chosen again. */
-  let lastCash: View = CASH_VIEWS.includes(state.view) && state.view !== "fiche" ? state.view : "marches";
+  /** The views that can be opened, by the broker chosen. */
+  let open: readonly View[] = viewsOf(null);
   /** The view the sheet goes back to. */
-  let before: View = lastCash;
+  let before: View = "marches";
 
   function render(): void {
     const view = state.view;
@@ -44,7 +48,6 @@ export function createViews(onShown: (view: View) => void) {
     if (view === "fiche" && !state.ficheIsin) return;
     if (view === state.view) return;
     if (view !== "fiche") before = view;
-    lastCash = view === "fiche" ? lastCash : view;
     remember("view", view);
     render();
   }
@@ -52,15 +55,23 @@ export function createViews(onShown: (view: View) => void) {
   return {
     render,
     show,
-    /**
-     * A broker of cash accounts opens Vigie as it was; a broker of leveraged accounts, its own
-     * space alone. The page a cash broker was left on is not forgotten.
-     */
-    forBroker(cash: boolean): void {
-      open = cash ? CASH_VIEWS : SPACE_VIEWS;
-      const target: View = cash ? lastCash : "courtier";
-      if (!cash) showForNow(target);
-      else if (!CASH_VIEWS.includes(state.view)) showForNow(target);
+    offers: (view: View) => open.includes(view),
+    /** The page of the nth tab on screen, from 1. */
+    showNth(rank: number): void {
+      const view = tabs.nth(rank);
+      if (view) show(view);
+    },
+    /** The page to come back to; the sheet of an instrument is not one. */
+    place: (): View => (state.view === "fiche" ? before : state.view),
+    /** Another broker opens: its pages, on the one it was left on. */
+    forBroker(views: readonly View[], page?: View): void {
+      open = views;
+      tabs.offer(views);
+      const target = page && page !== "fiche" && views.includes(page) ? page : views.includes(state.view) ? state.view : views[0];
+      // The page of a cash broker is the one Vigie opens on; the space of another is not kept.
+      if (target === "courtier") showForNow(target);
+      else if (target !== state.view) remember("view", target);
+      if (target !== "fiche") before = target;
       render();
     },
     /** Opens the sheet of an instrument, from any view. */
