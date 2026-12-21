@@ -117,7 +117,7 @@ export function createStatusPanel(
   onOpen: () => void,
 ) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
-  const cog = document.querySelector<HTMLButtonElement>("#reglages");
+  const cog = document.querySelector<HTMLButtonElement>("#reglagesApp");
 
   const panel = node("section", "panneau-etat integre");
   const list = node("ul");

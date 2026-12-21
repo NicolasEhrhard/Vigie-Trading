@@ -19,8 +19,9 @@
 /* Alerts: the bell and its dot. */
 .barre .cloche, .barre .reglages { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin-left: auto; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
 .barre .cloche:hover, .barre .cloche[aria-expanded="true"], .barre .reglages:hover, .barre .reglages[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
-.barre .reglages { margin-left: 0; }
-.barre .reglages + .discret { margin-left: -12px; }
+/* La roue ferme la barre, à droite du courtier, dans l'espace de chaque courtier. */
+.barre .reglages { margin-left: -8px; }
+.barre .cloche + .discret { margin-left: -12px; }
 .barre .maj:not([hidden]) + .cloche { margin-left: 8px; }
 .barre .cloche.nouveau::after { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--laiton); }
 

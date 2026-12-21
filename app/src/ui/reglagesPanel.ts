@@ -46,7 +46,7 @@ function themeSection(): HTMLElement {
 
 /** The panel of the cog. `brokers` is the section of the state of the connections. */
 export function createReglagesPanel(brokers: HTMLElement) {
-  const cog = document.querySelector<HTMLButtonElement>("#reglages")!;
+  const cog = document.querySelector<HTMLButtonElement>("#reglagesApp")!;
   const panel = node("div", "panneau-alertes panneau-reglages");
   panel.id = "panneauReglages";
   panel.hidden = true;
