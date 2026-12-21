@@ -656,7 +656,7 @@ impl IgClient {
                 && (status.as_u16() == 401 || code == "error.security.client-token-invalid")
             {
                 return Err(Failure::Unauthorized(
-                    format!("{status} {code}").trim().to_owned(),
+                    format!("{} {code}", status.as_u16()).trim().to_owned(),
                 ));
             }
             return Err(Failure::Other(refused(describe(status.as_u16(), &code))));
