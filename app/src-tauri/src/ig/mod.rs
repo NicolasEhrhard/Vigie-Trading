@@ -263,8 +263,8 @@ struct Reply {
 
 /// Why a call failed, before it becomes an `AppError`.
 enum Failure {
-    /// The tokens are no longer good: log in again.
-    Unauthorized,
+    /// The tokens are no longer good: log in again. Holds what IG said, for the sentence.
+    Unauthorized(String),
     Quota,
     /// IG refuses the account the session opened on (a share dealing one): the sentence says so.
     DefaultAccount(AppError),
@@ -524,7 +524,7 @@ impl IgClient {
         }
         match self.raw(call, query, body.clone()).await {
             Ok(reply) => Ok(reply.json),
-            Err(Failure::Unauthorized) => {
+            Err(Failure::Unauthorized(_)) => {
                 let wanted = self.tokens.lock().await.account.clone();
                 let session = self.open_session().await?;
                 let account = wanted.filter(|id| *id != session.current_account_id);
@@ -550,7 +550,9 @@ impl IgClient {
 
     fn failed(&self, failure: Failure) -> AppError {
         match failure {
-            Failure::Unauthorized => refused("IG a refusé la session : reconnecte-toi."),
+            Failure::Unauthorized(said) => {
+                refused(format!("IG a refusé la session : reconnecte-toi ({said})."))
+            }
             Failure::DefaultAccount(error) => error,
             Failure::Quota => {
                 refused("IG limite le nombre de requêtes : Vigie réessaiera plus tard.")
@@ -653,7 +655,9 @@ impl IgClient {
             if !matches!(call, Call::Login | Call::LoginOauth)
                 && (status.as_u16() == 401 || code == "error.security.client-token-invalid")
             {
-                return Err(Failure::Unauthorized);
+                return Err(Failure::Unauthorized(
+                    format!("{status} {code}").trim().to_owned(),
+                ));
             }
             return Err(Failure::Other(refused(describe(status.as_u16(), &code))));
         }
@@ -955,6 +959,32 @@ mod tests {
         let error = ig.login().await.unwrap_err().to_string();
         assert!(error.contains("compte d'actions"), "{error}");
         assert_eq!(logins(&server), ["2", "3"]);
+    }
+
+    #[tokio::test]
+    async fn a_session_refused_again_says_what_ig_said() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "POST",
+            "/session",
+            vec![FauxReply::json(401, SHARE_DEALING), oauth_session("60")],
+        );
+        server.route(
+            "GET",
+            "/accounts",
+            vec![FauxReply::json(
+                401,
+                r#"{"errorCode":"error.security.account-token-invalid"}"#,
+            )],
+        );
+        let ig = client_naming(&server, "BBBBB");
+        ig.login().await.unwrap();
+        let error = ig.accounts().await.unwrap_err().to_string();
+        assert!(error.contains("reconnecte-toi"), "{error}");
+        assert!(
+            error.contains("401 error.security.account-token-invalid"),
+            "{error}"
+        );
     }
 
     #[tokio::test]
