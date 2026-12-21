@@ -27,6 +27,16 @@ use crate::ig::{IgClient, SOURCE};
 
 /// How often what the account holds is read again.
 const EVERY: Duration = Duration::from_secs(30 * 60);
+/// How often the prices of the open positions, and the figures of the accounts that follow them,
+/// are refreshed (PLAN-9 lot 102): once a minute is enough, and two calls a minute fit the budget
+/// of ten.
+const PRICES_EVERY: Duration = Duration::from_secs(60);
+/// A refresh that finds the funds or the margin changed (a position opened or closed, a deposit)
+/// asks for a whole read, but not more often than this: a market that moves every minute does not
+/// spend the quota.
+const FULL_READ_GAP: Duration = Duration::from_secs(5 * 60);
+/// The readings of every minute are kept this long; after, one a day.
+const MINUTE_READINGS_DAYS: i64 = 3;
 /// The first read of the history goes back this far.
 const FIRST_HISTORY_DAYS: u64 = 365;
 /// A later read starts this long before the latest operation known, so that one that was
@@ -59,6 +69,27 @@ async fn note(reading: &Reading, message: &str) {
         .errors
         .record_error("APP", DATA_TOPIC, message)
         .await;
+}
+
+/// The pace of the connection; the tests shorten it.
+#[derive(Debug, Clone, Copy)]
+pub struct Pace {
+    pub whole_read_every: Duration,
+    pub prices_every: Duration,
+    pub full_read_gap: Duration,
+    /// The wait before the session is tried again after a network failure.
+    pub login_retry_in: Duration,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            whole_read_every: EVERY,
+            prices_every: PRICES_EVERY,
+            full_read_gap: FULL_READ_GAP,
+            login_retry_in: Duration::from_secs(60),
+        }
+    }
 }
 
 /// Where the history of an account is read from.
@@ -205,6 +236,7 @@ fn write_account(
         })
         .collect();
     leverage::replace_positions(conn, &id, &positions)?;
+    leverage::thin_balances(conn, &id, now - MINUTE_READINGS_DAYS * 86_400)?;
     let operations: Vec<LevOperation> = fetched
         .operations
         .operations
@@ -328,6 +360,111 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
     }
 }
 
+/// What a refresh of the prices found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refresh {
+    /// No open position: nothing to price, and no call made.
+    Nothing,
+    /// The prices and the figures of the accounts are stored.
+    Done,
+    /// The funds or the margin of an account are not those that were read (a position opened or
+    /// closed, a deposit, a fee), or an account is new: nothing is stored, because the positions
+    /// are no longer those that the figures belong to. A whole read puts it right.
+    Changed,
+    /// A call failed; what was there is kept and the failure is in the journal.
+    Failed,
+}
+
+/// Refreshes the prices of the markets held and the figures of the accounts (PLAN-9 lot 102): one
+/// call for the prices of all the markets, whatever their number up to fifty, and one for the
+/// accounts, two a minute at the most. The figures of an account follow the prices (its running
+/// gain is the broker's, read with them), so that the gain that Vigie computes from the prices
+/// still falls on the one of the account. Both are written together or not at all.
+pub async fn refresh_prices(reading: &Reading, ig: Ig<'_>, now: i64) -> Refresh {
+    let connection = reading.connection.clone();
+    let epics = reading
+        .db
+        .call(move |conn| leverage::epics_held(conn, &connection))
+        .await
+        .unwrap_or_default();
+    if epics.is_empty() {
+        return Refresh::Nothing;
+    }
+    let quotes = match ig.prices(&epics).await {
+        Ok(quotes) => quotes,
+        Err(error) => {
+            fail(reading, "prices", &error).await;
+            return Refresh::Failed;
+        }
+    };
+    let accounts = match ig.accounts().await {
+        Ok(read) => read.accounts,
+        Err(error) => {
+            fail(reading, "accounts", &error).await;
+            return Refresh::Failed;
+        }
+    };
+    let connection = reading.connection.clone();
+    let stored = reading
+        .db
+        .call(move |conn| {
+            let mut readings = Vec::new();
+            for account in &accounts {
+                let id = crate::broker::account_id(&connection, &account.external_id);
+                let figures = &account.figures;
+                let same = leverage::latest_balance(conn, &id)?.is_some_and(|last| {
+                    (last.balance - figures.balance).abs() < 0.005
+                        && (last.deposit - figures.deposit).abs() < 0.005
+                });
+                if !same {
+                    return Ok(false);
+                }
+                readings.push(LevBalance {
+                    account_id: id,
+                    as_of: now,
+                    balance: figures.balance,
+                    deposit: figures.deposit,
+                    profit_loss: figures.profit_loss,
+                    available: figures.available,
+                });
+            }
+            let tx = conn.unchecked_transaction()?;
+            for quote in &quotes {
+                // A market that answers without a price keeps the last one known.
+                if (quote.bid.is_none() && quote.offer.is_none())
+                    || leverage::instrument_of(&tx, &quote.epic)?.is_none()
+                {
+                    continue;
+                }
+                leverage::upsert_price(
+                    &tx,
+                    &LevPrice {
+                        epic: quote.epic.clone(),
+                        bid: quote.bid,
+                        offer: quote.offer,
+                        status: quote.status.clone(),
+                        as_of: now,
+                    },
+                )?;
+            }
+            for reading in &readings {
+                leverage::add_balance(&tx, reading)?;
+            }
+            connections::mark_data_as_of(&tx, &connection, now)?;
+            tx.commit()?;
+            Ok(true)
+        })
+        .await;
+    match stored {
+        Ok(true) => Refresh::Done,
+        Ok(false) => Refresh::Changed,
+        Err(error) => {
+            fail(reading, "store", &error).await;
+            Refresh::Failed
+        }
+    }
+}
+
 /// The state the synchronisation reports to the connection it serves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
@@ -365,7 +502,8 @@ async fn open_session(
 }
 
 /// Runs for as long as the connection is connected: opens the session, reads at once, then every
-/// half hour or when asked. Cancelled by dropping the future.
+/// half hour or when asked, and in between refreshes the prices once a minute. Cancelled by
+/// dropping the future.
 pub async fn run(
     reading: Reading,
     client: Arc<IgClient>,
@@ -373,26 +511,44 @@ pub async fn run(
     now: NowGate,
     report: impl Fn(Link) + Send + Sync,
     logged_in: bool,
-    retry_in: Duration,
+    pace: Pace,
 ) {
     let ig = Ig { client: &client };
     // The session first, unless the person has just opened it.
-    if !logged_in && !open_session(&reading, &client, &report, retry_in).await {
+    if !logged_in && !open_session(&reading, &client, &report, pace.login_retry_in).await {
         return;
     }
     report(Link::Connected);
     read_once(&reading, ig, Utc::now().timestamp()).await;
+    let mut last_whole = Instant::now();
 
-    let mut every = interval_at(Instant::now() + EVERY, EVERY);
+    let mut every = interval_at(
+        Instant::now() + pace.whole_read_every,
+        pace.whole_read_every,
+    );
     every.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut prices = interval_at(Instant::now() + pace.prices_every, pace.prices_every);
+    prices.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             _ = every.tick() => {
                 read_once(&reading, ig, Utc::now().timestamp()).await;
+                last_whole = Instant::now();
+            }
+            _ = prices.tick() => {
+                match refresh_prices(&reading, ig, Utc::now().timestamp()).await {
+                    Refresh::Done => (reading.emit)(Event::ConnectionsChanged),
+                    Refresh::Changed if last_whole.elapsed() >= pace.full_read_gap => {
+                        read_once(&reading, ig, Utc::now().timestamp()).await;
+                        last_whole = Instant::now();
+                    }
+                    Refresh::Changed | Refresh::Nothing | Refresh::Failed => {}
+                }
             }
             request = requests.recv() => match request {
                 Some(()) => {
                     read_once(&reading, ig, Utc::now().timestamp()).await;
+                    last_whole = Instant::now();
                     now.done();
                 }
                 None => break,
@@ -510,6 +666,244 @@ mod tests {
         // Nothing of Trade Republic moved.
         let tr = rows.iter().find(|r| r.id == "tr").unwrap();
         assert_eq!(tr.last_sync_at, None);
+    }
+
+    fn sample(file: &str) -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/ig-samples")
+            .join(file);
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// What the server says of the accounts once the first one has other figures.
+    fn accounts_with(balance: f64, profit_loss: f64) -> Reply {
+        let mut accounts = sample("accounts.json");
+        accounts["accounts"][0]["balance"]["balance"] = balance.into();
+        accounts["accounts"][0]["balance"]["profitLoss"] = profit_loss.into();
+        Reply::json(200, &accounts.to_string())
+    }
+
+    fn markets_with(bid: serde_json::Value, offer: serde_json::Value) -> Reply {
+        let mut markets = sample("markets.json");
+        markets["marketDetails"][0]["snapshot"]["bid"] = bid;
+        markets["marketDetails"][0]["snapshot"]["offer"] = offer;
+        Reply::json(200, &markets.to_string())
+    }
+
+    fn calls(server: &FauxServeur, path: &str) -> usize {
+        server
+            .seen()
+            .iter()
+            .filter(|call| call.path == path)
+            .count()
+    }
+
+    const FIRST: i64 = 1_800_000_000;
+
+    #[tokio::test]
+    async fn a_refresh_stores_the_prices_and_the_figures_together_in_two_calls() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, told) = reading().await;
+        let ig = Ig { client: &client };
+        read_once(&reading, ig, FIRST).await;
+        let (markets, accounts) = (calls(&server, "/markets"), calls(&server, "/accounts"));
+        let told_before = told.load(Ordering::Relaxed);
+
+        // The market moved, and so did the running gain; the funds and the margin did not.
+        server.route(
+            "GET",
+            "/markets",
+            vec![markets_with(7_610.0.into(), 7_611.0.into())],
+        );
+        server.route("GET", "/accounts", vec![accounts_with(10_000.0, 218.0)]);
+        assert_eq!(
+            refresh_prices(&reading, ig, FIRST + 60).await,
+            Refresh::Done
+        );
+        // One call for the prices of every market held, one for the accounts: two a minute.
+        assert_eq!(calls(&server, "/markets") - markets, 1);
+        assert_eq!(calls(&server, "/accounts") - accounts, 1);
+        let (price, balance, rows) = reading
+            .db
+            .call(|conn| {
+                Ok((
+                    leverage::price_of(conn, "XX.D.FICTIF.A.IP")?.unwrap(),
+                    leverage::latest_balance(conn, "ig:AAAAA")?.unwrap(),
+                    connections::list(conn)?,
+                ))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            (price.bid, price.offer, price.as_of),
+            (Some(7_610.0), Some(7_611.0), FIRST + 60)
+        );
+        assert_eq!((balance.as_of, balance.capital()), (FIRST + 60, 10_218.0));
+        // The data are as of the refresh; the last whole read is still the last whole read.
+        let stamp = rows.iter().find(|row| row.id == CONNECTION).unwrap();
+        assert_eq!(
+            (stamp.data_as_of, stamp.last_sync_at),
+            (Some(FIRST + 60), Some(FIRST))
+        );
+        // The screen is told, and nothing was written to the journal.
+        assert!(told.load(Ordering::Relaxed) >= told_before);
+        assert!(journal(&reading).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_gain_of_the_positions_still_falls_on_the_one_of_the_account_after_a_refresh() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let ig = Ig { client: &client };
+        read_once(&reading, ig, FIRST).await;
+        // A: BUY 2 from 7500, now 7610 (+220); B: SELL 10 from 50, offer 49.2 (+8): 228.
+        server.route(
+            "GET",
+            "/markets",
+            vec![markets_with(7_610.0.into(), 7_611.0.into())],
+        );
+        server.route("GET", "/accounts", vec![accounts_with(10_000.0, 228.0)]);
+        assert_eq!(
+            refresh_prices(&reading, ig, FIRST + 60).await,
+            Refresh::Done
+        );
+        let view = crate::views::leverage::leverage_at(&reading.db, CONNECTION)
+            .await
+            .unwrap();
+        let first = &view.accounts[0];
+        assert_eq!(first.running_gain, Some(228.0));
+        assert_eq!(first.gains_agree, Some(true));
+    }
+
+    #[tokio::test]
+    async fn nothing_held_means_no_call_at_all() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        assert_eq!(
+            refresh_prices(&reading, Ig { client: &client }, FIRST).await,
+            Refresh::Nothing
+        );
+        assert!(server.seen().is_empty());
+    }
+
+    #[tokio::test]
+    async fn funds_that_moved_store_nothing_and_ask_for_a_whole_read() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let ig = Ig { client: &client };
+        read_once(&reading, ig, FIRST).await;
+        // A position was closed: the funds are not those of the positions stored.
+        server.route(
+            "GET",
+            "/markets",
+            vec![markets_with(7_610.0.into(), 7_611.0.into())],
+        );
+        server.route("GET", "/accounts", vec![accounts_with(10_300.0, 0.0)]);
+        assert_eq!(
+            refresh_prices(&reading, ig, FIRST + 60).await,
+            Refresh::Changed
+        );
+        let (price, balance) = reading
+            .db
+            .call(|conn| {
+                Ok((
+                    leverage::price_of(conn, "XX.D.FICTIF.A.IP")?.unwrap(),
+                    leverage::latest_balance(conn, "ig:AAAAA")?.unwrap(),
+                ))
+            })
+            .await
+            .unwrap();
+        assert_eq!((price.bid, price.as_of), (Some(7_600.0), FIRST));
+        assert_eq!(balance.as_of, FIRST);
+    }
+
+    #[tokio::test]
+    async fn a_market_without_a_price_keeps_the_last_one_known() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let ig = Ig { client: &client };
+        read_once(&reading, ig, FIRST).await;
+        server.route(
+            "GET",
+            "/markets",
+            vec![markets_with(
+                serde_json::Value::Null,
+                serde_json::Value::Null,
+            )],
+        );
+        assert_eq!(
+            refresh_prices(&reading, ig, FIRST + 60).await,
+            Refresh::Done
+        );
+        let price = reading
+            .db
+            .call(|conn| leverage::price_of(conn, "XX.D.FICTIF.A.IP"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!((price.bid, price.offer), (Some(7_600.0), Some(7_601.0)));
+    }
+
+    #[tokio::test]
+    async fn a_failed_refresh_keeps_what_was_there_and_says_so() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let ig = Ig { client: &client };
+        read_once(&reading, ig, FIRST).await;
+        server.route("GET", "/markets", vec![Reply::json(500, "{}")]);
+        assert_eq!(
+            refresh_prices(&reading, ig, FIRST + 60).await,
+            Refresh::Failed
+        );
+        let told = journal(&reading).await;
+        assert_eq!(told.len(), 1);
+        assert_eq!((told[0].0.as_str(), told[0].1.as_str()), (SOURCE, "prices"));
+        let balance = reading
+            .db
+            .call(|conn| leverage::latest_balance(conn, "ig:AAAAA"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(balance.as_of, FIRST);
+    }
+
+    #[tokio::test]
+    async fn the_connection_refreshes_every_minute_and_reads_whole_when_the_funds_move() {
+        let server = FauxServeur::standard().await;
+        let client = Arc::new(client(&server));
+        let (reading, _) = reading().await;
+        let (_requests, receiver) = mpsc::unbounded_channel();
+        let pace = Pace {
+            whole_read_every: Duration::from_secs(3600),
+            prices_every: Duration::from_millis(60),
+            full_read_gap: Duration::from_millis(250),
+            login_retry_in: Duration::from_millis(10),
+        };
+        let task = tokio::spawn(run(
+            reading,
+            client,
+            receiver,
+            NowGate::default(),
+            |_| {},
+            false,
+            pace,
+        ));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        // The first read, then refreshes: no more whole read while nothing moves.
+        assert_eq!(calls(&server, "/history/transactions"), 2);
+        let refreshed = calls(&server, "/markets");
+        assert!(refreshed >= 2, "{refreshed}");
+        // The funds move: a whole read follows, once the gap is over.
+        server.route("GET", "/accounts", vec![accounts_with(10_300.0, 0.0)]);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(calls(&server, "/history/transactions"), 4);
+        task.abort();
     }
 
     #[tokio::test]

@@ -95,6 +95,16 @@ pub fn mark_synced(conn: &Connection, id: &str, now: i64) -> Result<(), AppError
     Ok(())
 }
 
+/// The data of a connection are as of `now`, without it having been read whole: its prices were
+/// refreshed. `last_sync_at` stays the time of the last complete read.
+pub fn mark_data_as_of(conn: &Connection, id: &str, now: i64) -> Result<(), AppError> {
+    conn.execute(
+        "UPDATE connections SET data_as_of = ?2 WHERE id = ?1",
+        rusqlite::params![id, now],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

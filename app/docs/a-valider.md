@@ -1495,3 +1495,24 @@ Vérifié (11 tests de plus, **538 en tout, tous passent**, photographie identiq
 2. **Le départ du jour d'un compte à levier** est la dernière lecture de la veille : sans lecture ce jour-là, le gain compte depuis la première lecture d'aujourd'hui, donc il est à 0 à la première synchronisation. À regarder sur le compte démo.
 3. **Courbe du tout sans compte au comptant** : elle dépend encore de la connexion à Trade Republic (`day_curve` demande ses cours) ; un utilisateur IG seul n'aurait pas de courbe du haut. L'onglet IG a la sienne.
 4. **Vérifié au banc seulement** : pas dans la vraie fenêtre Tauri.
+
+## Étape 9 — Lot 102 : les cours à la minute
+
+Livré :
+- **`refresh_prices`** (`sync/leverage.rs`) : une fois par minute, un appel groupé `GET /markets` pour tous les marchés des positions ouvertes (50 par appel au plus) et un `GET /accounts` ; écrits ensemble (cours, nouvelle ligne `lev_balances`, `data_as_of`). Deux appels par minute au plus, aucun sans position. Aucun appel nouveau dans la liste autorisée : `/markets` et `/accounts` y étaient déjà (test de lecture seule inchangé).
+- **La boucle** (`run`) : la lecture complète (30 min ou sur demande) ne change pas ; un `Pace` regroupe les délais (lecture, cours, écart entre deux lectures complètes, nouvel essai de connexion) pour que les tests les raccourcissent.
+- **Fonds ou marge changés** (position ouverte/fermée, dépôt, frais) : rien n'est écrit, une lecture complète est demandée, au plus une toutes les 5 minutes.
+- **Un marché sans cours** garde le dernier connu ; un appel en échec laisse ce qui était là et s'écrit au journal (`IG` / `prices` ou `accounts`).
+- **Lectures de la minute** amincies au-delà de 3 jours (une par jour).
+- **Écran** : la barre du haut se redessine à chaque changement de l'état des connexions (`onConnectionsView`), donc à chaque rafraîchissement d'IG.
+
+Vérifié (9 tests de plus, **547 en tout, tous passent**, photographie identique et jamais réenregistrée, `fmt`, `clippy --all-targets -D warnings`, `tsc` propres) :
+- Un rafraîchissement écrit les cours et les chiffres ensemble, avec exactement un appel `/markets` et un appel `/accounts` ; le gain calculé retombe sur celui du compte après lui (`gainsAgree`) ; rien n'est appelé sans position.
+- Fonds changés : rien n'est écrit. Marché sans cours : dernier cours gardé. Panne : journal, rien de perdu.
+- La connexion tourne : après la première lecture, des rafraîchissements sans lecture complète ; quand les fonds bougent, une lecture complète suit (après l'écart minimal).
+- Amincissement des lectures et liste des marchés détenus (une fois chacun, sans mélanger les connexions).
+
+Écarts au plan :
+1. **Les chiffres des comptes sont aussi rafraîchis**, pas seulement les cours : sans cela le gain calculé à la minute ne retomberait plus sur le gain du compte (lu à la demi-heure), et le contrôle du lot 100 donnerait un faux avertissement. Un appel de plus par minute (deux au total).
+2. **Pas de pause hors des heures de marché** : IG est ouvert presque en continu ; deux appels par minute restent loin du quota. À revoir si l'essai sur ton compte démo montre un refus.
+3. **Vérifié sur le serveur fictif seulement** ; le délai réel des cours d'IG (`delayTime`) et le comportement des marchés fermés sont à regarder sur ton compte démo.

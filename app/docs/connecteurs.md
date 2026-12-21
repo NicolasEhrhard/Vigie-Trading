@@ -188,6 +188,19 @@ Un clic sur le gain du jour ouvre le détail, avec la rangée d'onglets **« Tou
 
 Ce qui ne change pas : les périodes autres qu'« Aujourd'hui », la courbe des derniers jours, les positions, l'icône de la barre des tâches et les outils de Claude restent ceux des comptes au comptant (aucun historique des comptes à levier). Les comptes hors euro sont laissés de côté, sans conversion.
 
+## Les cours d'IG, une fois par minute (étape 9, lot 102)
+
+Entre deux lectures complètes (toutes les 30 minutes, ou sur demande), la connexion de IG **rafraîchit une fois par minute** (`sync/leverage.rs`, `refresh_prices`) :
+- les cours de **tous les marchés des positions ouvertes, en un seul appel** (`GET /markets?epics=…`, 50 marchés par appel au plus) ;
+- les chiffres des comptes (`GET /accounts` : fonds, marge, gain en cours, disponible).
+
+Soit **deux appels par minute** en régime normal, dans le budget de 10 (D10) ; **aucun appel** quand aucune position n'est ouverte. Les deux sont écrits ensemble ou pas du tout : le gain que Vigie calcule à partir des cours continue de retomber sur celui du compte (le contrôle du lot 100 ne crie pas à tort), et le capital, la courbe du jour et le total du haut suivent à la minute. La date des données de la carte (`data_as_of`) est celle du rafraîchissement ; `last_sync_at` reste celle de la dernière lecture complète.
+
+- **Un marché qui répond sans cours** garde le dernier connu.
+- **Si les fonds ou la marge ne sont plus ceux de la dernière lecture** (une position ouverte ou fermée, un dépôt, des frais), rien n'est écrit : les positions gardées ne sont plus celles de ces chiffres. Une lecture complète est demandée, **au plus une toutes les 5 minutes** ; en attendant, le rafraîchissement suivant refait le test. C'est aussi ce qui évite un faux gain le temps que l'historique rattrape un dépôt.
+- **Un appel qui échoue** laisse ce qui était là et s'écrit au journal (`IG` / `prices` ou `accounts`) : la connexion passe en panne si cela dure, comme pour une lecture complète. Le délai croissant du client sur un refus pour quota vaut aussi ici.
+- **Les lectures de chaque minute** (`lev_balances`) ne servent qu'à la courbe du jour : au-delà de 3 jours, une seule est gardée par jour (`thin_balances`, à chaque lecture complète).
+
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 
 Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).

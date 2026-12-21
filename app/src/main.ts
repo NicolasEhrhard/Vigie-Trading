@@ -51,7 +51,7 @@ import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDa
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
-import { connectionsNow, marketLive, onMarketChange, startMarket } from "./marche";
+import { connectionsNow, marketLive, onConnectionsView, onMarketChange, startMarket } from "./marche";
 import { createEtatVide } from "./ui/etatVide";
 import { createConnexionsView } from "./ui/connexionsView";
 import { createMiroirView } from "./ui/miroirView";
@@ -516,6 +516,9 @@ async function start(): Promise<void> {
     if (state.view === "actualites") actualitesAfterNews();
     if (state.view === "miroir") miroirAfterSync();
   });
+  // The accounts to leverage are read and priced by their own connection, once a minute, and
+  // tell it only by the state of the connections: the figures of the bar follow it.
+  onConnectionsView(() => gainsAfterSync());
   await onNewsUpdated(({ key }) => {
     if (state.view === "actualites") actualitesAfterNews();
     fiche.updated(key);

@@ -283,6 +283,30 @@ pub fn upsert_price(conn: &Connection, price: &LevPrice) -> Result<(), AppError>
     Ok(())
 }
 
+/// The markets of the open positions of a connection, once each.
+pub fn epics_held(conn: &Connection, connection_id: &str) -> Result<Vec<String>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT DISTINCT p.epic FROM lev_positions p
+         JOIN lev_accounts a ON a.id = p.account_id
+         WHERE a.connection_id = ?1 ORDER BY p.epic",
+    )?;
+    let rows = statement
+        .query_map([connection_id], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(rows)
+}
+
+/// Keeps, of the readings of an account taken before `before`, the last one of each UTC day: the
+/// readings of every minute are for the curve of the day, and only that. Returns how many went.
+pub fn thin_balances(conn: &Connection, account_id: &str, before: i64) -> Result<usize, AppError> {
+    Ok(conn.execute(
+        "DELETE FROM lev_balances WHERE account_id = ?1 AND as_of < ?2 AND as_of NOT IN (
+           SELECT MAX(as_of) FROM lev_balances WHERE account_id = ?1 AND as_of < ?2
+           GROUP BY as_of / 86400)",
+        params![account_id, before],
+    )?)
+}
+
 /// What Vigie knows of a market, by its code at the broker.
 pub fn instrument_of(conn: &Connection, epic: &str) -> Result<Option<LevInstrument>, AppError> {
     Ok(conn
@@ -637,6 +661,72 @@ mod tests {
             later.ts = 2000;
             add_operations(conn, &[operation("1"), later])?;
             assert_eq!(last_operation_ts(conn, "ig:AAAAA")?, Some(2000));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_readings_of_every_minute_are_thinned_to_one_a_day_after_a_while() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            upsert_account(conn, &account())?;
+            let day = 86_400;
+            // Three readings on day 10 (UTC), two on day 11, two on day 12.
+            for (as_of, balance) in [
+                (10 * day + 100, 1.0),
+                (10 * day + 200, 2.0),
+                (10 * day + 300, 3.0),
+                (11 * day + 100, 4.0),
+                (11 * day + 200, 5.0),
+                (12 * day + 100, 6.0),
+                (12 * day + 200, 7.0),
+            ] {
+                add_balance(
+                    conn,
+                    &LevBalance {
+                        account_id: "ig:AAAAA".into(),
+                        as_of,
+                        balance,
+                        deposit: 0.0,
+                        profit_loss: 0.0,
+                        available: 0.0,
+                    },
+                )?;
+            }
+            // Before the middle of day 12: the last reading of days 10 and 11 stays, day 12 is whole.
+            assert_eq!(thin_balances(conn, "ig:AAAAA", 12 * day)?, 3);
+            let kept: Vec<f64> = balances_for_day(conn, "ig:AAAAA", 0)?
+                .iter()
+                .map(|reading| reading.balance)
+                .collect();
+            assert_eq!(kept, [3.0, 5.0, 6.0, 7.0]);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_markets_held_are_listed_once_whatever_the_account() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let other = LevAccount {
+                id: "ig:BBBBB".into(),
+                external_id: "BBBBB".into(),
+                ..account()
+            };
+            upsert_account(conn, &account())?;
+            upsert_account(conn, &other)?;
+            upsert_instrument(conn, &instrument(), 1)?;
+            for (id, deal) in [("ig:AAAAA", "D1"), ("ig:BBBBB", "D2")] {
+                let mut held = position(deal, "BUY");
+                held.account_id = id.into();
+                replace_positions(conn, id, &[held])?;
+            }
+            assert_eq!(epics_held(conn, "ig")?, [EPIC]);
+            assert!(epics_held(conn, "another")?.is_empty());
             Ok(())
         })
         .await

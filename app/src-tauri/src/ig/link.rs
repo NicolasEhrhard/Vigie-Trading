@@ -265,7 +265,10 @@ impl IgLink {
             now.clone(),
             report,
             logged_in,
-            retry_in,
+            reading::Pace {
+                login_retry_in: retry_in,
+                ..reading::Pace::default()
+            },
         ));
         let mut running = lock(&self.running);
         if let Some(old) = running.replace(Running {
