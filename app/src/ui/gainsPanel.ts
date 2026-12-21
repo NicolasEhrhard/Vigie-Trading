@@ -119,6 +119,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
   showScope();
 
   const heads = find("#triPositions");
+  const count = find("#nombrePositions");
   let held: Position[] = [];
 
   function showPositions(): void {
@@ -129,6 +130,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
     });
     // The table is drawn again at every refresh: the row that had the keyboard keeps it.
     const focused = (document.activeElement as HTMLElement | null)?.dataset.isin;
+    count.textContent = String(held.length);
     positions.replaceChildren(
       ...sortBy(held, SORTED_ON[state.positionSort.key], state.positionSort.desc).map((position) => {
         const row = cell("tr", "clic", "");

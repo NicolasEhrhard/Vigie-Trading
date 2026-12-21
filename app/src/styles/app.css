@@ -74,6 +74,8 @@ body.jour-ouvert .tip-jour { display: none !important; }
 
 .perf { grid-area: perf; border-left: 1px solid var(--trait); background: var(--panneau); min-height: 0; overflow: auto; }
 .perf h2, .cote h2 { font-size: 14px; font-weight: 600; padding: 14px 16px 8px; }
+.perf h2 .nombre { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--panneau-2); color: var(--texte-2); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.perf h2 .nombre:empty { display: none; }
 .perf .segments { margin: 0 16px 10px; }
 .periodes { list-style: none; padding: 0 16px; }
 .periodes li { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--trait); }
