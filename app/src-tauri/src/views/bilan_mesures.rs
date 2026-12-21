@@ -575,6 +575,42 @@ async fn mesures_etape9() {
         times.push(start.elapsed().as_secs_f64() * 1_000.0);
     }
     measure("portfolio_summary CTO (sans IG)", &mut times);
+    // Step 12 (PLAN-12 § 5): a third broker, with the same twenty titles, and one tab each.
+    db.call(|conn| {
+        conn.execute_batch(
+            "INSERT INTO connections(id, broker, label, environment)
+               VALUES('xtb', 'XTB', 'XTB', 'LIVE');
+             INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency)
+               VALUES('xtb:1', 'CTO', 'CTO', 'xtb', '1', 'CASH', 'EUR');
+             INSERT INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+               SELECT 'xtb:1', isin, 40, max(synced_at), 'xtb' FROM broker_positions
+               WHERE qty > 0 GROUP BY isin LIMIT 20;",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let days = crate::views::brokers_day::brokers_day_at(&db, &prices, today, now)
+            .await
+            .unwrap();
+        assert_eq!(days.len(), 3);
+        std::hint::black_box(serde_json::to_string(&days).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("brokers_day, trois courtiers", &mut times);
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::views::connexions::connections_at(&db, &prices, &sessions, true, now)
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("connections_list, trois connexions", &mut times);
     drop(db);
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));

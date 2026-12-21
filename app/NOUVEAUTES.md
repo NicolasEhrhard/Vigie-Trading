@@ -2,6 +2,19 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.0
+
+Rien ne donne de conseil, et Vigie ne passe jamais d'ordre.
+
+- **Un onglet par courtier**, tout en haut : son nom, son gain du jour et son état. En dessous, une rangée à la couleur du courtier ouvert, avec ses pages, sa valeur et sa courbe du jour. Tu sais toujours chez qui tu es, et rien n'est additionné entre deux courtiers.
+- **Chaque courtier garde sa place** : en revenant sur son onglet, tu retrouves la page et le titre que tu avais laissés.
+- **Les trois points de l'onglet** : synchroniser ou importer la suite d'un fichier, déplacer l'onglet, déconnecter ou retirer le courtier. Tu peux aussi faire glisser les onglets. Le « + » en ajoute un.
+- **Un courtier attend quelque chose ?** Son onglet le dit (« Code demandé », « Fichier ancien », « Déconnecté ») et un bandeau propose le bouton pour régler.
+- **Un compte à levier** montre en haut son levier, sa marge utilisée et son capital.
+- **Clavier** : Ctrl+Tab passe au courtier suivant, Ctrl+Maj+Tab au précédent. Ctrl+1, Ctrl+2, etc. ouvrent les pages dans l'ordre où elles sont affichées.
+- Le Screener est une page de Trade Republic seulement.
+- La liste des courtiers quitte les réglages : tout se fait depuis les onglets.
+
 ## À venir
 
 - **Screener**, nouvel onglet (Ctrl+6) : tu dis ce qui compte pour toi (rentable, en croissance, solide, bon prix, dividende), et Vigie classe environ 2 600 sociétés d'Europe et des États-Unis, la plus proche de tes choix en premier. Cinq profils tout prêts pour commencer, un filtre par lieu de cotation et par secteur. Chaque critère affiche son ratio (marge nette, croissance du chiffre d'affaires, dette nette / EBITDA, PER, rendement), le seuil d'une bonne note et le chiffre de la société ; un clic sur une société explique chaque chiffre en clair. Les chiffres viennent de Yahoo Finance et sont relus une fois par jour, à l'ouverture de l'onglet. C'est un classement selon tes choix, pas un conseil.

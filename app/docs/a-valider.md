@@ -1663,3 +1663,29 @@ Décidé avec la maquette `maquettes/screener.html`, version C (le classement).
 - **Écarts à la maquette** : pas de filtre « Éligible au PEA » (Yahoo ne donne pas le siège), remplacé par le lieu de cotation ; rentabilité et croissance jugées sur les 12 derniers mois, sans régularité sur 5 ans ; « Chercher ce titre » ouvre la recherche de Vigie, faute d'ISIN.
 - **Seuils des sociétés** : plus de 1 Md€ en Europe (à peu près, hors euro), plus de 5 Md$ aux États-Unis.
 - **Essayé** : sur un banc d'essai avec les vraies réponses de Yahoo, pas encore dans la fenêtre native.
+
+## Étape 12 — Lots 114 à 118 : un onglet par courtier
+
+Fait : deux rangées en haut (les onglets, puis le courtier ouvert à sa couleur), menu, ordre, états, bandeau, reprise de la page quittée, premier lancement. Référence : `maquettes/onglets.html`. Captures : `docs/captures/etape12/` (chiffres inventés).
+
+Vérifié dans un navigateur avec un cœur simulé (`scripts/etape12.html`), pas dans la fenêtre de Vigie :
+- mêmes dimensions que la maquette à 1600 px, au pixel près, page Marchés comprise (seule différence : l'onglet Screener en plus) ; écran relu à 1440, 1280 et 1200 px, en sombre ou en clair ;
+- 0, 1, 3 et 8 courtiers ; chaque état ; ordre et onglet gardés après rechargement ; retrait du dernier courtier ;
+- réponses retardées en changeant vite d'onglet : jamais le chiffre d'un courtier chez un autre ;
+- alertes, réglages, Claude, « Mes gains » en fenêtre étroite, plein écran, dialogue d'ajout, mode discret.
+
+À essayer par toi, sur une copie de ta base (`VIGIE_DATA_DIR`) :
+1. Le gain du jour de chaque onglet face à celui de l'ancienne version.
+2. Ctrl+Tab dans la vraie fenêtre. S'il ne répond pas, Ctrl+Page suivante et Ctrl+Page précédente font la même chose.
+3. Faire glisser un onglet à la souris.
+
+Choix faits en route :
+1. Ctrl+1, 2, 3… suivent l'ordre des pages visibles : le Screener n'existant pas partout, un numéro fixe aurait laissé un trou.
+2. Recherche et Ctrl+K sont masqués sur un courtier à levier : ils ouvrent des titres au comptant.
+3. Un clic sur une alerte depuis IG ouvre le dernier courtier au comptant.
+4. En revenant chez un courtier qui montrait une fiche, on retrouve la page d'où elle venait, pas la fiche.
+5. Avec plusieurs comptes à levier de devises différentes, l'en-tête affiche « — » : rien n'est converti.
+6. Pendant le changement de courtier, le titre du précédent est caché (4 s au plus), pour ne jamais rester sous le mauvais onglet.
+7. Corrigé en passant : Vigie ouverte sur IG dessinait le graphique de Trade Republic écrasé au premier passage.
+
+Reste ouvert : les textes « Trade Republic » écrits en dur s'affichent encore chez XTB (sous le graphique, dans la fiche, la fiscalité et ses exports). C'est le lot 112 de PLAN-11.

@@ -220,3 +220,12 @@ Colonnes : méthode, chemin, version (en-tête `Version`), accès (`lecture` ou 
 <!-- liste-autorisee-ig:fin -->
 
 Le rythme : au plus dix appels par minute sur toute la connexion (PLAN-9 D10). Sur un refus pour quota, Vigie attend (30 s, puis 60 s), essaie trois fois, puis renonce sans insister.
+
+## Un onglet par courtier (étape 12)
+
+Remplace la barre décrite au lot 101 : il n'y a plus de total ni de gain réunis en haut de l'écran.
+
+- **L'onglet** (`ui/courtiers/onglets.ts`) : une carte de `connections_list`, dans l'ordre choisi (`ui.ordreCourtiers`), avec le gain du jour rendu par `brokers_day` pour ce seul courtier. Pas de gain quand il n'est pas connu (compte hors euro, rien de lu aujourd'hui), jamais zéro à la place.
+- **La rangée du courtier** (`ui/entete.ts`) : ses pages dépendent de ce que la connexion *peut faire* (`viewsOf` dans `ui/views.ts`), jamais de son nom. `livePrices` donne le Screener ; la famille `LEVERAGED` donne la page « Positions », le levier et la marge.
+- **La place** : page et titre ouverts, gardés par courtier (`ui.placeCourtiers`).
+- **Ajouter un courtier** ne demande rien de plus ici : son onglet, sa couleur et ses pages viennent du catalogue et de ses capacités.

@@ -334,3 +334,17 @@ Mesures nouvelles de l'étape (§ 7.3), même jeu, avec une connexion IG (un com
 | `portfolio_summary` CTO (sans IG) | 8,9 à 9,3 ms | 10,2 à 10,9 ms | — |
 
 Lecture : l'ajout d'IG (capital, gain du jour par ses 600 lectures, détail par connexion) coûte environ 1 ms sur le résumé de la barre du haut, qui est demandé à chaque changement de cours.
+
+## Étape 12, lot 118 (un onglet par courtier, cible 0.14.0)
+
+2026-12-22, même jeu fictif, version compilée, `cargo test --release mesures_etape -- --ignored --nocapture --test-threads=1`. SQLite v11.
+
+| Mesure | Médiane | 95e centile | Plafond |
+|---|---|---|---|
+| `brokers_day`, trois courtiers | 7,8 ms | 8,2 ms | — |
+| `connections_list`, trois connexions | 7,6 ms | 8,0 ms | 20 ms |
+| `bilan_get` | 164,8 ms | 179,1 ms | — |
+| Fiscalité | 19,1 ms | 19,6 ms | — |
+| Synchronisation rejouée | 24,0 ms | 25,4 ms | — |
+
+Changement d'onglet, dans un navigateur avec un cœur simulé qui répond aussitôt, 20 passages : médiane 29 ms, au plus 35 ms (plafond 300 ms). C'est le temps de l'écran seul : celui de la vraie fenêtre y ajoute les lectures ci-dessus. Il n'a pas été mesuré.

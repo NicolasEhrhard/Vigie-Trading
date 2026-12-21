@@ -1,0 +1,63 @@
+/* Ce que la maquette ajoute à l'app : la rangée des onglets, l'en-tête du courtier, le bandeau. Le reste vient de app/src/styles. */
+:root { --teinte: 22%; --tete: color-mix(in srgb, var(--m, #8791a1) var(--teinte), var(--panneau)); }
+:root[data-theme="light"] { --teinte: 24%; }
+body { display: flex; flex-direction: column; height: 100vh; }
+.app { flex: 1; min-height: 0; height: auto !important; }
+.app:not(.focus) { grid-template-rows: 0 minmax(0, 1fr) !important; }
+body:has(.app.focus) .cadre { display: none; }
+.cadre { flex: none; position: relative; z-index: 14; }
+/* Ce qui était accroché sous la barre de 60 px l'est sous les deux rangées. */
+.tiroir { top: var(--haut) !important; } .onglet-liste, .onglet-gains { top: calc(var(--haut) + 16px) !important; } .panneau-alertes, .panneau-reglages { top: 50px !important; }
+@media (max-width: 1300px) { .app .perf { top: var(--haut) !important; } }
+#courtier, .cadre [hidden], .compte-l[hidden] { display: none !important; }
+
+/* Première rangée : Vigie, sa version, un onglet par courtier, puis ce qui est commun. */
+.bande { height: 54px; background: var(--fond); border-bottom: 0; gap: 6px; }
+.bande .nom-app { display: grid; grid-template-columns: auto auto; align-content: center; justify-items: start; height: 42px; margin: 0 10px 0 -8px; line-height: 1.15; }
+.bande .nom-app small { display: block !important; grid-row: 2; grid-column: 1 / -1; margin: 1px 0 0; }
+.bande .recherche { margin-left: auto; flex: 0 1 260px !important; }
+.bande .cloche, .bande .reglages { margin-left: 0; }
+.les-onglets { align-self: flex-end; display: flex; gap: 4px; min-width: 0; flex: 0 1 auto !important; overflow: hidden; }
+.onglet-c { flex: none; display: flex; align-items: center; height: 46px; border-radius: 10px 10px 0 0; background: var(--panneau); color: var(--texte-2); }
+.onglet-c:hover { background: var(--panneau-2); color: var(--texte); } .onglet-c.actif { background: var(--tete); color: var(--texte); } .onglet-c.cible { box-shadow: inset 3px 0 0 var(--laiton); }
+.onglet-c .aller { display: flex; align-items: center; gap: 9px; height: 100%; padding: 0 14px 0 9px; text-align: left; white-space: nowrap; line-height: 1.2; }
+.onglet-c .aller b { display: block; font-weight: 600; } .onglet-c .aller small { display: block; font-size: 12px; }
+.onglet-c button:focus-visible { outline-offset: -3px; }
+.onglet-c .logo-courtier { width: 28px; height: 28px; font-size: 11px; }
+.onglet-c.actif .aller { padding-right: 4px; } .onglet-c .plus { width: 26px; height: 26px; margin-right: 7px; border-radius: 6px; font-size: 16px; line-height: 1; } .onglet-c .plus:hover { background: var(--fond); }
+.les-onglets.serre .onglet-c:not(.actif) b { display: none; } .les-onglets.serre .onglet-c:not(.actif) .aller { padding-right: 10px; }
+.onglet-c.deco .logo-courtier { filter: grayscale(1); opacity: 0.6; } .attend { color: #eba92f; } :root[data-theme="light"] .attend { color: #8a5f00; } .eteint { color: var(--texte-3); }
+.reste { height: 30px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
+.ajouter-c { width: 30px; height: 30px; border: 1.5px dashed var(--texte-3); border-radius: 50%; color: var(--texte-2); font-size: 18px; line-height: 1; } .ajouter-c:hover, .reste:hover { color: var(--texte); border-color: var(--laiton); }
+.menu-c { position: absolute; top: 58px; z-index: 30; width: 270px; padding: 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); font-size: 13px; }
+.menu-c > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 6px; text-align: left; } .menu-c > button:hover:not(:disabled) { background: var(--panneau-2); } .menu-c > button:disabled { opacity: 0.4; cursor: default; }
+.menu-c > button span:nth-child(2) { flex: 1; } .menu-c .info { padding: 6px 10px 8px; color: var(--texte-2); } .menu-c hr { margin: 5px 0; border: 0; border-top: 1px solid var(--trait); } .menu-c .rouge { color: var(--baisse); } .menu-c .actions-dialogue { padding: 4px 8px 6px; }
+
+/* Deuxième rangée : la barre de l'app, à la couleur du courtier. Le total et le gain du jour ne changent pas. */
+header.barre.tete-c { height: 60px; background: var(--tete); }
+.type-c { padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--texte) 35%, transparent); border-radius: 10px; font-size: 12px; }
+.tete-c .vues button { color: color-mix(in srgb, var(--texte) 78%, transparent); } .tete-c .vues button:hover { color: var(--texte); } .tete-c .vues button[aria-current="page"] { background: var(--fond); color: var(--texte); }
+.tete-c .total small { color: color-mix(in srgb, var(--texte) 75%, transparent); }
+.tete-c .total { margin-left: 0; } .tete-c .vues { margin-right: auto; }
+/* La place gagnée par la seconde rangée garde la courbe du jour dans une fenêtre étroite. */
+.tete-c .jour-courbe { display: block; }
+.bandeau-c { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); color: var(--texte-2); font-size: 13px; }
+.bandeau-c strong { color: var(--texte); font-weight: 600; } .bandeau-c i { width: 7px; height: 7px; border-radius: 50%; background: var(--hausse); } .bandeau-c i.attente { background: #eba92f; } .bandeau-c i.gris { background: var(--texte-3); } .bandeau-c .bascule { margin-left: auto; } .bandeau-c .bascule.fort { border-color: var(--laiton); color: var(--laiton); }
+body.sans-courtier .tete-c, body.sans-courtier .liste, body.sans-courtier .perf, body.sans-courtier .centre > :not(.etat-vide), body.sans-courtier .onglet-gains, body.sans-courtier .onglet-liste { display: none !important; }
+body.sans-courtier .app { grid-template-columns: 1fr !important; grid-template-areas: "barre" "page" !important; }
+body.sans-courtier .bande .recherche { display: none; } body.sans-courtier .bande .cloche { margin-left: auto; }
+
+/* Le compte à levier, dans « Mes gains ». */
+.compte-l { padding: 0 16px 10px; } .compte-l li { display: grid; grid-template-columns: 1fr auto; padding: 5px 0; } .compte-l ul { list-style: none; } .compte-l .jauge { height: 8px; margin: 4px 0; border-radius: 4px; background: var(--panneau-2); overflow: hidden; } .compte-l .jauge i { display: block; height: 100%; background: var(--texte-2); } .compte-l .discret { font-size: 12px; }
+/* Les pages propres au levier et à la crypto. */
+.page-m { max-width: 980px; margin: 0 auto; padding: 26px 20px 60px; } .page-m section { margin-bottom: 30px; } .page-m h2 { margin-bottom: 8px; font-size: 16px; font-weight: 600; } .page-m table { width: 100%; margin: 0; font-size: 14px; } .page-m td { padding: 8px 0; } .page-m .note { margin-top: 8px; font-size: 13px; color: var(--texte-2); }
+.trio-m { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; } .trio-m b { display: block; font-size: 24px; font-weight: 600; } .trio-m span { color: var(--texte-2); }
+.mois-m { display: flex; align-items: flex-end; gap: 14px; height: 165px; text-align: center; font-size: 13px; color: var(--texte-2); } .mois-m div { flex: 1; } .mois-m i { display: block; max-width: 56px; margin: 4px auto; border-radius: 3px 3px 0 0; background: var(--mm1); }
+.expo-m { display: grid; grid-template-columns: auto 1fr auto; gap: 9px 14px; align-items: center; } .expo-m i { height: 12px; border-radius: 3px; background: var(--mm1); }
+.dialogue-courtiers h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 600; } .dialogue-courtiers .code { width: 130px; margin: 8px 0 16px; padding: 8px 12px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau-2); color: var(--texte); font: 20px "Barlow"; letter-spacing: 0.3em; }
+
+/* La commande de la maquette : elle n'est pas dans l'app. Touche M pour la cacher. */
+.regie-m { position: fixed; left: 50%; bottom: 14px; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border: 1px solid #4a5666; border-radius: 999px; background: #0b0f14; color: #9aa5b4; font-size: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); white-space: nowrap; }
+.regie-m span { padding: 0 8px; } .regie-m button { padding: 4px 11px; border-radius: 999px; color: #c8d0da; } .regie-m button[aria-pressed="true"] { background: #2b3644; color: #fff; } .regie-m[hidden] { display: none; }
+/* Les onglets et leur menu remplacent la liste des courtiers des réglages. */
+.panneau-reglages section:has(.etat-connexions) { display: none !important; }

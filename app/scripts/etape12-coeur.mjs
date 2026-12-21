@@ -209,7 +209,7 @@ function repondre(nom, a) {
       case "auth_status": return { state: "connected" };
       case "settings_get": return reglages.get(a.key) ?? null;
       case "settings_set": reglages.set(a.key, a.value); sessionStorage.setItem("etape12", JSON.stringify([...reglages])); return null;
-      case "app_version": return "0.12.0";
+      case "app_version": return "0.14.0";
       case "indicator_catalog": return CATALOGUE;
       case "watchlist_get": return courant.vide ? [] : C().titres.map((k) => TITRES[k]).map((x) => ({ isin: x.isin, name: x.nom, group: x.compte, exchangeLabel: x.place, price: x.cours, dayChangePct: change(x) }));
       case "day_sparks": return Object.fromEntries(C().titres.map((k) => [TITRES[k].isin, etincelle(TITRES[k])]));
