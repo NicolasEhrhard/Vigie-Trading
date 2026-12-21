@@ -33,8 +33,24 @@ const tr = {
 const ig = (status, extra = {}) => ({
   id: "ig", broker: "IG", brokerName: "IG", country: "GB", label: "IG", environment: "DEMO", colour: "#e4572e",
   capabilities: igCaps, lastSyncAt: SYNCED, dataAsOf: SYNCED, status, accounts: ["Spread betting", "CFD"],
-  value: 9819.75, valueIsClose: false, ...extra,
+  value: 10208.0, valueIsClose: false, runningGain: 208.0, ...extra,
 });
+const leverage = {
+  accounts: [
+    {
+      id: "ig:AAAAA", label: "Spread bet", kind: "SPREADBET", currency: "EUR", asOf: SYNCED,
+      capital: 10208.0, runningGain: 208.0, margin: 1250.5, available: 8541.5, exposure: 15692.0, leverage: 1.54, gainsAgree: true,
+      positions: [
+        { dealId: "D1", name: "Marché fictif A", epic: "XX.D.FICTIF.A.IP", side: "BUY", size: 2, openLevel: 7500, price: 7600, gain: 200, currency: "EUR" },
+        { dealId: "D2", name: "Marché fictif B", epic: "XX.D.FICTIF.B.CASH", side: "SELL", size: 10, openLevel: 50, price: 49.2, gain: 8, currency: "EUR" },
+      ],
+    },
+    {
+      id: "ig:BBBBB", label: "CFD", kind: "CFD", currency: "EUR", asOf: SYNCED,
+      capital: 2500, runningGain: 0, margin: 0, available: 2500, exposure: 0, leverage: 0, gainsAgree: true, positions: [],
+    },
+  ],
+};
 const view = (connections) => ({ connections, marketLive: true, toReview: connections.filter((c) => c.status !== "UP_TO_DATE").length, serviceFailing: false });
 const scenarios = {
   ajout: () => view([tr]),
@@ -59,6 +75,7 @@ mockIPC((name, args) => {
       }
       scenario = "connecte";
       return null;
+    case "leverage_view": return args.connection === "ig" ? leverage : { accounts: [] };
     case "connection_logout": scenario = "deconnecte"; return null;
     case "settings_get": return null;
     case "app_version": return "0.11.0";

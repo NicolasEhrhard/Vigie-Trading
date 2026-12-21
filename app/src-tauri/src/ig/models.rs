@@ -220,7 +220,7 @@ mod tests {
         let first = &accounts.accounts[0];
         assert_eq!(first.account_type, "SPREADBET");
         assert_eq!(first.currency, "EUR");
-        assert!((first.balance.capital() - 9819.75).abs() < 1e-9);
+        assert!((first.balance.capital() - 10208.0).abs() < 1e-9);
         assert!((accounts.accounts[1].balance.capital() - 2500.0).abs() < 1e-9);
     }
 

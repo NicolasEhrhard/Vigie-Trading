@@ -54,6 +54,16 @@
 .liste-ajout { display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0; list-style: none; }
 .liste-ajout li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
 .liste-ajout .nom { flex: 1; }
+.detail-carte { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--trait); }
+.detail-levier { display: flex; flex-direction: column; gap: 16px; }
+.compte-levier { display: flex; flex-direction: column; gap: 10px; }
+.entete-compte { display: flex; align-items: baseline; gap: 10px; }
+.chiffres-levier { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.chiffre-levier { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); }
+.chiffre-levier strong { font-size: 18px; font-weight: 600; }
+.chiffre-levier .discret:last-child { font-size: 11px; }
+.alerte-levier { margin: 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 13px; }
+.positions-levier .num { text-align: right; padding-right: 14px; }
 .capacites-table { border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
 .capacites-table th, .capacites-table td { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid var(--trait); font-weight: 400; }
 .capacites-table thead th, .capacites-table tr:first-child th { font-weight: 600; }

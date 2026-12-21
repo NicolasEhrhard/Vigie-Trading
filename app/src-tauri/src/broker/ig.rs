@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(first.currency, "EUR");
         assert_eq!(first.figures.balance, 10000.0);
         assert_eq!(first.figures.deposit, 1250.5);
-        assert_eq!(first.figures.profit_loss, -180.25);
+        assert_eq!(first.figures.profit_loss, 208.0);
         assert_eq!(read.accounts[1].kind, LevKind::Cfd);
     }
 

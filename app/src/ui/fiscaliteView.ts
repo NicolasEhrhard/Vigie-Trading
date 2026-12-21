@@ -12,6 +12,7 @@ import {
   type TaxYear,
 } from "../api";
 import { dateFr, estDiscret, montant, montantSigne, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
+import { connectionsNow, onConnectionsView } from "../marche";
 import { declarationNodes, imprimerFiscalite, taxFigures } from "./rapport";
 
 export const PEA_CEILING = 150_000;
@@ -426,6 +427,7 @@ export function createFiscaliteView() {
   const whatIfTotal = find("#fiscSimTotal");
   const flatRate = find("#fiscPfu");
   const deadline = find("#fiscEcheance");
+  const leveraged = find("#fiscLevier");
   const bracket = find<HTMLSelectElement>("#fiscTmi");
   const bracketBody = find("#fiscBareme");
   const bracketGap = find("#fiscEcart");
@@ -654,6 +656,17 @@ export function createFiscaliteView() {
     renderDeclaration(result);
     renderFields(result);
   }
+
+  /**
+   * An account with leverage is not in these figures (PLAN-9 D7): said once, calmly, as soon as
+   * a connection has one. It reads what a connection can do, never the name of a broker.
+   */
+  function showLeveragedNote(): void {
+    const has = connectionsNow()?.connections.some((card) => card.capabilities.families.includes("LEVERAGED"));
+    leveraged.hidden = !has;
+  }
+  showLeveragedNote();
+  onConnectionsView(showLeveragedNote);
 
   /** The estimate of the year shown; `null` when a newer request was made meanwhile. */
   async function load(): Promise<{ result: TaxScreen; year: number } | null> {

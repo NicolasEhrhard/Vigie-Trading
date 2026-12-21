@@ -7,7 +7,7 @@
       "status": "ENABLED",
       "accountType": "SPREADBET",
       "preferred": true,
-      "balance": { "balance": 10000.0, "deposit": 1250.5, "profitLoss": -180.25, "available": 8569.25 },
+      "balance": { "balance": 10000.0, "deposit": 1250.5, "profitLoss": 208.0, "available": 8569.25 },
       "currency": "EUR",
       "canTransferFrom": true,
       "canTransferTo": true

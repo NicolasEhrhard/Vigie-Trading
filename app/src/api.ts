@@ -66,6 +66,8 @@ export interface ConnectionCard {
   /** Absent in discreet mode. */
   value?: number;
   valueIsClose: boolean;
+  /** A leveraged connection: the gains in progress, a part of its value. Absent in discreet mode. */
+  runningGain?: number;
 }
 
 export interface ConnectionsView {
@@ -912,6 +914,48 @@ export interface ChartEvents {
   earnings: EarningsEvent[];
   dividends: DividendEvent[];
 }
+
+export interface LeveragePosition {
+  dealId: string;
+  name: string;
+  epic: string;
+  side: "BUY" | "SELL";
+  size: number;
+  openLevel: number;
+  /** The price the position would be closed at. */
+  price?: number;
+  /** In the currency of the position. */
+  gain?: number;
+  currency: string;
+  openedAt?: number;
+}
+
+export interface LeverageAccount {
+  id: string;
+  label: string;
+  kind: "CFD" | "SPREADBET";
+  currency: string;
+  asOf?: number;
+  /** The funds plus the gains in progress: what the account is worth. */
+  capital?: number;
+  runningGain?: number;
+  margin?: number;
+  available?: number;
+  /** What the positions are worth at the market; never added to the capital. */
+  exposure?: number;
+  leverage?: number;
+  /** Whether the gain computed from the positions falls on the broker's. */
+  gainsAgree?: boolean;
+  positions: LeveragePosition[];
+}
+
+export interface LeverageView {
+  accounts: LeverageAccount[];
+}
+
+/** The accounts of a leveraged connection, worked out from what was last read. */
+export const leverageView = (connection: string) =>
+  invoke<LeverageView>("leverage_view", { connection });
 
 export const authStatus = () => invoke<AuthStatus>("auth_status");
 export const authLogin = (phone: string, pin: string) =>

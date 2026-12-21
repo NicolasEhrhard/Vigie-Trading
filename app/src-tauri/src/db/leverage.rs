@@ -253,6 +253,24 @@ pub fn upsert_price(conn: &Connection, price: &LevPrice) -> Result<(), AppError>
     Ok(())
 }
 
+/// What Vigie knows of a market, by its code at the broker.
+pub fn instrument_of(conn: &Connection, epic: &str) -> Result<Option<LevInstrument>, AppError> {
+    Ok(conn
+        .query_row(
+            "SELECT epic, name, kind, currency FROM lev_instruments WHERE epic = ?1",
+            [epic],
+            |row| {
+                Ok(LevInstrument {
+                    epic: row.get(0)?,
+                    name: row.get(1)?,
+                    kind: row.get(2)?,
+                    currency: row.get(3)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
 pub fn price_of(conn: &Connection, epic: &str) -> Result<Option<LevPrice>, AppError> {
     Ok(conn
         .query_row(

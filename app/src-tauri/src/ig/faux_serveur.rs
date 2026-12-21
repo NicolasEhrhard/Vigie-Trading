@@ -117,10 +117,14 @@ impl FauxServeur {
             "/accounts",
             vec![Reply::sample(200, "accounts.json")],
         );
+        // The first account holds the two positions of the sample, the second holds none.
         server.route(
             "GET",
             "/positions",
-            vec![Reply::sample(200, "positions.json")],
+            vec![
+                Reply::sample(200, "positions.json"),
+                Reply::json(200, r#"{"positions":[]}"#),
+            ],
         );
         server.route(
             "GET",

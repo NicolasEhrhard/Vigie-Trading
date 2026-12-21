@@ -14,6 +14,7 @@ use crate::broker::{Capabilities, Connector};
 use crate::commands::read_entries;
 use crate::db::leverage::{self, LevAccount, LevBalance};
 use crate::db::{connections, repo, Db};
+use crate::domain::leverage as figures;
 use crate::error::AppError;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
@@ -120,6 +121,9 @@ pub struct ConnectionView {
     pub value: Option<f64>,
     /// The value counts a last close, not a price now.
     pub value_is_close: bool,
+    /// For a leveraged connection: the gains and losses in progress, a part of its value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub running_gain: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -280,8 +284,12 @@ pub(crate) async fn connections_at(
             .iter()
             .filter(|held| held.connection_id == row.id)
             .collect();
+        let (capital, running_gain) = match figures_of(&leveraged) {
+            Some((capital, gain)) if !read.discreet => (Some(capital), Some(gain)),
+            _ => (None, None),
+        };
         let value = if !leveraged.is_empty() {
-            capital_of(&leveraged).filter(|_| !read.discreet)
+            capital
         } else {
             (mine.is_some() && !read.discreet)
                 .then(|| held.iter().map(|held| held.value(prices)).sum::<f64>())
@@ -309,6 +317,7 @@ pub(crate) async fn connections_at(
             accounts,
             value,
             value_is_close,
+            running_gain,
         });
     }
     let to_review = views.iter().filter(|view| view.status.to_review()).count();
@@ -324,16 +333,21 @@ pub(crate) async fn connections_at(
 }
 
 /// What the leveraged accounts of a connection are worth: their capital (PLAN-9 D5), never the
-/// exposure of their positions. Only when they are all in euros and all read: Vigie does not add
-/// currencies here, and a sum with an account missing would be wrong.
-fn capital_of(accounts: &[&(LevAccount, Option<LevBalance>)]) -> Option<f64> {
-    accounts
-        .iter()
-        .map(|(account, balance)| {
-            let balance = balance.as_ref()?;
-            (account.currency == "EUR").then(|| balance.capital())
-        })
-        .sum::<Option<f64>>()
+/// exposure of their positions, and the gains in progress that are a part of it. Only when they
+/// are all in euros and all read: Vigie does not add currencies here, and a sum with an account
+/// missing would be wrong. `None` for a connection without such an account.
+fn figures_of(accounts: &[&(LevAccount, Option<LevBalance>)]) -> Option<(f64, f64)> {
+    if accounts.is_empty() {
+        return None;
+    }
+    let mut capital = 0.0;
+    let mut gain = 0.0;
+    for (account, balance) in accounts {
+        let balance = balance.as_ref().filter(|_| account.currency == "EUR")?;
+        capital += figures::capital(balance.balance, balance.profit_loss);
+        gain += balance.profit_loss;
+    }
+    Some((capital, gain))
 }
 
 fn action_of(session: Option<SessionFacts>) -> Option<Action> {
@@ -683,6 +697,8 @@ mod tests {
         assert!(!card.capabilities.live_prices);
         // The funds plus the running gains: 10 000 - 180.25. The margin is not added.
         assert_eq!(card.value, Some(9_819.75));
+        // The gains in progress are a part of that capital, told apart.
+        assert_eq!(card.running_gain, Some(-180.25));
         assert!(!card.value_is_close);
         // Trade Republic is not set up: only one card.
         assert_eq!(list.connections.len(), 1);
@@ -693,13 +709,29 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         with_ig(&db, "USD", true).await;
         let list = view(&db, &sessions_with_ig(S::Connected)).await;
-        // Currencies are not added here: the figure waits for the calculation of the screens.
+        // Currencies are not added here: no sum rather than a wrong one.
         assert_eq!(list.connections[0].value, None);
+        assert_eq!(list.connections[0].running_gain, None);
 
         let db = Db::open_in_memory().unwrap();
         with_ig(&db, "EUR", false).await;
         let list = view(&db, &sessions_with_ig(S::Connected)).await;
         assert_eq!(list.connections[0].value, None);
+    }
+
+    #[tokio::test]
+    async fn the_discreet_mode_hides_the_capital_and_the_gains_of_a_leveraged_card() {
+        let db = Db::open_in_memory().unwrap();
+        with_ig(&db, "EUR", true).await;
+        db.call(|conn| repo::setting_set(conn, DISCREET_KEY, "1"))
+            .await
+            .unwrap();
+        let list = view(&db, &sessions_with_ig(S::Connected)).await;
+        let card = &list.connections[0];
+        assert_eq!((card.value, card.running_gain), (None, None));
+        // The card is still there, with its accounts and its state.
+        assert_eq!(card.accounts, ["Spread betting"]);
+        assert_eq!(card.status, ConnectionStatus::UpToDate);
     }
 
     #[tokio::test]

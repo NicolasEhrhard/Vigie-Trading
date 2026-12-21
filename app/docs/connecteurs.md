@@ -164,6 +164,22 @@ IG est une variante de `Connector` (`Connector::Ig`) et une ligne du catalogue (
 - **Changer d'environnement** (démo puis réel, ou l'inverse) oublie les comptes lus de l'autre environnement (`lev_*` de la connexion ; les marchés et les cours restent) : ce n'est pas le même compte, et ce qui avait été lu n'est qu'une copie.
 - **La carte** : les comptes (« Spread betting », « CFD »), le **capital** (soldes plus gains en cours, D5) quand tous les comptes sont en euros et lus, rien sinon. Le gain en cours, la marge, l'exposition et le levier viennent au lot 100.
 
+## Ce que vaut un compte à levier (étape 9, lot 100)
+
+Un compte à levier ne vaut pas ce que valent ses positions. Trois chiffres, **toujours séparés, jamais additionnés** (`domain/leverage.rs`, fonctions pures) :
+
+| Chiffre | Définition | Où |
+|---|---|---|
+| **Capital** | les fonds du compte plus les gains et pertes en cours (`balance + profitLoss`) ; la marge n'est pas ajoutée, elle est déjà dans les fonds | la valeur de la carte, le total du haut (lot 101) |
+| **Exposition** | somme des positions : taille × cours × taille du contrat, toujours positive (une vente expose autant qu'un achat) ; ce n'est pas l'argent de la personne | le détail du compte, jamais dans un total |
+| **Levier** | exposition ÷ capital ; pas de ratio quand le capital n'est pas positif | le détail du compte |
+
+Le **gain en cours d'une position** est calculé par Vigie : achat `(cours de vente − niveau d'ouverture) × taille × contrat`, vente `(niveau d'ouverture − cours d'achat) × taille × contrat` (un achat se ferme en vendant, au prix `bid` ; une vente se ferme en rachetant, au prix `offer`). Sans cours, pas de gain : Vigie n'en devine pas. Le **gain en cours du compte** est celui que donne IG ; Vigie contrôle à chaque lecture que la somme de ses propres gains retombe dessus (un demi-euro plus un pour cent d'écart toléré) et écrit l'écart au journal (`APP`, sujet `levier`) sans bloquer : c'est ce contrôle qui dira, sur le compte démo, si la formule est exacte pour chaque type de marché.
+
+**Pas de conversion de devise.** Si une position n'est pas dans la devise du compte, ou n'a pas de cours, l'exposition, le levier et la somme des gains du compte sont inconnus (« — » à l'écran) plutôt que faux ; le capital, lui, reste celui d'IG. La valeur de la carte n'est donnée que si tous les comptes sont en euros et lus.
+
+À l'écran : la carte montre le capital et « gains en cours » ; « Voir le détail » ouvre, sous la carte, chaque compte (capital, gains en cours, marge utilisée, disponible, exposition, levier) et ses positions (marché, sens, taille, niveau d'ouverture, cours, gain en cours). Le mode discret masque les montants et les tailles. Les écrans lisent `views/leverage.rs` (commande `leverage_view`) et ce que la connexion *peut faire* (la famille `LEVERAGED`), jamais son nom. **Fiscalité** : aucun calcul pour ces comptes ; une phrase le dit une fois, dès qu'une connexion en a un.
+
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 
 Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).

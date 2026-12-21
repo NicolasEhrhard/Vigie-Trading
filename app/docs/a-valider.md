@@ -1450,3 +1450,29 @@ Vérifié (26 tests de plus, **506 en tout, tous passent**, photographie identiq
 5. L'application affiche « Reconnexion… » pendant une panne de réseau à la reprise, comme Trade Republic ; elle ne retente pas un refus.
 
 Pas vérifié : l'écran dans la vraie fenêtre Tauri (seulement le banc d'essai) ; tout ce qui concerne le vrai IG (liste « à confirmer » de `docs/ig.md`) ; la mise à niveau de la base réelle (lot 103).
+
+## Étape 9 — Lot 100 : le calcul d'un compte à levier et ses écrans
+
+Livré :
+- **`domain/leverage.rs`** (fonctions pures) : gain en cours d'une position (achat au `bid`, vente à l'`offer`, taille du contrat), exposition (toujours positive), capital (fonds + gains en cours, la marge n'est pas ajoutée), levier (pas de ratio si le capital n'est pas positif), sommes d'un compte (inconnues, jamais fausses, si une position est dans une autre devise ou sans cours), contrôle des gains (demi-unité plus un pour cent).
+- **Contrôle à chaque lecture** (`sync/leverage.rs`) : si le gain calculé par Vigie ne retombe pas sur celui d'IG, une ligne `APP` / `levier` le dit (compte et deux montants), sans bloquer ni faire passer la carte en panne. Rien n'est dit quand les positions ne peuvent pas être sommées.
+- **`views/leverage.rs`** et la commande `leverage_view(connexion)` : par compte, capital, gains en cours, marge, disponible, exposition, levier, « les gains retombent-ils » et les positions (nom du marché, sens, taille, niveau d'ouverture, cours de clôture, gain).
+- **Carte** : le capital et « gains en cours : … » (`runningGain`), masqués en mode discret.
+- **Détail sous la carte** (`src/ui/connexions/levier.ts`, bouton « Voir le détail », sur la capacité `LEVERAGED`, jamais sur le nom du courtier) : les six chiffres par compte, un mot sur ce qui n'est pas ton argent (« valeur des positions : ce n'est pas ton argent »), l'avertissement si les gains ne retombent pas, le tableau des positions. Mode discret : montants et tailles masqués.
+- **Fiscalité** : « Les comptes à levier ne sont pas encore calculés ici. » dès qu'une connexion a un compte à levier (lu dans `connections_list`, capacité `LEVERAGED`). Les calculs fiscaux existants ne changent pas (les comptes à levier ne sont pas dans `accounts`).
+- `docs/connecteurs.md` : « Ce que vaut un compte à levier ».
+
+Vérifié (21 tests de plus, **527 en tout, tous passent**, photographie identique et jamais réenregistrée, `fmt`, `clippy --all-targets -D warnings`, `tsc` propres) :
+- Calcul, sur des cas écrits à la main : achat et vente gagnants et perdants, taille du contrat, taille nulle (gain 0), cours absent ou nul (pas de gain), autre devise (pas de somme), capital négatif (pas de levier), un compte sans position (exposition et levier nuls), le contrôle qui tolère un arrondi et refuse un facteur oublié.
+- Vues : capital, exposition et levier séparés (`capital ≠ exposition`), compte pas encore lu, positions non sommables, marché sans cours, chaque connexion ne voit que ses comptes, noms de champs attendus par l'écran ; carte : capital et gains en cours, rien en mode discret ou hors euro.
+- Synchronisation : un écart de gain est dit (une ligne, `APP`/`levier`) et la lecture reste complète ; une autre devise ne dit rien.
+- Banc d'essai (navigateur, chiffres inventés) : « Voir le détail », les six chiffres, le tableau, le mode discret (tout masqué, y compris les tailles), la phrase de la Fiscalité.
+
+Écarts au plan :
+1. **Les échantillons d'IG sont rendus cohérents** : `profitLoss` du premier compte passe de −180,25 à +208,00 (ce que donnent ses deux positions), et le faux serveur rend les deux positions pour le premier compte, aucune pour le second. Sans cela le contrôle du gain aurait (à raison) signalé un écart dans chaque test. Les chiffres des tests suivent.
+2. **Pas de marge par position** : IG ne la rend pas dans la lecture des positions (la marge se déduirait d'un facteur de marge par marché, qui demanderait d'autres appels). Le détail donne la marge **du compte**. Un point de plus à confirmer au lot 103 : l'API donne-t-elle ce facteur sans appel supplémentaire ?
+3. **Pas d'écran « Positions » séparé** : l'application n'en a pas (les positions comptant se lisent dans Marchés et Bilan, par ISIN). Le détail d'un compte à levier vit sous la carte de sa connexion. Les écrans de comptant ne changent pas.
+4. **Fiscalité** : la phrase n'est posée que dans l'affichage « Page ». En affichage « Dashboard » (tuiles), elle n'est pas reprise : à regarder dans la vraie fenêtre.
+5. **Exposition et gains d'un compte hors euro** : montrés dans la devise du compte, jamais convertis ; la valeur de la carte reste absente tant qu'un compte n'est pas en euros.
+
+Pas vérifié : l'écran dans la vraie fenêtre Tauri ; la formule du gain sur un vrai marché d'IG (le contrôle à chaque lecture est fait pour ça) ; la phrase de la Fiscalité en affichage « Dashboard ».

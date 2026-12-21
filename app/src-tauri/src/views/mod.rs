@@ -13,6 +13,7 @@ pub mod evenements;
 pub mod fiche;
 pub mod fiscalite;
 pub mod frais;
+pub mod leverage;
 pub mod miroir;
 pub mod outlook;
 pub mod projection;

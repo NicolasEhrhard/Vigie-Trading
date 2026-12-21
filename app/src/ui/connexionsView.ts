@@ -3,13 +3,15 @@ import {
   connectionLogout,
   connectionSync,
   connectionsSyncAll,
+  leverageView,
   type CatalogueEntry,
   type Capabilities,
   type ConnectionCard,
 } from "../api";
-import { dateFr, estDiscret, montant, parisDay, parisParts } from "../format";
+import { dateFr, estDiscret, montant, montantSigne, onDiscret, parisDay, parisParts, sensPerso } from "../format";
 import { connectionsNow, onConnectionsView, refreshConnections } from "../marche";
 import { createForm, hasForm, type ConnectionForm } from "./connexions/formulaires";
+import { renderLeverage } from "./connexions/levier";
 
 const ACCESS: Record<Capabilities["access"], string> = {
   UNOFFICIAL: "Accès non officiel",
@@ -128,6 +130,8 @@ export function createConnexionsView() {
   let opened: string | null = null;
   /** The connection that asks for the confirmation of its disconnection. */
   let confirming: string | null = null;
+  /** The leveraged connections whose accounts are shown under their card. */
+  const detailed = new Set<string>();
   const forms = new Map<string, ConnectionForm>();
 
   const menu = node("div", "menu-carte");
@@ -234,12 +238,28 @@ export function createConnexionsView() {
       worth.append(node("span", "num", montant(card.value ?? 0)));
       if (card.valueIsClose) worth.append(node("span", "discret", "cours de clôture"));
     }
+    if (card.runningGain !== undefined) {
+      const gain = node("span", "discret", "gains en cours : ");
+      gain.append(node("span", `num ${sensPerso(card.runningGain)}`, montantSigne(card.runningGain)));
+      worth.append(gain);
+    }
     const asOf = card.dataAsOf ?? card.lastSyncAt;
     if (asOf !== undefined) worth.append(node("span", "discret", dataDate(asOf)));
 
     const actions = node("div", "actions-carte");
     const main = mainButton(card);
     if (main) actions.append(main);
+    // A leveraged connection holds more than a value: its accounts, margin and positions.
+    if (card.capabilities.families.includes("LEVERAGED")) {
+      const shown = detailed.has(card.id);
+      actions.append(
+        button(shown ? "Masquer le détail" : "Voir le détail", "bascule", () => {
+          if (detailed.has(card.id)) detailed.delete(card.id);
+          else detailed.add(card.id);
+          renderCards();
+        }),
+      );
+    }
     const more = button("•••", "bascule", (event) => {
       event.stopPropagation();
       showMenu(card, more);
@@ -248,6 +268,18 @@ export function createConnexionsView() {
     actions.append(more);
 
     line.append(dot, name, tags, worth, state, actions);
+
+    if (detailed.has(card.id)) {
+      const detail = node("div", "detail-carte");
+      detail.append(node("p", "discret", "Lecture des comptes…"));
+      line.append(detail);
+      leverageView(card.id)
+        .then((view) => detail.replaceChildren(renderLeverage(view)))
+        .catch((error) => {
+          report(error);
+          detail.replaceChildren(node("p", "erreur", "Impossible de lire le détail de ce courtier."));
+        });
+    }
 
     if (confirming === card.id) {
       const sure = node("div", "confirmation");
@@ -351,6 +383,8 @@ export function createConnexionsView() {
   onConnectionsView(() => {
     render().catch(report);
   });
+  // The amounts of the accounts shown under a card are masked here, not by the core.
+  onDiscret(() => renderCards());
   render().catch(report);
 
   return {

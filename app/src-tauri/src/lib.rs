@@ -138,6 +138,7 @@ pub fn run() {
             views::connexions::connections_list,
             views::connexions::catalogue_list,
             views::connexions::connection_sync,
+            views::leverage::leverage_view,
             views::connexions::connections_sync_all,
             views::projection::projection_run,
             views::projection::past_rates,

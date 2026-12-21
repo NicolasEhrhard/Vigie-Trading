@@ -14,11 +14,14 @@ use tokio::time::{interval_at, Instant, MissedTickBehavior};
 
 use super::{Emit, Event, NowGate};
 use crate::broker::ig::Ig;
-use crate::broker::model::{LevAccountsRead, LevBrokerAccount, LevHoldings, LevOperationsRead};
+use crate::broker::model::{
+    Direction, LevAccountsRead, LevBrokerAccount, LevHoldings, LevOperationsRead,
+};
 use crate::db::leverage::{
     self, LevAccount, LevBalance, LevInstrument, LevOperation, LevPosition, LevPrice,
 };
 use crate::db::{connections, Db};
+use crate::domain::leverage::{gains_agree, totals, Holding, Side};
 use crate::error::{AppError, ErrorLog};
 use crate::ig::{IgClient, SOURCE};
 
@@ -96,6 +99,39 @@ async fn fetch(
         account,
         holdings,
         operations,
+    })
+}
+
+/// Told when the gain in progress that Vigie computes from the positions does not fall on the
+/// one the broker gives for the account (PLAN-9 D6): it is how a formula that is wrong for a type
+/// of market shows itself. Nothing is said when the positions cannot be added (another currency,
+/// a market without a price): Vigie does not guess.
+fn gain_gap(fetched: &Fetched) -> Option<String> {
+    let account = &fetched.account;
+    let holdings: Vec<Holding<'_>> = fetched
+        .holdings
+        .positions
+        .iter()
+        .map(|position| Holding {
+            side: match position.direction {
+                Direction::Buy => Side::Buy,
+                Direction::Sell => Side::Sell,
+            },
+            size: position.size,
+            open_level: position.open_level,
+            contract_size: position.contract_size,
+            currency: &position.currency,
+            bid: position.quote.bid,
+            offer: position.quote.offer,
+        })
+        .collect();
+    let computed = totals(&account.currency, &holdings).gain?;
+    let broker = account.figures.profit_loss;
+    (!gains_agree(computed, broker)).then(|| {
+        format!(
+            "Le gain en cours du compte « {} » calculé par Vigie ({computed:.2}) ne retombe pas sur celui d'IG ({broker:.2}).",
+            account.label
+        )
     })
 }
 
@@ -250,6 +286,9 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
             .chain(&fetched.operations.problems)
         {
             note(reading, problem).await;
+        }
+        if let Some(gap) = gain_gap(&fetched) {
+            note(reading, &gap).await;
         }
         for kind in &fetched.operations.unknown_types {
             note(
@@ -456,14 +495,14 @@ mod tests {
         let balance = first.0.unwrap();
         assert_eq!(balance.as_of, 1_800_000_000);
         // The capital is the funds and the running gains; the margin is not added.
-        assert_eq!(balance.capital(), 9_819.75);
+        assert_eq!(balance.capital(), 10_208.0);
         assert_eq!(first.1.len(), 2);
         assert_eq!(first.1[0].direction, "BUY");
         assert_eq!(first.1[1].direction, "SELL");
         assert_eq!(first.2.len(), 3);
         assert!(first.2.iter().all(|o| o.id.starts_with("ig:AAAAA:")));
         assert!(first.2.iter().all(|o| o.currency.as_deref() == Some("EUR")));
-        assert_eq!(second.len(), 2);
+        assert!(second.is_empty());
         // The connection says when it was read, and that is the date of its data.
         let stamp = rows.iter().find(|r| r.id == CONNECTION).unwrap();
         assert_eq!(stamp.last_sync_at, Some(1_800_000_000));
@@ -528,7 +567,7 @@ mod tests {
             "/positions",
             vec![
                 Reply::json(500, r#"{"errorCode":"error.public-api.failure"}"#),
-                Reply::sample(200, "positions.json"),
+                Reply::json(200, r#"{"positions":[]}"#),
             ],
         );
         let outcome = read_once(&reading, Ig { client: &client }, 1_800_000_900).await;
@@ -609,6 +648,11 @@ mod tests {
         );
         server.route(
             "GET",
+            "/positions",
+            vec![Reply::json(200, r#"{"positions":[]}"#)],
+        );
+        server.route(
+            "GET",
             "/history/transactions",
             vec![Reply::json(
                 200,
@@ -635,6 +679,66 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((kept.len(), kept[0].flow.as_str()), (1, "OTHER"));
+    }
+
+    #[tokio::test]
+    async fn a_gain_that_does_not_fall_on_the_one_of_the_broker_is_told_and_nothing_more() {
+        let server = FauxServeur::standard().await;
+        // The broker says -180.25 where the positions give +208.
+        let accounts = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../docs/ig-samples/accounts.json"),
+        )
+        .unwrap()
+        .replace("\"profitLoss\": 208.0", "\"profitLoss\": -180.25");
+        server.route("GET", "/accounts", vec![Reply::json(200, &accounts)]);
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let outcome = read_once(&reading, Ig { client: &client }, 1_800_000_000).await;
+        // The read is complete, the figures of the broker are the ones stored.
+        assert_eq!(outcome, Outcome::Complete);
+        let notes = journal(&reading).await;
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(
+            (notes[0].0.as_str(), notes[0].1.as_str()),
+            ("APP", DATA_TOPIC)
+        );
+        assert!(
+            notes[0].2.contains("Spread bet") && notes[0].2.contains("208.00"),
+            "{notes:?}"
+        );
+        let stored = reading
+            .db
+            .call(|conn| leverage::latest_balance(conn, "ig:AAAAA"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.profit_loss, -180.25);
+    }
+
+    #[tokio::test]
+    async fn positions_in_another_currency_are_not_compared_so_nothing_is_guessed() {
+        let server = FauxServeur::standard().await;
+        let dollars = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../docs/ig-samples/positions.json"),
+        )
+        .unwrap()
+        .replacen("\"currency\": \"EUR\"", "\"currency\": \"USD\"", 1);
+        server.route(
+            "GET",
+            "/positions",
+            vec![
+                Reply::json(200, &dollars),
+                Reply::json(200, r#"{"positions":[]}"#),
+            ],
+        );
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        // The sum would need a conversion: the sample is incoherent in euros, and nothing is said.
+        let outcome = read_once(&reading, Ig { client: &client }, 1_800_000_000).await;
+        assert_eq!(outcome, Outcome::Complete);
+        assert!(journal(&reading).await.is_empty());
     }
 
     #[test]

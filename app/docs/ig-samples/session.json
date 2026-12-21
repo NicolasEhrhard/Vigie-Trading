@@ -1,6 +1,6 @@
 {
   "accountType": "SPREADBET",
-  "accountInfo": { "balance": 10000.0, "deposit": 1250.5, "profitLoss": -180.25, "available": 8569.25 },
+  "accountInfo": { "balance": 10000.0, "deposit": 1250.5, "profitLoss": 208.0, "available": 8569.25 },
   "currencyIsoCode": "EUR",
   "currencySymbol": "E",
   "currentAccountId": "AAAAA",
