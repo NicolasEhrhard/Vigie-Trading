@@ -87,6 +87,7 @@ fn publications(
 
 fn exposure(
     conn: &Connection,
+    whose: &repo::Whose,
     scope: &str,
     since_at: i64,
     found: &mut Vec<Item>,
@@ -97,8 +98,9 @@ fn exposure(
              JOIN accounts a ON a.id = t.account_id
              WHERE t.ts > ?1 AND t.kind IN ('BUY', 'SELL') AND t.isin IS NOT NULL
                AND a.family = 'CASH' AND (?2 = 'ALL' OR a.kind = ?2)
+               AND (?3 IS NULL OR a.connection_id = ?3)
              HAVING count(*) > 0",
-            rusqlite::params![since_at, scope],
+            rusqlite::params![since_at, scope, whose.connection()],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
@@ -138,7 +140,7 @@ pub(crate) fn read(
     let mut found = Vec::new();
     let mut coverage = Vec::new();
     publications(conn, scope, since, today, &mut found)?;
-    exposure(conn, scope, since_at, &mut found)?;
+    exposure(conn, &repo::Whose::Every, scope, since_at, &mut found)?;
     let closes: Option<String> =
         conn.query_row("SELECT max(day) FROM tr_daily_close", [], |row| row.get(0))?;
     coverage.push(match closes {

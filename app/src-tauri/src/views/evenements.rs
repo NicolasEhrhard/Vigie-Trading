@@ -82,7 +82,7 @@ pub(crate) fn agenda_isins(
     conn: &rusqlite::Connection,
     scope: &str,
 ) -> Result<Vec<String>, AppError> {
-    let mut isins: Vec<String> = repo::held(conn)?
+    let mut isins: Vec<String> = repo::held(conn, &repo::Whose::Every)?
         .into_iter()
         .filter(|row| scope == "ALL" || row.account_kind == scope)
         .map(|row| row.isin)

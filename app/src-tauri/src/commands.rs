@@ -11,6 +11,7 @@ use tauri::{AppHandle, State};
 
 use crate::ai::tools::folded;
 use crate::alerts::Rule;
+use crate::db::repo::Whose;
 use crate::db::repo::{self, AppErrorRow};
 use crate::db::Db;
 use crate::domain::classify::Kind;
@@ -199,15 +200,15 @@ impl Entry {
 }
 
 /// Every instrument held or traded, by account.
-pub(crate) fn read_entries(conn: &mut Connection) -> Result<Vec<Entry>, AppError> {
+pub(crate) fn read_entries(conn: &mut Connection, whose: &Whose) -> Result<Vec<Entry>, AppError> {
     let kinds: HashMap<String, String> = repo::accounts(conn)?.into_iter().collect();
     let connections = repo::account_connections(conn)?;
     let mut found: BTreeMap<(String, String), (Holding, f64)> = BTreeMap::new();
-    for (account, isin, movement) in repo::movements(conn)? {
+    for (account, isin, movement) in repo::movements(conn, whose)? {
         let entry = found.entry((account, isin)).or_default();
         entry.0.movements.push(movement);
     }
-    for row in repo::held(conn)? {
+    for row in repo::held(conn, whose)? {
         found.entry((row.account_id, row.isin)).or_default().1 = row.qty;
     }
     let mut entries = Vec::new();
@@ -327,7 +328,7 @@ pub async fn chart_data(
                 }
                 None => None,
             };
-            let mut entries = read_entries(conn)?;
+            let mut entries = read_entries(conn, &repo::Whose::Every)?;
             entries.retain(|entry| entry.isin == key);
             Ok((series, entries))
         })
@@ -509,7 +510,9 @@ pub(crate) async fn portfolio_summary_at(
     today: NaiveDate,
     now: i64,
 ) -> Result<PortfolioSummary, AppError> {
-    let mut entries = db.call(read_entries).await?;
+    let mut entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
     }
@@ -731,7 +734,7 @@ pub async fn day_curve(state: State<'_, AppState>) -> Result<Vec<DayPoint>, AppE
     let (entries, wanted) = state
         .db
         .call(move |conn| {
-            let entries = read_entries(conn)?;
+            let entries = read_entries(conn, &repo::Whose::Every)?;
             // Held now, or traded today.
             let mut wanted = BTreeMap::new();
             for entry in entries.iter().filter(|entry| {
@@ -850,7 +853,9 @@ pub(crate) async fn position_detail_at(
     today: NaiveDate,
     now: i64,
 ) -> Result<Option<PositionDetail>, AppError> {
-    let mut entries = db.call(read_entries).await?;
+    let mut entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     entries.retain(|entry| entry.isin == isin);
     Ok(detail(&entries, prices, today, now))
 }
@@ -1061,7 +1066,7 @@ async fn instrument_view(state: &AppState, isin: String) -> Result<InstrumentVie
         .call(move |conn| {
             let instrument = repo::instrument_get(conn, &isin)?
                 .ok_or_else(|| AppError::Invalid(format!("unknown instrument: {isin}")))?;
-            let held_in = repo::held(conn)?
+            let held_in = repo::held(conn, &repo::Whose::Every)?
                 .into_iter()
                 .find(|row| row.isin == isin)
                 .map(|row| row.account_kind);
@@ -1184,7 +1189,7 @@ pub async fn alert_add(
             .db
             .call(move |conn| {
                 if matches!(rule, Rule::VsPru { .. }) {
-                    let held = repo::held(conn)?
+                    let held = repo::held(conn, &repo::Whose::Every)?
                         .iter()
                         .any(|row| Some(&row.isin) == isin.as_ref() && row.qty > 0.0);
                     if !held {
@@ -1255,7 +1260,7 @@ pub async fn alert_log(state: State<'_, AppState>) -> Result<Vec<AlertLogView>, 
 
 /// Held instruments by account, then the watched ones that are not held.
 fn watch_lines(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
-    let held = repo::held(conn)?;
+    let held = repo::held(conn, &repo::Whose::Every)?;
     let mut lines: Vec<(String, String)> = held
         .iter()
         .map(|row| (row.isin.clone(), row.account_kind.clone()))
@@ -1368,7 +1373,7 @@ pub async fn search(state: State<'_, AppState>, query: String) -> Result<SearchR
     let mut hits = state
         .db
         .call(move |conn| {
-            let held = repo::held(conn)?;
+            let held = repo::held(conn, &repo::Whose::Every)?;
             answer
                 .results
                 .into_iter()
@@ -1419,7 +1424,7 @@ pub(crate) async fn search_known(
     }
     let mut hits = db
         .call(move |conn| {
-            let held = repo::held(conn)?;
+            let held = repo::held(conn, &repo::Whose::Every)?;
             let mut found: Vec<(String, String)> = repo::instruments_to_search(conn)?
                 .into_iter()
                 .filter(|(isin, name, symbol)| {

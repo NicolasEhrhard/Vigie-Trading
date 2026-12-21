@@ -350,7 +350,9 @@ pub async fn brief_context(
     today: NaiveDate,
     now: i64,
 ) -> Result<Value, AppError> {
-    let entries = db.call(read_entries).await?;
+    let entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     let held: Vec<_> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
     let total: f64 = held.iter().map(|entry| entry.value(prices)).sum();
     let holdings: Vec<Holding> = entries.iter().map(|entry| entry.holding.clone()).collect();

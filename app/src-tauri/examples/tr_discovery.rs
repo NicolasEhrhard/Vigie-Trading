@@ -258,7 +258,7 @@ const FALLBACK_ETF: &str = "IE00B4L5Y983";
 /// Reads which instruments are held from the local database: no request is needed for that.
 async fn sheet_targets(db: &Db) -> Result<SheetTargets, AppError> {
     db.call(|conn| {
-        let held = repo::held(conn)?;
+        let held = repo::held(conn, &repo::Whose::of("tr"))?;
         let mut french = Vec::new();
         let mut american = Vec::new();
         let mut etf = Vec::new();
@@ -382,7 +382,7 @@ async fn compositions(
     let mut isins = db
         .call(|conn| {
             let mut funds = Vec::new();
-            for row in repo::held(conn)? {
+            for row in repo::held(conn, &repo::Whose::of("tr"))? {
                 let kind = repo::instrument_get(conn, &row.isin)?.map(|found| found.kind);
                 if kind.as_deref() == Some("ETF") {
                     push_unique(&mut funds, &row.isin);

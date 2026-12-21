@@ -159,7 +159,11 @@ async fn follow(app: AppHandle) {
         let state = app.state::<AppState>();
         let tray = app.state::<Tray>();
         if tray.stale.swap(false, Ordering::Relaxed) || entries.is_none() {
-            match state.db.call(read_entries).await {
+            match state
+                .db
+                .call(|conn| read_entries(conn, &repo::Whose::Every))
+                .await
+            {
                 Ok(read) => entries = Some(read),
                 Err(error) => {
                     tracing::warn!(%error, "could not read the portfolio for the tray");

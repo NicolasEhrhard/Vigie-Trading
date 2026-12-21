@@ -93,7 +93,7 @@ fn held_followed(conn: &rusqlite::Connection) -> Result<(Vec<Followed>, usize), 
     let mut seen = HashSet::new();
     let mut kept = Vec::new();
     let mut left_out = 0;
-    for row in repo::held(conn)? {
+    for row in repo::held(conn, &repo::Whose::Every)? {
         if !seen.insert(row.isin.clone()) {
             continue;
         }

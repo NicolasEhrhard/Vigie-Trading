@@ -495,7 +495,7 @@ fn read_spending(
     today: NaiveDate,
 ) -> Result<Spending, AppError> {
     let all = scope == ALL_ACCOUNTS;
-    let charges = repo::charges(conn)?
+    let charges = repo::charges(conn, &repo::Whose::Every)?
         .into_iter()
         .filter(|(account, _)| all || account == scope)
         .map(|(_, charge)| charge)
@@ -680,7 +680,7 @@ pub(crate) async fn stress_positions_at(
     let wanted = scope.to_owned();
     let (entries, metas) = db
         .call(move |conn| {
-            let mut entries = read_entries(conn)?;
+            let mut entries = read_entries(conn, &repo::Whose::Every)?;
             if wanted != ALL_ACCOUNTS {
                 entries.retain(|entry| entry.account_kind == wanted);
             }
@@ -837,7 +837,7 @@ pub(crate) fn read_everything(
     conn: &mut rusqlite::Connection,
     today: NaiveDate,
 ) -> Result<(Vec<Entry>, Known), AppError> {
-    let entries = read_entries(conn)?;
+    let entries = read_entries(conn, &repo::Whose::Every)?;
     let known = read_known(conn, &entries, ALL_ACCOUNTS, today)?;
     Ok((entries, known))
 }
@@ -977,7 +977,7 @@ pub(crate) async fn bilan_at(
     let wanted = scope.to_owned();
     let (entries, known) = db
         .call(move |conn| {
-            let entries = read_entries(conn)?;
+            let entries = read_entries(conn, &repo::Whose::Every)?;
             let known = read_known(conn, &entries, &wanted, today)?;
             Ok((entries, known))
         })
@@ -1033,7 +1033,9 @@ pub(crate) async fn benchmark_at(
     candles: &[Candle],
     today: NaiveDate,
 ) -> Result<BenchmarkCurve, AppError> {
-    let mut entries = db.call(read_entries).await?;
+    let mut entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     if scope != ALL_ACCOUNTS {
         entries.retain(|entry| entry.account_kind == scope);
     }
@@ -1128,7 +1130,7 @@ mod tests {
         let wanted = scope.to_owned();
         let (entries, known) = db
             .call(move |conn| {
-                let entries = read_entries(conn)?;
+                let entries = read_entries(conn, &repo::Whose::Every)?;
                 let known = read_known(conn, &entries, &wanted, today())?;
                 Ok((entries, known))
             })

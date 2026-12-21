@@ -190,7 +190,10 @@ async fn portfolio_summary(
     now: i64,
 ) -> Result<Value, AppError> {
     let scope = scope_of(input)?.to_owned();
-    let mut entries = env.db.call(read_entries).await?;
+    let mut entries = env
+        .db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     if scope != "ALL" {
         entries.retain(|entry| entry.account_kind == scope);
     }
@@ -276,7 +279,9 @@ async fn transactions(env: &Env<'_>, input: &Value) -> Result<Value, AppError> {
     };
     let mut rows = env
         .db
-        .call(move |conn| repo::transactions_filtered(conn, &filter, MAX_OPERATIONS + 1))
+        .call(move |conn| {
+            repo::transactions_filtered(conn, &repo::Whose::Every, &filter, MAX_OPERATIONS + 1)
+        })
         .await?;
     let truncated = rows.len() > MAX_OPERATIONS as usize;
     rows.truncate(MAX_OPERATIONS as usize);
@@ -324,7 +329,10 @@ async fn gains_by_month(
         .and_then(|year| i32::try_from(year).ok())
         .filter(|year| (1970..=today.year() + 1).contains(year))
         .ok_or_else(|| invalid("Année invalide."))?;
-    let mut entries = env.db.call(read_entries).await?;
+    let mut entries = env
+        .db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await?;
     if scope != "ALL" {
         entries.retain(|entry| entry.account_kind == scope);
     }
@@ -497,7 +505,10 @@ async fn search(env: &Env<'_>, input: &Value) -> Result<Value, AppError> {
     let (all, held, watched) = env
         .db
         .call(|conn| {
-            let held: HashSet<String> = repo::held(conn)?.into_iter().map(|row| row.isin).collect();
+            let held: HashSet<String> = repo::held(conn, &repo::Whose::Every)?
+                .into_iter()
+                .map(|row| row.isin)
+                .collect();
             let watched: HashSet<String> = repo::watchlist(conn)?.into_iter().collect();
             Ok((repo::instrument_names(conn)?, held, watched))
         })

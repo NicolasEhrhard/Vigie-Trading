@@ -48,7 +48,7 @@ pub(crate) fn american(
     scope: &str,
 ) -> Result<f64, AppError> {
     let mut value = 0.0;
-    for row in repo::held(conn)? {
+    for row in repo::held(conn, &repo::Whose::Every)? {
         if (scope != "ALL" && row.account_kind != scope) || !row.isin.starts_with("US") {
             continue;
         }

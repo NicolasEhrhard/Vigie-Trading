@@ -469,8 +469,8 @@ pub(crate) fn read_stored(conn: &mut rusqlite::Connection, isin: &str) -> Result
         details: repo::document_get(conn, isin, STOCK_DETAILS)?,
         news_at: repo::document_get(conn, isin, NEON_NEWS)?.map(|(_, at)| at),
         instrument: repo::document_get(conn, isin, "instrument")?.map(|(json, _)| json),
-        entries: read_entries(conn)?,
-        history: repo::history(conn, isin)?,
+        entries: read_entries(conn, &repo::Whose::Every)?,
+        history: repo::history(conn, &repo::Whose::Every, isin)?,
     })
 }
 
@@ -1174,7 +1174,7 @@ mod tests {
                 Ok((
                     repo::document_get(conn, "FR0000120271", STOCK_DETAILS)?,
                     repo::tags(conn, "FR0000120271")?,
-                    repo::history(conn, "FR0000120271")?,
+                    repo::history(conn, &repo::Whose::Every, "FR0000120271")?,
                 ))
             })
             .await

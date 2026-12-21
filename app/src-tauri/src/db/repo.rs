@@ -177,18 +177,42 @@ pub fn positions_replace_for(
     Ok(())
 }
 
+/// Whose accounts a read of the positions or of the operations takes (PLAN-11 D1). Every such
+/// read asks for it: the figures of a broker never enter the pages of another by omission.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Whose {
+    /// All the cash accounts, whatever the broker: for what belongs to none (an alert, a check).
+    Every,
+    /// The accounts of one connection (`connections.id`).
+    Of(String),
+}
+
+impl Whose {
+    pub fn of(connection: &str) -> Self {
+        Whose::Of(connection.to_owned())
+    }
+
+    /// Bound in the queries, where NULL takes every connection.
+    pub fn connection(&self) -> Option<&str> {
+        match self {
+            Whose::Every => None,
+            Whose::Of(connection) => Some(connection),
+        }
+    }
+}
+
 /// Positions currently held.
-pub fn held(conn: &Connection) -> Result<Vec<HeldRow>, AppError> {
+pub fn held(conn: &Connection, whose: &Whose) -> Result<Vec<HeldRow>, AppError> {
     let mut statement = conn.prepare(
         "SELECT p.isin, a.kind, p.qty, p.account_id FROM broker_positions p
          JOIN accounts a ON a.id = p.account_id
          LEFT JOIN instruments i ON i.isin = p.isin
-         WHERE p.qty > 0 AND a.family = 'CASH'
+         WHERE p.qty > 0 AND a.family = 'CASH' AND (?1 IS NULL OR a.connection_id = ?1)
          ORDER BY CASE a.kind WHEN 'PEA' THEN 0 WHEN 'CTO' THEN 1 ELSE 2 END,
                   i.name COLLATE NOCASE, p.isin",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params![whose.connection()], |row| {
             Ok(HeldRow {
                 isin: row.get(0)?,
                 account_kind: row.get(1)?,
@@ -408,7 +432,7 @@ pub struct HistoryRow {
 
 /// Buys, sales and dividends of one instrument, in date order, with the account kind.
 /// Same amounts as `movements`.
-pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppError> {
+pub fn history(conn: &Connection, whose: &Whose, isin: &str) -> Result<Vec<HistoryRow>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts,
                 CASE WHEN t.flow = 'SHARES_IN' THEN 'BUY' ELSE t.kind END,
@@ -423,12 +447,12 @@ pub fn history(conn: &Connection, isin: &str) -> Result<Vec<HistoryRow>, AppErro
                 ELSE t.amount END,
                 t.price, t.fee
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.isin = ?1 AND a.family = 'CASH'
+         WHERE t.isin = ?1 AND a.family = 'CASH' AND (?2 IS NULL OR a.connection_id = ?2)
            AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'SHARES_IN')
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map(params![isin], |row| {
+        .query_map(params![isin, whose.connection()], |row| {
             let kind: String = row.get(2)?;
             Ok(HistoryRow {
                 account_kind: row.get(0)?,
@@ -724,7 +748,10 @@ pub fn source_currency(
 ///
 /// Shares received without a payment count as bought at the Trade Republic close of
 /// that day, else at the oldest close known.
-pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, AppError> {
+pub fn movements(
+    conn: &Connection,
+    whose: &Whose,
+) -> Result<Vec<(String, String, Movement)>, AppError> {
     // The flow is tested too: such lines may have been saved before they counted.
     let mut statement = conn.prepare(
         "SELECT t.account_id, t.isin, t.ts,
@@ -740,12 +767,13 @@ pub fn movements(conn: &Connection) -> Result<Vec<(String, String, Movement)>, A
                 ELSE t.amount END
          FROM transactions t
          WHERE t.isin IS NOT NULL
-           AND t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH')
+           AND t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH'
+                                  AND (?1 IS NULL OR connection_id = ?1))
            AND (t.kind IN ('BUY', 'SELL', 'DIVIDEND') OR t.flow = 'SHARES_IN')
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params![whose.connection()], |row| {
             let kind: String = row.get(3)?;
             Ok((
                 row.get(0)?,
@@ -1440,6 +1468,7 @@ pub struct ToolTransaction {
 /// The most recent operations first, at most `limit`.
 pub fn transactions_filtered(
     conn: &Connection,
+    whose: &Whose,
     filter: &TransactionFilter,
     limit: u32,
 ) -> Result<Vec<ToolTransaction>, AppError> {
@@ -1459,6 +1488,10 @@ pub fn transactions_filtered(
          WHERE a.family = 'CASH' AND {kind_clause}"
     );
     let mut values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    if let Some(connection) = whose.connection() {
+        values.push(Box::new(connection.to_owned()));
+        sql.push_str(&format!(" AND a.connection_id = ?{}", values.len()));
+    }
     if let Some(isin) = &filter.isin {
         values.push(Box::new(isin.clone()));
         sql.push_str(&format!(" AND t.isin = ?{}", values.len()));
@@ -1503,16 +1536,17 @@ pub fn transactions_filtered(
 
 /// The fee of every operation and the tax withheld on dividends and interests, with the kind
 /// of their account.
-pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
+pub fn charges(conn: &Connection, whose: &Whose) -> Result<Vec<(String, Charge)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.ts, t.fee,
                 CASE WHEN t.kind = 'DIVIDEND' OR t.flow = 'INTEREST'
                      THEN t.tax ELSE 0 END
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE a.family = 'CASH'",
+         WHERE a.family = 'CASH'
+           AND (?1 IS NULL OR a.connection_id = ?1)",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params![whose.connection()], |row| {
             Ok((
                 row.get(0)?,
                 Charge {
@@ -1527,28 +1561,35 @@ pub fn charges(conn: &Connection) -> Result<Vec<(String, Charge)>, AppError> {
 }
 
 /// `(kind of account, isin, ts)` of the shares received without a payment.
-pub fn gifts(conn: &Connection) -> Result<Vec<(String, String, i64)>, AppError> {
+pub fn gifts(conn: &Connection, whose: &Whose) -> Result<Vec<(String, String, i64)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.isin, t.ts
          FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.flow = 'SHARES_IN' AND t.isin IS NOT NULL AND a.family = 'CASH'",
+         WHERE t.flow = 'SHARES_IN' AND t.isin IS NOT NULL AND a.family = 'CASH'
+           AND (?1 IS NULL OR a.connection_id = ?1)",
     )?;
     let rows = statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .query_map(params![whose.connection()], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
 
 /// Taxes withheld from sales and dividends: account kind, instrument, time and amount.
-pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, AppError> {
+pub fn withheld(
+    conn: &Connection,
+    whose: &Whose,
+) -> Result<Vec<(String, String, i64, f64)>, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.isin, t.ts, t.tax
          FROM transactions t JOIN accounts a ON a.id = t.account_id
          WHERE t.kind IN ('SELL', 'DIVIDEND') AND t.tax <> 0 AND t.isin IS NOT NULL
-           AND a.family = 'CASH'",
+           AND a.family = 'CASH'
+           AND (?1 IS NULL OR a.connection_id = ?1)",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params![whose.connection()], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -1559,7 +1600,7 @@ pub fn withheld(conn: &Connection) -> Result<Vec<(String, String, i64, f64)>, Ap
 
 /// Every operation in date order, cash movements included. Shares received without a payment
 /// count as bought, valued as in `movements`.
-pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
+pub fn tax_operations(conn: &Connection, whose: &Whose) -> Result<Vec<Op>, AppError> {
     let mut statement = conn.prepare(
         "SELECT t.ts, a.kind, t.isin, COALESCE(i.name, t.isin, ''),
                 CASE WHEN t.flow = 'SHARES_IN' THEN 'BUY' ELSE t.kind END,
@@ -1576,11 +1617,12 @@ pub fn tax_operations(conn: &Connection) -> Result<Vec<Op>, AppError> {
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id
          LEFT JOIN instruments i ON i.isin = t.isin
-         WHERE t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH')
+         WHERE t.account_id IN (SELECT id FROM accounts WHERE family = 'CASH'
+                                  AND (?1 IS NULL OR connection_id = ?1))
          ORDER BY t.ts, t.id",
     )?;
     let rows = statement
-        .query_map([], |row| {
+        .query_map(params![whose.connection()], |row| {
             let kind: String = row.get(4)?;
             let account: String = row.get(1)?;
             let flow: String = row.get(5)?;

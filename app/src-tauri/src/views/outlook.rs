@@ -134,7 +134,7 @@ pub async fn outlook_get(
                     |row| row.get(0),
                 )
                 .optional()?;
-            let qty = repo::held(conn)?
+            let qty = repo::held(conn, &repo::Whose::Every)?
                 .iter()
                 .filter(|row| row.isin == key)
                 .map(|row| row.qty)

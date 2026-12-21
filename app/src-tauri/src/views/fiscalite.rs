@@ -141,7 +141,7 @@ pub(crate) fn taxes_left(
     account: Option<Account>,
     today: NaiveDate,
 ) -> Result<BTreeMap<i32, f64>, AppError> {
-    let mut ops = repo::tax_operations(conn)?;
+    let mut ops = repo::tax_operations(conn, &repo::Whose::Every)?;
     if let Some(account) = account {
         ops.retain(|op| op.account == account);
     }
@@ -170,10 +170,10 @@ pub(crate) fn taxes_left(
 }
 
 fn load(conn: &mut Connection, year: i32) -> Result<Loaded, AppError> {
-    let ops = repo::tax_operations(conn)?;
+    let ops = repo::tax_operations(conn, &repo::Whose::Every)?;
     let closes = crypto_closes(conn, &ops)?;
     Ok(Loaded {
-        entries: read_entries(conn)?,
+        entries: read_entries(conn, &repo::Whose::Every)?,
         settings: read_settings(conn, year)?,
         ops,
         closes,
@@ -285,7 +285,7 @@ pub async fn five_years_due(db: &Db, today: NaiveDate) -> Result<bool, AppError>
         if repo::setting_get(conn, FIVE_YEARS_KEY)?.is_some() {
             return Ok(false);
         }
-        let ops = repo::tax_operations(conn)?;
+        let ops = repo::tax_operations(conn, &repo::Whose::Every)?;
         let settings = read_settings(conn, today.year())?;
         let input = PeaInput {
             open_date: settings.open_date,

@@ -324,14 +324,14 @@ fn follow_gaps(
 /// that soon closes is that delay, not a mistake.
 pub(crate) fn quantity_gaps(conn: &Connection, now: i64) -> Result<Vec<String>, AppError> {
     let mut quantities: BTreeMap<(String, String), (Vec<Movement>, f64)> = BTreeMap::new();
-    for (account, isin, movement) in repo::movements(conn)? {
+    for (account, isin, movement) in repo::movements(conn, &repo::Whose::Every)? {
         quantities
             .entry((account, isin))
             .or_default()
             .0
             .push(movement);
     }
-    for row in repo::held(conn)? {
+    for row in repo::held(conn, &repo::Whose::Every)? {
         quantities.entry((row.account_id, row.isin)).or_default().1 = row.qty;
     }
     let rounded = |qty: f64| (qty * 1e6).round() / 1e6;

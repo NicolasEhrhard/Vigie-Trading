@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie — maquette : XTB</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Couleurs reprises de app/src/styles/theme.css. Maquette : comptes, quantités et cours inventés.
+   Décidé le 21/12/2026 : la connexion est validée ; la page XTB sera celle de Trade Republic, plus le bandeau (PLAN-11). La page dessinée ici n'est qu'un aperçu. */
+@font-face { font-family:"Barlow"; font-weight:400; src:local("Barlow"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Barlow"; font-weight:600; src:local("Barlow SemiBold"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); }
+:root {
+  color-scheme:dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --mm1:#3987e5; --ambre:#d28e05;
+  --voile:rgba(8,11,16,.6); --ombre:rgba(0,0,0,.35); --grille:rgba(43,54,68,.55);
+}
+:root[data-theme="light"] {
+  color-scheme:light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#a37a1f;
+  --hausse:#1b8f57; --baisse:#cf3d34; --mm1:#2a6fc9; --ambre:#9a6a00;
+  --voile:rgba(23,32,43,.32); --ombre:rgba(23,32,43,.14); --grille:rgba(120,135,155,.22);
+}
+* { box-sizing:border-box; }
+body { margin:0; background:#0b0f14; color:var(--texte); font:15px/1.4 "Barlow","Segoe UI",system-ui,sans-serif; }
+button, select { font:inherit; color:inherit; }
+button { cursor:pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--laiton); outline-offset:2px; }
+[hidden] { display:none !important; }
+.num { font-variant-numeric:tabular-nums; }
+.hausse { color:var(--hausse); } .baisse { color:var(--baisse); }
+
+/* la régie : hors application */
+.regie { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 16px; border-bottom:1px solid #222c38; color:#9aa5b4; font-size:13px; }
+.regie b { color:#e4e8ee; }
+.regie button { padding:5px 11px; border:1px solid #2b3644; border-radius:999px; background:#121821; color:#c8d0da; }
+.regie button[aria-pressed="true"] { border-color:#d4ae5a; color:#d4ae5a; }
+.regie .sep { width:1px; height:20px; background:#2b3644; margin:0 6px; }
+
+/* la fenêtre */
+.fenetre { position:relative; display:flex; flex-direction:column; min-height:calc(100vh - 52px); background:var(--fond); }
+.barre { display:flex; align-items:center; gap:14px; min-height:56px; padding:6px 16px; border-bottom:1px solid var(--trait); background:var(--panneau); }
+.nom-app { font-weight:600; font-size:17px; }
+.vues { display:flex; gap:2px; }
+.vues button { padding:6px 11px; border:0; border-radius:8px; background:none; color:var(--texte-2); }
+.vues button[aria-current] { background:var(--panneau-2); color:var(--texte); box-shadow:inset 0 -2px 0 var(--laiton); }
+.pousse { flex:1; }
+.total { font-size:18px; font-weight:600; white-space:nowrap; }
+.jour { padding:5px 11px; border-radius:8px; background:var(--panneau-2); font-weight:600; white-space:nowrap; }
+.jour small { font-weight:400; }
+.logo { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; font-size:12px; font-weight:600; }
+.logo.tr { background:#c3cad5; color:#1b1f27; } .logo.ig { background:#e4572e; color:#fff; } .logo.xtb { background:#a3122b; color:#fff; }
+.logo.grand { width:44px; height:44px; font-size:15px; }
+.logo.plus { border:1.5px dashed var(--texte-3); color:var(--texte-2); font-size:19px; font-weight:400; }
+.courtier { position:relative; }
+.courtier-bouton { display:flex; align-items:center; gap:9px; padding:4px 11px 4px 5px; border:1px solid var(--trait); border-radius:999px; background:var(--panneau-2); font-weight:600; white-space:nowrap; }
+.courtier-bouton:hover, .courtier-bouton[aria-expanded="true"] { border-color:var(--laiton); }
+
+.tuile { position:absolute; right:0; top:calc(100% + 10px); width:350px; padding:8px; border:1px solid var(--trait); border-radius:14px; background:var(--panneau); box-shadow:0 18px 40px var(--ombre); z-index:5; }
+.tuile h3 { margin:6px 10px 8px; font-size:14px; font-weight:600; }
+.ligne { display:flex; align-items:center; gap:12px; width:100%; padding:9px 10px; border:1px solid transparent; border-radius:10px; background:none; text-align:left; }
+.ligne:hover, .ligne[aria-current="true"] { background:var(--panneau-2); }
+.ligne[aria-current="true"] { border-color:var(--trait); }
+.ligne .texte { flex:1; min-width:0; }
+.titre { display:block; font-weight:600; }
+.sous { display:block; font-size:13px; color:var(--texte-2); }
+.etat { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--texte-2); white-space:nowrap; }
+.etat i, .bandeau i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--hausse); }
+.etat.vieux i, .bandeau.vieux i { background:var(--ambre); }
+.ligne.ajout { margin-top:4px; border:1.5px dashed var(--trait); color:var(--texte-2); }
+
+/* le bandeau de fraîcheur : le seul ajout à l'écran Marchés */
+.bandeau { display:flex; align-items:center; gap:10px; padding:8px 16px; border-bottom:1px solid var(--trait); background:var(--panneau); color:var(--texte-2); }
+.bandeau strong { color:var(--texte); font-weight:600; }
+.bandeau .principal, .bandeau .secondaire { margin-left:auto; padding:5px 14px; white-space:nowrap; }
+
+/* l'écran Marchés */
+.marches { flex:1; display:grid; grid-template-columns:236px minmax(0,1fr) 290px; }
+.liste, .perf { padding:14px 12px; background:var(--panneau); }
+.liste { border-right:1px solid var(--trait); } .perf { border-left:1px solid var(--trait); }
+h2 { margin:0 0 10px; font-size:15px; font-weight:600; }
+.segments { display:inline-flex; margin-bottom:10px; border:1px solid var(--trait); border-radius:8px; overflow:hidden; }
+.segments button { padding:5px 12px; border:0; background:none; color:var(--texte-2); }
+.segments button[aria-pressed="true"] { background:var(--panneau-2); color:var(--texte); box-shadow:inset 0 -2px 0 var(--laiton); }
+.valeurs { margin:0; padding:0; list-style:none; }
+.valeurs button { display:grid; grid-template-columns:1fr auto; gap:0 8px; width:100%; padding:8px; border:0; border-radius:8px; background:none; text-align:left; }
+.valeurs button:hover, .valeurs button[aria-current] { background:var(--panneau-2); }
+.valeurs .t { font-weight:600; }
+.valeurs small { color:var(--texte-2); font-size:13px; }
+.valeurs .num { text-align:right; }
+.centre { padding:14px 18px; min-width:0; }
+.entete { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 28px; margin-bottom:12px; }
+.entete h1 { margin:0; font-size:22px; font-weight:600; }
+.infos { color:var(--texte-2); font-size:13px; }
+.prix { font-size:22px; font-weight:600; }
+.badge { display:inline-block; margin-left:6px; padding:0 8px; border:1px solid var(--trait); border-radius:999px; }
+.graphe { display:block; width:100%; height:auto; }
+.source { margin:6px 0 0; color:var(--texte-3); font-size:13px; }
+.periodes { margin:0 0 14px; padding:0; list-style:none; }
+.periodes li { display:grid; grid-template-columns:1fr auto auto; gap:8px; padding:4px 0; }
+.periodes .num { text-align:right; white-space:nowrap; }
+.periodes li > :first-child { white-space:nowrap; }
+table { width:100%; border-collapse:collapse; }
+th { padding:4px 0; color:var(--texte-2); font-size:13px; font-weight:400; text-align:left; }
+td { padding:7px 0; border-top:1px solid var(--trait); vertical-align:top; }
+.perf td + td, .perf th + th { padding-left:10px; text-align:right; white-space:nowrap; }
+
+/* le dialogue */
+.voile { position:absolute; inset:0; display:grid; place-items:start center; padding:56px 16px 24px; background:var(--voile); z-index:10; }
+.dialogue { width:min(580px,100%); border:1px solid var(--trait); border-radius:16px; background:var(--panneau); box-shadow:0 24px 60px var(--ombre); }
+.dialogue header { display:flex; align-items:center; gap:12px; padding:18px 22px 10px; }
+.dialogue header h2 { flex:1; margin:0; font-size:19px; }
+.fermer { width:30px; height:30px; border:0; border-radius:50%; background:none; color:var(--texte-2); font-size:20px; line-height:1; }
+.fermer:hover { background:var(--panneau-2); }
+.corps { padding:4px 22px 20px; }
+.corps p { margin:0 0 14px; color:var(--texte-2); }
+.corps h3 { margin:18px 0 8px; font-size:15px; font-weight:600; }
+.choix { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.carte { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:14px; border:1px solid var(--trait); border-radius:12px; background:var(--panneau-2); text-align:left; }
+.carte:hover:not(:disabled) { border-color:var(--laiton); } .carte:disabled { opacity:.55; cursor:default; }
+.etiquette { padding:1px 8px; border:1px solid var(--trait); border-radius:999px; font-size:12px; color:var(--texte-2); }
+.marche { margin:0 0 16px; padding-left:22px; color:var(--texte-2); }
+.marche li { padding:2px 0 2px 4px; } .marche strong { color:var(--texte); font-weight:600; }
+.depot { display:block; width:100%; padding:30px 16px; border:1.5px dashed var(--texte-3); border-radius:12px; background:var(--panneau-2); text-align:center; }
+.depot:hover { border-color:var(--laiton); }
+.depot svg { display:block; margin:0 auto 8px; color:var(--laiton); }
+.depot.refus { border-color:var(--baisse); }
+.erreur { margin:12px 0 0 !important; color:var(--baisse) !important; }
+.discret { margin:14px 0 0 !important; font-size:13px; }
+.fichier { display:flex; align-items:center; gap:12px; padding:11px 13px; border:1px solid var(--trait); border-radius:10px; background:var(--panneau-2); }
+.fichier .texte { flex:1; min-width:0; overflow-wrap:anywhere; }
+.lien { border:0; padding:4px; background:none; color:var(--laiton); }
+.lien:hover { text-decoration:underline; }
+.comptes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.comptes button { padding:9px; border:1px solid var(--trait); border-radius:8px; background:var(--panneau-2); color:var(--texte-2); }
+.comptes button[aria-pressed="true"] { border-color:var(--laiton); color:var(--texte); font-weight:600; }
+.compte-lignes { display:flex; flex-wrap:wrap; gap:4px 22px; margin:0; padding:0; list-style:none; color:var(--texte-2); }
+.compte-lignes b { color:var(--texte); font-weight:600; }
+.titres td:first-child { width:92px; color:var(--texte-2); }
+.titres td:last-child { width:76px; text-align:right; color:var(--texte-2); white-space:nowrap; }
+.titres tr.doute td:last-child { color:var(--ambre); }
+.titres select, .titres input { font:inherit; color:inherit; width:100%; padding:7px 9px; border:1px solid var(--ambre); border-radius:8px; background:var(--panneau-2); }
+.titres select.choisi { border-color:var(--trait); }
+.accord { margin:14px 0 0 !important; color:var(--hausse) !important; }
+.actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:18px; }
+.retour { margin-right:auto; padding:8px 0; border:0; background:none; color:var(--texte-2); }
+.principal, .secondaire { padding:8px 18px; border:1px solid var(--trait); border-radius:999px; background:transparent; }
+.principal { border-color:var(--laiton); color:var(--laiton); font-weight:600; }
+.principal:hover:not(:disabled) { background:var(--laiton); color:#10151c; }
+.principal:disabled { opacity:.45; cursor:default; }
+
+@media (max-width:1180px) { .marches { grid-template-columns:200px minmax(0,1fr) 270px; } .barre { gap:8px; } .vues button { padding:6px 8px; } }
+@media (max-width:960px) { .vues button:not([aria-current]) { display:none; } }
+@media (max-width:820px) {
+  .barre, .bandeau { flex-wrap:wrap; } .marches { grid-template-columns:minmax(0,1fr); } .centre { order:-1; }
+  .liste, .perf { border:0; border-top:1px solid var(--trait); } .choix { grid-template-columns:1fr; }
+  .tuile { right:auto; left:0; width:min(350px,calc(100vw - 32px)); }
+}
+</style>
+</head>
+<body>
+<div class="regie" role="toolbar" aria-label="Contrôles de la maquette">
+  <b>Connexion</b>
+  <button data-aller="choix">1. Choisir XTB</button>
+  <button data-aller="depot">2. Déposer le fichier</button>
+  <button data-aller="verif">3. Vérifier</button>
+  <button data-aller="refus">Fichier refusé</button>
+  <span class="sep"></span>
+  <b>Page XTB (aperçu)</b>
+  <button data-aller="page">À jour</button>
+  <button data-aller="vieux">Fichier ancien</button>
+  <button data-aller="suite">Importer la suite</button>
+  <button data-aller="tuile">Mes courtiers</button>
+  <span class="sep"></span>
+  <button id="theme">Thème clair</button>
+</div>
+<div class="fenetre">
+  <header class="barre">
+    <span class="nom-app">Vigie</span>
+    <nav class="vues" aria-label="Vues"><button aria-current="page">Marchés</button><button>Bilan</button><button>Fiscalité</button><button>Actualités</button><button>Projection</button></nav>
+    <span class="pousse"></span>
+    <span id="chiffres" style="display:contents"></span>
+    <div class="courtier" id="courtier"></div>
+  </header>
+  <div id="contenu" style="display:contents"></div>
+  <div class="voile" id="voile" hidden><div class="dialogue" id="dialogue" role="dialog" aria-modal="true" aria-labelledby="titreDialogue"></div></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const nb = (x, d = 2) => x.toLocaleString('fr-FR', { minimumFractionDigits:d, maximumFractionDigits:d });
+const eur = (x, d = 2) => nb(x, d) + ' €';
+const signe = (x, f) => (x < 0 ? '−' : '+') + f(Math.abs(x));
+const pct = (x) => signe(x, (v) => nb(v) + ' %');
+const ton = (x) => x < 0 ? 'baisse' : 'hausse';
+
+const TITRES = [
+  { s:'SXR8.DE', nom:'iShares Core S&P 500', isin:'IE00B5BMR087', q:5,  pru:540.20, cours:612.40, veille:610.10, graine:7 },
+  { s:'IWDA.NL', nom:'iShares Core MSCI World', isin:'IE00B4L5Y983', q:30, pru:96.50, cours:110.80, veille:110.30, graine:21 },
+  { s:'TTE.FR',  nom:'TotalEnergies', isin:'FR0000120271', q:42, pru:54.10, cours:58.34, veille:57.90, graine:33 },
+  { s:'AI.FR',   nom:'Air Liquide', isin:'FR0000120073', q:12, pru:168.40, cours:176.20, veille:177.10, graine:58 },
+];
+const somme = (f) => TITRES.reduce((t, x) => t + f(x), 0);
+const valeur = somme((t) => t.q * t.cours), veille = somme((t) => t.q * t.veille), investi = somme((t) => t.q * t.pru);
+
+const etat = { ecran:'page', titre:0, compte:null, choixTitre:'', isin:'' };
+const LOGO = { tr:'TR', ig:'IG', xtb:'XT' };
+const logo = (c, grand) => `<span class="logo ${c}${grand ? ' grand' : ''}" aria-hidden="true">${LOGO[c]}</span>`;
+const surXtb = () => ['page','vieux','suite','tuile'].includes(etat.ecran);
+
+/* Des bougies inventées, toujours les mêmes, qui finissent au cours du titre. */
+function graphe(t) {
+  let g = t.graine; const hasard = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  const n = 90, brut = [1]; for (let i = 1; i <= n; i++) brut.push(brut[i - 1] * (1 + (hasard() - .46) * .022));
+  const k = t.cours / brut[n], b = [];
+  for (let i = 1; i <= n; i++) { const o = brut[i-1]*k, c = brut[i]*k, m = t.cours*.006; b.push({ o, c, h:Math.max(o,c)+hasard()*m, l:Math.min(o,c)-hasard()*m }); }
+  const L = 900, H = 400, D = 62, bas = Math.min(...b.map((x) => x.l)), haut = Math.max(...b.map((x) => x.h));
+  const y = (v) => 16 + (haut - v) / (haut - bas) * (H - 48), pas = (L - D) / n, x = (i) => (i + .5) * pas;
+  let s = '';
+  for (let i = 0; i < 5; i++) { const v = bas + (haut - bas) * i / 4; s += `<line x1="0" x2="${L-D}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grille)"/><text x="${L-D+8}" y="${y(v)+4}" fill="var(--texte-3)" font-size="13">${nb(v)}</text>`; }
+  b.forEach((c, i) => { const col = c.c >= c.o ? 'var(--hausse)' : 'var(--baisse)'; s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}"/><rect x="${x(i)-pas*.33}" width="${pas*.66}" y="${y(Math.max(c.o,c.c))}" height="${Math.max(1.5,Math.abs(y(c.o)-y(c.c)))}" fill="${col}"/>`; });
+  const mm = b.map((_, i) => i < 19 ? null : b.slice(i-19, i+1).reduce((a, c) => a + c.c, 0) / 20);
+  s += `<polyline fill="none" stroke="var(--mm1)" stroke-width="1.8" points="${mm.map((v, i) => v ? x(i)+','+y(v) : '').join(' ')}"/>`;
+  for (const i of [14, 52]) { const yy = Math.min(H - 14, y(b[i].l) + 8); s += `<path d="M${x(i)} ${yy}l6 10h-12z" fill="var(--laiton)"/>`; }
+  return `<svg class="graphe" viewBox="0 0 ${L} ${H}" role="img" aria-label="Cours de ${t.nom}, avec tes achats">${s}</svg>`;
+}
+
+function page() {
+  const t = TITRES[etat.titre], vieux = etat.ecran === 'vieux', v = t.cours - t.veille, gain = valeur - investi;
+  const bandeau = vieux
+    ? `<div class="bandeau vieux"><i></i><span><strong>Ton fichier XTB date du 4 nov. 2026.</strong> Si tu as acheté ou vendu depuis, importe la suite.</span><button class="principal" data-aller="suite">Importer la suite</button></div>`
+    : `<div class="bandeau"><i></i><span><strong>Opérations jusqu'au 19 déc. 2026</strong> · cours Yahoo, différés</span><button class="secondaire" data-aller="suite">Importer la suite</button></div>`;
+  return bandeau + `<div class="marches">
+    <aside class="liste"><h2>Mes titres</h2><div class="segments"><button aria-pressed="true">Tout</button><button aria-pressed="false">Suivis</button></div>
+      <ul class="valeurs">${TITRES.map((x, i) => { const p = (x.cours/x.veille-1)*100; return `<li><button data-titre="${i}" ${i === etat.titre ? 'aria-current="true"' : ''}><span class="t">${x.nom}</span><span class="num">${nb(x.cours)}</span><small>CTO</small><small class="num ${ton(p)}">${pct(p)}</small></button></li>`; }).join('')}</ul></aside>
+    <main class="centre">
+      <div class="entete"><div><h1>${t.nom}</h1><div class="infos">${t.isin}<span class="badge">CTO</span></div></div>
+        <div><div class="prix num">${eur(t.cours)}</div><div class="num ${ton(v)}">${signe(v, eur)} (${pct(v/t.veille*100)})</div></div></div>
+      <div class="segments"><button aria-pressed="false">1 h</button><button aria-pressed="true">Jour</button><button aria-pressed="false">Semaine</button><button aria-pressed="false">Mois</button></div>
+      ${graphe(t)}<p class="source">Les triangles marquent tes achats, lus dans le fichier de XTB.</p></main>
+    <aside class="perf"><h2>Mes gains</h2>
+      <ul class="periodes"><li><span>Aujourd'hui</span><span class="num ${ton(valeur-veille)}">${signe(valeur-veille, (x) => eur(x,0))}</span><span class="num ${ton(valeur-veille)}">${pct((valeur/veille-1)*100)}</span></li>
+      <li><span>Depuis le début</span><span class="num ${ton(gain)}">${signe(gain, (x) => eur(x,0))}</span><span class="num ${ton(gain)}">${pct(gain/investi*100)}</span></li></ul>
+      <h2>Positions</h2><table><thead><tr><th>Titre</th><th>Valeur</th><th>Gain</th></tr></thead><tbody>${[...TITRES].sort((a, b) => b.q*b.cours - a.q*a.cours).map((x) => { const p = (x.cours/x.pru-1)*100; return `<tr><td>${x.nom}<span class="sous">${x.q} titres</span></td><td class="num">${eur(x.q*x.cours,0)}</td><td class="num ${ton(p)}">${pct(p)}</td></tr>`; }).join('')}</tbody></table></aside></div>`;
+}
+
+const FEUILLE = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg>';
+const tete = (t, c) => `<header>${c ? logo(c) : ''}<h2 id="titreDialogue">${t}</h2><button class="fermer" data-aller="fermer" aria-label="Fermer">×</button></header>`;
+const fichier = (n, s) => `<div class="fichier"><span class="texte"><span class="titre">${n}</span><span class="sous">${s}</span></span><button class="lien" data-aller="depot">Changer</button></div>`;
+
+function dialogue() {
+  const e = etat.ecran;
+  if (e === 'choix') return tete('Connecter un courtier') + `<div class="corps"><p>Choisis le courtier à ajouter. Chacun garde son espace : rien ne se mélange.</p><div class="choix">
+    <button class="carte" disabled>${logo('tr',1)}<span class="titre">Trade Republic</span><span class="sous">Comptant</span><span class="etiquette">Déjà connecté</span></button>
+    <button class="carte" disabled>${logo('ig',1)}<span class="titre">IG</span><span class="sous">Levier</span><span class="etiquette">Déjà connecté</span></button>
+    <button class="carte" data-aller="depot">${logo('xtb',1)}<span class="titre">XTB</span><span class="sous">Comptant</span><span class="etiquette">Import de relevé</span></button></div></div>`;
+  if (e === 'depot' || e === 'refus') return tete('Ajouter XTB', 'xtb') + `<div class="corps">
+    <p>XTB n'offre pas de connexion directe. Vigie lit le fichier Excel que tu télécharges chez XTB : aucun mot de passe à donner.</p>
+    <ol class="marche"><li>Ouvre <strong>xStation</strong> dans ton navigateur, puis l'<strong>historique du compte</strong>.</li><li>Choisis la période <strong>depuis l'ouverture du compte</strong>.</li><li>Exporte en <strong>Excel</strong>, sans renommer le fichier.</li></ol>
+    <button class="depot ${e === 'refus' ? 'refus' : ''}" data-aller="verif">${FEUILLE}<span class="titre">Dépose le fichier ici</span><span class="sous">ou clique pour le choisir</span></button>
+    ${e === 'refus' ? `<p class="erreur" role="alert">« releve-decembre.pdf » n'est pas un export Excel de XTB. Rien n'a été importé. Exporte l'historique en Excel, puis dépose-le ici.</p>` : ''}
+    <p class="discret">Le fichier est lu sur cet ordinateur et n'est envoyé nulle part.</p>
+    <div class="actions"><button class="retour" data-aller="choix">‹ Retour</button></div></div>`;
+  if (e === 'verif') { const pret = etat.compte && etat.choixTitre && etat.isin;
+    return tete('Vérifier avant d\'ajouter', 'xtb') + `<div class="corps">${fichier('EUR_12345678_2025-01-03_2026-12-19.xlsx', 'Compte 12345678 en euros · du 3 janv. 2025 au 19 déc. 2026')}
+    <h3>Quel est ce compte ?</h3><div class="comptes">${['CTO','PEA'].map((c) => `<button data-compte="${c}" aria-pressed="${etat.compte === c}">${c === 'CTO' ? 'Compte-titres (CTO)' : 'PEA'}</button>`).join('')}</div>
+    <h3>48 opérations lues</h3><ul class="compte-lignes"><li><b>31</b> achats</li><li><b>3</b> ventes</li><li><b>6</b> dividendes</li><li><b>8</b> versements</li></ul>
+    <h3>4 titres à associer</h3><table class="titres"><tbody>${TITRES.map((t) => t.s === 'IWDA.NL'
+      ? `<tr class="${etat.choixTitre ? '' : 'doute'}"><td>${t.s}</td><td><select id="choixTitre" class="${etat.choixTitre ? 'choisi' : ''}" aria-label="Titre pour ${t.s}"><option value="">Choisis le bon titre</option><option value="a" ${etat.choixTitre === 'a' ? 'selected' : ''}>iShares Core MSCI World · IE00B4L5Y983</option><option value="b" ${etat.choixTitre === 'b' ? 'selected' : ''}>iShares MSCI World (Dist) · IE00B0M62Q58</option></select></td><td>${etat.choixTitre ? 'Choisi' : 'À choisir'}</td></tr>`
+      : t.s === 'AI.FR' && !etat.isin
+      ? `<tr class="doute"><td>${t.s}</td><td><input id="isin" aria-label="ISIN pour ${t.s}" placeholder="Saisis son ISIN (12 caractères)" maxlength="12" autocomplete="off" spellcheck="false"></td><td>Introuvable</td></tr>`
+      : `<tr><td>${t.s}</td><td>${t.nom}<span class="sous">${t.isin}</span></td><td>Trouvé</td></tr>`).join('')}</tbody></table>
+    ${pret ? `<p class="accord">Les quantités calculées correspondent aux positions du fichier.</p>` : ''}
+    <div class="actions"><button class="retour" data-aller="depot">‹ Retour</button><button class="principal" data-aller="page" ${pret ? '' : 'disabled'}>Ajouter 48 opérations</button></div></div>`; }
+  if (e === 'suite') return tete('Importer la suite', 'xtb') + `<div class="corps">${fichier('EUR_12345678_2025-01-03_2026-12-21.xlsx', 'Compte 12345678 (CTO) · jusqu\'au 21 déc. 2026')}
+    <h3>2 nouvelles opérations</h3><table><tbody><tr><td>21 déc.</td><td>Achat de 3 TotalEnergies</td><td class="num" style="text-align:right">−175,02 €</td></tr><tr><td>21 déc.</td><td>Dividende Air Liquide</td><td class="num hausse" style="text-align:right">+39,60 €</td></tr></tbody></table>
+    <p class="discret">Les 48 autres sont déjà dans Vigie : elles ne seront pas comptées deux fois.</p>
+    <div class="actions"><button class="secondaire" data-aller="page">Annuler</button><button class="principal" data-aller="page">Ajouter 2 opérations</button></div></div>`;
+  return '';
+}
+
+/* Fermer avant la fin de la connexion ramène au courtier d'avant : XTB n'est pas ajouté. */
+function fermer() { if (etat.ecran !== 'vieux') etat.ecran = surXtb() ? 'page' : 'ferme'; }
+
+function dessiner() {
+  const x = surXtb(), ouvert = etat.ecran === 'tuile';
+  $('chiffres').innerHTML = x ? `<span class="total num">${eur(valeur)}</span><span class="jour num ${ton(valeur-veille)}">${signe(valeur-veille, eur)} <small>${pct((valeur/veille-1)*100)}</small></span>` : '';
+  const l = (c, n, s, e, cl = '') => `<button class="ligne" ${c === 'xtb' ? 'aria-current="true"' : ''} data-aller="page">${logo(c)}<span class="texte"><span class="titre">${n}</span><span class="sous">${s}</span></span><span class="etat ${cl}"><i></i>${e}</span></button>`;
+  $('courtier').innerHTML = `<button class="courtier-bouton" data-aller="${ouvert ? 'page' : 'tuile'}" aria-expanded="${ouvert}">${logo(x ? 'xtb' : 'tr')}${x ? 'XTB' : 'Trade Republic'} ▾</button>
+    <div class="tuile" role="dialog" aria-label="Mes courtiers" ${ouvert ? '' : 'hidden'}><h3>Mes courtiers</h3>${l('tr','Trade Republic','PEA · CTO · Crypto','À jour')}${l('ig','IG','Spread betting · CFD','À jour')}${l('xtb','XTB','CTO','Au 19 déc.')}<button class="ligne ajout" data-aller="choix"><span class="logo plus" aria-hidden="true">+</span><span class="titre">Connecter un courtier</span></button></div>`;
+  $('contenu').innerHTML = x ? page() : '<div style="flex:1"></div>';
+  const d = dialogue(); $('voile').hidden = !d; $('dialogue').innerHTML = d;
+  document.querySelectorAll('.regie [data-aller]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aller === etat.ecran)));
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) { if (etat.ecran === 'tuile' && !ev.target.closest('.tuile')) { etat.ecran = 'page'; dessiner(); } return; }
+  if (b.id === 'theme') { const clair = document.documentElement.dataset.theme !== 'light'; document.documentElement.dataset.theme = clair ? 'light' : 'dark'; b.textContent = clair ? 'Thème sombre' : 'Thème clair'; return; }
+  if (b.dataset.titre) etat.titre = Number(b.dataset.titre);
+  else if (b.dataset.compte) etat.compte = b.dataset.compte;
+  else if (b.dataset.aller) { if (b.dataset.aller === 'choix' || b.dataset.aller === 'depot') Object.assign(etat, { compte:null, choixTitre:'', isin:'' }); if (b.dataset.aller === 'fermer') fermer(); else etat.ecran = b.dataset.aller; }
+  else return;
+  dessiner();
+});
+document.addEventListener('input', (ev) => { if (ev.target.id === 'isin' && /^[A-Za-z]{2}[A-Za-z0-9]{9}[0-9]$/.test(ev.target.value)) { etat.isin = ev.target.value; dessiner(); } });
+document.addEventListener('change', (ev) => { if (ev.target.id === 'choixTitre') { etat.choixTitre = ev.target.value; dessiner(); } });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { fermer(); dessiner(); } });
+etat.ecran = 'choix'; dessiner();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ use chrono::{NaiveDate, Utc};
 use serde::Serialize;
 use tauri::State;
 
+use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
 use crate::commands::today;
 use crate::db::choices::{self as store, SavedTarget};
 use crate::db::Db;
@@ -68,7 +69,7 @@ pub(crate) async fn target_at(
             let (scope, axis) = (scope.to_owned(), axis.to_owned());
             move |conn| {
                 let (entries, known) = read_everything(conn, today)?;
-                let saved = store::target_get(conn, &scope, &axis)?;
+                let saved = store::target_get(conn, TRADE_REPUBLIC_CONNECTION, &scope, &axis)?;
                 Ok((entries, known, saved))
             }
         })
@@ -112,6 +113,16 @@ pub async fn allocation_target_save(
     let now = Utc::now().timestamp();
     state
         .db
-        .call(move |conn| store::target_save(conn, &scope, &axis, &rows, base_revision, now))
+        .call(move |conn| {
+            store::target_save(
+                conn,
+                TRADE_REPUBLIC_CONNECTION,
+                &scope,
+                &axis,
+                &rows,
+                base_revision,
+                now,
+            )
+        })
         .await
 }

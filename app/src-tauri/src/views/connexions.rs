@@ -233,7 +233,7 @@ pub(crate) async fn connections_at(
             Ok(Read {
                 rows,
                 leveraged,
-                entries: read_entries(conn)?,
+                entries: read_entries(conn, &repo::Whose::Every)?,
                 accounts: repo::account_kinds_by_connection(conn)?,
                 failures: repo::app_errors_since(conn, now - RECENT_SECS)?,
                 discreet: repo::setting_get(conn, DISCREET_KEY)?.as_deref() == Some("1"),

@@ -22,7 +22,8 @@ const MIGRATION_V7: &str = include_str!("migrate_v7.sql");
 const MIGRATION_V8: &str = include_str!("migrate_v8.sql");
 const MIGRATION_V9: &str = include_str!("migrate_v9.sql");
 const MIGRATION_V10: &str = include_str!("migrate_v10.sql");
-const SCHEMA_VERSION: i64 = 10;
+const MIGRATION_V11: &str = include_str!("migrate_v11.sql");
+const SCHEMA_VERSION: i64 = 11;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -77,6 +78,9 @@ impl Db {
             }
             if version < 10 {
                 tx.execute_batch(MIGRATION_V10)?;
+            }
+            if version < 11 {
+                tx.execute_batch(MIGRATION_V11)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -136,7 +140,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 10);
+                assert_eq!(version, 11);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -216,7 +220,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 10);
+            assert_eq!(version, 11);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -284,6 +288,7 @@ mod tests {
                 "conviction_reviews",
                 "conviction_versions",
                 "estimate_observations",
+                "file_imports",
                 "fund_components",
                 "fund_equivalents_user",
                 "fund_snapshots",
@@ -297,8 +302,10 @@ mod tests {
                 "lev_operations",
                 "lev_positions",
                 "lev_prices",
+                "local_watchlist",
                 "macro_events",
                 "macro_observations",
+                "market_daily_close",
                 "market_documents",
                 "news_feeds",
                 "reported_observations",
@@ -312,7 +319,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
     }
 
     #[tokio::test]
@@ -343,7 +350,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         assert_eq!(
             alerts,
             [
@@ -423,11 +430,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 43);
+        assert_eq!(tables, 46);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -465,7 +472,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 10, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 11, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -632,9 +639,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_11_base() {
+    fn refuses_a_version_12_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 11).unwrap();
+        conn.pragma_update(None, "user_version", 12).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -753,6 +760,135 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    /// A base as version 10 leaves it.
+    fn version_10() -> Connection {
+        let mut conn = frozen_v8();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V9).unwrap();
+        tx.execute_batch(MIGRATION_V10).unwrap();
+        tx.pragma_update(None, "user_version", 10).unwrap();
+        tx.commit().unwrap();
+        conn
+    }
+
+    #[test]
+    fn version_11_adds_its_tables_and_keeps_every_row() {
+        let conn = version_10();
+        conn.execute_batch(
+            "INSERT INTO allocation_targets VALUES('PEA', 'kind', 3, 'Actions', 4000, 7);
+             INSERT INTO allocation_targets VALUES('PEA', 'kind', 3, 'ETF', 6000, 7);",
+        )
+        .unwrap();
+        let before = snapshot(&conn);
+        let targets = before["allocation_targets"].1;
+        let db = Db::init(conn).unwrap();
+        let conn = db.0.lock().unwrap();
+        let after = snapshot(&conn);
+        for (name, kept) in &before {
+            if name == "allocation_targets" {
+                assert_eq!(after[name].1, targets);
+            } else {
+                assert_eq!(after.get(name), Some(kept), "{name} changed");
+            }
+        }
+        let added: Vec<&String> = after
+            .keys()
+            .filter(|name| !before.contains_key(*name))
+            .collect();
+        assert_eq!(
+            added,
+            ["file_imports", "local_watchlist", "market_daily_close"]
+        );
+        // The targets are those of Trade Republic, as they were.
+        let saved = choices::target_get(&conn, "tr", "PEA", "kind")
+            .unwrap()
+            .unwrap();
+        assert_eq!((saved.revision, saved.saved_at), (3, 7));
+        assert_eq!(saved.rows[0].pct, 60.0);
+        assert!(choices::target_get(&conn, "xtb", "PEA", "kind")
+            .unwrap()
+            .is_none());
+    }
+
+    /// Everything the calculations read of the accounts `whose` names, in words.
+    fn personal_reads(conn: &Connection, whose: &repo::Whose) -> Vec<String> {
+        let filter = repo::TransactionFilter {
+            kind: "ALL".into(),
+            ..Default::default()
+        };
+        let held = repo::held(conn, whose).unwrap();
+        let isins: std::collections::BTreeSet<&str> =
+            held.iter().map(|row| row.isin.as_str()).collect();
+        let histories: Vec<_> = isins
+            .into_iter()
+            .map(|isin| repo::history(conn, whose, isin).unwrap())
+            .collect();
+        vec![
+            format!("{held:?}"),
+            format!("{histories:?}"),
+            format!("{:?}", repo::movements(conn, whose).unwrap()),
+            format!("{:?}", repo::charges(conn, whose).unwrap()),
+            format!("{:?}", repo::gifts(conn, whose).unwrap()),
+            format!("{:?}", repo::withheld(conn, whose).unwrap()),
+            format!("{:?}", repo::tax_operations(conn, whose).unwrap()),
+            format!(
+                "{:?}",
+                repo::transactions_filtered(conn, whose, &filter, 500).unwrap()
+            ),
+        ]
+    }
+
+    #[test]
+    fn the_accounts_of_a_broker_stay_out_of_the_reads_of_another() {
+        let db = Db::init(frozen_v8()).unwrap();
+        let conn = db.0.lock().unwrap();
+        let (tr, xtb) = (repo::Whose::of("tr"), repo::Whose::of("xtb"));
+        let before = personal_reads(&conn, &tr);
+        // Alone, Trade Republic is everything.
+        assert_eq!(before, personal_reads(&conn, &repo::Whose::Every));
+        let isin = repo::held(&conn, &tr).unwrap()[0].isin.clone();
+        // The same instrument at another broker, with an operation of each kind that is read.
+        conn.execute_batch(&format!(
+            "INSERT INTO connections(id, broker, label, environment) VALUES('xtb', 'XTB', 'XTB', 'LIVE');
+             INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency)
+               VALUES('xtb:1', 'CTO', 'CTO', 'xtb', '1', 'CASH', 'EUR');
+             INSERT INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+               VALUES('xtb:1', '{isin}', 7, 1, 'xtb');
+             INSERT INTO transactions(id, account_id, ts, kind, broker_type, flow, isin, shares, price,
+                                      amount, fee, tax, raw, connection_id) VALUES
+               ('xtb:1:a', 'xtb:1', 100, 'BUY', 'BUY', 'NONE', '{isin}', 8, 10, 80, 1, 0, '{{}}', 'xtb'),
+               ('xtb:1:b', 'xtb:1', 200, 'SELL', 'SELL', 'NONE', '{isin}', 1, 12, 12, 1, 2, '{{}}', 'xtb'),
+               ('xtb:1:c', 'xtb:1', 300, 'DIVIDEND', 'DIV', 'NONE', '{isin}', 7, NULL, 3, 0, 1, '{{}}', 'xtb'),
+               ('xtb:1:d', 'xtb:1', 400, 'IGNORE', 'GIFT', 'SHARES_IN', '{isin}', 1, NULL, 0, 0, 0, '{{}}', 'xtb');"
+        ))
+        .unwrap();
+        assert_eq!(personal_reads(&conn, &tr), before);
+        let other = personal_reads(&conn, &xtb);
+        let every = personal_reads(&conn, &repo::Whose::Every);
+        for ((of_tr, of_xtb), of_all) in before.iter().zip(&other).zip(&every) {
+            assert_ne!(of_all, of_tr);
+            assert_ne!(of_all, of_xtb);
+            assert_ne!(of_xtb, "[]");
+        }
+        assert_eq!(repo::movements(&conn, &xtb).unwrap().len(), 4);
+        // An unknown connection has nothing, rather than everything.
+        assert!(repo::held(&conn, &repo::Whose::of("zzz"))
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn a_failing_version_11_leaves_the_base_at_version_10() {
+        let mut conn = version_10();
+        let before = snapshot(&conn);
+        let broken = format!("{MIGRATION_V11}\nCREATE TABLE file_imports(id TEXT);");
+        let tx = conn.transaction().unwrap();
+        assert!(tx.execute_batch(&broken).is_err());
+        drop(tx);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 10);
+        assert_eq!(snapshot(&conn), before);
     }
 
     /// The types of the samples of the repository and of the table of correspondences.
@@ -901,14 +1037,14 @@ mod tests {
                     ..Default::default()
                 };
                 Ok((
-                    repo::movements(conn)?.len(),
-                    repo::history(conn, ISIN)?.len(),
-                    repo::held(conn)?,
-                    repo::charges(conn)?.len(),
-                    repo::gifts(conn)?.len(),
-                    repo::withheld(conn)?.len(),
-                    repo::tax_operations(conn)?.len(),
-                    repo::transactions_filtered(conn, &filter, 50)?.len(),
+                    repo::movements(conn, &repo::Whose::Every)?.len(),
+                    repo::history(conn, &repo::Whose::Every, ISIN)?.len(),
+                    repo::held(conn, &repo::Whose::Every)?,
+                    repo::charges(conn, &repo::Whose::Every)?.len(),
+                    repo::gifts(conn, &repo::Whose::Every)?.len(),
+                    repo::withheld(conn, &repo::Whose::Every)?.len(),
+                    repo::tax_operations(conn, &repo::Whose::Every)?.len(),
+                    repo::transactions_filtered(conn, &repo::Whose::Every, &filter, 50)?.len(),
                 ))
             })
             .await

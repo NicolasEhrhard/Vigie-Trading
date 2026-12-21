@@ -520,7 +520,7 @@ fn waiting(
 
 /// Latent gain of the shares held, in percent of their cost, all accounts together.
 fn latent_gain(conn: &mut Connection, isin: &str, price: f64) -> Result<Option<f64>, AppError> {
-    let entries = read_entries(conn)?;
+    let entries = read_entries(conn, &repo::Whose::Every)?;
     let held = entries
         .iter()
         .filter(|entry| entry.isin == isin && entry.qty > 0.0);

@@ -36,14 +36,15 @@ pub struct SavedTarget {
 
 pub fn target_get(
     conn: &Connection,
+    connection: &str,
     scope: &str,
     axis: &str,
 ) -> Result<Option<SavedTarget>, AppError> {
     let last: Option<(u32, i64)> = conn
         .query_row(
             "SELECT revision, max(created_at) FROM allocation_targets
-             WHERE scope = ?1 AND axis = ?2 GROUP BY revision ORDER BY revision DESC LIMIT 1",
-            params![scope, axis],
+             WHERE connection_id = ?3 AND scope = ?1 AND axis = ?2 GROUP BY revision ORDER BY revision DESC LIMIT 1",
+            params![scope, axis, connection],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
@@ -52,10 +53,10 @@ pub fn target_get(
     };
     let mut statement = conn.prepare(
         "SELECT label, weight_bp FROM allocation_targets
-         WHERE scope = ?1 AND axis = ?2 AND revision = ?3 ORDER BY weight_bp DESC, label",
+         WHERE connection_id = ?4 AND scope = ?1 AND axis = ?2 AND revision = ?3 ORDER BY weight_bp DESC, label",
     )?;
     let rows = statement
-        .query_map(params![scope, axis, revision], |row| {
+        .query_map(params![scope, axis, revision, connection], |row| {
             Ok(Target {
                 label: row.get(0)?,
                 pct: pct(row.get(1)?),
@@ -72,6 +73,7 @@ pub fn target_get(
 /// Saves a new revision; the weights, once rounded to basis points, must sum to 10 000.
 pub fn target_save(
     conn: &mut Connection,
+    connection: &str,
     scope: &str,
     axis: &str,
     rows: &[Target],
@@ -81,8 +83,9 @@ pub fn target_save(
     let tx = conn.transaction()?;
     let current: Option<u32> = tx
         .query_row(
-            "SELECT max(revision) FROM allocation_targets WHERE scope = ?1 AND axis = ?2",
-            params![scope, axis],
+            "SELECT max(revision) FROM allocation_targets
+             WHERE connection_id = ?3 AND scope = ?1 AND axis = ?2",
+            params![scope, axis, connection],
             |row| row.get(0),
         )
         .optional()?
@@ -99,9 +102,18 @@ pub fn target_save(
     }
     for row in rows {
         tx.execute(
-            "INSERT INTO allocation_targets(scope, axis, revision, label, weight_bp, created_at)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
-            params![scope, axis, next, row.label.trim(), bp(row.pct), now],
+            "INSERT INTO allocation_targets(scope, axis, revision, label, weight_bp, created_at,
+                                            connection_id)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                scope,
+                axis,
+                next,
+                row.label.trim(),
+                bp(row.pct),
+                now,
+                connection
+            ],
         )?;
     }
     tx.commit()?;
@@ -194,17 +206,21 @@ mod tests {
                     pct: 10.0,
                 },
             ];
-            assert_eq!(target_save(conn, "ALL", "kind", &rows, None, 5)?, 1);
+            assert_eq!(target_save(conn, "tr", "ALL", "kind", &rows, None, 5)?, 1);
             let bad = vec![Target {
                 label: "ETF".into(),
                 pct: 90.0,
             }];
-            assert!(target_save(conn, "ALL", "kind", &bad, Some(1), 6).is_err());
-            assert!(target_save(conn, "ALL", "kind", &rows, None, 6).is_err());
-            let saved = target_get(conn, "ALL", "kind")?.unwrap();
+            assert!(target_save(conn, "tr", "ALL", "kind", &bad, Some(1), 6).is_err());
+            assert!(target_save(conn, "tr", "ALL", "kind", &rows, None, 6).is_err());
+            let saved = target_get(conn, "tr", "ALL", "kind")?.unwrap();
             assert_eq!(saved.revision, 1);
             assert_eq!(saved.rows[0].label, "ETF");
-            assert!(target_get(conn, "PEA", "kind")?.is_none());
+            assert!(target_get(conn, "tr", "PEA", "kind")?.is_none());
+            // Another connection has targets of its own.
+            assert!(target_get(conn, "xtb", "ALL", "kind")?.is_none());
+            assert_eq!(target_save(conn, "xtb", "ALL", "kind", &rows, None, 8)?, 1);
+            assert_eq!(target_get(conn, "tr", "ALL", "kind")?.unwrap().saved_at, 5);
             Ok(())
         })
         .await

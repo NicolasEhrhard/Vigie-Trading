@@ -241,10 +241,10 @@ mod tests {
                 )?;
                 Ok((
                     stored,
-                    repo::held(conn)?,
-                    repo::movements(conn)?,
-                    repo::charges(conn)?,
-                    repo::tax_operations(conn)?,
+                    repo::held(conn, &repo::Whose::Every)?,
+                    repo::movements(conn, &repo::Whose::Every)?,
+                    repo::charges(conn, &repo::Whose::Every)?,
+                    repo::tax_operations(conn, &repo::Whose::Every)?,
                     rows,
                     connections::list(conn)?,
                 ))

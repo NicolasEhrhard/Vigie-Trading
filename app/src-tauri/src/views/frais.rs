@@ -9,7 +9,7 @@ use tauri::State;
 
 use crate::commands::today;
 use crate::db::choices::{self as store, UserFund};
-use crate::db::repo;
+use crate::db::repo::{self, Whose};
 use crate::db::Db;
 use crate::domain::equivalents::{self, Fund};
 use crate::domain::projection::{with_and_without_fees, yearly_outflow_cost};
@@ -97,13 +97,14 @@ fn underlying(conn: &Connection, isin: &str) -> Result<Option<String>, AppError>
 }
 
 /// Order fees paid in `scope` over the last 365 days.
-fn yearly_orders(conn: &Connection, scope: &str, now: i64) -> Result<f64, AppError> {
+fn yearly_orders(conn: &Connection, whose: &Whose, scope: &str, now: i64) -> Result<f64, AppError> {
     let mut statement = conn.prepare(
         "SELECT a.kind, t.fee FROM transactions t JOIN accounts a ON a.id = t.account_id
-         WHERE t.ts > ?1 AND t.fee <> 0 AND a.family = 'CASH'",
+         WHERE t.ts > ?1 AND t.fee <> 0 AND a.family = 'CASH'
+           AND (?2 IS NULL OR a.connection_id = ?2)",
     )?;
     let rows = statement
-        .query_map(params![now - 365 * 86_400], |row| {
+        .query_map(params![now - 365 * 86_400, whose.connection()], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -156,7 +157,7 @@ pub(crate) async fn fees_at(
             let scope = scope.to_owned();
             move |conn| {
                 let (entries, known) = read_everything(conn, today)?;
-                let orders = yearly_orders(conn, &scope, now)?;
+                let orders = yearly_orders(conn, &Whose::Every, &scope, now)?;
                 let mut indices = std::collections::HashMap::new();
                 for entry in &entries {
                     if !indices.contains_key(&entry.isin) {
@@ -330,13 +331,14 @@ pub struct LineAsked {
     rate_pct: f64,
 }
 
-fn last_order_fee(conn: &Connection) -> Result<Option<f64>, AppError> {
+fn last_order_fee(conn: &Connection, whose: &Whose) -> Result<Option<f64>, AppError> {
     Ok(conn
         .query_row(
             "SELECT abs(t.fee) FROM transactions t JOIN accounts a ON a.id = t.account_id
              WHERE t.kind IN ('BUY', 'SELL') AND t.fee <> 0 AND a.family = 'CASH'
+               AND (?1 IS NULL OR a.connection_id = ?1)
              ORDER BY t.ts DESC LIMIT 1",
-            [],
+            params![whose.connection()],
             |row| row.get(0),
         )
         .optional()?)
@@ -434,7 +436,7 @@ pub async fn fund_equivalents(
             let index = equivalents::index_of(&isin, underlying(conn, &isin)?.as_deref());
             let mine = store::user_funds(conn, &isin)?;
             let rates = fiscalite::flat_rates(conn, day.year())?;
-            Ok((index, mine, last_order_fee(conn)?, rates))
+            Ok((index, mine, last_order_fee(conn, &Whose::Every)?, rates))
         })
         .await?;
     let tax_rate = rates.ir + rates.ps;

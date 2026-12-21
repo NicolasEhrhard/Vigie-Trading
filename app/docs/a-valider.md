@@ -1557,3 +1557,11 @@ Décidée avec la maquette `maquettes/courtiers.html` : on ne mélange rien, un 
 - **Miroir supprimé** : vue, commandes `mirror_get` / `mirror_compare`, calculs (`domain/mirror`, `cycles`, `compare`), huit réponses de la photographie. Seule `close_at` survit, dans `domain/closes.rs` (la perspective et le dollar s'en servent). L'ancien écran Connexions disparaît avec `connexionsView.ts`.
 - **Tests** : 521 passés (548 avant : les tests du Miroir et ceux du lot 101 sont partis avec eux), photographie des autres écrans identique.
 - **Essayé** : sur le banc d'essai (`scripts/etape9.html`, scénarios `vide`, `ajout`, `connecte`, `deconnecte`), pas encore dans la fenêtre native.
+
+## Étape 11 — Lot 106 : la base et ses lectures, par connexion
+
+Fait avant le lot 105, qui attend un export de l'utilisateur (PLAN-11 § 7). Migration v11 : `market_daily_close`, `file_imports`, `local_watchlist` ajoutées, vides ; `allocation_targets` reconstruite avec `connection_id` (les cibles existantes vont à `tr`). Aucune autre table ne change.
+
+Toute lecture des positions ou des opérations demande maintenant à qui elles sont (`repo::Whose` : une connexion, ou `Every`). Les appelants passent encore `Every` ou `tr` : rien ne change à l'écran, le lot 107 leur donne le courtier choisi.
+
+Vérifié : photographie identique ; sur la base figée, un XTB inventé qui détient le même titre ne change aucune des huit lectures de Trade Republic ; une connexion inconnue ne lit rien ; v10 vers v11 sans perte, échec en route sans effet, base v12 refusée.

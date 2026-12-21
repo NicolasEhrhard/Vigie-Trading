@@ -175,7 +175,7 @@ async fn mesures_etape5() {
         fill(conn, today)?;
         let now = perf::end_of_day(today);
         let (median, p95) = timed(|| {
-            let entries = read_entries(conn).unwrap();
+            let entries = read_entries(conn, &crate::db::repo::Whose::Every).unwrap();
             let known = read_known(conn, &entries, ALL_ACCOUNTS, today).unwrap();
             let view = build(
                 entries,

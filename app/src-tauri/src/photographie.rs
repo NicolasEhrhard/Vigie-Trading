@@ -329,7 +329,10 @@ async fn photographie_des_ecrans() {
             position_detail_at(&db, &prices, isin, today, NOW).await,
         );
     }
-    let entries = db.call(read_entries).await.unwrap();
+    let entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await
+        .unwrap();
     shots.json(
         "marches-courbe-du-jour",
         Ok::<_, AppError>(day_points(&entries, &day_history(), &prices, today, NOW)),
@@ -616,7 +619,10 @@ async fn photographie_d_ig() {
             portfolio_summary_at(&db, &prices, scope, today(), NOW).await,
         );
     }
-    let entries = db.call(read_entries).await.unwrap();
+    let entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await
+        .unwrap();
     shots.json(
         "courbe-du-jour",
         Ok::<_, AppError>(crate::commands::day_points(
@@ -753,7 +759,10 @@ async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
         .await
         .unwrap();
     assert_eq!(view.connections.len(), 2);
-    let entries = db.call(read_entries).await.unwrap();
+    let entries = db
+        .call(|conn| read_entries(conn, &repo::Whose::Every))
+        .await
+        .unwrap();
     let cash = account_id(CONNECTION, crate::broker::fictif::CASH_ACCOUNT);
     for card in &view.connections {
         let expected: f64 = entries
@@ -775,7 +784,7 @@ async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
     let leveraged = account_id(CONNECTION, crate::broker::fictif::LEVERAGED_ACCOUNT);
     let held: Vec<String> = db
         .call(|conn| {
-            Ok(repo::held(conn)?
+            Ok(repo::held(conn, &repo::Whose::Every)?
                 .into_iter()
                 .map(|row| row.account_id)
                 .collect())
