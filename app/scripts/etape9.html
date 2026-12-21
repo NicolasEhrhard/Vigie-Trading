@@ -53,6 +53,7 @@ const leverage = {
 };
 const view = (connections) => ({ connections, marketLive: true, toReview: connections.filter((c) => c.status !== "UP_TO_DATE").length, serviceFailing: false });
 const scenarios = {
+  vide: () => view([]),
   ajout: () => view([tr]),
   connecte: () => view([tr, ig("UP_TO_DATE")]),
   deconnecte: () => view([tr, ig("DISCONNECTED")]),

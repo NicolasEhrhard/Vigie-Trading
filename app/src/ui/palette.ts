@@ -28,7 +28,6 @@ function node<K extends keyof HTMLElementTagNameMap>(
 export function createPalette(
   onOpen: (isin: string) => void,
   onAlerts: () => void,
-  onMirror: () => void,
   onGoals: () => void,
   onConnections: () => void,
 ) {
@@ -68,9 +67,8 @@ export function createPalette(
 
   const COMMANDS = [
     { name: "Alertes", hint: "Mes alertes", run: onAlerts },
-    { name: "Miroir", hint: "Ce que disent mes opérations", run: onMirror },
     { name: "Projection", hint: "Versements, retraits et rendement moyen", run: onGoals },
-    { name: "Connexions", hint: "Courtiers et état des connexions", run: onConnections },
+    { name: "Courtiers", hint: "Mes courtiers et leur état", run: onConnections },
   ];
   /** A command is offered above the instruments when the start of its name is typed. */
   const command = () => {

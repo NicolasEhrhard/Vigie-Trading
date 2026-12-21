@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use chrono::{Months, NaiveDate};
 use serde::Serialize;
 
-use crate::domain::mirror::close_at;
+use crate::domain::closes::close_at;
 
 /// How far back the past is looked at.
 const YEARS_KEPT: u32 = 10;

@@ -11,59 +11,8 @@
 .etat-vide button:hover { background: var(--panneau-2); }
 .sans-compte > :not(.etat-vide) { display: none; }
 
-/* La vue Connexions. */
-.connexions { display: flex; flex-direction: column; gap: 16px; padding: 24px; max-width: 1100px; }
-.connexions h1 { font-size: 22px; font-weight: 600; line-height: 1.1; }
-
 /* Le panneau d'état : une ligne par connexion. */
 .panneau-etat .etat-connexions { display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0 0 8px; list-style: none; }
 .panneau-etat .etat-connexions li { display: flex; align-items: center; gap: 8px; }
 .panneau-etat .etat-connexions .rond { width: 8px; height: 8px; border-radius: 50%; }
 .panneau-etat > button.bascule { margin-bottom: 8px; }
-
-/* La vue Connexions : le titre, une carte par connexion, le panneau de connexion, l'ajout. */
-.connexions .entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.connexions .lecture { color: var(--texte-2); font-size: 14px; max-width: 72ch; margin: 6px 0 0; line-height: 1.5; }
-.connexions h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
-.connexions h3 { font-size: 12px; font-weight: 600; color: var(--texte-3); text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 0 6px; }
-.connexions .principal { padding: 8px 14px; border: 1px solid var(--laiton); border-radius: 7px; white-space: nowrap; }
-.connexions .principal:hover:not(:disabled) { background: var(--panneau-2); }
-.connexions button:disabled { opacity: 0.45; cursor: default; }
-.connexions .bascule { padding: 6px 10px; border: 1px solid var(--trait); border-radius: 7px; }
-.zone-connexions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
-.zone-connexions .cartes { flex: 1 1 460px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cartes[hidden], .panneau-connexion[hidden], .connexions section[hidden] { display: none; }
-.carte-connexion { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
-.pastille-courtier { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; font-size: 13px; font-weight: 600; flex: none; }
-.carte-connexion .nom, .liste-ajout .nom { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.carte-connexion .etiquettes { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
-.carte-connexion .valeur-carte { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; }
-.carte-connexion .etat-carte { grid-column: 3; grid-row: 1; justify-self: end; font-size: 13px; }
-.carte-connexion .etat-carte::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--hausse); }
-.carte-connexion .etat-carte[data-etat="attente"]::before { background: var(--cto); }
-.carte-connexion .etat-carte[data-etat="erreur"]::before { background: var(--baisse); }
-.carte-connexion .etat-carte[data-etat="gris"]::before { background: var(--texte-3); }
-.carte-connexion .actions-carte { grid-column: 3; display: flex; gap: 8px; justify-self: end; }
-.carte-connexion .confirmation { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 8px; border-top: 1px solid var(--trait); }
-.carte-connexion .confirmation p { flex: 1 1 100%; margin: 0; color: var(--texte-2); font-size: 13px; }
-.panneau-connexion { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.menu-carte { position: fixed; z-index: 25; display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau); box-shadow: 0 6px 20px var(--ombre); }
-.menu-carte[hidden] { display: none; }
-.menu-carte button { padding: 6px 10px; border-radius: 5px; font-size: 13px; text-align: left; }
-.menu-carte button:hover { background: var(--panneau-2); }
-.liste-ajout { display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0; list-style: none; }
-.liste-ajout li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
-.liste-ajout .nom { flex: 1; }
-.detail-carte { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--trait); }
-.detail-levier { display: flex; flex-direction: column; gap: 16px; }
-.compte-levier { display: flex; flex-direction: column; gap: 10px; }
-.entete-compte { display: flex; align-items: baseline; gap: 10px; }
-.chiffres-levier { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.chiffre-levier { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); }
-.chiffre-levier strong { font-size: 18px; font-weight: 600; }
-.chiffre-levier .discret:last-child { font-size: 11px; }
-.alerte-levier { margin: 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 13px; }
-.positions-levier .num { text-align: right; padding-right: 14px; }
-.capacites-table { border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
-.capacites-table th, .capacites-table td { padding: 6px 16px 6px 0; text-align: left; border-bottom: 1px solid var(--trait); font-weight: 400; }
-.capacites-table thead th, .capacites-table tr:first-child th { font-weight: 600; }

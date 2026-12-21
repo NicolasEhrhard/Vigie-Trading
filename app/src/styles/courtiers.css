@@ -1,0 +1,109 @@
+/* Mes courtiers (PLAN-10) : le choix du courtier en haut à droite, sa tuile, le dialogue de connexion et son espace. */
+
+/* La barre ne garde que le nom, le thème, l'avis de mise à jour et le courtier : le reste revient avec ses pages. */
+.barre-courtiers > :not(.nom-app):not(.theme):not(.courtier):not(.maj):not(.connexion) { display: none; }
+.barre-courtiers .theme { margin-left: auto; }
+
+.logo-courtier { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
+.logo-courtier.grand { width: 44px; height: 44px; font-size: 15px; }
+.logo-courtier.plus { background: transparent; border: 1.5px dashed var(--texte-3); color: var(--texte-2); font-size: 20px; font-weight: 400; }
+
+/* Le bouton et sa tuile. */
+.courtier { position: relative; flex: none; }
+.courtier-bouton { display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 6px; border: 1px solid var(--trait); border-radius: 999px; background: var(--panneau-2); }
+.courtier-bouton:hover, .courtier-bouton[aria-expanded="true"] { border-color: var(--laiton); }
+.courtier-bouton .nom { font-weight: 600; }
+.courtier-bouton svg { color: var(--texte-2); transition: transform 0.15s; }
+.courtier-bouton[aria-expanded="true"] svg { transform: rotate(180deg); }
+.courtier-bouton.aucun { padding: 6px 14px; border-style: dashed; color: var(--texte-2); }
+.tuile-courtiers { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 340px; padding: 8px; border: 1px solid var(--trait); border-radius: 14px; background: var(--panneau); box-shadow: 0 18px 40px var(--ombre); }
+.tuile-courtiers[hidden] { display: none; }
+.tuile-courtiers h3 { margin: 6px 10px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--texte-3); }
+.tuile-courtiers .vide-tuile { margin: 4px 10px 10px; color: var(--texte-2); }
+.tuile-courtiers .rang { position: relative; display: flex; align-items: center; border-radius: 10px; }
+.tuile-courtiers .ligne { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: none; text-align: left; }
+.tuile-courtiers .ligne:hover { background: var(--panneau-2); }
+.tuile-courtiers .ligne[aria-current="true"] { border-color: var(--trait); background: var(--panneau-2); }
+.tuile-courtiers .rang .ligne { flex: 1; min-width: 0; padding-right: 44px; }
+.tuile-courtiers .rang.deconnecte .ligne { padding-right: 112px; }
+.tuile-courtiers .texte { flex: 1; min-width: 0; }
+.tuile-courtiers .titre { display: block; font-weight: 600; }
+.tuile-courtiers .sous { display: block; font-size: 12.5px; color: var(--texte-2); }
+.etat-courtier { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--texte-2); white-space: nowrap; }
+.etat-courtier::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--hausse); }
+.etat-courtier[data-etat="attente"]::before { background: var(--cto); }
+.etat-courtier[data-etat="erreur"]::before { background: var(--baisse); }
+.etat-courtier[data-etat="gris"]::before { background: var(--texte-3); }
+.tuile-courtiers .plus-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; color: var(--texte-2); font-size: 18px; line-height: 1; opacity: 0; }
+.tuile-courtiers .rang:hover .plus-actions, .tuile-courtiers .rang:focus-within .plus-actions { opacity: 1; }
+.tuile-courtiers .rang:hover .etat-courtier, .tuile-courtiers .rang:focus-within .etat-courtier { visibility: hidden; }
+.tuile-courtiers .plus-actions:hover { background: var(--trait); color: var(--texte); }
+.tuile-courtiers .action-ligne { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 5px 12px; border: 1px solid var(--laiton); border-radius: 999px; color: var(--laiton); font-size: 13px; background: var(--panneau); }
+.tuile-courtiers .action-ligne:hover { background: var(--laiton); color: #10151c; }
+.tuile-courtiers .rang.deconnecte .etat-courtier { visibility: visible; }
+.tuile-courtiers .rang.confirme { flex-direction: column; align-items: stretch; padding: 10px; border: 1px solid var(--baisse); background: var(--panneau-2); }
+.tuile-courtiers .rang.confirme .qui { display: flex; align-items: center; gap: 12px; }
+.tuile-courtiers .rang.confirme p { margin: 8px 0 10px; font-size: 13px; color: var(--texte-2); }
+.tuile-courtiers .ligne.ajout { margin-top: 4px; border: 1.5px dashed var(--trait); color: var(--texte-2); }
+.tuile-courtiers .ligne.ajout:hover { border-color: var(--laiton); color: var(--texte); }
+
+/* Les boutons du dialogue et de la tuile. */
+.actions-dialogue { display: flex; justify-content: flex-end; gap: 10px; }
+.danger { padding: 7px 16px; border: 1px solid var(--baisse); border-radius: 999px; background: transparent; color: var(--baisse); font-weight: 600; }
+.danger:hover { background: var(--baisse); color: #fff; }
+.secondaire { padding: 9px 18px; border: 1px solid var(--trait); border-radius: 999px; background: transparent; }
+.secondaire:hover { border-color: var(--laiton); }
+.secondaire.petit { padding: 7px 14px; }
+#vueCourtier .principal, .dialogue-courtiers .principal { padding: 9px 20px; border: 1px solid var(--laiton); border-radius: 999px; color: var(--laiton); font-weight: 600; white-space: nowrap; }
+#vueCourtier .principal:hover:not(:disabled), .dialogue-courtiers .principal:hover:not(:disabled) { background: var(--laiton); color: #10151c; }
+
+/* La boîte de dialogue : le choix du courtier, puis son formulaire. */
+.voile-courtiers { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--voile); }
+.voile-courtiers[hidden] { display: none; }
+.dialogue-courtiers { width: min(520px, calc(100% - 32px)); max-height: calc(100vh - 48px); overflow: auto; border: 1px solid var(--trait); border-radius: 16px; background: var(--panneau); box-shadow: 0 24px 60px var(--ombre); }
+.dialogue-courtiers header { display: flex; align-items: center; gap: 10px; padding: 18px 22px 10px; }
+.dialogue-courtiers header h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; }
+.dialogue-courtiers .fermer { width: 30px; height: 30px; border-radius: 50%; color: var(--texte-2); font-size: 20px; line-height: 1; }
+.dialogue-courtiers .fermer:hover { background: var(--panneau-2); }
+.dialogue-courtiers .corps { padding: 4px 22px 20px; }
+.dialogue-courtiers .corps > p { margin: 0 0 14px; color: var(--texte-2); }
+.dialogue-courtiers .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.carte-choix { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--trait); border-radius: 12px; background: var(--panneau-2); text-align: left; }
+.carte-choix:hover:not(:disabled) { border-color: var(--laiton); }
+.carte-choix:disabled { opacity: 0.55; cursor: default; }
+.carte-choix .titre { font-weight: 600; }
+.carte-choix .sous { font-size: 12.5px; color: var(--texte-2); }
+.carte-choix .etiquette { display: inline-block; padding: 1px 8px; border: 1px solid var(--trait); border-radius: 999px; font-size: 11.5px; color: var(--texte-2); }
+.dialogue-courtiers .retour { margin-top: 10px; padding: 6px 0; color: var(--texte-2); }
+/* Le formulaire d'un courtier y est sans cadre : le dialogue porte déjà le titre. */
+.dialogue-courtiers .form-connexion { display: block; }
+.dialogue-courtiers .form-connexion .carte { width: 100%; padding: 0; border: 0; background: none; }
+.dialogue-courtiers .form-connexion h2 { display: none; }
+
+/* L'espace du courtier choisi. */
+.espace-courtier { max-width: 1040px; margin: 0 auto; padding: 32px 24px; }
+.espace-courtier .espace { display: flex; flex-direction: column; gap: 14px; }
+.espace-courtier .espace-tete { display: flex; align-items: center; gap: 14px; }
+.espace-courtier .espace-tete h1 { margin: 0; font-size: 26px; font-weight: 600; }
+.espace-courtier .a-droite { margin-left: auto; }
+.espace-courtier .etiquettes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.espace-courtier .valeur-courtier { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.espace-courtier .grand-chiffre { font-size: 28px; font-weight: 600; }
+.espace-courtier .actions-courtier { display: flex; flex-wrap: wrap; gap: 10px; }
+.espace-courtier .actions-courtier .action-ligne { padding: 9px 20px; border: 1px solid var(--laiton); border-radius: 999px; color: var(--laiton); font-weight: 600; }
+.espace-courtier .actions-courtier .action-ligne:hover { background: var(--laiton); color: #10151c; }
+.espace-courtier .detail-courtier { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--trait); }
+.vide-courtier { display: grid; justify-items: center; gap: 10px; padding: 12vh 0; text-align: center; }
+.vide-courtier h1 { margin: 6px 0 0; font-size: 24px; font-weight: 600; }
+.vide-courtier p { margin: 0 0 8px; max-width: 420px; color: var(--texte-2); }
+
+/* Le détail d'un compte à levier (comptes, marge, positions). */
+.detail-levier { display: flex; flex-direction: column; gap: 16px; }
+.compte-levier { display: flex; flex-direction: column; gap: 10px; }
+.entete-compte { display: flex; align-items: baseline; gap: 10px; }
+.chiffres-levier { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.chiffre-levier { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); }
+.chiffre-levier strong { font-size: 18px; font-weight: 600; }
+.chiffre-levier .discret:last-child { font-size: 11px; }
+.alerte-levier { margin: 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 13px; }
+.positions-levier .num { text-align: right; padding-right: 14px; }

@@ -1,7 +1,7 @@
 import { hasAccounts, onConnectionsView } from "../marche";
 
 /** The views that show nothing worth reading without an account. */
-const HOSTS = [".centre", "#vueBilan", "#vueFiscalite", "#vueMiroir", "#vueProjection"];
+const HOSTS = [".centre", "#vueBilan", "#vueFiscalite", "#vueProjection"];
 
 /**
  * The common empty state (PLAN-8 D7): a base without any account says so, and offers to add a

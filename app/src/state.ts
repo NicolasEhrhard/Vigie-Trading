@@ -8,9 +8,8 @@ export type View =
   | "fiche"
   | "fiscalite"
   | "actualites"
-  | "miroir"
   | "projection"
-  | "connexions";
+  | "courtier";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
 export const BILAN_BENCHMARKS = ["NONE", "MSCI_WORLD", "SP500", "CAC40"] as const;
@@ -138,7 +137,8 @@ interface State {
   compare: Comparison;
   view: View;
   ficheIsin: string | null;
-  miroirScope: Scope;
+  /** The connection whose space is shown (« Mes courtiers »); null while there is none. */
+  courtier: string | null;
   bilanScope: Scope;
   bilanRange: BilanRange;
   bilanBenchmark: BilanBenchmark;
@@ -164,7 +164,7 @@ export const state: Readonly<State> = {
   compare: { target: "", name: "" },
   view: "marches",
   ficheIsin: null,
-  miroirScope: "ALL",
+  courtier: null,
   bilanScope: "ALL",
   bilanRange: "YTD",
   bilanBenchmark: "MSCI_WORLD",
@@ -214,8 +214,8 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "miroir", "projection")),
-    read("miroirScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "courtier")),
+    read("courtier", (text) => text),
     read("ficheIsin", (text) => text),
     read("bilanScope", oneOf<Scope>("ALL", "PEA", "CTO", "CRYPTO")),
     read("bilanRange", oneOf(...BILAN_RANGES)),
@@ -310,8 +310,7 @@ let writing: Promise<void> = Promise.resolve();
 
 /** Changes the state and remembers it for the next start. */
 /**
- * Shows a view for now, without keeping it as the one Vigie opens on (PLAN-8 D2): « Connexions »
- * has no tab, and Vigie opens again on the last other view.
+ * Shows a view for now, without keeping it as the one Vigie opens on.
  */
 export function showForNow(view: View): void {
   (state as State).view = view;

@@ -1,4 +1,4 @@
-//! Calls made by the Bilan, Fiche, Fiscalité, Actualités and Miroir views, and for the
+//! Calls made by the Bilan, Fiche, Fiscalité and Actualités views, and for the
 //! events of the chart and its comparison line.
 
 pub mod actualites;
@@ -15,7 +15,7 @@ pub mod fiscalite;
 pub mod frais;
 pub mod leverage;
 pub mod leverage_day;
-pub mod miroir;
+
 pub mod outlook;
 pub mod projection;
 pub mod repartition;

@@ -1544,3 +1544,15 @@ Mesures : sur ce poste, qui n'était pas au repos ce jour-là, les chiffres du l
 - L'essai sur ton compte **démo** IG puis **réel** (`docs/ig.md`), et la lecture des points 1 à 14 « à confirmer ».
 - La décision de publier la 0.12.0 (tag, poussée, version GitHub). Aucune n'a été faite : `main` porte 8 commits locaux de l'étape 9 (96 à 103), plus ceux de l'étape 8.
 - Si l'essai contredit une hypothèse de `docs/ig.md` (format des montants, formule du gain, session v2 ou v3), la correction va dans le code et les échantillons inventés, jamais dans une copie d'une vraie réponse.
+
+## Refonte « Mes courtiers » (après la 0.12.0)
+
+Décidée avec la maquette `maquettes/courtiers.html` : on ne mélange rien, un courtier à la fois.
+
+- **Barre du haut** : « Vigie », le thème, et à droite le courtier choisi (pastille aux initiales en attendant les vrais logos). Le reste de la barre (onglets, recherche, Claude, cloche, total du jour) est masqué par `.barre-courtiers` (`styles/courtiers.css`) ; les pages Bilan, Fiscalité, Actualités, Projection, Marchés restent dans le code, hors d'atteinte (`OPEN_VIEWS` dans `ui/views.ts`) jusqu'à leur refonte pour un seul courtier.
+- **Tuile** : un clic sur le courtier ouvre la liste des courtiers connectés (état, comptes), un clic sur une ligne change d'espace, « ⋯ » déconnecte après confirmation (Vigie oublie les identifiants, **garde les données** : la ligne reste, « Déconnecté », avec « Se connecter »), « + Connecter un courtier » ouvre le dialogue.
+- **Dialogue** : le choix du courtier (les courtiers déjà connectés sont grisés), puis son formulaire (`ui/connexions/*`, inchangé).
+- **Espace d'un courtier** (`#vueCourtier`) : sa carte seule, et pour un compte à levier le détail des comptes, de la marge et des positions.
+- **Miroir supprimé** : vue, commandes `mirror_get` / `mirror_compare`, calculs (`domain/mirror`, `cycles`, `compare`), huit réponses de la photographie. Seule `close_at` survit, dans `domain/closes.rs` (la perspective et le dollar s'en servent). L'ancien écran Connexions disparaît avec `connexionsView.ts`.
+- **Tests** : 532 passés (548 avant : les tests du Miroir sont partis avec lui), photographie des autres écrans identique.
+- **Essayé** : sur le banc d'essai (`scripts/etape9.html`, scénarios `vide`, `ajout`, `connecte`, `deconnecte`), pas encore dans la fenêtre native.

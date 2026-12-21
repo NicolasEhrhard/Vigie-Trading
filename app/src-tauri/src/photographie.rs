@@ -31,7 +31,6 @@ use crate::sync::{quantity_gaps, LivePrice, PriceBoard};
 use crate::views::bilan::{benchmark_at, bilan_at, stress_positions_at};
 use crate::views::dollar::{american, dollar_from};
 use crate::views::fiche::{history_lines, read_stored, sheet_position};
-use crate::views::miroir::{compare_at, mirror_at};
 use crate::views::projection::{past_rates_at, projection_at};
 use crate::views::repartition::target_at;
 use crate::views::stress::exposure_view;
@@ -389,18 +388,6 @@ async fn photographie_des_ecrans() {
         shots.json(
             &format!("fiscalite-ecran-{year}"),
             fiscalite::screen(&db, &prices, year, today).await,
-        );
-    }
-
-    // Miroir
-    for scope in SCOPES {
-        shots.json(
-            &format!("miroir-{scope}"),
-            mirror_at(&db, &prices, scope, today).await,
-        );
-        shots.json(
-            &format!("miroir-comparaison-{scope}"),
-            compare_at(&db, &prices, scope, "MSCI World", &world, today, NOW).await,
         );
     }
 

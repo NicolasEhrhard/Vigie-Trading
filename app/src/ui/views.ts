@@ -1,4 +1,4 @@
-import { remember, showForNow, state, type View } from "../state";
+import { remember, state, type View } from "../state";
 import { createTabs } from "./topbar";
 
 const PAGES: Record<Exclude<View, "marches">, string> = {
@@ -6,10 +6,15 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   fiche: "#vueFiche",
   fiscalite: "#vueFiscalite",
   actualites: "#vueActualites",
-  miroir: "#vueMiroir",
   projection: "#vueProjection",
-  connexions: "#vueConnexions",
+  courtier: "#vueCourtier",
 };
+
+/**
+ * The views that can be opened. Vigie starts again from the space of a broker: the other pages
+ * stay in the code, out of reach, until each one is redrawn for a single broker.
+ */
+const OPEN_VIEWS: readonly View[] = ["courtier"];
 
 /** Switches between the views. Only Marchés keeps the layout of step 1. */
 export function createViews(onShown: (view: View) => void) {
@@ -31,12 +36,10 @@ export function createViews(onShown: (view: View) => void) {
   }
 
   function show(view: View): void {
-    if (view === "fiche" && !state.ficheIsin) return;
+    if (!OPEN_VIEWS.includes(view)) return;
     if (view === state.view) return;
-    if (view !== "fiche") before = view;
-    // « Connexions » is not remembered: Vigie does not open on it next time, only when no account is set up.
-    if (view === "connexions") showForNow(view);
-    else remember("view", view);
+    before = view;
+    remember("view", view);
     render();
   }
 
@@ -45,6 +48,7 @@ export function createViews(onShown: (view: View) => void) {
     show,
     /** Opens the sheet of an instrument, from any view. */
     openSheet(isin: string): void {
+      if (!OPEN_VIEWS.includes("fiche")) return;
       if (state.view !== "fiche") before = state.view;
       remember("ficheIsin", isin);
       remember("view", "fiche");

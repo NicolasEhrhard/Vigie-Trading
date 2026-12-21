@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::db::repo;
-use crate::domain::mirror::close_at;
+use crate::domain::closes::close_at;
 use crate::error::AppError;
 use crate::market::candles::{Candle, Interval};
 use crate::market::YAHOO;

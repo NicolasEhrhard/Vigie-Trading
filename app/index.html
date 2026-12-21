@@ -7,10 +7,10 @@
 </head>
 <body>
 <div class="app" id="app">
-  <header class="barre">
+  <header class="barre barre-courtiers">
     <span class="nom-app">Vigie<small id="versionApp"></small></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="miroir">Miroir</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="connexions">Connexions</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <button class="demander" type="button" data-action="assistant">Demander à Claude<kbd>Ctrl J</kbd></button>
@@ -25,6 +25,10 @@
       <svg class="jour-courbe" id="jourCourbe" viewBox="0 0 64 30" width="64" height="30" aria-hidden="true"><line id="jourZero" x1="0" x2="64" y1="15" y2="15" stroke="var(--texte-3)" stroke-width="1" stroke-dasharray="2 2"/><polyline points="" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle id="jourPoint" r="2" fill="currentColor" visibility="hidden"/></svg>
     </div>
     <button class="theme" type="button" id="theme"></button>
+    <div class="courtier" id="courtier">
+      <button class="courtier-bouton" id="courtierBouton" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="tuileCourtiers" title="Mes courtiers"></button>
+      <div class="tuile-courtiers" id="tuileCourtiers" role="dialog" aria-label="Mes courtiers" hidden></div>
+    </div>
   </header>
 
   <div class="ruban" id="ruban">
@@ -88,8 +92,8 @@
   </aside>
 
   <main class="page-vue">
-    <section id="vueConnexions" hidden>
-      <div class="connexions"></div>
+    <section id="vueCourtier" hidden>
+      <div class="espace-courtier" id="espaceCourtier"></div>
     </section>
     <section id="vueBilan" hidden>
       <div class="tb-mode">
@@ -434,24 +438,11 @@
       </div>
     </section>
 
-    <section id="vueMiroir" hidden>
-      <div class="page">
-        <section class="tete-miroir">
-          <h1>Miroir</h1>
-          <div class="segments" id="miroirCompte"><button type="button" aria-pressed="true" data-c="ALL">Tous les comptes</button><button type="button" aria-pressed="false" data-c="PEA">PEA</button><button type="button" aria-pressed="false" data-c="CTO">CTO</button><button type="button" aria-pressed="false" data-c="CRYPTO">Crypto</button></div>
-        </section>
-
-        <p class="aide">Ce que tes opérations disent de ta façon d'investir, calculé sur ton ordinateur. Ces mesures décrivent le passé.</p>
-
-        <div class="mesures" id="miroirSections"></div>
-
-        <section class="commentaire">
-          <button type="button" class="bouton" id="miroirClaude" disabled>Demander à Claude de commenter mon miroir</button>
-          <p class="aide" id="miroirClaudeNote"></p>
-        </section>
-      </div>
-    </section>
   </main>
+</div>
+
+<div class="voile-courtiers" id="voileCourtiers" hidden>
+  <div class="dialogue-courtiers" id="dialogueCourtiers" role="dialog" aria-modal="true" aria-labelledby="dialogueCourtiersTitre"></div>
 </div>
 
 <aside class="tiroir" id="tiroir" data-ouvert="false" aria-label="Demander à Claude">

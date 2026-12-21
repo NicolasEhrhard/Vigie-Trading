@@ -16,6 +16,7 @@ import "./styles/etroit.css";
 import "./styles/simulation.css";
 import "./styles/etape6.css";
 import "./styles/etape8.css";
+import "./styles/courtiers.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   onAlertTriggered,
@@ -36,7 +37,7 @@ import {
   watchlistGet,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
-import { loadState, remember, showForNow, state, type Mode, type View } from "./state";
+import { loadState, remember, showForNow, state, type Mode } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
@@ -51,10 +52,9 @@ import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDa
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
-import { connectionsNow, marketLive, onConnectionsView, onMarketChange, startMarket } from "./marche";
+import { marketLive, onConnectionsView, onMarketChange, startMarket } from "./marche";
 import { createEtatVide } from "./ui/etatVide";
-import { createConnexionsView } from "./ui/connexionsView";
-import { createMiroirView } from "./ui/miroirView";
+import { createCourtiers } from "./ui/courtiers";
 import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
@@ -71,16 +71,6 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
-/** Ctrl 1 to 6 (Cmd on a Mac). */
-const VIEW_KEYS: Record<string, View> = {
-  "1": "marches",
-  "2": "bilan",
-  "3": "fiscalite",
-  "4": "actualites",
-  "5": "miroir",
-  "6": "projection",
-};
-
 const report = (error: unknown) => console.error(error);
 
 /** Runs `task` once after `delay`, however many times it is asked meanwhile. */
@@ -99,12 +89,9 @@ function throttled(task: () => Promise<void>, delay: number): () => void {
 async function start(): Promise<void> {
   adaptShortcuts();
   const updates = createMiseAJour();
-  // Nothing covers the views: the form of a connection lives in the view of the connections.
-  const connexions = createConnexionsView();
-  const showConnexions = () => {
-    views.show("connexions");
-    connexions.reveal();
-  };
+  // The selector of the brokers, its tile and the dialog of connection hang from the top bar.
+  const courtiers = createCourtiers();
+  const showConnexions = () => courtiers.openTile();
   const indicator = createStatusPanel(updates.section, showConnexions);
   updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
@@ -187,15 +174,10 @@ async function start(): Promise<void> {
     const isin = state.view === "fiche" ? state.ficheIsin : state.view === "marches" ? state.isin : null;
     if (isin) simulation.open(isin);
   }
-  const miroir = createMiroirView(
-    (isin) => views.openSheet(isin),
-    (question) => void assistant.comment(question).catch(report),
-  );
   const projection = createProjectionView();
   const palette = createPalette(
     showInstrument,
     () => alertes.open(),
-    () => views.show("miroir"),
     () => views.show("projection"),
     showConnexions,
   );
@@ -214,7 +196,6 @@ async function start(): Promise<void> {
     if (view === "fiche") fiche.show().catch(report);
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
-    if (view === "miroir") miroir.refresh().catch(report);
     if (view === "projection") projection.refresh().catch(report);
   });
 
@@ -249,7 +230,6 @@ async function start(): Promise<void> {
     alertes.refresh().catch(report);
     if (state.view === "bilan") bilan.refresh(false).catch(report);
     if (state.view === "fiscalite") fiscalite.refresh().catch(report);
-    if (state.view === "miroir") miroir.refresh().catch(report);
     if (state.view === "projection") projection.refresh().catch(report);
     if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
   }
@@ -405,11 +385,6 @@ async function start(): Promise<void> {
       if (key === "s" && plain && !menu && !dialogs.isOpen() && !document.querySelector('.dialogue-fond[data-ouvert="true"]')) {
         simulateCurrent();
       }
-      const shortcut = isMod(event) ? VIEW_KEYS[key] : undefined;
-      if (shortcut && !typing) {
-        event.preventDefault();
-        views.show(shortcut);
-      }
     },
     true,
   );
@@ -488,7 +463,6 @@ async function start(): Promise<void> {
     if (state.ficheIsin) fiche.updated(state.ficheIsin);
   }, SYNC_REFRESH_MS);
 
-  const miroirAfterSync = throttled(() => miroir.refresh(), SYNC_REFRESH_MS);
   const actualitesAfterNews = throttled(() => actualites.load(), SYNC_REFRESH_MS);
 
   await onPrices((updates) => {
@@ -514,7 +488,6 @@ async function start(): Promise<void> {
     if (state.view === "fiscalite") fiscaliteAfterSync();
     if (state.view === "fiche") ficheAfterSync();
     if (state.view === "actualites") actualitesAfterNews();
-    if (state.view === "miroir") miroirAfterSync();
   });
   // The accounts to leverage are read and priced by their own connection, once a minute, and
   // tell it only by the state of the connections: the figures of the bar follow it.
@@ -549,9 +522,9 @@ async function start(): Promise<void> {
     if (!dayPanel.reveal(isin)) showInstrument(isin);
   });
 
-  createEtatVide(showConnexions);
-  // The first start: nothing is set up yet, and Vigie opens on the connections (D7).
-  if (connectionsNow()?.connections.length === 0) showForNow("connexions");
+  createEtatVide(() => courtiers.openAdd());
+  // Vigie opens on the space of a broker, whatever page it was left on.
+  showForNow("courtier");
   // Everything shows at once from the cache.
   views.render();
   if (state.isin) open(state.isin);
