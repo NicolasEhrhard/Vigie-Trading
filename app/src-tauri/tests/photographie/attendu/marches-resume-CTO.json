@@ -272,8 +272,14 @@
     {"gain":211.3,"label":"Depuis l'origine","pct":15.878860749981213}
   ],
   "positions": [
-    {"gainPct":35.805991440798856,"isin":"XX0000000003","name":"Gamma World ETF","value":952.0},
-    {"gainPct":10.486891385767795,"isin":"US0000000002","name":"Beta Corp","value":590.0}
+    {
+      "gainPct": 35.805991440798856,
+      "isin": "XX0000000003",
+      "name": "Gamma World ETF",
+      "qty": 10.0,
+      "value": 952.0
+    },
+    {"gainPct":10.486891385767795,"isin":"US0000000002","name":"Beta Corp","qty":5.0,"value":590.0}
   ],
   "today": {"gain":-14.299999999999955,"pct":-0.918845980852018},
   "todayLines": [

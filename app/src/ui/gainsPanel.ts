@@ -6,7 +6,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import type { PortfolioSummary, Scope } from "../api";
-import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pctPerso, sensPerso } from "../format";
+import { css, dateFr, estDiscret, MASQUE, montant, montantSigne, nombre, onDiscret, pctPerso, qte, sensPerso } from "../format";
 import { remember, state, type SortKey } from "../state";
 import { chartColours, onThemeChange } from "../theme";
 import { sortBy } from "./tri";
@@ -31,6 +31,13 @@ const SORTED_ON: Record<SortKey, (position: Position) => string | number | undef
   valeur: (position) => position.value,
   gain: (position) => position.gainPct,
 };
+
+/** The name, and under it how many shares are held. */
+function titleCell(position: Position): HTMLTableCellElement {
+  const td = cell("td", "", position.name);
+  td.append(cell("span", "qte", `${qte(position.qty)} ${position.qty > 1 ? "titres" : "titre"}`));
+  return td;
+}
 
 export function createGainsPanel(onSelect: (isin: string) => void, onScope: () => void) {
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -119,7 +126,6 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
   showScope();
 
   const heads = find("#triPositions");
-  const count = find("#nombrePositions");
   let held: Position[] = [];
 
   function showPositions(): void {
@@ -130,13 +136,12 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
     });
     // The table is drawn again at every refresh: the row that had the keyboard keeps it.
     const focused = (document.activeElement as HTMLElement | null)?.dataset.isin;
-    count.textContent = String(held.length);
     positions.replaceChildren(
       ...sortBy(held, SORTED_ON[state.positionSort.key], state.positionSort.desc).map((position) => {
         const row = cell("tr", "clic", "");
         const gain = position.gainPct;
         row.append(
-          cell("td", "", position.name),
+          titleCell(position),
           cell("td", "num", montant(position.value, 0)),
           cell("td", gain === undefined ? "num" : `num ${sensPerso(gain)}`, pctPerso(gain)),
         );

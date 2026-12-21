@@ -102,6 +102,8 @@ pub struct CurvePoint {
 pub struct PositionLine {
     isin: String,
     name: String,
+    /// Shares held, all accounts together.
+    qty: f64,
     value: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     gain_pct: Option<f64>,
@@ -547,17 +549,21 @@ pub(crate) fn summarise(
     });
 
     // One line per instrument, even when two accounts hold it.
-    let mut held: BTreeMap<&str, (&str, f64, f64)> = BTreeMap::new();
+    let mut held: BTreeMap<&str, (&str, f64, f64, f64)> = BTreeMap::new();
     for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
-        let line = held.entry(&entry.isin).or_insert((&entry.name, 0.0, 0.0));
+        let line = held
+            .entry(&entry.isin)
+            .or_insert((&entry.name, 0.0, 0.0, 0.0));
         line.1 += entry.value(prices);
         line.2 += entry.cost();
+        line.3 += entry.qty;
     }
     let mut positions: Vec<PositionLine> = held
         .into_iter()
-        .map(|(isin, (name, value, cost))| PositionLine {
+        .map(|(isin, (name, value, cost, qty))| PositionLine {
             isin: isin.to_owned(),
             name: name.to_owned(),
+            qty,
             value,
             gain_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
         })

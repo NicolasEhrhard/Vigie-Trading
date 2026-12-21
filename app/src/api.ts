@@ -214,7 +214,7 @@ export interface PortfolioSummary {
   todayLines: (Gain & { isin: string; name: string; account: string; dayChangePct?: number })[];
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
-  positions: { isin: string; name: string; value: number; gainPct?: number }[];
+  positions: { isin: string; name: string; qty: number; value: number; gainPct?: number }[];
 }
 
 export interface PositionDetail {

@@ -272,8 +272,20 @@
     {"gain":1351.7000000000003,"label":"Depuis l'origine","pct":40.78387593156928}
   ],
   "positions": [
-    {"gainPct":18.950437317784253,"isin":"XX0000000003","name":"Gamma World ETF","value":2856.0},
-    {"gainPct":37.66712222948483,"isin":"XX0000000001","name":"Alpha SA","value":1810.0000000000002}
+    {
+      "gainPct": 18.950437317784253,
+      "isin": "XX0000000003",
+      "name": "Gamma World ETF",
+      "qty": 30.0,
+      "value": 2856.0
+    },
+    {
+      "gainPct": 37.66712222948483,
+      "isin": "XX0000000001",
+      "name": "Alpha SA",
+      "qty": 25.0,
+      "value": 1810.0000000000002
+    }
   ],
   "today": {"gain":-108.97999999999956,"pct":-2.2823132243485746},
   "todayLines": [

@@ -272,8 +272,8 @@
     {"gain":851.0,"label":"Depuis l'origine"}
   ],
   "positions": [
-    {"gainPct":89.24302788844622,"isin":"XX0000000006","name":"Coin One","value":285.0},
-    {"gainPct":158.70646766169156,"isin":"XX0000000007","name":"Coin Two","value":260.0}
+    {"gainPct":89.24302788844622,"isin":"XX0000000006","name":"Coin One","qty":0.3,"value":285.0},
+    {"gainPct":158.70646766169156,"isin":"XX0000000007","name":"Coin Two","qty":1.0,"value":260.0}
   ],
   "today": {"gain":-23.970000000000027,"pct":-4.212875898553531},
   "todayLines": [
