@@ -67,6 +67,19 @@ button { font:inherit; color:inherit; cursor:pointer; }
 .etat i { width:8px; height:8px; border-radius:50%; background:var(--hausse); }
 .etat.coupe i { background:var(--texte-3); }
 .etat.panne i { background:var(--baisse); }
+.rang { position:relative; display:flex; align-items:center; border-radius:10px; }
+.rang .ligne { flex:1; min-width:0; padding-right:44px; }
+.rang .plus-actions { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:30px; height:30px; border:0; border-radius:50%; background:none; color:var(--texte-2); font-size:18px; line-height:1; opacity:0; }
+.rang:hover .plus-actions, .rang:focus-within .plus-actions, .rang.confirme .plus-actions { opacity:1; }
+.rang:hover .etat, .rang:focus-within .etat { visibility:hidden; }
+.plus-actions:hover { background:var(--trait); color:var(--texte); }
+.rang.confirme { flex-direction:column; align-items:stretch; padding:10px; border:1px solid var(--baisse); background:var(--panneau-2); }
+.rang.confirme .qui { display:flex; align-items:center; gap:12px; }
+.rang.confirme p { margin:8px 0 10px; font-size:13px; color:var(--texte-2); }
+.rang.confirme .actions { margin:0; }
+.danger { padding:7px 16px; border:1px solid var(--baisse); border-radius:999px; background:transparent; color:var(--baisse); font-weight:600; }
+.danger:hover { background:var(--baisse); color:#fff; }
+.petit { padding:7px 14px; }
 .ligne.ajout { margin-top:4px; border:1.5px dashed var(--trait); color:var(--texte-2); }
 .ligne.ajout:hover { border-color:var(--laiton); color:var(--texte); }
 .ligne.ajout .logo { width:32px; height:32px; }
@@ -123,6 +136,7 @@ button { font:inherit; color:inherit; cursor:pointer; }
   <b>Maquette</b>
   <button data-etat="tr" aria-pressed="true">Trade Republic choisi</button>
   <button data-etat="tuile">Tuile ouverte</button>
+  <button data-etat="deconnexion">Tuile : déconnecter IG</button>
   <button data-etat="choix">Dialogue : choisir le courtier</button>
   <button data-etat="ig-form">Dialogue : formulaire IG</button>
   <button data-etat="tr-form">Dialogue : formulaire TR</button>
@@ -161,7 +175,7 @@ const COURTIERS = {
   tr: { nom:'Trade Republic', sigle:'TR', classe:'tr', sous:'PEA · CTO · Crypto', etat:['À jour',''] },
   ig: { nom:'IG',             sigle:'IG', classe:'ig', sous:'Spread betting · CFD', etat:['À jour',''] },
 };
-const etat = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null };
+const etat = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null, confirme:null };
 
 const $ = (id) => document.getElementById(id);
 const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -183,10 +197,16 @@ function dessiner() {
   $('tuile').hidden = !etat.tuile;
   $('liste').innerHTML = etat.connectes.length ? etat.connectes.map((id) => {
     const c = COURTIERS[id];
-    return `<button class="ligne" type="button" data-courtier="${id}" ${id === etat.choisi ? 'aria-current="true"' : ''}>
+    if (etat.confirme === id) {
+      return `<div class="rang confirme"><div class="qui">${pastille(id)}<span class="texte"><span class="titre">${c.nom}</span></span></div>
+        <p>Vigie oublie la connexion et efface les identifiants de cet ordinateur. Les chiffres de ${c.nom} ne s'affichent plus. Tu pourras te reconnecter.</p>
+        <div class="actions"><button class="secondaire petit" type="button" data-action="annuler-deconnexion">Annuler</button><button class="danger" type="button" data-deconnecter="${id}">Déconnecter ${c.nom}</button></div></div>`;
+    }
+    return `<div class="rang"><button class="ligne" type="button" data-courtier="${id}" ${id === etat.choisi ? 'aria-current="true"' : ''}>
       ${pastille(id)}
       <span class="texte"><span class="titre">${c.nom}</span><span class="sous">${c.sous}</span></span>
-      <span class="etat"><i></i>${c.etat[0]}</span></button>`;
+      <span class="etat"><i></i>${c.etat[0]}</span></button>
+      <button class="plus-actions" type="button" data-demander="${id}" title="Déconnecter ${c.nom}" aria-label="Déconnecter ${c.nom}">⋯</button></div>`;
   }).join('') : '<p style="margin:4px 10px 10px;color:var(--texte-2)">Aucun courtier connecté.</p>';
   // l'espace du courtier choisi, ou l'écran vide
   if (etat.choisi) {
@@ -242,10 +262,11 @@ function dessinerDialogue() {
 }
 
 function aller(nom) {
-  const base = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null };
+  const base = { connectes:['tr','ig'], choisi:'tr', tuile:false, dialogue:null, confirme:null };
   Object.assign(etat, base);
   if (nom === 'tuile') etat.tuile = true;
   if (nom === 'ig') etat.choisi = 'ig';
+  if (nom === 'deconnexion') { etat.tuile = true; etat.confirme = 'ig'; }
   if (nom === 'aucun') Object.assign(etat, { connectes:[], choisi:null });
   if (nom === 'choix') { etat.connectes = ['tr']; etat.dialogue = 'choix'; }
   if (nom === 'ig-form') { etat.connectes = ['tr']; etat.dialogue = 'ig'; }
@@ -263,6 +284,14 @@ document.addEventListener('click', (e) => {
     cible.setAttribute('aria-pressed', String(clair)); cible.textContent = clair ? 'Thème sombre' : 'Thème clair'; return;
   }
   if (cible.id === 'bouton') { etat.tuile = !etat.tuile; return dessiner(); }
+  if (cible.dataset.demander) { etat.confirme = cible.dataset.demander; return dessiner(); }
+  if (cible.dataset.action === 'annuler-deconnexion') { etat.confirme = null; return dessiner(); }
+  if (cible.dataset.deconnecter) {
+    const id = cible.dataset.deconnecter; etat.connectes = etat.connectes.filter((x) => x !== id); etat.confirme = null;
+    if (etat.choisi === id) etat.choisi = etat.connectes[0] ?? null;
+    if (!etat.connectes.length) etat.tuile = false;
+    return dessiner();
+  }
   if (cible.dataset.courtier) { etat.choisi = cible.dataset.courtier; etat.tuile = false; return dessiner(); }
   if (cible.id === 'ajouter') { etat.tuile = false; etat.dialogue = 'choix'; return dessiner(); }
   if (cible.dataset.action === 'ajouter') { etat.dialogue = 'choix'; return dessiner(); }
@@ -271,7 +300,7 @@ document.addEventListener('click', (e) => {
   if (cible.dataset.nouveau) { etat.dialogue = cible.dataset.nouveau; return dessiner(); }
   if (!cible.closest('#tuile')) { etat.tuile = false; dessiner(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { etat.tuile = false; etat.dialogue = null; dessiner(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { etat.confirme = null; etat.tuile = false; etat.dialogue = null; dessiner(); } });
 dessiner();
 </script>
 </body>
