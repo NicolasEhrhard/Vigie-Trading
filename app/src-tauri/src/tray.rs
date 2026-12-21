@@ -13,12 +13,11 @@ use tauri::{AppHandle, Manager, Wry};
 
 use crate::alerts;
 use crate::broker::catalogue::TRADE_REPUBLIC_CONNECTION;
-use crate::commands::{read_entries, summarise, today, Entry};
+use crate::commands::{gain_of_the_day, read_entries, today, Day, Entry};
 use crate::db::connections;
 use crate::db::repo::{self, Whose};
 use crate::events;
 use crate::state::{AppState, ConnectionState};
-use crate::sync::PriceBoard;
 
 /// Copy of the discreet mode of the screen.
 const DISCREET_KEY: &str = "ui.discret";
@@ -205,9 +204,9 @@ async fn follow(app: AppHandle) {
                 .await
                 .unwrap_or(None)
         };
-        let day = entries
-            .as_deref()
-            .and_then(|entries| gain_of_the_day(entries, &state.prices));
+        let day = entries.as_deref().and_then(|entries| {
+            gain_of_the_day(entries, &state.prices, today(), Utc::now().timestamp())
+        });
         if connected {
             check_portfolio(&state, entries.as_deref(), day).await;
         }
@@ -228,27 +227,6 @@ async fn follow(app: AppHandle) {
             Err(error) => tracing::warn!(%error, "could not write the tray icon"),
         }
     }
-}
-
-/// The figures of the square of the top bar, all accounts together.
-#[derive(Debug, Clone, Copy)]
-struct Day {
-    gain: f64,
-    pct: Option<f64>,
-}
-
-/// `None` while no price has arrived for anything held.
-fn gain_of_the_day(entries: &[Entry], prices: &PriceBoard) -> Option<Day> {
-    let held: Vec<&Entry> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
-    let waiting = !held.is_empty() && held.iter().all(|entry| prices.get(&entry.isin).is_none());
-    if entries.is_empty() || waiting {
-        return None;
-    }
-    let summary = summarise(entries, prices, today(), Utc::now().timestamp());
-    Some(Day {
-        gain: summary.today.gain,
-        pct: summary.today.pct,
-    })
 }
 
 /// The alert of the whole portfolio, judged only once a price of today has arrived: before the

@@ -593,6 +593,32 @@ pub(crate) fn summarise(
     }
 }
 
+/// The figures of the square of the top bar, the accounts of one broker.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Day {
+    pub(crate) gain: f64,
+    pub(crate) pct: Option<f64>,
+}
+
+/// `None` while no price has arrived for anything held.
+pub(crate) fn gain_of_the_day(
+    entries: &[Entry],
+    prices: &PriceBoard,
+    today: NaiveDate,
+    now: i64,
+) -> Option<Day> {
+    let held: Vec<&Entry> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
+    let waiting = !held.is_empty() && held.iter().all(|entry| prices.get(&entry.isin).is_none());
+    if entries.is_empty() || waiting {
+        return None;
+    }
+    let summary = summarise(entries, prices, today, now);
+    Some(Day {
+        gain: summary.today.gain,
+        pct: summary.today.pct,
+    })
+}
+
 /// The gain of the day split by line, the best first. Every line starts from the same close
 /// as the whole portfolio, so that the lines add up to its figure. A line sold today, or one
 /// that only paid a dividend today, is kept.
@@ -639,9 +665,9 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
 #[derive(Debug, Serialize)]
 pub struct DayPoint {
     /// Unix seconds UTC.
-    t: i64,
+    pub(crate) t: i64,
     /// Gain of the day at that time, in euros.
-    gain: f64,
+    pub(crate) gain: f64,
 }
 
 /// Trade Republic prices through the day, by instrument: time in unix seconds and price in

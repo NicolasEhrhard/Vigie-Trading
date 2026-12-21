@@ -800,6 +800,83 @@ async fn la_valeur_des_connexions_est_le_total_du_portefeuille() {
     }
 }
 
+/// Le gain du jour de chaque onglet (PLAN-12 D4) : celui de ses seuls comptes. Trade Republic dit
+/// le chiffre de sa barre, avec ou sans autre courtier ; IG, la variation de son capital.
+#[tokio::test]
+async fn chaque_onglet_dit_le_gain_du_jour_de_son_seul_courtier() {
+    use crate::views::brokers_day::brokers_day_at;
+    let prices = price_board();
+    let days = |db: &Db| {
+        let db = db.clone();
+        async move {
+            serde_json::to_value(
+                brokers_day_at(&db, &price_board(), today(), NOW)
+                    .await
+                    .unwrap(),
+            )
+            .unwrap()
+        }
+    };
+    let (alone, alone_path) = open_frozen();
+    let before = days(&alone).await;
+    let bar = portfolio_summary_at(&alone, &Whose::of("tr"), &prices, "ALL", today(), NOW)
+        .await
+        .unwrap();
+    assert_eq!(before[0]["connection"], "tr");
+    assert_eq!(before[0]["gain"].as_f64().unwrap(), bar.today.gain);
+    assert_eq!(before[0]["curve"], json!([]));
+
+    let (db, path, _server) = base_with_ig().await;
+    // Un troisième courtier, comptant, qui détient le même titre.
+    db.call(|conn| {
+        conn.execute_batch(
+            "INSERT INTO connections(id, broker, label, environment)
+               VALUES('xtb', 'XTB', 'XTB', 'LIVE');
+             INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency)
+               VALUES('xtb:1', 'CTO', 'CTO', 'xtb', '1', 'CASH', 'EUR');
+             INSERT INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+               SELECT 'xtb:1', isin, 40, synced_at, 'xtb' FROM broker_positions
+               WHERE qty > 0 LIMIT 1;",
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let all = days(&db).await;
+    let of = |id: &str| {
+        all.as_array()
+            .unwrap()
+            .iter()
+            .find(|day| day["connection"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(of("tr"), before[0]);
+    assert!(of("xtb").is_object());
+    let ig = of("ig");
+    let curve = ig["curve"].as_array().unwrap();
+    assert_eq!(curve.last().unwrap()["gain"], ig["gain"]);
+    assert!(ig["gain"].as_f64().unwrap().abs() > 0.0);
+    // Rien lu aujourd'hui : pas de gain, plutôt que zéro.
+    let tomorrow = brokers_day_at(&db, &prices, today().succ_opt().unwrap(), NOW + 86_400)
+        .await
+        .unwrap();
+    let tomorrow = serde_json::to_value(tomorrow).unwrap();
+    let ig = tomorrow
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|day| day["connection"] == "ig")
+        .unwrap();
+    assert!(ig.get("gain").is_none());
+    drop((alone, db));
+    for path in [alone_path, path] {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+}
+
 /// Avec la connexion fictive, chaque valeur ne compte que ses comptes comptants.
 #[tokio::test]
 async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {

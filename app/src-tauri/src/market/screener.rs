@@ -121,7 +121,13 @@ mod tests {
             println!("{} {:?}", place.label, start.elapsed());
         }
         let view = db
-            .call(|conn| crate::views::screener::build(conn, Utc::now().timestamp()))
+            .call(|conn| {
+                crate::views::screener::build(
+                    conn,
+                    &crate::db::repo::Whose::Every,
+                    Utc::now().timestamp(),
+                )
+            })
             .await
             .unwrap();
         let text = serde_json::to_string(&view).unwrap();
