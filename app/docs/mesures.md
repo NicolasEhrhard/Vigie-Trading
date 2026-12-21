@@ -305,3 +305,32 @@ Mesures nouvelles de l'étape (§ 7.3), même jeu :
 Lecture : tout est dans les 10 % (le plus fort écart, +6,7 %, est la première lecture de la fiscalité, une seule mesure de 20 ms : la médiane sur 20 répétitions ne bouge pas, +0,6 %) et sous les plafonds. `connections_list` lit les comptes et les cours comme le portefeuille, d'où ses 7,6 ms ; il est appelé à l'ouverture, à chaque `connections-changed` et toutes les 15 secondes par la barre du haut.
 
 Remarque : la référence est celle du lot 88, mesurée il y a quelques heures sur cette machine. Je n'ai pas remesuré le code du lot 88 dans une copie de travail ; les écarts de quelques pour cent sont dans le bruit habituel d'une machine de bureau.
+
+## Étape 9, lot 103 (livraison 0.12.0)
+
+2026-12-21, même jeu fictif (PLAN-5 § 7.2, `bilan_mesures::fill`), version compilée, `cargo test --release mesures_etape7`, `mesures_etape8`, `mesures_etape9 -- --ignored --nocapture`. SQLite v10.
+
+**Les mesures de ce jour sont plus lentes que celles du lot 95 sur le même code.** Pour ne pas conclure à tort, j'ai reconstruit la 0.11.0 (commit `e99ce28`, un `git worktree` hors du dépôt, effacé depuis) et je l'ai remesurée dans la même heure, sur la même machine, qui n'était pas au repos (d'autres programmes ouverts : charge processeur d'environ 30 %). Les passes de la 0.12.0 sont celles de la même heure ; elles varient d'une passe à l'autre de ±10 %.
+
+| Mesure | Lot 95 (0.11.0, 18/12) | 0.11.0 remesurée (21/12) | 0.12.0 (passes du 21/12) | Écart 0.12.0 / 0.11.0 du jour |
+|---|---|---|---|---|
+| `bilan_get`, médiane | 165,6 ms | 184,5 ms | 181,1 à 201,0 ms | −2 % à +9 % |
+| Fiscalité 2026, médiane | 18,0 ms | 21,7 ms | 20,4 à 22,6 ms | −6 % à +4 % |
+| Création d'une base vierge, médiane | 16,9 ms | 18,7 ms | 18,4 à 21,9 ms | −2 % à +17 % |
+| Synchronisation rejouée (lecture et écriture), médiane | 22,2 ms | 24,5 ms | 25,1 à 27,8 ms | +2 % à +13 % |
+| `connections_list`, une connexion, médiane | 7,6 ms | 9,0 ms | 8,5 ms | −6 % |
+
+Lecture : sur le même jour, rien ne bouge de façon systématique. Les chiffres du lot 95 ne sont pas retrouvables ce jour-là (+10 à +20 % pour les deux versions), et une passe isolée peut monter à +17 % ou +13 % (création de base, synchronisation) sans que le code ait changé de chemin : les lots 96 à 102 n'ajoutent aucune lecture ni écriture à ces calculs (la photographie est identique à chaque lot). La création d'une base vierge joue une migration de plus (v10, six tables) : environ 1 ms de plus, une fois au premier lancement. **À refaire sur une machine au repos si tu veux une mesure plus nette.**
+
+Une passe a mesuré le double (`bilan_get` 424 à 443 ms) pendant une compilation et une activité du poste : écartée, notée ici.
+
+Mesures nouvelles de l'étape (§ 7.3), même jeu, avec une connexion IG (un compte, une position, 600 lectures du jour) :
+
+| Mesure | Médiane | 95e centile | Plafond |
+|---|---|---|---|
+| `connections_list`, deux connexions | 8,5 à 9,1 ms | 9,6 à 9,9 ms | 20 ms |
+| `leverage_view` (compte, positions, gains) | 0,1 ms | 0,1 à 0,3 ms | — |
+| `portfolio_summary` ALL, avec IG et ses onglets | 9,6 à 10,9 ms | 10,4 à 12,8 ms | — |
+| `portfolio_summary` CTO (sans IG) | 8,9 à 9,3 ms | 10,2 à 10,9 ms | — |
+
+Lecture : l'ajout d'IG (capital, gain du jour par ses 600 lectures, détail par connexion) coûte environ 1 ms sur le résumé de la barre du haut, qui est demandé à chaque changement de cours.

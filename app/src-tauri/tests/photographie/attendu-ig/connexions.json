@@ -1,0 +1,46 @@
+{
+  "connections": [
+    {
+      "accounts": ["Spread betting","CFD"],
+      "broker": "IG",
+      "brokerName": "IG",
+      "capabilities": {
+        "access": "OFFICIAL_API",
+        "families": ["LEVERAGED"],
+        "livePrices": false,
+        "taxDocument": false,
+        "watchlist": false
+      },
+      "colour": "#e4572e",
+      "country": "GB",
+      "dataAsOf": 1797339600,
+      "environment": "DEMO",
+      "id": "ig",
+      "label": "IG",
+      "lastSyncAt": 1797274800,
+      "runningGain": 248.0,
+      "status": "UP_TO_DATE",
+      "value": 12748.0,
+      "valueIsClose": false
+    },
+    {
+      "accounts": ["PEA","CTO","Crypto"],
+      "broker": "TRADE_REPUBLIC",
+      "brokerName": "Trade Republic",
+      "capabilities": {"access":"UNOFFICIAL","families":["CASH"],"livePrices":true,"taxDocument":false,"watchlist":true},
+      "colour": "#c3cad5",
+      "country": "DE",
+      "dataAsOf": 1797339000,
+      "environment": "LIVE",
+      "id": "tr",
+      "label": "Trade Republic",
+      "lastSyncAt": 1797339000,
+      "status": "UP_TO_DATE",
+      "value": 6753.0,
+      "valueIsClose": false
+    }
+  ],
+  "marketLive": true,
+  "serviceFailing": false,
+  "toReview": 0
+}

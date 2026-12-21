@@ -127,6 +127,8 @@ fn json_text(value: &Value) -> String {
 
 /// Ce que les photographies ont vu pendant l'essai.
 struct Shots {
+    /// Le dossier des réponses attendues.
+    folder: PathBuf,
     record: bool,
     seen: BTreeSet<String>,
     failures: Vec<String>,
@@ -134,7 +136,12 @@ struct Shots {
 
 impl Shots {
     fn new() -> Self {
+        Self::in_folder(folder())
+    }
+
+    fn in_folder(folder: PathBuf) -> Self {
         Self {
+            folder,
             record: std::env::var(RECORD).is_ok_and(|value| value == "enregistrer"),
             seen: BTreeSet::new(),
             failures: Vec::new(),
@@ -155,9 +162,9 @@ impl Shots {
             self.seen.insert(file.to_owned()),
             "photographie nommée deux fois : {file}"
         );
-        let path = folder().join(file);
+        let path = self.folder.join(file);
         if self.record {
-            std::fs::create_dir_all(folder()).expect("dossier");
+            std::fs::create_dir_all(&self.folder).expect("dossier");
             std::fs::write(&path, text).expect("écriture");
             return;
         }
@@ -177,7 +184,7 @@ impl Shots {
 
     /// Échoue en nommant chaque fichier qui diffère, ou garde la référence à jour.
     fn finish(self) {
-        let stale: Vec<String> = std::fs::read_dir(folder())
+        let stale: Vec<String> = std::fs::read_dir(&self.folder)
             .map(|entries| {
                 entries
                     .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
@@ -187,7 +194,7 @@ impl Shots {
             .unwrap_or_default();
         if self.record {
             for name in &stale {
-                let _ = std::fs::remove_file(folder().join(name));
+                let _ = std::fs::remove_file(self.folder.join(name));
             }
             println!("photographie : {} fichiers enregistrés", self.seen.len());
             return;
@@ -203,6 +210,11 @@ impl Shots {
             failures.join("\n")
         );
     }
+}
+
+/// Le dossier de la photographie d'IG, à côté de l'ancienne sans y toucher (PLAN-9 lot 103).
+fn folder_ig() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/photographie/attendu-ig")
 }
 
 /// Les premières lignes qui diffèrent, pour que l'échec dise où regarder.
@@ -509,6 +521,135 @@ fn sessions_of(
             credentials: true,
         },
     )])
+}
+
+// ---- La photographie d'IG (PLAN-9 lot 103) ------------------------------------------------
+
+/// Les réponses du serveur IG fictif quand le compte a bougé.
+fn ig_accounts(gain: f64) -> crate::ig::faux_serveur::Reply {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/ig-samples/accounts.json");
+    let mut accounts: Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    accounts["accounts"][0]["balance"]["profitLoss"] = gain.into();
+    crate::ig::faux_serveur::Reply::json(200, &accounts.to_string())
+}
+
+fn ig_markets(bid: f64, offer: f64) -> crate::ig::faux_serveur::Reply {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/ig-samples/markets.json");
+    let mut markets: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    markets["marketDetails"][0]["snapshot"]["bid"] = bid.into();
+    markets["marketDetails"][0]["snapshot"]["offer"] = offer.into();
+    crate::ig::faux_serveur::Reply::json(200, &markets.to_string())
+}
+
+/// La base figée avec, en plus, la connexion à IG lue sur le serveur fictif : une lecture la
+/// veille au soir, une lecture complète, puis deux rafraîchissements dans la journée. Rien ne
+/// touche au réseau, au coffre ni à l'horloge.
+async fn base_with_ig() -> (Db, PathBuf, crate::ig::faux_serveur::FauxServeur) {
+    use crate::broker::ig::Ig;
+    use crate::db::connections;
+    use crate::ig::faux_serveur::FauxServeur;
+    use crate::ig::{Credentials, IgClient, Settings};
+    use crate::sync::leverage::{read_once, refresh_prices, Reading, Refresh};
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (db, path) = open_frozen();
+    db.call(|conn| connections::ensure(conn, "ig", "IG", "IG", "DEMO", 1))
+        .await
+        .unwrap();
+    let server = FauxServeur::standard().await;
+    let client = IgClient::with_settings(
+        reqwest::Client::builder().no_proxy().build().unwrap(),
+        &server.url,
+        Credentials {
+            api_key: "CLE-FICTIVE".into(),
+            identifier: "identifiant-fictif".into(),
+            password: "mot-de-passe-fictif".into(),
+        },
+        Settings {
+            calls_per_minute: 1000,
+            quota_wait: std::time::Duration::from_millis(1),
+        },
+    );
+    let reading = Reading {
+        errors: ErrorLog::new(db.clone(), || {}),
+        db: db.clone(),
+        connection: "ig".into(),
+        emit: crate::sync::silent(),
+    };
+    let ig = Ig { client: &client };
+    // La veille à 20 h, puis aujourd'hui à 9 h 30 et à 14 h (heure de Paris).
+    let last_night = NOW - 18 * 3600;
+    assert_eq!(
+        read_once(&reading, ig, last_night).await,
+        crate::sync::leverage::Outcome::Complete
+    );
+    server.route("GET", "/markets", vec![ig_markets(7_610.0, 7_611.0)]);
+    server.route("GET", "/accounts", vec![ig_accounts(228.0)]);
+    assert_eq!(
+        refresh_prices(&reading, ig, NOW - 4 * 3600 - 1800).await,
+        Refresh::Done
+    );
+    server.route("GET", "/markets", vec![ig_markets(7_620.0, 7_621.0)]);
+    server.route("GET", "/accounts", vec![ig_accounts(248.0)]);
+    assert_eq!(refresh_prices(&reading, ig, NOW).await, Refresh::Done);
+    (db, path, server)
+}
+
+/// Ce que l'étape 9 montre d'un compte à levier, à une date fixe : le total général et le détail
+/// par connexion, la carte, le compte et ses positions, la courbe du jour. Les réponses de
+/// l'ancienne photographie ne bougent pas : celle-ci vit à côté.
+#[tokio::test]
+async fn photographie_d_ig() {
+    use crate::state::ConnectionState;
+    use crate::views::connexions::{connections_at, SessionFacts};
+    let (db, path, _server) = base_with_ig().await;
+    let prices = price_board();
+    let mut shots = Shots::in_folder(folder_ig());
+
+    let mut sessions = sessions_of(ConnectionState::Connected);
+    sessions.insert(
+        "ig".to_owned(),
+        SessionFacts {
+            state: ConnectionState::Connected,
+            credentials: true,
+        },
+    );
+    shots.json(
+        "connexions",
+        connections_at(&db, &prices, &sessions, true, NOW).await,
+    );
+    shots.json(
+        "levier-ig",
+        crate::views::leverage::leverage_at(&db, "ig").await,
+    );
+    for scope in ["ALL", "CTO"] {
+        shots.json(
+            &format!("resume-{scope}"),
+            portfolio_summary_at(&db, &prices, scope, today(), NOW).await,
+        );
+    }
+    let entries = db.call(read_entries).await.unwrap();
+    let last_night = crate::domain::perf::end_of_day(today().pred_opt().unwrap());
+    let leveraged = db
+        .call(move |conn| crate::views::leverage_day::read_days(conn, last_night, NOW))
+        .await
+        .unwrap();
+    shots.json(
+        "courbe-du-jour",
+        Ok::<_, AppError>(crate::commands::day_curves(
+            &entries,
+            &day_history(),
+            &prices,
+            &leveraged,
+            today(),
+            NOW,
+        )),
+    );
+    shots.finish();
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
 }
 
 /// Sur la base figée migrée, la valeur des connexions est le total du portefeuille.

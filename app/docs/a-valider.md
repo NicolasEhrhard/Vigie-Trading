@@ -1516,3 +1516,31 @@ Vérifié (9 tests de plus, **547 en tout, tous passent**, photographie identiqu
 1. **Les chiffres des comptes sont aussi rafraîchis**, pas seulement les cours : sans cela le gain calculé à la minute ne retomberait plus sur le gain du compte (lu à la demi-heure), et le contrôle du lot 100 donnerait un faux avertissement. Un appel de plus par minute (deux au total).
 2. **Pas de pause hors des heures de marché** : IG est ouvert presque en continu ; deux appels par minute restent loin du quota. À revoir si l'essai sur ton compte démo montre un refus.
 3. **Vérifié sur le serveur fictif seulement** ; le délai réel des cours d'IG (`delayTime`) et le comportement des marchés fermés sont à regarder sur ton compte démo.
+
+## Étape 9 — Lot 103 : livraison, cible 0.12.0
+
+Versions à 0.12.0 : `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`. `NOUVEAUTES.md` : section 0.12.0, avec la phrase sur la base qui passe à une nouvelle version (SQLite v10 : une Vigie plus ancienne ne pourra plus l'ouvrir).
+
+Livré :
+- **Photographie d'IG** (`photographie_d_ig`, réponses dans `tests/photographie/attendu-ig/`, **à côté** de l'ancienne : `attendu/` n'a pas bougé, jamais réenregistrée). Elle monte la base figée avec une connexion IG lue sur le serveur fictif : une lecture la veille au soir, deux rafraîchissements dans la journée. Elle fixe la carte (`connexions`), le compte et ses positions (`levier-ig`), le résumé général avec ses onglets par connexion (`resume-ALL`), le résumé CTO sans IG (`resume-CTO`, qui prouve que rien d'IG ne fuit dans un autre périmètre) et la courbe du jour (`courbe-du-jour`). `Shots` reçoit un dossier en paramètre ; son comportement pour l'ancienne photographie est inchangé.
+- **Recette d'écran** : `docs/captures/etape9/` (dix captures du banc d'essai, cœur simulé, **chiffres inventés, aucun identifiant ni donnée réelle**) : IG proposé, formulaire, refus d'IG (message du D12), carte connectée, comptes et positions, barre du haut à deux courtiers avec le détail du jour, onglet IG en mode discret, onglet IG en thème clair, IG déconnecté alors que Trade Republic reste à jour, fenêtre étroite.
+- **Mesures** : `mesures.md`, section lot 103, avec `mesures_etape9` (connexions, vue du levier, résumé avec IG).
+- **L'essai réel** : `docs/ig.md` § « L'essai sur ton compte démo, puis réel » (la marche à suivre), et trois points de plus à confirmer (12 à 14, venus des lots 100 à 102).
+
+Mise à niveau 0.11.0 → 0.12.0 : la v10 est purement additive (six tables, aucune table existante touchée). Vérifiée par les tests de la migration (lot 97, repassés dans les 548) : toutes les tables de la base figée passée en v9 ont la même structure et les mêmes lignes après la v10, les six nouvelles sont vides, une seconde ouverture ne change rien, une migration qui échoue en route laisse la base en v9, une base v11 est refusée. **Je n'ai pas lancé la fenêtre native sur une base de démonstration cette fois** : la 0.12.0 ne s'essaie pas sur ta vraie base avant publication (une base v10 est refusée par la 0.11.0 installée).
+
+Qualité, sur `main` après les lots 96 à 102 et la bascule de version : `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `npx tsc --noEmit` propres ; `cargo test` : **548 passés, 10 ignorés** (les mesures et la base de démonstration), 0 échec ; `photographie_des_ecrans` identique à chaque lot ; liste autorisée de Trade Republic et de `tr/read_only.rs` inchangées ; la liste d'IG ne compte que des `GET`, `POST /session` et `PUT /session` (test de lecture seule).
+
+Mesures : sur ce poste, qui n'était pas au repos ce jour-là, les chiffres du lot 95 ne se retrouvent pas, même avec le code de la 0.11.0 ; remesurée le même jour, la 0.12.0 n'a pas d'écart systématique (voir `mesures.md`). Le plafond de `connections_list` à deux connexions (20 ms) est tenu : 9 ms.
+
+Écarts au plan :
+1. **Pas d'installeur construit** (`npx tauri build`) ni de signature : ce n'était pas demandé par PLAN-9 et la clé de signature est la tienne. La publication (tag, poussée, version GitHub) reste à toi.
+2. **Mesures bruitées** (ci-dessus) : à refaire sur une machine au repos si tu veux des écarts nets.
+3. **Captures du banc d'essai, pas de la fenêtre Tauri** : le cœur est simulé (`mockIPC`).
+4. **Marge par position non montrée** (lot 100, écart 2), reprise dans le point 12 de `docs/ig.md`.
+
+### Ce qui reste à toi
+
+- L'essai sur ton compte **démo** IG puis **réel** (`docs/ig.md`), et la lecture des points 1 à 14 « à confirmer ».
+- La décision de publier la 0.12.0 (tag, poussée, version GitHub). Aucune n'a été faite : `main` porte 8 commits locaux de l'étape 9 (96 à 103), plus ceux de l'étape 8.
+- Si l'essai contredit une hypothèse de `docs/ig.md` (format des montants, formule du gain, session v2 ou v3), la correction va dans le code et les échantillons inventés, jamais dans une copie d'une vraie réponse.

@@ -58,7 +58,7 @@ mockIPC((name, args) => {
     case "catalogue_list": return [{ ...trEntry, available: !(scenarios[scenario] ?? scenarios.vierge).connections.length }];
     case "auth_status": return authStates[scenario] ?? { state: "loggedOut" };
     case "settings_get": return scenario === "discret" && args.key === "ui.discret" ? "1" : null;
-    case "app_version": return "0.11.0";
+    case "app_version": return "0.12.0";
     case "portfolio_summary": return empty;
     case "search": return { hits: [{ isin: "FR0000130809", name: "Société Générale" }], limited: !(scenarios[scenario]?.marketLive) };
     case "watchlist_get": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "day_sparks_list":

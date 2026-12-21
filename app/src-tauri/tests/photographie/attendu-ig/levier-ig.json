@@ -1,0 +1,59 @@
+{
+  "accounts": [
+    {
+      "asOf": 1797339600,
+      "available": 8569.25,
+      "capital": 10248.0,
+      "currency": "EUR",
+      "exposure": 15732.0,
+      "gainsAgree": true,
+      "id": "ig:AAAAA",
+      "kind": "SPREADBET",
+      "label": "Spread bet",
+      "leverage": 1.535128805620609,
+      "margin": 1250.5,
+      "positions": [
+        {
+          "currency": "EUR",
+          "dealId": "DIAAAAAAAAAAAA1",
+          "epic": "XX.D.FICTIF.A.IP",
+          "gain": 240.0,
+          "name": "Marché fictif A",
+          "openLevel": 7500.0,
+          "openedAt": 1796891400,
+          "price": 7620.0,
+          "side": "BUY",
+          "size": 2.0
+        },
+        {
+          "currency": "EUR",
+          "dealId": "DIAAAAAAAAAAAA2",
+          "epic": "XX.D.FICTIF.B.CASH",
+          "gain": 7.999999999999972,
+          "name": "Action fictive B",
+          "openLevel": 50.0,
+          "openedAt": 1796994300,
+          "price": 49.2,
+          "side": "SELL",
+          "size": 10.0
+        }
+      ],
+      "runningGain": 248.0
+    },
+    {
+      "asOf": 1797339600,
+      "available": 2500.0,
+      "capital": 2500.0,
+      "currency": "EUR",
+      "exposure": -0.0,
+      "gainsAgree": true,
+      "id": "ig:BBBBB",
+      "kind": "CFD",
+      "label": "CFD",
+      "leverage": -0.0,
+      "margin": 0.0,
+      "positions": [],
+      "runningGain": 0.0
+    }
+  ]
+}

@@ -2,6 +2,16 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.12.0
+
+Rien ne donne de conseil. **Vigie ne passe jamais d'ordre chez IG** : elle ne fait que lire.
+
+- **IG**, un second courtier, par l'API officielle : ton compte spread betting ou CFD (démo ou réel) se connecte depuis l'écran Connexions, avec ta clé d'API, ton identifiant et ton mot de passe, gardés dans le coffre de ton ordinateur. Pour un compte à levier, Vigie montre trois chiffres séparés : le capital (tes fonds plus tes gains en cours), l'exposition (la valeur des positions, qui n'est pas ton argent) et le levier (exposition ÷ capital), puis tes positions : sens, taille, niveau d'ouverture, cours et gain en cours. Les cours se rafraîchissent une fois par minute.
+- **Le total du haut** reste général : il compte le capital de tous tes comptes, IG compris, et le gain général de la journée. Un clic sur le gain du jour ouvre le détail, avec un onglet « Tous » et un onglet par courtier.
+- La fiscalité ne calcule pas encore les comptes à levier ; elle le dit.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.11.0
 
 - **Connexions**, nouvel écran : l'état de chaque connexion, la date de ses données et ce qu'elle sait faire. Vigie s'ouvre désormais même si Trade Republic n'est pas connecté : elle montre tes comptes tels qu'à la dernière synchronisation, avec les derniers cours de clôture. La recherche se limite alors aux titres déjà connus. La connexion à Trade Republic se fait depuis cet écran. Rien n'envoie quoi que ce soit à Trade Republic.

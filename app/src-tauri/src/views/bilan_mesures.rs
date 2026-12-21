@@ -419,3 +419,147 @@ async fn mesures_etape8() {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
     }
 }
+
+/// The measures of step 9 (PLAN-9 § 7.3), on the same portfolio with a connection to IG added:
+/// `cargo test --release mesures_etape9 -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "a measure, not a test"]
+async fn mesures_etape9() {
+    use crate::db::connections;
+    use crate::db::leverage::{self, LevAccount, LevBalance, LevInstrument, LevPosition, LevPrice};
+    use crate::state::ConnectionState;
+    let today: NaiveDate = "2026-12-14".parse().unwrap();
+    let now = perf::end_of_day(today);
+    let path = std::env::temp_dir().join(format!("vigie-mesures9-{}.db", std::process::id()));
+    let db = Db::open(&path).unwrap();
+    db.call(move |conn| {
+        fill(conn, today)?;
+        connections::ensure(conn, "ig", "IG", "IG", "DEMO", 1)?;
+        let account = LevAccount {
+            id: "ig:AAAAA".into(),
+            connection_id: "ig".into(),
+            external_id: "AAAAA".into(),
+            kind: "SPREADBET".into(),
+            label: "Spread bet".into(),
+            currency: "EUR".into(),
+        };
+        leverage::upsert_account(conn, &account)?;
+        leverage::upsert_instrument(
+            conn,
+            &LevInstrument {
+                epic: "XX.D.FICTIF.A.IP".into(),
+                name: "Marché fictif A".into(),
+                kind: None,
+                currency: None,
+            },
+            1,
+        )?;
+        leverage::upsert_price(
+            conn,
+            &LevPrice {
+                epic: "XX.D.FICTIF.A.IP".into(),
+                bid: Some(7_600.0),
+                offer: Some(7_601.0),
+                status: None,
+                as_of: now,
+            },
+        )?;
+        leverage::replace_positions(
+            conn,
+            "ig:AAAAA",
+            &[LevPosition {
+                account_id: "ig:AAAAA".into(),
+                deal_id: "D1".into(),
+                epic: "XX.D.FICTIF.A.IP".into(),
+                direction: "BUY".into(),
+                size: 2.0,
+                open_level: 7_500.0,
+                currency: "EUR".into(),
+                contract_size: 1.0,
+                opened_at: Some(now - 86_400),
+            }],
+        )?;
+        // A reading a minute through the day: what a day of refreshes leaves.
+        for minute in 0..600 {
+            leverage::add_balance(
+                conn,
+                &LevBalance {
+                    account_id: "ig:AAAAA".into(),
+                    as_of: now - 36_000 + minute * 60,
+                    balance: 10_000.0,
+                    deposit: 1_250.0,
+                    profit_loss: 200.0 + minute as f64 * 0.1,
+                    available: 8_500.0,
+                },
+            )?;
+        }
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let prices = PriceBoard::default();
+    let facts = |state| crate::views::connexions::SessionFacts {
+        state,
+        credentials: true,
+    };
+    let sessions = std::collections::HashMap::from([
+        ("tr".to_owned(), facts(ConnectionState::Connected)),
+        ("ig".to_owned(), facts(ConnectionState::Connected)),
+    ]);
+    let measure = |name: &str, times: &mut Vec<f64>| {
+        times.sort_by(f64::total_cmp);
+        println!(
+            "{name} : médiane {:.1} ms, 95e centile {:.1} ms",
+            (times[RUNS / 2 - 1] + times[RUNS / 2]) / 2.0,
+            times[RUNS * 95 / 100 - 1]
+        );
+    };
+    crate::views::connexions::connections_at(&db, &prices, &sessions, true, now)
+        .await
+        .unwrap();
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::views::connexions::connections_at(&db, &prices, &sessions, true, now)
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("connections_list, deux connexions", &mut times);
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::views::leverage::leverage_at(&db, "ig")
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("leverage_view", &mut times);
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::commands::portfolio_summary_at(&db, &prices, "ALL", today, now)
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("portfolio_summary ALL, avec IG et ses onglets", &mut times);
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        let view = crate::commands::portfolio_summary_at(&db, &prices, "CTO", today, now)
+            .await
+            .unwrap();
+        std::hint::black_box(serde_json::to_string(&view).unwrap());
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    measure("portfolio_summary CTO (sans IG)", &mut times);
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}

@@ -66,8 +66,22 @@ Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus p
 | 9 | Le format des dates `from` et `to` de l'historique (Vigie envoie `2026-12-01T00:00:00`) et la taille de page acceptée (100) | `ig::IgClient::transactions` |
 | 10 | Le corps de `PUT /session` (Vigie envoie `accountId` et `defaultAccount: false`) et son effet : le compte préféré du client ne doit pas changer | D2, `ig::IgClient::choose` |
 | 11 | Le nom des champs en majuscules (`createdDateUTC`, `updateTimeUTC`) et la présence de `contractSize` dans les positions | `ig/models.rs` |
+| 12 | (lot 100) La marge d'une position : l'API la donne-t-elle sans appel de plus (sinon Vigie ne montre que la marge du compte) ? | l'écran des positions |
+| 13 | (lot 102) `GET /accounts` rend-il un `profitLoss` qui suit les cours à la minute, et le `snapshot` de `GET /markets` est-il retardé (`delayTime`) ou sans cours quand le marché est fermé ? | la minute de rafraîchissement, le contrôle du gain |
+| 14 | (lot 101) Au premier rafraîchissement d'un jour, le gain du jour part-il bien de la dernière lecture de la veille, et un dépôt ou un retrait est-il listé dans l'historique à temps pour ne pas fausser le gain ? | le gain du jour d'IG |
 
 Pour répondre, **il n'y a pas de commande de contrôle à part** (le lot 99 l'avait envisagée) : elle aurait été un second chemin de lecture à garder en lecture seule. La première connexion au compte démo (lot 103) est le contrôle : Vigie lit comme il le fera toujours, et une réponse qu'il ne comprend pas s'écrit dans le journal des erreurs, sous la source `IG` et le nom de l'appel (`accounts`, `positions`, `operations`), avec le nom du champ fautif. Ce journal reste sur la machine de l'utilisateur ; s'il en partage une ligne, il relit qu'elle ne montre ni montant ni identifiant (le texte d'une erreur de type peut citer la valeur reçue).
+
+## L'essai sur ton compte démo, puis réel (lot 103)
+
+C'est le seul contrôle que je ne peux pas faire : il demande ta clé et tes identifiants, que je n'utilise jamais. Dans l'ordre :
+
+1. Crée ou ouvre ton compte **démo** IG et sa clé d'API (réglages du compte IG). Dans Vigie, onglet **Connexions → Ajouter un courtier → IG**, environnement **Démo**. Vigie ne fait que lire.
+2. Regarde la carte : capital, « gains en cours », puis **Voir le détail** : marge, disponible, exposition, levier, positions. Compare ces chiffres à ceux de l'écran d'IG.
+3. Si une ligne du **journal des erreurs** (source `IG`, ou `APP` / `levier`) apparaît, c'est un point de la liste ci-dessus : relis-la avant de la partager (elle peut citer une valeur reçue), puis dis-moi laquelle.
+4. Laisse tourner quelques minutes (une lecture complète tous les 30 min, un rafraîchissement chaque minute) et regarde l'onglet **IG** du détail du jour : la courbe doit bouger.
+5. Seulement ensuite, ajoute le compte **réel**, avec l'environnement **Réel**.
+6. Une réponse du compte démo qui contredit un point de la liste ci-dessus se corrige dans le code et dans `docs/ig-samples/` (échantillons inventés : jamais de copie d'une vraie réponse).
 
 ## Essayer sans compte : le faux serveur et `VIGIE_IG_URL` (lot 99)
 
