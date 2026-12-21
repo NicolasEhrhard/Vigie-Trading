@@ -108,7 +108,7 @@ export function summary(view: ConnectionsView | null): { etat: string; text: str
 }
 
 /**
- * State of the connections. It lives in the panel of the alerts (the bell of the top bar): this
+ * State of the connections. It lives in the panel of the settings (the cog of the top bar): this
  * builds its section, and the indicator of the full screen ribbon opens that panel.
  */
 export function createStatusPanel(
@@ -117,7 +117,7 @@ export function createStatusPanel(
   onOpen: () => void,
 ) {
   const indicators = [...document.querySelectorAll<HTMLButtonElement>(".connexion")];
-  const bell = document.querySelector<HTMLButtonElement>("#cloche");
+  const cog = document.querySelector<HTMLButtonElement>("#reglages");
 
   const panel = node("section", "panneau-etat integre");
   const list = node("ul");
@@ -142,9 +142,10 @@ export function createStatusPanel(
       // In a narrow window only the dot stays; the title says what it means.
       indicator.title = shown.text;
     }
-    // The bell tells that a broker needs a look, as it tells a new alert.
-    bell?.classList.toggle("a-revoir", shown.etat === "erreur" || shown.etat === "attente");
-    if (bell) bell.title = shown.etat === "erreur" || shown.etat === "attente" ? `Alertes · ${shown.text}` : "Alertes";
+    // The cog tells that a broker needs a look.
+    const toReview = shown.etat === "erreur" || shown.etat === "attente";
+    cog?.classList.toggle("a-revoir", toReview);
+    if (cog) cog.title = toReview ? `Réglages · ${shown.text}` : "Réglages";
     lines.replaceChildren(
       ...(view?.connections ?? []).map((card) => {
         const line = node("li");

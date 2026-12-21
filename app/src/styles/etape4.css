@@ -17,9 +17,10 @@
 .editeur-indicateur .rangee input[type="checkbox"] { width: auto; margin: 0; }
 
 /* Alerts: the bell and its dot. */
-.barre .cloche { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin-left: auto; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
-.barre .cloche:hover, .barre .cloche[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
-.barre .cloche + .discret { margin-left: -12px; }
+.barre .cloche, .barre .reglages { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin-left: auto; border: 1px solid var(--trait); border-radius: 7px; color: var(--texte-2); }
+.barre .cloche:hover, .barre .cloche[aria-expanded="true"], .barre .reglages:hover, .barre .reglages[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
+.barre .reglages { margin-left: 0; }
+.barre .reglages + .discret { margin-left: -12px; }
 .barre .maj:not([hidden]) + .cloche { margin-left: 8px; }
 .barre .cloche.nouveau::after { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--laiton); }
 
@@ -139,10 +140,14 @@
 /* Their second column is a text, which may take several lines. */
 #vueFiscalite .declaration th:nth-child(2), #vueFiscalite .declaration td:nth-child(2) { text-align: left; white-space: normal; }
 
-/* L'état des courtiers vit dans le panneau des alertes : la cloche dit qu'un courtier est à revoir. */
-.barre .cloche.a-revoir::before { content: ""; position: absolute; bottom: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--baisse); }
-.panneau-alertes .panneau-etat.integre { position: static; display: block; width: auto; max-height: none; border: 0; border-radius: 0; background: none; padding: 0 14px 4px; border-bottom: 1px solid var(--trait); }
-.panneau-alertes .panneau-etat.integre h2 { padding: 10px 0 6px; }
-.panneau-alertes .panneau-etat.integre h3 { padding: 8px 0 4px; font-size: 13px; }
-.panneau-alertes .panneau-etat.integre li { padding: 6px 0; }
-.panneau-alertes .panneau-etat.integre .version-app { padding: 10px 0; }
+/* L'état des courtiers vit dans le panneau des réglages : la roue dit qu'un courtier est à revoir. */
+.barre .reglages.a-revoir::before { content: ""; position: absolute; bottom: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--baisse); }
+.panneau-reglages .panneau-etat.integre { position: static; display: block; width: auto; max-height: none; border: 0; border-radius: 0; background: none; padding: 0 14px 4px; border-bottom: 1px solid var(--trait); }
+.panneau-reglages .panneau-etat.integre h2 { padding: 10px 0 6px; }
+.panneau-reglages .panneau-etat.integre h3 { padding: 8px 0 4px; font-size: 13px; }
+.panneau-reglages .panneau-etat.integre li { padding: 6px 0; }
+.panneau-reglages .panneau-etat.integre .version-app { padding: 10px 0; }
+.panneau-reglages .reglage-theme { padding: 0 14px 6px; border-bottom: 1px solid var(--trait); }
+.panneau-reglages .reglage-theme h2 { padding: 10px 0 6px; }
+.panneau-reglages .choix-theme { display: flex; gap: 8px; padding-bottom: 8px; }
+.panneau-reglages .choix-theme button[aria-pressed="true"] { color: var(--texte); background: var(--panneau-2); border-color: var(--laiton); }

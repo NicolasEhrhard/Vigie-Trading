@@ -60,11 +60,12 @@ import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
 import { createSommaire } from "./ui/sommaire";
+import { createReglagesPanel } from "./ui/reglagesPanel";
 import { createStatusPanel } from "./ui/statusPanel";
 import { showDayCurve as drawDayCurve, showTotals } from "./ui/topbar";
 import { createViews } from "./ui/views";
 import { createWatchlist } from "./ui/watchlist";
-import { initTheme, onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "./theme";
+import { initTheme, onThemeChange } from "./theme";
 
 /** Gains follow the live prices, but not at every message. */
 const PRICE_REFRESH_MS = 2000;
@@ -103,8 +104,8 @@ async function start(): Promise<void> {
   let pagesReady = false;
   const courtiers = createCourtiers((cash) => pagesReady && showBroker(cash));
   const showConnexions = () => courtiers.openTile();
-  // The state of the brokers is a section of the panel of the alerts, built just below.
-  const indicator = createStatusPanel(updates.section, showConnexions, () => alertes.open());
+  // The state of the brokers is a section of the panel of the settings (the cog), built below.
+  const indicator = createStatusPanel(updates.section, showConnexions, () => reglages.open());
   updates.start().catch(report);
   await onErrorsChanged(() => indicator.errorsChanged());
   indicator.errorsChanged();
@@ -167,7 +168,8 @@ async function start(): Promise<void> {
     if (state.view === "marches") open(isin);
     else views.openSheet(isin);
   };
-  const alertes = createAlertesPanel(showInstrument, indicator.section, () => indicator.errorsChanged());
+  const alertes = createAlertesPanel(showInstrument)
+  const reglages = createReglagesPanel(indicator.section);
   const simulation = createSimulation(dialogs, {
     sheet: (isin) => views.openSheet(isin),
     chart: (isin) => {
@@ -196,6 +198,7 @@ async function start(): Promise<void> {
   const views = createViews((view) => {
     dayPanel.close();
     alertes.close();
+    reglages.close();
     bilan.closeTop();
     fiscalite.closeTop();
     // Full screen belongs to Marchés alone; the mode is kept for the way back.
@@ -217,22 +220,8 @@ async function start(): Promise<void> {
     views.forBroker(cash);
   }
 
-  // Light, dark or as the system; the charts draw their colours themselves.
-  const themeButton = document.querySelector<HTMLButtonElement>("#theme")!;
-  const THEME_NEXT: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
-  function showTheme(): void {
-    const choice = themeChoice();
-    themeButton.dataset.choix = choice;
-    themeButton.textContent = THEME_LABELS[choice];
-    themeButton.title = `Thème : ${THEME_LABELS[choice].toLowerCase()}. Clic : ${THEME_LABELS[THEME_NEXT[choice]].toLowerCase()}`;
-  }
-  themeButton.addEventListener("click", () => {
-    setTheme(THEME_NEXT[themeChoice()]);
-    showTheme();
-  });
-  showTheme();
+  // Light, dark or as the system (chosen in the settings); the charts draw their colours themselves.
   onThemeChange(() => {
-    showTheme();
     chart.retheme();
     bilan.retheme();
     fiche.retheme();
@@ -362,10 +351,10 @@ async function start(): Promise<void> {
       const target = event.target;
       const typing = target instanceof Element && target.closest("input, select, textarea");
       // The panel of an indicator carries the class of the menu.
-      const menu = document.querySelector(".menu-indicateurs:not([hidden]), .panneau-etat:not([hidden])");
+      const menu = document.querySelector(".menu-indicateurs:not([hidden])");
       const plain = !typing && !event.ctrlKey && !event.altKey && !event.metaKey;
       // The dialogs and the panel of Claude come first.
-      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || dayPanel.close() || closePanel() || closeGains())) {
+      if (key === "escape" && (updates.closeTop() || dialogs.closeTop() || bilan.closeTop() || fiscalite.closeTop() || alertes.close() || reglages.close() || dayPanel.close() || closePanel() || closeGains())) {
         event.preventDefault();
         return;
       }
