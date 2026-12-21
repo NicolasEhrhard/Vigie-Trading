@@ -23,7 +23,15 @@ pub(crate) const IG_API_KEY: &str = "ig.apikey";
 pub(crate) const IG_USERNAME: &str = "ig.username";
 pub(crate) const IG_PASSWORD: &str = "ig.password";
 pub(crate) const IG_ENVIRONMENT: &str = "ig.env";
-const IG_KEYS: [&str; 4] = [IG_API_KEY, IG_USERNAME, IG_PASSWORD, IG_ENVIRONMENT];
+/// The number of the account to read, when IG refuses the one it opens on.
+pub(crate) const IG_ACCOUNT: &str = "ig.account";
+const IG_KEYS: [&str; 5] = [
+    IG_API_KEY,
+    IG_USERNAME,
+    IG_PASSWORD,
+    IG_ENVIRONMENT,
+    IG_ACCOUNT,
+];
 /// Every key of Anthropic starts with this.
 pub const API_KEY_PREFIX: &str = "sk-ant-";
 // A Windows credential entry has a limited size.
@@ -103,6 +111,12 @@ impl crate::ig::link::Vault for IgVault {
         write(IG_API_KEY, &credentials.api_key)?;
         write(IG_USERNAME, &credentials.identifier)?;
         write(IG_PASSWORD, &credentials.password)?;
+        match &credentials.account {
+            Some(account) => write(IG_ACCOUNT, account)?,
+            None => {
+                remove(IG_ACCOUNT)?;
+            }
+        }
         write(IG_ENVIRONMENT, environment.as_secret())
     }
 
@@ -115,6 +129,7 @@ impl crate::ig::link::Vault for IgVault {
         ) else {
             return Ok(None);
         };
+        let account = read(IG_ACCOUNT)?;
         Ok(
             crate::ig::Environment::of_secret(&environment).map(|environment| {
                 (
@@ -122,6 +137,7 @@ impl crate::ig::link::Vault for IgVault {
                         api_key,
                         identifier,
                         password,
+                        account,
                     },
                     environment,
                 )

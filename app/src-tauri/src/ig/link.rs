@@ -151,7 +151,16 @@ impl IgLink {
             api_key: credentials.api_key.trim().to_owned(),
             identifier: credentials.identifier.trim().to_owned(),
             password: credentials.password,
+            account: credentials
+                .account
+                .map(|account| account.trim().to_owned())
+                .filter(|account| !account.is_empty()),
         };
+        if credentials.account.as_ref().is_some_and(|account| {
+            !account.chars().all(|letter| letter.is_ascii_alphanumeric()) || account.len() > 20
+        }) {
+            return Err("Le numéro de compte ne contient que des lettres et des chiffres.".into());
+        }
         if credentials.api_key.is_empty()
             || credentials.identifier.is_empty()
             || credentials.password.is_empty()
@@ -333,6 +342,7 @@ mod tests {
             api_key: KEY.into(),
             identifier: IDENTIFIER.into(),
             password: PASSWORD.into(),
+            account: None,
         }
     }
 

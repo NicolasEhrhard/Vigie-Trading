@@ -16,7 +16,11 @@ const MARKUP = `
           <option value="live">Réel</option>
         </select>
       </label>
+      <label>Numéro du compte CFD ou spread betting (facultatif)
+        <input name="account" autocomplete="off" spellcheck="false" maxlength="20">
+      </label>
       <button type="submit" class="principal">Se connecter</button>
+      <p class="note">Le numéro ne sert que si IG refuse le compte par défaut de ton identifiant (un compte d'actions) : il se lit dans Mon IG, sous tes comptes.</p>
       <p class="note">La clé se crée dans les réglages de ton compte IG. Vigie ne fait que lire : elle ne passe jamais d'ordre.</p>
       <p class="note">Ta clé, ton identifiant et ton mot de passe sont enregistrés dans ${secretStore}, jamais ailleurs.</p>
     </form>
@@ -56,6 +60,7 @@ export function createIgForm(hooks: FormHooks): ConnectionForm {
     const identifier = field("identifier").value;
     const password = field("password").value;
     const environment = field("environment").value === "live" ? "live" : "demo";
+    const account = field("account").value;
     // Nothing typed stays in the page while IG answers.
     field("apiKey").value = "";
     field("password").value = "";
@@ -63,8 +68,9 @@ export function createIgForm(hooks: FormHooks): ConnectionForm {
     pending = true;
     render();
     try {
-      await igLogin(apiKey, identifier, password, environment);
+      await igLogin(apiKey, identifier, password, environment, account);
       field("identifier").value = "";
+      field("account").value = "";
       screen.hidden = true;
     } catch (reason) {
       error = String(reason);

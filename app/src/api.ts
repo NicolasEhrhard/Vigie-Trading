@@ -969,7 +969,8 @@ export const igLogin = (
   identifier: string,
   password: string,
   environment: "demo" | "live",
-) => invoke<void>("ig_login", { apiKey, identifier, password, environment });
+  account: string,
+) => invoke<void>("ig_login", { apiKey, identifier, password, environment, account });
 
 export const watchlistGet = () => invoke<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => invoke<void>("watchlist_add", { isin });

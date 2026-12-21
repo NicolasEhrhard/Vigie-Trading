@@ -551,6 +551,7 @@ async fn base_with_ig() -> (Db, PathBuf, crate::ig::faux_serveur::FauxServeur) {
             api_key: "CLE-FICTIVE".into(),
             identifier: "identifiant-fictif".into(),
             password: "mot-de-passe-fictif".into(),
+            account: None,
         },
         Settings {
             calls_per_minute: 1000,

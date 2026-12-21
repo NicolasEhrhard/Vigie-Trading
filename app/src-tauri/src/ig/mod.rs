@@ -178,6 +178,10 @@ pub struct Credentials {
     pub api_key: String,
     pub identifier: String,
     pub password: String,
+    /// The number of the account to read, when the person gave it. Needed when IG refuses the
+    /// account it opens on: the third version names the account on each call, and IG answers
+    /// nothing useful for the list of the accounts without one.
+    pub account: Option<String>,
 }
 
 impl fmt::Debug for Credentials {
@@ -433,6 +437,10 @@ impl IgClient {
         if !self.oauth.load(Ordering::Relaxed) {
             match self.open_classic().await {
                 Ok(body) => return Ok(body),
+                // Without the number of an account to name, the third version has nothing to offer.
+                Err(Failure::DefaultAccount(first)) if self.credentials.account.is_none() => {
+                    return Err(first);
+                }
                 Err(Failure::DefaultAccount(first)) => {
                     return match self.open_oauth(None).await {
                         Ok(body) => {
@@ -466,8 +474,7 @@ impl IgClient {
         Ok(body)
     }
 
-    /// The third version: an access token for a minute, and the account named on each call: the
-    /// one that was being read, if any.
+    /// The third version: an access token for a minute, and the account named on each call.
     async fn open_oauth(&self, previous: Option<String>) -> Result<SessionBody, Failure> {
         let reply = self.login_call(Call::LoginOauth).await?;
         let body: OauthSessionBody = read(reply.json).map_err(Failure::Other)?;
@@ -481,9 +488,9 @@ impl IgClient {
         tokens.bearer = Some(body.oauth_token.access_token);
         // A margin: a call that starts just before the end would fail on the way.
         tokens.expires_at = Some(Instant::now() + Duration::from_secs(seconds.saturating_sub(10)));
-        // No account is named until one is chosen: the one IG opened on is the refused one, and
-        // naming it would make IG refuse the list of the accounts too.
-        tokens.account = previous;
+        // The one IG opened on is the refused one: naming it, or none, makes IG fail on the list
+        // of the accounts. The one that was being read, else the one the person gave.
+        tokens.account = previous.or_else(|| self.credentials.account.clone());
         Ok(SessionBody {
             current_account_id: body.account_id,
             account_type: None,
@@ -678,7 +685,7 @@ fn describe(status: u16, code: &str) -> String {
     }
     if code.contains("stockbroking") {
         return format!(
-            "IG refuse un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Vigie a aussi essayé une session qui ne passe pas par le compte par défaut (version 3) : sans succès. Mets ton compte CFD ou spread betting en vue par défaut dans les paramètres d'IG{tail}."
+            "IG refuse un compte d'actions (courtage) : l'API d'IG ne lit que les comptes CFD et spread betting. Deux remèdes : mets ton compte CFD ou spread betting en vue par défaut dans les paramètres d'IG, ou saisis (ou vérifie) le numéro de ce compte dans le formulaire, pour que Vigie le nomme à IG{tail}."
         );
     }
     if code.contains("api-key") {
@@ -704,15 +711,31 @@ mod tests {
             api_key: "CLE-FICTIVE".into(),
             identifier: "identifiant-fictif".into(),
             password: "mot-de-passe-fictif".into(),
+            account: None,
         }
     }
 
     fn client(server: &FauxServeur) -> IgClient {
+        client_of(server, credentials())
+    }
+
+    /// A client of a login whose number of account is known.
+    fn client_naming(server: &FauxServeur, account: &str) -> IgClient {
+        client_of(
+            server,
+            Credentials {
+                account: Some(account.to_owned()),
+                ..credentials()
+            },
+        )
+    }
+
+    fn client_of(server: &FauxServeur, credentials: Credentials) -> IgClient {
         let _ = rustls::crypto::ring::default_provider().install_default();
         IgClient::with_settings(
             reqwest::Client::builder().no_proxy().build().unwrap(),
             &server.url,
-            credentials(),
+            credentials,
             Settings {
                 calls_per_minute: 1000,
                 quota_wait: Duration::from_millis(1),
@@ -879,14 +902,14 @@ mod tests {
             "/session",
             vec![FauxReply::json(401, SHARE_DEALING), oauth_session("60")],
         );
-        let ig = client(&server);
+        let ig = client_naming(&server, "BBBBB");
         let session = ig.login().await.unwrap();
         assert_eq!(session.current_account_id, "SSSSS");
         assert_eq!(logins(&server), ["2", "3"]);
 
         ig.accounts().await.unwrap();
         // Another account is named on the call: nothing is changed at IG.
-        ig.positions("BBBBB").await.unwrap();
+        ig.positions("AAAAA").await.unwrap();
         let seen = server.seen();
         assert!(seen.iter().all(|call| call.method != "PUT"));
         let reads: Vec<_> = seen.iter().filter(|call| call.method == "GET").collect();
@@ -895,9 +918,9 @@ mod tests {
             assert_eq!(call.header("authorization"), Some("Bearer acces-1"));
             assert_eq!(call.header("cst"), None);
         }
-        // The list of the accounts names none: the one IG opened on is the refused one.
-        assert_eq!(reads[0].header("ig-account-id"), None);
-        assert_eq!(reads[1].header("ig-account-id"), Some("BBBBB"));
+        // The list of the accounts names the one the person gave, never the refused one.
+        assert_eq!(reads[0].header("ig-account-id"), Some("BBBBB"));
+        assert_eq!(reads[1].header("ig-account-id"), Some("AAAAA"));
     }
 
     #[tokio::test]
@@ -908,7 +931,7 @@ mod tests {
             "/session",
             vec![FauxReply::json(401, SHARE_DEALING), oauth_session("5")],
         );
-        let ig = client(&server);
+        let ig = client_naming(&server, "BBBBB");
         ig.login().await.unwrap();
         // The token is spent as soon as it is given: each read opens a session again, on the
         // account that was being read.
@@ -928,10 +951,24 @@ mod tests {
             "/session",
             vec![FauxReply::json(401, SHARE_DEALING)],
         );
-        let ig = client(&server);
+        let ig = client_naming(&server, "BBBBB");
         let error = ig.login().await.unwrap_err().to_string();
         assert!(error.contains("compte d'actions"), "{error}");
         assert_eq!(logins(&server), ["2", "3"]);
+    }
+
+    #[tokio::test]
+    async fn without_a_number_of_account_the_third_version_is_not_tried() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "POST",
+            "/session",
+            vec![FauxReply::json(401, SHARE_DEALING), oauth_session("60")],
+        );
+        let ig = client(&server);
+        let error = ig.login().await.unwrap_err().to_string();
+        assert!(error.contains("numéro de ce compte"), "{error}");
+        assert_eq!(logins(&server), ["2"]);
     }
 
     #[tokio::test]

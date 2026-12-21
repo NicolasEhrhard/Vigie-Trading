@@ -1493,6 +1493,7 @@ pub async fn ig_login(
     identifier: String,
     password: String,
     environment: String,
+    account: Option<String>,
 ) -> Result<(), String> {
     let environment = crate::ig::Environment::of_secret(&environment)
         .ok_or_else(|| "Choisis l'environnement : démo ou réel.".to_owned())?;
@@ -1503,6 +1504,7 @@ pub async fn ig_login(
                 api_key,
                 identifier,
                 password,
+                account,
             },
             environment,
         )
