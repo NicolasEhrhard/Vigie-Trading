@@ -11,6 +11,7 @@ Rien ne donne de conseil. **Vigie ne passe jamais d'ordre chez IG** : elle ne fa
 - La fiscalité ne calcule pas encore les comptes à levier ; elle le dit.
 - **Mes gains** : sous chaque position, le nombre de titres que tu détiens.
 - **Mises à jour** : quand une nouvelle version attend, une icône verte s'affiche à côté de « Vigie » et du numéro de version, en haut à gauche. Un clic sur « Vigie 0.12.0 » ouvre une fenêtre pour chercher une mise à jour, lire les nouveautés et installer. L'option « garder Vigie dans la zone de notification quand je ferme la fenêtre » est supprimée : fermer la fenêtre quitte Vigie.
+- **Réglages** (la roue, en haut à droite) : le thème, une case « Masquer les montants (D) » à la place de l'œil de la barre (la touche D marche toujours), puis l'état des courtiers. La liste « Dernières pannes » est retirée.
 
 À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
 

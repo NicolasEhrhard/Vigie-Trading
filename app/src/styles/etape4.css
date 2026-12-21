@@ -21,7 +21,6 @@
 .barre .cloche:hover, .barre .cloche[aria-expanded="true"], .barre .reglages:hover, .barre .reglages[aria-expanded="true"] { color: var(--texte); background: var(--panneau-2); }
 /* La roue ferme la barre, à droite du courtier, dans l'espace de chaque courtier. */
 .barre .reglages { margin-left: -8px; }
-.barre .cloche + .discret { margin-left: -12px; }
 .barre .cloche.nouveau::after { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--laiton); }
 
 .panneau-alertes { position: fixed; top: 54px; right: 16px; z-index: 25; width: min(440px, 94vw); max-height: calc(100vh - 70px); overflow: auto; padding-bottom: 8px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); font-size: 13px; }
@@ -146,8 +145,10 @@
 .panneau-reglages .panneau-etat.integre h2 { padding: 10px 0 6px; }
 .panneau-reglages .panneau-etat.integre h3 { padding: 8px 0 4px; font-size: 13px; }
 .panneau-reglages .panneau-etat.integre li { padding: 6px 0; }
-.panneau-reglages .panneau-etat.integre .version-app { padding: 10px 0; }
 .panneau-reglages .reglage-theme { padding: 0 14px 6px; border-bottom: 1px solid var(--trait); }
 .panneau-reglages .reglage-theme h2 { padding: 10px 0 6px; }
+.panneau-reglages .reglage-discret { padding: 0 14px 10px; border-bottom: 1px solid var(--trait); }
+.panneau-reglages .reglage-discret h2 { padding: 10px 0 6px; }
+.panneau-reglages .reglage-discret label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .panneau-reglages .choix-theme { display: flex; gap: 8px; padding-bottom: 8px; }
 .panneau-reglages .choix-theme button[aria-pressed="true"] { color: var(--texte); background: var(--panneau-2); border-color: var(--laiton); }

@@ -1,5 +1,6 @@
-// The settings: the panel of the cog of the top bar. The theme, the state of the brokers (with
-// the version and the window) are here; the alerts keep their own panel, the bell next to it.
+// The settings: the panel of the cog of the top bar. The theme, the discreet mode and the state of
+// the brokers are here; the alerts keep their own panel, the bell next to it.
+import { estDiscret, onDiscret } from "../format";
 import { onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "../theme";
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -44,15 +45,40 @@ function themeSection(): HTMLElement {
   return section;
 }
 
-/** The panel of the cog. `brokers` is the section of the state of the connections. */
-export function createReglagesPanel(brokers: HTMLElement) {
+/** « Mode discret » : a box that hides the amounts, as the D key does. */
+function discretSection(toggle: () => void): HTMLElement {
+  const section = node("section", "reglage-discret");
+  const label = node("label");
+  const box = node("input");
+  box.type = "checkbox";
+  label.append(box, " Masquer les montants (D)");
+  const show = () => {
+    box.checked = estDiscret();
+  };
+  box.addEventListener("change", () => {
+    toggle();
+    // The D key must work again right after the click.
+    box.blur();
+  });
+  // The key D and the menu of the tray change it too.
+  onDiscret(show);
+  show();
+  section.append(node("h2", "", "Mode discret"), label);
+  return section;
+}
+
+/**
+ * The panel of the cog. `brokers` is the section of the state of the connections; `toggleDiscret`
+ * turns the discreet mode on or off.
+ */
+export function createReglagesPanel(brokers: HTMLElement, toggleDiscret: () => void) {
   const cog = document.querySelector<HTMLButtonElement>("#reglagesApp")!;
   const panel = node("div", "panneau-alertes panneau-reglages");
   panel.id = "panneauReglages";
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Réglages");
-  panel.append(themeSection(), brokers);
+  panel.append(themeSection(), discretSection(toggleDiscret), brokers);
   document.body.appendChild(panel);
 
   function open(): void {

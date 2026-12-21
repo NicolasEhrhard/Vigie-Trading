@@ -1,29 +1,7 @@
-import {
-  errorsRecent,
-  type ConnectionCard,
-  type ConnectionsView,
-  type ErrorRow,
-} from "../api";
-import { dateFr, parisDay, parisParts } from "../format";
+import type { ConnectionCard, ConnectionsView } from "../api";
 import { connectionsNow, onConnectionsView, refreshConnections } from "../marche";
 
 const CHECK_EVERY_MS = 15_000;
-
-/** The services that are not a connection; a connection is named by its card. */
-const SERVICES: Record<string, string> = {
-  YAHOO: "Yahoo",
-  BINANCE: "Binance",
-  OPENFIGI: "OpenFIGI",
-  APP: "Application",
-  ANTHROPIC: "Claude",
-  GOOGLE_NEWS: "Google Actualités",
-};
-
-/** The name of the source of a failure: the broker of a connection, else the service. */
-function serviceName(source: string): string {
-  const card = connectionsNow()?.connections.find((one) => one.broker === source);
-  return card?.brokerName ?? SERVICES[source] ?? source;
-}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -34,13 +12,6 @@ function node<K extends keyof HTMLElementTagNameMap>(
   created.className = className;
   created.textContent = text;
   return created;
-}
-
-function time(ts: number): string {
-  const { hour, minute, second } = parisParts(ts);
-  const clock = [hour, minute, second].map((part) => String(part).padStart(2, "0")).join(":");
-  const day = parisDay(ts);
-  return day === parisDay(Date.now() / 1000) ? clock : `${dateFr(day)} ${clock}`;
 }
 
 /** What a connection says of itself in a few words. */
@@ -95,15 +66,11 @@ export function createStatusPanel(
   const cog = document.querySelector<HTMLButtonElement>("#reglagesApp");
 
   const panel = node("section", "panneau-etat integre");
-  const list = node("ul");
-  const failures = node("h3", "", "Dernières pannes");
-  /** One line per connection, above the failures: dot, name, state. */
+  /** One line per connection: dot, name, state. */
   const lines = node("ul", "etat-connexions");
   const manage = node("button", "bascule", "Gérer les connexions");
   manage.type = "button";
-  panel.append(node("h2", "", "Courtiers"), lines, manage, failures, list);
-
-  let errors: ErrorRow[] = [];
+  panel.append(node("h2", "", "Courtiers"), lines, manage);
 
   function render(): void {
     const view = connectionsNow();
@@ -130,53 +97,18 @@ export function createStatusPanel(
     );
   }
 
-  function renderList(): void {
-    failures.hidden = errors.length === 0;
-    list.replaceChildren(
-      ...errors.map((row) => {
-        const line = node("li");
-        line.append(
-          node("span", "num", time(row.ts)),
-          node("span", "", serviceName(row.source)),
-          node("span", "discret", row.topic),
-          node("div", "message tres-discret", row.message),
-        );
-        return line;
-      }),
-    );
-  }
-
-  async function readErrors(): Promise<void> {
-    errors = await errorsRecent();
-    render();
-    renderList();
-  }
-
-  // Many failures can come together: one read for all of them.
-  let planned = false;
-  function errorsChanged(): void {
-    if (planned) return;
-    planned = true;
-    setTimeout(() => {
-      planned = false;
-      readErrors().catch((error) => console.error(error));
-    }, 300);
-  }
-
   for (const indicator of indicators) {
     indicator.addEventListener("click", (event) => {
       // The panel closes on a click outside of it: this one opens it.
       event.stopPropagation();
       onOpen();
-      errorsChanged();
     });
   }
   manage.addEventListener("click", onManage);
   onConnectionsView(render);
   render();
-  renderList();
   // A failure ends by itself ten minutes after the last one, with no event to say so.
   setInterval(() => void refreshConnections().catch((error) => console.error(error)), CHECK_EVERY_MS);
 
-  return { errorsChanged, section: panel };
+  return { section: panel };
 }

@@ -22,7 +22,6 @@ import {
   onAlertTriggered,
   onCandlesUpdated,
   onDiscretChanged,
-  onErrorsChanged,
   onEventsUpdated,
   onNewsUpdated,
   onOpenDay,
@@ -107,8 +106,6 @@ async function start(): Promise<void> {
   // The state of the brokers is a section of the panel of the settings (the cog), built below.
   const indicator = createStatusPanel(showConnexions, () => reglages.open());
   updates.start().catch(report);
-  await onErrorsChanged(() => indicator.errorsChanged());
-  indicator.errorsChanged();
   // Before anything is drawn: the screens ask it what the source of the market allows.
   await startMarket();
 
@@ -169,7 +166,7 @@ async function start(): Promise<void> {
     else views.openSheet(isin);
   };
   const alertes = createAlertesPanel(showInstrument)
-  const reglages = createReglagesPanel(indicator.section);
+  const reglages = createReglagesPanel(indicator.section, discret.toggle);
   const simulation = createSimulation(dialogs, {
     sheet: (isin) => views.openSheet(isin),
     chart: (isin) => {

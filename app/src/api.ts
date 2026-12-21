@@ -761,13 +761,6 @@ export interface AlertLine {
   message: string;
 }
 
-export interface ErrorRow {
-  ts: number;
-  source: string;
-  topic: string;
-  message: string;
-}
-
 export interface PriceUpdate {
   isin: string;
   price: number;
@@ -1065,7 +1058,6 @@ export const alertAdd = (isin: string | null, kind: AlertKind, params: AlertPara
 export const alertRemove = (id: number) => invoke<void>("alert_remove", { id });
 export const alertLog = () => invoke<AlertLine[]>("alert_log");
 
-export const errorsRecent = () => invoke<ErrorRow[]>("errors_recent");
 export const settingsGet = (key: string) => invoke<string | null>("settings_get", { key });
 export const settingsSet = (key: string, value: string) =>
   invoke<void>("settings_set", { key, value });
@@ -1099,7 +1091,6 @@ export const onNewsUpdated = (handler: (news: { key: string }) => void) =>
 export const onAiRunning = (handler: (event: AiRunningEvent) => void) => on("ai-running", handler);
 export const onAssistantStep = (handler: (step: { label: string }) => void) =>
   on("assistant-step", handler);
-export const onErrorsChanged = (handler: () => void) => on("errors-changed", handler);
 
 /** A newer version found on the release server (§ 5.3 of PLAN-3). */
 export interface UpdateInfo {

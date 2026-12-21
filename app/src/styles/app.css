@@ -243,7 +243,6 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .panneau-etat[hidden] { display: none; }
 .panneau-etat ul { list-style: none; overflow: auto; font-size: 13px; }
 .panneau-etat li { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 12px; padding: 7px 14px; border-bottom: 1px solid var(--trait); }
-.panneau-etat .message { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 .panneau-etat .pied { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; font-size: 13px; }
 .panneau-etat .pied button:first-child { color: var(--texte-2); }
 .panneau-etat .pied button:first-child:hover { color: var(--texte); }
