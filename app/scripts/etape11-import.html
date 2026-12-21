@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 11 : l'import de XTB (cœur simulé)</title>
+<body>
+<!--
+  La vraie page et le vrai formulaire, avec un cœur simulé et des chiffres inventés.
+  `npx vite --port 1420`, puis `http://127.0.0.1:1420/scripts/etape11-import.html` : premier import.
+  `#suite` : XTB déjà là, deux opérations de plus. `#ancien` : fichier de plus de 30 jours.
+  `#ecart` : quantités différentes. `#refus` : fichier refusé. `#horsligne` : recherche sans réponse.
+-->
+<script type="module">
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+
+const mode = location.hash.slice(1);
+const NOW = Math.floor(Date.now() / 1000);
+const DAY = 86400;
+const caps = (access, livePrices) => ({ access, families: ["CASH"], livePrices, taxDocument: false, watchlist: true });
+const card = (id, broker, label, colour, capabilities, accounts, age) => ({
+  id, broker, brokerName: label, country: "DE", label, environment: "LIVE", colour, capabilities,
+  lastSyncAt: NOW - 90, dataAsOf: NOW - age, status: "UP_TO_DATE", accounts, value: 1111, valueIsClose: false,
+});
+const xtb = (age) => card("xtb", "XTB", "XTB", "#a3122b", caps("FILE_IMPORT", false), ["CTO"], age);
+let connections = [card("tr", "TRADE_REPUBLIC", "Trade Republic", "#c3cad5", caps("UNOFFICIAL", true), ["PEA", "CTO"], 90)];
+const setUp = ["suite", "ancien"].includes(mode);
+if (setUp) connections.push(xtb(mode === "ancien" ? 47 * DAY : 2 * DAY));
+const candidate = (isin, name) => ({ isin, name });
+const known = (code, name, isin) => ({ code, name, held: true, found: { state: "KNOWN", candidate: candidate(isin, name) } });
+const lost = (code, name, held = false) => ({ code, name, held, found: { state: "TO_CHOOSE", candidates: [] } });
+const line = (days, kind, flow, name, quantity, amount, brokerType = "") => ({ ts: NOW - days * DAY, kind, flow, name, quantity, amount, brokerType });
+const day = (ago) => new Date((NOW - ago * DAY) * 1000).toISOString().slice(0, 10);
+const many = Array.from({ length: 14 }, (_, i) => lost(`T${i}.US`, `Titre inventé ${i}`));
+const preview = setUp
+  ? {
+      account: "10000001", accountKind: "CTO", currency: "EUR", firstDay: day(300), lastDay: day(0),
+      counts: { buys: 1, sells: 0, dividends: 1, transfers: 0, others: 0 }, newCount: 2, knownCount: 48,
+      newLines: [line(1, "BUY", "NONE", "Airbus", 3, 420.5), line(2, "DIVIDEND", "NONE", "Microsoft", null, 6.46)],
+      titles: [known("AIR.FR", "Airbus", "NL0000235190"), known("MSFT.US", "Microsoft", "US5949181045")],
+      cfdLines: 0, cfdResult: 0, unknownTypes: [], problems: [], gaps: [],
+    }
+  : {
+      account: "10000001", accountKind: null, currency: "EUR", firstDay: day(300), lastDay: day(0),
+      counts: { buys: 31, sells: 3, dividends: 6, transfers: 8, others: 4 }, newCount: 52, knownCount: 0, newLines: [],
+      titles: [known("AIR.FR", "Airbus", "NL0000235190"), lost("MSFT.US", "Microsoft", true), lost("EUNL.DE", "Core MSCI World", true), lost("SE1.US", "Sea"), ...many],
+      cfdLines: 3, cfdResult: -9.55, unknownTypes: ["Mystery bonus"], problems: [],
+      gaps: mode === "ecart" ? [{ code: "AIR.FR", name: "Airbus", held: 5, computed: 2 }] : [],
+    };
+const FOUND = {
+  "MSFT.US": { state: "PROPOSED", candidate: candidate("US5949181045", "Microsoft") },
+  "EUNL.DE": { state: "TO_CHOOSE", candidates: [candidate("IE00B4L5Y983", "iShares Core MSCI World"), candidate("IE00B0M62Q58", "iShares MSCI World (Dist)")] },
+};
+const later = (value, ms) => new Promise((done) => setTimeout(() => done(value), ms));
+const saved = new Map([["ui.courtier", setUp ? "xtb" : "tr"]]);
+window.__calls = [];
+mockIPC((name, args) => {
+  window.__calls.push({ name, args });
+  switch (name) {
+    case "connections_list": return { connections, marketLive: true, toReview: 0, serviceFailing: false };
+    case "catalogue_list": return [
+      ["TRADE_REPUBLIC", "Trade Republic", "#c3cad5", caps("UNOFFICIAL", true)],
+      ["IG", "IG", "#e4572e", { ...caps("OFFICIAL_API", false), families: ["LEVERAGED"] }],
+      ["XTB", "XTB", "#a3122b", caps("FILE_IMPORT", false)],
+    ].map(([code, label, colour, capabilities]) => ({ code, name: label, country: "DE", colour, capabilities, available: !connections.some((one) => one.broker === code) }));
+    case "import_preview":
+      if (mode === "refus") throw "Ce fichier n'est pas un export Excel de XTB.";
+      return later(preview, 300);
+    case "import_titles":
+      if (mode === "horsligne") return later({ found: args.titles.map(() => ({ state: "TO_CHOOSE", candidates: [] })), partial: true }, 300);
+      return later({ found: args.titles.map(({ code, name }, i) => FOUND[code] ?? (code === "SE1.US" ? { state: "TO_CHOOSE", candidates: [] } : { state: "PROPOSED", candidate: candidate(`XX00000000${String(i).padStart(2, "0")}`, name) })), partial: false }, 900);
+    case "import_check":
+      if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(args.isin)) throw "Cet ISIN n'est pas valide. Il compte 12 caractères et commence par deux lettres, comme FR0000120271.";
+      if (args.code === "SE1.US") return later({ isin: args.isin, verdict: "DIFFERS", name: "SEA LTD-ADR", symbols: ["SE"] }, 200);
+      return later({ isin: args.isin, verdict: "MATCHES", name: "OK" }, 200);
+    case "import_commit":
+      connections = [...connections.filter((one) => one.id !== "xtb"), xtb(0)];
+      return later(52, 300);
+    case "import_remove":
+      connections = connections.filter((one) => one.id !== "xtb");
+      void emit("connections-changed");
+      return null;
+    case "auth_status": return { state: "connected" };
+    case "settings_get": return saved.get(args.key) ?? null;
+    case "settings_set": saved.set(args.key, args.value); return null;
+    case "app_version": return "0.12.0";
+    case "portfolio_summary": return { total: 1111, totalIsClose: false, today: { gain: 11, pct: 1 }, todayLines: [], periods: [], curve: [], positions: [] };
+    case "watchlist_get": return [{ isin: "FR0000000001", name: `Titre ${args.connection}`, group: "CTO", price: 10, dayChangePct: 1 }];
+    case "day_sparks": return {};
+    case "search": return { hits: [], limited: false };
+    case "chart_data": return { candles: [], indicators: [], trades: [], pruConverted: false, loadFailed: false };
+    case "instrument_get": return { isin: args.isin, name: args.isin, kind: "STOCK", watched: false, sources: [], sheetRead: true };
+    case "news_feed": return { enabled: false, refreshing: false, positions: [], market: [], followed: 0, leftOut: 0 };
+    case "day_curve": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "ai_running": return [];
+    default: return null;
+  }
+}, { shouldMockEvents: true });
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+/** Gives an invented file to the form, as the person would. */
+window.__file = (name = "EUR_10000001_2025-01-15_2025-07-10.xlsx") => {
+  const picker = document.querySelector(".import-xtb input[type=file]");
+  const files = new DataTransfer();
+  files.items.add(new File(["x"], name));
+  picker.files = files.files;
+  picker.dispatchEvent(new Event("change"));
+};
+</script>

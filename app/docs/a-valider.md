@@ -1578,7 +1578,7 @@ Chaque commande qui rend des chiffres personnels (36) reçoit la connexion de l'
 Vérifié : les photographies des écrans sont rejouées sur une base où un XTB inventé détient les mêmes titres, avec sa cible et sa liste : pas un octet ne change. Banc d'essai `scripts/etape11.html` (deux courtiers comptants, réponses de Trade Republic retardées de 1,5 s) : jamais un chiffre de l'un chez l'autre. `cargo fmt`, `clippy`, `tsc` propres ; 531 tests passés, 10 ignorés.
 
 Limites :
-1. L'alerte « prix de revient » d'un titre détenu chez deux courtiers est jugée sur le prix de revient des deux réunis : une alerte ne dit pas encore pour quel courtier elle est. À régler au lot 110, avant le premier import.
+1. L'alerte « prix de revient » d'un titre détenu chez deux courtiers est jugée sur le prix de revient des deux réunis : une alerte ne dit pas encore pour quel courtier elle est. Réglé au lot 110.
 2. L'alerte sur le gain du jour du portefeuille porte sur le courtier affiché.
 3. `the_connection_refreshes_every_minute_and_reads_whole_when_the_funds_move` (IG) a échoué une fois sur les passages de ce lot, puis réussi onze fois de suite : il dépend de délais de 60 à 250 ms, et ce lot ne touche pas à ce code.
 4. Pas essayé dans la fenêtre native : une base v11 ne s'ouvrirait plus avec la 0.12.0 installée.
@@ -1623,3 +1623,31 @@ Vérifié : tests avec de fausses réponses ; vrai appel à OpenFIGI sur quatre 
 Pas essayé : la vraie recherche de Trade Republic, qui demande la session de l'utilisateur. On ne sait donc pas encore combien de ses titres seront préremplis.
 
 Remarqué, pas touché : `market/resolver.rs` ne connaît que `GY`. Un ETF coté à Xetra sous le seul code `GR` prend donc une autre place pour son graphique.
+
+## Étape 11 — Lot 110 : l'import dans Vigie
+
+`src/xtb/import.rs`, `src/db/imports.rs`, `src/views/imports.rs`, `src/ui/connexions/xtb.ts`.
+
+- **Aperçu** (`import_preview`) : ne touche pas la base et n'appelle personne. Compte, période, opérations nouvelles et déjà connues, titres, CFD laissés de côté, types inconnus, écarts. La recherche des ISIN vient après, à part (`import_titles`).
+- **Ajout** (`import_commit`) : une seule transaction ; un refus n'écrit rien. Le fichier est renvoyé et relu à chaque étape. Ni lui ni son nom ne sont gardés dans la base, seulement son empreinte, sa période et la date.
+- **Même fichier deux fois** : zéro opération ajoutée. **Fichier plus ancien** : il n'efface rien et ne ramène ni ses positions ni sa date. **Opération connue mais différente** : rien n'est importé.
+- **Retrait** : comptes, opérations, positions et fichiers de XTB. Restent la liste de suivi, les cibles, les analyses et les ISIN confirmés.
+- **PEA** : les versements comptent dans les versements du PEA.
+- **Bandeau** sous la barre : date du fichier, orange après 30 jours, « Importer la suite ». Aussi dans le menu des courtiers (« Au 21 déc. »).
+- **Alerte sur le prix de revient** : jugée courtier par courtier ; un seul suffit à la déclencher, et il est nommé si le titre est détenu chez plusieurs. L'alerte reste unique : après son déclenchement, elle attend que tous les courtiers soient revenus sous le seuil.
+
+Choix faits en route :
+
+1. Un fichier dont la période s'arrête plus d'un jour avant l'export est refusé : ses positions sont celles du jour de l'export et ne correspondraient pas aux opérations.
+2. Un écart de quantités est un avertissement, pas un refus (« Ajouter quand même »).
+3. Changer l'ISIN d'un symbole qui a déjà des opérations est refusé : son historique serait coupé en deux. Il faut retirer XTB, puis réimporter.
+4. `dragDropEnabled: false` dans la fenêtre : sans lui, la page ne reçoit pas le fichier déposé. Un fichier lâché à côté de la zone est ignoré.
+5. La migration v11, pas encore publiée, gagne `file_imports.positions_at`.
+
+Corrigé en passant : au démarrage, le bouton des courtiers pouvait afficher le premier courtier au lieu du dernier choisi, si les connexions arrivaient avant les réglages.
+
+Vérifié : tests ; vrai export de l'utilisateur importé dans une base en mémoire, avec des ISIN inventés (359 opérations, aucun écart, second import à zéro) ; écran complet dans un navigateur avec un cœur simulé (`scripts/etape11-import.html`).
+
+Pas essayé : la vraie fenêtre de Vigie (dont le glisser-déposer), la vraie recherche de Trade Republic, un export de PEA.
+
+Limite jusqu'au lot 111 : un titre détenu chez XTB seulement n'a pas encore de cours Yahoo.

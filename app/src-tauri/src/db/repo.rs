@@ -160,20 +160,32 @@ pub fn positions_replace_for(
     synced_at: i64,
 ) -> Result<(), AppError> {
     let tx = conn.transaction()?;
+    positions_write(&tx, connection, external_ids, rows, synced_at)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Same, inside the transaction of the caller.
+pub fn positions_write(
+    conn: &Connection,
+    connection: &str,
+    external_ids: &[String],
+    rows: &[(String, String, f64)],
+    synced_at: i64,
+) -> Result<(), AppError> {
     for external_id in external_ids {
-        tx.execute(
+        conn.execute(
             "DELETE FROM broker_positions WHERE account_id = ?1",
             params![account_id(connection, external_id)],
         )?;
     }
     for (external_id, isin, qty) in rows {
-        tx.execute(
+        conn.execute(
             "INSERT OR REPLACE INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
              VALUES(?1, ?2, ?3, ?4, ?5)",
             params![account_id(connection, external_id), isin, qty, synced_at, connection],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 
@@ -677,7 +689,19 @@ pub fn transactions_upsert_for(
 ) -> Result<(), AppError> {
     let tx = conn.transaction()?;
     for operation in operations {
-        tx.execute(
+        transaction_save(&tx, connection, operation)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Inserts or replaces one operation, inside the transaction of the caller.
+pub fn transaction_save(
+    conn: &Connection,
+    connection: &str,
+    operation: &BrokerOperation,
+) -> Result<(), AppError> {
+    conn.execute(
             "INSERT OR REPLACE INTO transactions
              (id, account_id, ts, kind, broker_type, flow, isin, shares, price, amount, fee, tax, raw,
               connection_id)
@@ -699,8 +723,6 @@ pub fn transactions_upsert_for(
                 connection
             ],
         )?;
-    }
-    tx.commit()?;
     Ok(())
 }
 

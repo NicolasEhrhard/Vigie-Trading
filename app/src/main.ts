@@ -562,6 +562,7 @@ async function start(): Promise<void> {
   // Vigie opens on the broker chosen: its pages as they were (cash), or its own space.
   pagesReady = true;
   followBroker();
+  courtiers.render();
   showBroker(courtiers.cashChosen());
   // Everything shows at once from the cache.
   views.render();

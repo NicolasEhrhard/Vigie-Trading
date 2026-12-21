@@ -10,7 +10,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::broker::catalogue::{self, Entry as BrokerEntry};
-use crate::broker::{Capabilities, Connector};
+use crate::broker::{AccessKind, Capabilities, Connector};
 use crate::commands::read_entries;
 use crate::db::leverage::{self, LevAccount, LevBalance};
 use crate::db::{connections, repo, Db};
@@ -265,7 +265,13 @@ pub(crate) async fn connections_at(
             .any(|(source, topic)| source == entry.error_source && service_failed(source, topic));
         let session = sessions.get(&row.id).copied();
         let has_data = mine.is_some() || !leveraged.is_empty() || row.last_sync_at.is_some();
-        let status = status_of(session, has_data, failing);
+        // A file has no session: what was read from it is there, and says its date.
+        let from_file = connector.capabilities().access == AccessKind::FileImport;
+        let status = if from_file && has_data {
+            ConnectionStatus::UpToDate
+        } else {
+            status_of(session, has_data, failing)
+        };
         if status == ConnectionStatus::NotSetUp {
             continue;
         }

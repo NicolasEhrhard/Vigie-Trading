@@ -29,6 +29,8 @@ pub const IG_CAPABILITIES: Capabilities = Capabilities {
 };
 
 pub const XTB: &str = "XTB";
+/// The identifier of the connection of XTB.
+pub const XTB_CONNECTION: &str = "xtb";
 
 /// XTB: no interface open to its clients, so the file they export (PLAN-11). Its watch list is
 /// kept by Vigie.

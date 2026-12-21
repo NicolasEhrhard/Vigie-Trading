@@ -570,3 +570,35 @@ fn the_check_of_the_morning_is_made_once_from_eight() {
     assert!(morning_due(15, day, day.pred_opt()));
     assert!(!morning_due(15, day, Some(day)));
 }
+
+#[tokio::test]
+async fn the_cost_price_of_each_broker_is_judged_alone() {
+    let db = database().await;
+    hold(&db).await;
+    // Bought at 50 at another broker, at 100 at Trade Republic.
+    db.call(|conn| {
+        conn.execute_batch(&format!(
+            "INSERT INTO connections(id, broker, label, environment) VALUES('xtb', 'XTB', 'XTB', 'LIVE');
+             INSERT INTO accounts(id, kind, label, connection_id, external_id, family, currency)
+               VALUES('xtb:1', 'CTO', 'CTO', 'xtb', '1', 'CASH', 'EUR');
+             INSERT INTO broker_positions(account_id, isin, qty, synced_at, connection_id)
+               VALUES('xtb:1', '{ISIN}', 10, 1, 'xtb');
+             INSERT INTO transactions(id, account_id, ts, kind, broker_type, flow, isin, shares,
+                                      amount, raw, connection_id)
+               VALUES('xtb:1:a', 'xtb:1', 1, 'BUY', 'BUY', 'NONE', '{ISIN}', 10, 500, '{{}}', 'xtb');"
+        ))?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    add(&db, Some(ISIN), "VS_PRU", json!({ "pct": 60 }), true).await;
+    add(&db, Some(ISIN), "VS_PRU", json!({ "pct": -5 }), true).await;
+    // Together they would be at 75: 20 % above, and no loss.
+    assert_eq!(
+        price(&db, 90.0, 90.0, today()).await,
+        [
+            "Plus de 60 % au-dessus de ton prix de revient chez XTB",
+            "Plus de 5 % sous ton prix de revient chez Trade Republic"
+        ]
+    );
+}

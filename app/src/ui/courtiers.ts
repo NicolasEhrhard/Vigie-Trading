@@ -2,6 +2,7 @@ import {
   catalogueList,
   connectionLogout,
   connectionSync,
+  importRemove,
   leverageView,
   type CatalogueEntry,
   type Capabilities,
@@ -40,8 +41,19 @@ const STATE_COLOUR: Record<ConnectionCard["status"], string> = {
   DISCONNECTED: "gris",
 };
 
+/** Beyond this, a file no longer says much of what is held. */
+const OLD_FILE_DAYS = 30;
+
+/** Whether the accounts come from a file the person gives, rather than from a connection. */
+const fromFile = (card: ConnectionCard) => card.capabilities.access === "FILE_IMPORT";
+const isOld = (card: ConnectionCard) =>
+  card.dataAsOf !== undefined && Date.now() / 1000 - card.dataAsOf > OLD_FILE_DAYS * 86_400;
+
 /** What the connection says of itself, in words. */
 function stateText(card: ConnectionCard): string {
+  if (fromFile(card) && card.dataAsOf !== undefined) {
+    return `Au ${dateFr(parisDay(card.dataAsOf)).replace(/ \d{4}$/, "")}`;
+  }
   if (card.status !== "ACTION_NEEDED") return STATE_TEXT[card.status];
   return card.action === "CODE" ? "Code demandé" : "Confirmation attendue";
 }
@@ -140,7 +152,7 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
   function formOf(code: string): ConnectionForm {
     let form = forms.get(code);
     if (!form) {
-      form = createForm(code, { onChange: syncDialog });
+      form = createForm(code, { onChange: syncDialog, onDone: opened });
       forms.set(code, form);
     }
     return form;
@@ -165,7 +177,7 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
 
   function stateBadge(card: ConnectionCard): HTMLElement {
     const badge = node("span", "etat-courtier", stateText(card));
-    badge.dataset.etat = STATE_COLOUR[card.status];
+    badge.dataset.etat = fromFile(card) && isOld(card) ? "attente" : STATE_COLOUR[card.status];
     return badge;
   }
 
@@ -180,6 +192,8 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
     return null;
   }
 
+  const actionName = (card: ConnectionCard) => `${fromFile(card) ? "Retirer" : "Déconnecter"} ${card.label}`;
+
   function lineNode(card: ConnectionCard): HTMLElement {
     const row = node("div", "rang");
     if (confirming === card.id) {
@@ -192,10 +206,10 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
           confirming = null;
           renderTile();
         }),
-        button(`Déconnecter ${card.label}`, "danger", async () => {
+        button(actionName(card), "danger", async () => {
           confirming = null;
           try {
-            await connectionLogout(card.id);
+            await (fromFile(card) ? importRemove() : connectionLogout(card.id));
           } catch (error) {
             report(error);
           }
@@ -207,7 +221,9 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
         node(
           "p",
           "",
-          `Vigie oublie tes identifiants de ${card.label}. Il garde tes données, mais ne les met plus à jour. Tu pourras te reconnecter.`,
+          fromFile(card)
+            ? `Vigie efface les comptes et les opérations lus dans tes fichiers ${card.label}. Tes fichiers et tes autres courtiers ne changent pas. Un nouvel import les ramènera.`
+            : `Vigie oublie tes identifiants de ${card.label}. Il garde tes données, mais ne les met plus à jour. Tu pourras te reconnecter.`,
         ),
         actions,
       );
@@ -238,8 +254,8 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
         confirming = card.id;
         renderTile();
       });
-      more.title = `Déconnecter ${card.label}`;
-      more.setAttribute("aria-label", `Déconnecter ${card.label}`);
+      more.title = actionName(card);
+      more.setAttribute("aria-label", actionName(card));
       row.append(more);
     }
     return row;
@@ -310,6 +326,14 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
     dialog = { step: "form", code, fromList };
     formOf(code).show?.();
     renderDialog();
+  }
+
+  /** A form did its work: the space of its connection opens. */
+  function opened(connection: string): void {
+    dialog = null;
+    renderDialog();
+    remember("courtier", connection);
+    refreshConnections().catch(report);
   }
 
   function closeDialog(): void {
@@ -392,9 +416,17 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
         }),
       );
     }
-    dialogBox.replaceChildren(dialogHeader(name ? `Connexion à ${name}` : "Connexion"), body);
+    const setUp = cards().some((card) => brokerCode(card) === code);
+    const title = formOf(code).title?.(setUp) ?? (name ? `Connexion à ${name}` : "Connexion");
+    dialogBox.replaceChildren(dialogHeader(title), body);
   }
 
+  // A file dropped beside the zone of a form must not replace the page of Vigie by its content.
+  for (const type of ["dragover", "drop"] as const) {
+    document.addEventListener(type, (event) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    });
+  }
   veil.addEventListener("click", (event) => {
     if (event.target === veil) closeDialog();
   });
@@ -453,7 +485,7 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
     const actions = node("div", "actions-courtier");
     const connect = lineAction(card);
     if (connect) actions.append(connect);
-    if (card.status === "UP_TO_DATE") {
+    if (card.status === "UP_TO_DATE" && !fromFile(card)) {
       actions.append(
         button("Synchroniser maintenant", "secondaire", () => {
           connectionSync(card.id).catch(report);
@@ -498,8 +530,31 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
     return (cash.find((one) => one.id === state.courtierComptant) ?? cash[0])?.id ?? "tr";
   }
 
+  /** How old the pages are, when they come from a file, and the way to bring the rest (D9). */
+  const banner = node("div", "bandeau-import");
+  document.querySelector(".barre")!.after(banner);
+
+  function renderBanner(): void {
+    const card = chosen();
+    banner.hidden = card === null || !fromFile(card) || card.dataAsOf === undefined;
+    if (banner.hidden || card?.dataAsOf === undefined) return;
+    const old = isOld(card);
+    const day = dateFr(parisDay(card.dataAsOf));
+    banner.classList.toggle("vieux", old);
+    const text = node("span");
+    text.append(
+      node("strong", "", old ? `Ton fichier ${card.label} date du ${day}.` : `Opérations jusqu'au ${day}`),
+      old ? " Si tu as acheté ou vendu depuis, importe la suite." : "",
+    );
+    banner.replaceChildren(
+      text,
+      button("Importer la suite", old ? "principal" : "secondaire petit", () => openForm(brokerCode(card), false)),
+    );
+  }
+
   function renderAll(): void {
     renderTrigger();
+    renderBanner();
     renderTile();
     renderSpace();
     if (started) onPages();
@@ -521,6 +576,8 @@ export function createCourtiers(onPages: () => void, onKind: (cash: boolean) => 
     cashChosen: (): boolean => chosen()?.capabilities.families.includes("CASH") ?? false,
     /** The connection whose accounts the pages show. */
     ofPages,
+    /** Draws again, once the broker chosen last time is read: the connections may come before it. */
+    render: renderAll,
     /** The tile of the brokers, from anywhere (a connection that fails, the state of the bar). */
     openTile,
     /** The dialog that offers a broker to connect. */

@@ -81,7 +81,7 @@ La migration tient dans une transaction, comme les précédentes : si elle écho
 
 **Lot 109 — Associer les titres.** *Fait.* D4, et la création de la fiche minimale d'un titre que Vigie ne connaît pas.
 
-**Lot 110 — L'import dans Vigie.** Commandes `import_preview` (n'écrit rien) et `import_commit` (une transaction). Formulaire `xtb.ts`, « Importer la suite », bandeau, retrait. Les quantités calculées sont comparées aux positions du fichier s'il les contient ; un écart est montré avant l'ajout.
+**Lot 110 — L'import dans Vigie.** *Fait.* Commandes `import_preview` (n'écrit rien) et `import_commit` (une transaction). Formulaire `xtb.ts`, « Importer la suite », bandeau, retrait. Les quantités calculées sont comparées aux positions du fichier s'il les contient ; un écart est montré avant l'ajout.
 
 **Lot 111 — Les cours.** D6 : une boucle de marché qui ne dépend pas de la session Trade Republic.
 

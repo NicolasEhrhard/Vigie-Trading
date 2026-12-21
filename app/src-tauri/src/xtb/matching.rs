@@ -356,7 +356,8 @@ fn among(mut candidates: Vec<Candidate>) -> Match {
     }
 }
 
-fn from_vigie(conn: &Connection, code: &str) -> Result<Option<Match>, AppError> {
+/// What Vigie knows by itself, without asking anyone.
+pub fn from_vigie(conn: &Connection, code: &str) -> Result<Option<Match>, AppError> {
     if let Some(isin) = repo::isin_by_alias(conn, catalogue::XTB, code)? {
         let name = repo::instrument_get(conn, &isin)?.map_or_else(|| isin.clone(), |i| i.name);
         return Ok(Some(Match::Known {

@@ -312,6 +312,13 @@ impl AppState {
         self.session.status().state == ConnectionState::Connected
     }
 
+    /// The accounts of a connection changed without a synchronisation (a file was read, or what
+    /// it gave was removed): every screen reads again.
+    pub fn accounts_changed(&self) {
+        (self.emit)(Event::ConnectionsChanged);
+        (self.emit)(Event::Done(crate::sync::Done::Transactions));
+    }
+
     pub fn request_sync(&self, request: Request) {
         self.connections.with(TRADE_REPUBLIC_CONNECTION, |live| {
             // Fails only when the synchronisation has just been stopped.

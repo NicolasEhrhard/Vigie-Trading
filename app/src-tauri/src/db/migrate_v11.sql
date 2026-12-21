@@ -22,7 +22,8 @@ CREATE TABLE file_imports(
   account_id    TEXT NOT NULL REFERENCES accounts(id),
   period_from   TEXT NOT NULL,          -- 'YYYY-MM-DD'
   period_to     TEXT NOT NULL,
-  imported_at   INTEGER NOT NULL,       -- unix seconds UTC
+  positions_at  INTEGER NOT NULL,       -- when its positions were true, unix seconds UTC
+  imported_at   INTEGER NOT NULL,
   fingerprint   TEXT NOT NULL,          -- SHA-256 of the file
   added         INTEGER NOT NULL CHECK (added >= 0)
 );

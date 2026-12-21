@@ -1,5 +1,6 @@
 import { createIgForm } from "./ig";
 import { createTradeRepublicForm } from "./tradeRepublic";
+import { createXtbForm } from "./xtb";
 
 /** What the view of the connections asks of the form of a broker. */
 export interface ConnectionForm {
@@ -12,11 +13,15 @@ export interface ConnectionForm {
    * session of its own shows itself here.
    */
   show?(): void;
+  /** The title of the dialog, when « Connexion à… » does not suit; `update`: it is set up already. */
+  title?(update: boolean): string;
 }
 
 export interface FormHooks {
   /** The form shows another step, or none. */
   onChange(): void;
+  /** The form did its work: the space of this connection opens. */
+  onDone?(connection: string): void;
 }
 
 /**
@@ -26,6 +31,7 @@ export interface FormHooks {
 const FORMS: Record<string, (hooks: FormHooks) => ConnectionForm> = {
   TRADE_REPUBLIC: createTradeRepublicForm,
   IG: createIgForm,
+  XTB: createXtbForm,
 };
 
 /** Whether the catalogue code has a form of connection. */

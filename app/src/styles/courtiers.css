@@ -109,3 +109,62 @@
 .chiffre-levier .discret:last-child { font-size: 11px; }
 .alerte-levier { margin: 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 13px; }
 .positions-levier .num { text-align: right; padding-right: 14px; }
+
+/* Un courtier lu dans un fichier : sa fraîcheur, sous la barre. */
+body:has(.app:not(.focus) > .bandeau-import:not([hidden])) { --bandeau: 42px; }
+.app:not(.focus):has(> .bandeau-import:not([hidden])) { grid-template-rows: 102px 1fr; }
+.app:has(> .bandeau-import:not([hidden])) > .barre { align-self: start; height: 60px; }
+.app > .bandeau-import { grid-area: barre; align-self: end; box-sizing: border-box; height: 42px; }
+.app.focus > .bandeau-import { display: none; }
+@media print { .bandeau-import { display: none; } }
+.bandeau-import { display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); color: var(--texte-2); }
+.bandeau-import[hidden] { display: none; }
+.bandeau-import::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hausse); }
+.bandeau-import.vieux::before { background: var(--cto); }
+.bandeau-import strong { color: var(--texte); font-weight: 600; }
+.bandeau-import button { margin-left: auto; padding: 5px 14px; white-space: nowrap; }
+.bandeau-import .principal { border: 1px solid var(--laiton); border-radius: 999px; color: var(--laiton); font-weight: 600; }
+.bandeau-import .principal:hover { background: var(--laiton); color: #10151c; }
+
+/* L'import de XTB : le fichier, puis ce qu'il ajouterait. */
+.dialogue-courtiers:has(.import-xtb .fichier) { width: min(640px, calc(100% - 32px)); }
+.import-xtb p { margin: 0 0 12px; color: var(--texte-2); }
+.import-xtb h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+.import-xtb .marche { margin: 0 0 16px; padding-left: 22px; color: var(--texte-2); }
+.import-xtb .marche li { padding: 2px 0 2px 4px; }
+.import-xtb .marche strong { color: var(--texte); font-weight: 600; }
+.import-xtb .titre { display: block; font-weight: 600; }
+.import-xtb .sous { display: block; font-size: 13px; color: var(--texte-2); }
+.import-xtb .depot { display: block; width: 100%; padding: 30px 16px; border: 1.5px dashed var(--texte-3); border-radius: 12px; background: var(--panneau-2); text-align: center; overflow-wrap: anywhere; }
+.import-xtb .depot:hover:not(:disabled), .import-xtb .depot.survol { border-color: var(--laiton); }
+.import-xtb .depot svg { display: block; margin: 0 auto 8px; color: var(--laiton); }
+.import-xtb .depot.refus { border-color: var(--baisse); }
+.import-xtb p.erreur { margin: 10px 0 0; color: var(--baisse); overflow-wrap: anywhere; }
+.import-xtb p.note { margin: 10px 0 0; font-size: 13px; }
+.import-xtb .avis { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--cto); border-radius: 8px; color: var(--texte); font-size: 13px; }
+.import-xtb .avis p { margin: 4px 0; }
+.import-xtb .avis ul { margin: 4px 0 0; padding-left: 18px; }
+.import-xtb .fichier { display: flex; align-items: center; gap: 12px; padding: 10px 13px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau-2); }
+.import-xtb .fichier .texte { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.import-xtb .lien { padding: 2px 0; border: 0; background: none; color: var(--laiton); font-size: 13px; }
+.import-xtb .lien:hover { text-decoration: underline; }
+.import-xtb .comptes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.import-xtb .comptes button { padding: 9px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte-2); }
+.import-xtb .comptes button[aria-pressed="true"] { border-color: var(--laiton); color: var(--texte); font-weight: 600; }
+.import-xtb .compte-lignes { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; list-style: none; color: var(--texte-2); }
+.import-xtb .cadre-titres { max-height: 300px; overflow: auto; border: 1px solid var(--trait); border-radius: 10px; margin-top: 8px; }
+.import-xtb table { width: 100%; margin: 0; border-collapse: collapse; }
+.import-xtb td { padding: 7px 10px; text-align: left; border-top: 1px solid var(--trait); vertical-align: top; }
+.import-xtb tr:first-child td { border-top: 0; }
+.import-xtb .associations .code { width: 104px; color: var(--texte-2); }
+.import-xtb .etat-titre { width: 96px; text-align: right; color: var(--texte-2); font-size: 13px; white-space: nowrap; }
+.import-xtb .etat-titre .lien { display: block; margin-left: auto; }
+.import-xtb .doute .etat-titre { color: var(--cto); }
+.import-xtb select, .import-xtb .saisie-isin input { font: inherit; color: inherit; width: 100%; min-width: 0; margin-top: 4px; padding: 6px 9px; border: 1px solid var(--cto); border-radius: 8px; background: var(--panneau-2); }
+.import-xtb .saisie-isin { display: flex; align-items: center; gap: 10px; }
+.import-xtb .actions-titre { display: flex; gap: 16px; }
+.import-xtb .nouvelles .num { text-align: right; white-space: nowrap; }
+.import-xtb .nouvelles td:first-child { width: 74px; color: var(--texte-2); white-space: nowrap; }
+.import-xtb p.accord { margin: 12px 0 0; color: var(--hausse); }
+.import-xtb .actions-dialogue { align-items: center; margin-top: 18px; }
+.import-xtb .reste { color: var(--texte-2); font-size: 13px; }

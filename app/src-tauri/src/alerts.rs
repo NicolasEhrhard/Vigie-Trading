@@ -5,6 +5,8 @@
 //! the portfolio or the dates of the results. A day is always the day of the data, not of the
 //! clock: in the morning and during a week-end, the prices still tell the move of the day before.
 
+use std::collections::{BTreeMap, HashMap};
+
 use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
 use chrono_tz::Europe::Paris;
 use rusqlite::Connection;
@@ -12,7 +14,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::commands::read_entries;
-use crate::db::{repo, Db};
+use crate::db::{connections, repo, Db};
 use crate::domain::earnings;
 use crate::domain::indicators;
 use crate::error::AppError;
@@ -207,8 +209,8 @@ enum Seen<'a> {
     Price {
         price: f64,
         day_change: Option<f64>,
-        /// Latent gain on the cost price, in percent.
-        gain: Option<f64>,
+        /// Latent gain on the cost price at each broker that holds it, in percent.
+        gains: Vec<(String, f64)>,
         year: Option<Year>,
         day: NaiveDate,
         /// The time kept for an alert that triggers.
@@ -263,7 +265,7 @@ fn judge(rule: &Rule, seen: &Seen, last: Option<NaiveDate>) -> Option<Judgement>
             Seen::Price {
                 price,
                 day_change,
-                gain,
+                gains,
                 year,
                 day,
                 at,
@@ -290,17 +292,29 @@ fn judge(rule: &Rule, seen: &Seen, last: Option<NaiveDate>) -> Option<Judgement>
                     )
                 }
                 Rule::VsPru { pct } => {
-                    let gain = (*gain)?;
                     // Read in the direction of the threshold: a loss grows downwards.
                     let (side, words) = if pct > 0.0 {
                         (1.0, "au-dessus de")
                     } else {
                         (-1.0, "sous")
                     };
+                    // Each broker has its own cost price: one is enough, and is named when
+                    // there are several.
+                    let reached = gains.iter().find(|(_, gain)| gain * side >= pct.abs());
+                    let place = match (gains.len(), reached) {
+                        (0, _) => return None,
+                        (2.., Some((broker, _))) => format!(" chez {broker}"),
+                        _ => String::new(),
+                    };
                     answer(
-                        gain * side >= pct.abs(),
-                        gain * side <= pct.abs() - GAP_BACK,
-                        format!("Plus de {} % {words} ton prix de revient", short(pct.abs())),
+                        reached.is_some(),
+                        gains
+                            .iter()
+                            .all(|(_, gain)| gain * side <= pct.abs() - GAP_BACK),
+                        format!(
+                            "Plus de {} % {words} ton prix de revient{place}",
+                            short(pct.abs())
+                        ),
                     )
                 }
                 Rule::Drawdown { pct } => {
@@ -518,16 +532,32 @@ fn waiting(
         .collect())
 }
 
-/// Latent gain of the shares held, in percent of their cost, all accounts together.
-fn latent_gain(conn: &mut Connection, isin: &str, price: f64) -> Result<Option<f64>, AppError> {
+/// Latent gain of the shares held, in percent of their cost, at each broker: `(its name, gain)`.
+/// Two brokers have two cost prices, that the pages never add (PLAN-11 D1).
+fn latent_gains(
+    conn: &mut Connection,
+    isin: &str,
+    price: f64,
+) -> Result<Vec<(String, f64)>, AppError> {
     let entries = read_entries(conn, &repo::Whose::Every)?;
-    let held = entries
-        .iter()
-        .filter(|entry| entry.isin == isin && entry.qty > 0.0);
-    let (qty, cost) = held.fold((0.0, 0.0), |(qty, cost), entry| {
-        (qty + entry.qty, cost + entry.cost())
-    });
-    Ok((cost > 0.0).then(|| (price * qty / cost - 1.0) * 100.0))
+    let mut held: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
+    for entry in entries.iter().filter(|e| e.isin == isin && e.qty > 0.0) {
+        let (qty, cost) = held.entry(&entry.connection_id).or_default();
+        *qty += entry.qty;
+        *cost += entry.cost();
+    }
+    let labels: HashMap<String, String> = connections::list(conn)?
+        .into_iter()
+        .map(|row| (row.id, row.label))
+        .collect();
+    Ok(held
+        .into_iter()
+        .filter(|(_, (_, cost))| *cost > 0.0)
+        .map(|(connection, (qty, cost))| {
+            let label = labels.get(connection).map_or(connection, String::as_str);
+            (label.to_owned(), (price * qty / cost - 1.0) * 100.0)
+        })
+        .collect())
 }
 
 /// Compares a Trade Republic price, in euros, with the year of the candles on screen. When
@@ -606,13 +636,13 @@ pub async fn check_price(
         } else {
             midnight_paris(day).map_or(now, |midnight| midnight + 43_200)
         };
-        let gain = if rows
+        let gains = if rows
             .iter()
             .any(|(_, rule)| matches!(rule, Rule::VsPru { .. }))
         {
-            latent_gain(conn, &isin, live.price)?
+            latent_gains(conn, &isin, live.price)?
         } else {
-            None
+            Vec::new()
         };
         let year = if rows.iter().any(|(_, rule)| rule.reads_year()) {
             year_of(conn, &isin, &live, day)?
@@ -622,7 +652,7 @@ pub async fn check_price(
         let seen = Seen::Price {
             price: live.price,
             day_change: live.day_change_pct(),
-            gain,
+            gains,
             year,
             day,
             at,

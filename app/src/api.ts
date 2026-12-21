@@ -995,6 +995,70 @@ export const igLogin = (
   account: string,
 ) => invoke<void>("ig_login", { apiKey, identifier, password, environment, account });
 
+/** An instrument proposed for a symbol of XTB. */
+export interface ImportCandidate {
+  isin: string;
+  name: string;
+}
+
+export type ImportMatch =
+  | { state: "KNOWN" | "PROPOSED"; candidate: ImportCandidate }
+  | { state: "TO_CHOOSE"; candidates: ImportCandidate[] };
+
+export interface ImportTitle {
+  code: string;
+  name: string;
+  held: boolean;
+  found: ImportMatch;
+}
+
+/** What a file of XTB would add; nothing is written yet. Days are `YYYY-MM-DD`. */
+export interface ImportPreview {
+  account: string;
+  accountKind: string | null;
+  currency: string | null;
+  firstDay: string | null;
+  lastDay: string;
+  counts: { buys: number; sells: number; dividends: number; transfers: number; others: number };
+  newCount: number;
+  knownCount: number;
+  newLines: {
+    ts: number;
+    kind: string;
+    flow: string;
+    name: string | null;
+    quantity: number | null;
+    amount: number;
+    brokerType: string;
+  }[];
+  titles: ImportTitle[];
+  cfdLines: number;
+  cfdResult: number;
+  unknownTypes: string[];
+  problems: string[];
+  gaps: { code: string; name: string; held: number; computed: number }[];
+}
+
+export type ImportChecked = { isin: string } & (
+  | { verdict: "MATCHES"; name: string }
+  | { verdict: "DIFFERS"; name: string; symbols: string[] }
+  | { verdict: "UNKNOWN" }
+);
+
+/** `content` is the file, in base 64: it is sent again at each step, and kept nowhere. */
+export const importPreview = (content: string) => invoke<ImportPreview>("import_preview", { content });
+export const importTitles = (titles: { code: string; name: string }[]) =>
+  invoke<{ found: ImportMatch[]; partial: boolean }>("import_titles", { titles });
+export const importCheck = (code: string, isin: string) =>
+  invoke<ImportChecked>("import_check", { code, isin });
+export const importCommit = (
+  content: string,
+  kind: string | null,
+  choices: { code: string; isin: string; name: string }[],
+) => invoke<number>("import_commit", { content, kind, choices });
+/** Erases what the files of XTB gave; the ISINs confirmed stay. */
+export const importRemove = () => invoke<void>("import_remove");
+
 export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });
 export const watchlistRemove = (isin: string) => askFor<void>("watchlist_remove", { isin });

@@ -81,7 +81,7 @@ table.donnees tr.vendu td { color: var(--texte-3); }
 @keyframes pulse { 50% { opacity: 0.25; } }
 
 /* Assistant drawer */
-.tiroir { position: fixed; top: 60px; right: 0; bottom: 0; z-index: 15; width: 440px; display: none; flex-direction: column; border-left: 1px solid var(--trait); background: var(--panneau); box-shadow: -12px 0 30px var(--ombre); }
+.tiroir { position: fixed; top: calc(60px + var(--bandeau, 0px)); right: 0; bottom: 0; z-index: 15; width: 440px; display: none; flex-direction: column; border-left: 1px solid var(--trait); background: var(--panneau); box-shadow: -12px 0 30px var(--ombre); }
 .tiroir[data-ouvert="true"] { display: flex; }
 .tiroir > header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--trait); }
 .tiroir > header h2 { flex: 1; }
