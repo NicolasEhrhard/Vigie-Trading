@@ -1605,3 +1605,21 @@ Limites, à reprendre au lot 110 :
 1. Sur un compte PEA, un versement devra devenir `PEA_DEPOSIT` : le fichier ne dit pas si le compte est un PEA.
 2. Les frais américains et la taxe française sont comptés dans Frais, pas retirés du gain du titre.
 3. Un export sans résumé des positions ne dit pas sa devise (`currency` vide) : l'aperçu devra le demander.
+
+## Étape 11 — Lot 109 : associer les titres de XTB à leur ISIN
+
+`src/xtb/matching.rs`. Rien ne l'appelle encore : l'écran et la commande arrivent au lot 110.
+
+- **Dans l'ordre** (D4) : association déjà confirmée, titre que Vigie connaît sous ce symbole et cette place, recherche de Trade Republic par symbole, puis par nom pour ce qui reste. Sans Trade Republic connecté, les deux premières marchent ; le reste est à saisir.
+- **Proposé** seulement si OpenFIGI cite le même symbole sur la même place, et s'il n'y a qu'un titre. Sinon, l'utilisateur choisit parmi les suggestions ou saisit l'ISIN. Une panne de recherche ou de contrôle ne produit jamais de proposition.
+- **ISIN saisi** : clé de contrôle d'abord, sur l'ordinateur ; puis OpenFIGI dit « correspond », « autre symbole » avec le vrai nom, ou « inconnu ».
+- **Fiche minimale** (nom et nature) pour un titre que Vigie ne connaît pas ; une fiche déjà là n'est jamais réécrite.
+- **Ce qui part sur internet** : symboles et noms vers Trade Republic, ISIN vers OpenFIGI. Ni quantité, ni montant, ni compte.
+
+**Précision apportée à D4** : XTB renomme certains symboles et garde des titres sortis de la cote. Exiger la correspondance bloquerait alors tout l'import. « Autre symbole » et « inconnu » demanderont donc une confirmation à part, avec le nom affiché, au lieu d'un refus. Une clé de contrôle fausse reste refusée.
+
+Vérifié : tests avec de fausses réponses ; vrai appel à OpenFIGI sur quatre ISIN publics (test ignoré). OpenFIGI classe les ETF de Xetra sous `GR` et non `GY`, comme les actions : les deux codes sont acceptés.
+
+Pas essayé : la vraie recherche de Trade Republic, qui demande la session de l'utilisateur. On ne sait donc pas encore combien de ses titres seront préremplis.
+
+Remarqué, pas touché : `market/resolver.rs` ne connaît que `GY`. Un ETF coté à Xetra sous le seul code `GR` prend donc une autre place pour son graphique.

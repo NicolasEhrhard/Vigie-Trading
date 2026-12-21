@@ -533,6 +533,33 @@ pub fn isin_by_alias(
     Ok(isin)
 }
 
+/// Remembers the instrument a broker names by `code`.
+pub fn alias_save(conn: &Connection, broker: &str, code: &str, isin: &str) -> Result<(), AppError> {
+    conn.execute(
+        "INSERT OR REPLACE INTO instrument_aliases(broker, code, isin) VALUES(?1, ?2, ?3)",
+        params![broker, code, isin],
+    )?;
+    Ok(())
+}
+
+/// `(isin, name, exchange of OpenFIGI, symbol of Yahoo)` of every exchange of every instrument.
+pub fn listed_instruments(
+    conn: &Connection,
+) -> Result<Vec<(String, String, String, String)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT i.isin, i.name, s.exch_code, s.symbol
+         FROM chart_sources s JOIN instruments i ON i.isin = s.isin
+         WHERE s.source = 'YAHOO' AND s.exch_code IS NOT NULL
+         ORDER BY i.isin, s.rank",
+    )?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 /// Replaces the watch list, keeping the order given.
 pub fn watchlist_replace(conn: &mut Connection, isins: &[String]) -> Result<(), AppError> {
     let tx = conn.transaction()?;
