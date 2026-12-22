@@ -30,6 +30,7 @@ export function createPalette(
   onAlerts: () => void,
   onGoals: () => void,
   onConnections: () => void,
+  onScreener: () => void,
 ) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
@@ -69,6 +70,7 @@ export function createPalette(
     { name: "Alertes", hint: "Mes alertes", run: onAlerts },
     { name: "Projection", hint: "Versements, retraits et rendement moyen", run: onGoals },
     { name: "Courtiers", hint: "Mes courtiers et leur état", run: onConnections },
+    { name: "Screener", hint: "Classer les sociétés selon ce qui compte pour toi", run: onScreener },
   ];
   /** A command is offered above the instruments when the start of its name is typed. */
   const command = () => {
@@ -176,14 +178,16 @@ export function createPalette(
 
   return {
     isOpen,
-    open(): void {
+    /** Opens empty, or already searching for `query`. */
+    open(query = ""): void {
       background.dataset.ouvert = "true";
-      input.value = "";
+      input.value = query;
       hits = [];
       limited = false;
       choice = 0;
       render();
       input.focus();
+      if (query) run().catch((error) => console.error(error));
     },
     /** Keys while the search is open. */
     key(event: KeyboardEvent): void {

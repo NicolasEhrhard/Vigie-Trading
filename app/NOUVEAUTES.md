@@ -2,6 +2,10 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## À venir
+
+- **Screener**, nouvel onglet (Ctrl+6) : tu dis ce qui compte pour toi (rentable, en croissance, solide, bon prix, dividende), et Vigie classe environ 2 600 sociétés d'Europe et des États-Unis, la plus proche de tes choix en premier. Cinq profils tout prêts pour commencer, un filtre par lieu de cotation et par secteur. Chaque critère affiche son ratio (marge nette, croissance du chiffre d'affaires, dette nette / EBITDA, PER, rendement), le seuil d'une bonne note et le chiffre de la société ; un clic sur une société explique chaque chiffre en clair. Les chiffres viennent de Yahoo Finance et sont relus une fois par jour, à l'ouverture de l'onglet. C'est un classement selon tes choix, pas un conseil.
+
 ## 0.12.0
 
 Rien ne donne de conseil. **Vigie ne passe jamais d'ordre chez IG** : elle ne fait que lire.

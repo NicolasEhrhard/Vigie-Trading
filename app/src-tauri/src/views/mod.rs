@@ -18,4 +18,5 @@ pub mod leverage;
 pub mod outlook;
 pub mod projection;
 pub mod repartition;
+pub mod screener;
 pub mod stress;

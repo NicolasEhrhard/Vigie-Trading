@@ -50,6 +50,11 @@ pub fn company_sector(json: &str) -> Option<&'static str> {
     let name = answer
         .pointer("/quoteSummary/result/0/assetProfile/sector")?
         .as_str()?;
+    yahoo_sector(name)
+}
+
+/// The French name of a sector as Yahoo writes it for a company.
+pub fn yahoo_sector(name: &str) -> Option<&'static str> {
     // « Real Estate » here is `realestate` among the sectors of the funds.
     let letters = |text: &str| -> String {
         text.chars()

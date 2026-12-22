@@ -7,11 +7,12 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   fiscalite: "#vueFiscalite",
   actualites: "#vueActualites",
   projection: "#vueProjection",
+  screener: "#vueScreener",
   courtier: "#vueCourtier",
 };
 
 /** The pages of a broker of cash accounts (Trade Republic): the whole of Vigie as it was. */
-const CASH_VIEWS: readonly View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection"];
+const CASH_VIEWS: readonly View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener"];
 /** The page of a broker of leveraged accounts: its own space, and nothing else. */
 const SPACE_VIEWS: readonly View[] = ["courtier"];
 

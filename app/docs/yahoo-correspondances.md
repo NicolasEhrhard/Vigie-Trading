@@ -130,3 +130,19 @@ Le secours donne donc 5 trimestres de chiffre d'affaires, sans BPA, sans attendu
 - La répartition par pays des ETF.
 - Non vérifié : un exercice décalé (les trois entreprises relevées suivent l'année civile) et les lignes d'ETF hors des États-Unis.
 - Le chiffre d'affaires peut différer un peu d'une source à l'autre (`TTE.PA`, T3 2026 : 61,6 Md$ dans `quoteSummary`, 61,9 Md$ dans les séries). On garde `quoteSummary`.
+
+## Recherche par critères (Screener)
+
+Relevé du 2026-12-21. `POST /v1/finance/screener?crumb=…&useRecordsResponse=true`, avec le cookie et le jeton de `quoteSummary`. `includeFields` choisit les champs rendus dans `finance.result[0].records[]` ; un nom inconnu fait échouer toute la demande (`currency`, par exemple). 250 lignes par réponse, `offset` pour la suite. Exemple : `yahoo-samples/screener-PAR.json`.
+
+| Donnée | Champ demandé | Champ rendu |
+|---|---|---|
+| Marge nette, % | `netincomemargin.lasttwelvemonths` | `netIncomeMarginPercentLtm` |
+| Chiffre d'affaires sur un an, % | `totalrevenues1yrgrowth.lasttwelvemonths` | `totalRevenue1YrGrowthPercentLtm` |
+| Bénéfice par action sur un an, % | `epsgrowth.lasttwelvemonths` | `epsGrowthPercentLtm` |
+| Dette nette / EBITDA | `netdebtebitda.lasttwelvemonths` | `netDebtEbitdaLtm` (absent pour les banques ; signe inversé quand `ebitdaLtm` est négatif) |
+| PER | `peratio.lasttwelvemonths` | `peRatioLtm` (absent en cas de perte) |
+| Dividende, % | `forward_dividend_yield` | `forwardDividendYieldPercent` |
+| Années de hausse du dividende | `consecutive_years_of_dividend_growth_count` | `consecutiveYearsOfDividendGrowthCount` |
+
+À savoir : des obligations sont mêlées aux actions (sans `sector` ni volume) ; Francfort, Zurich et Londres recopient des actions étrangères ; Londres compte en pence, capitalisation comprise. Absents : le pays du siège (donc l'éligibilité au PEA) et l'ISIN.

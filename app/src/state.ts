@@ -9,6 +9,7 @@ export type View =
   | "fiscalite"
   | "actualites"
   | "projection"
+  | "screener"
   | "courtier";
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];
@@ -220,7 +221,7 @@ export async function loadState(): Promise<void> {
         return null;
       }
     }),
-    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "courtier")),
+    read("view", oneOf<View>("marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener", "courtier")),
     read("courtier", (text) => text),
     read("courtierComptant", (text) => text),
     read("ficheIsin", (text) => text),

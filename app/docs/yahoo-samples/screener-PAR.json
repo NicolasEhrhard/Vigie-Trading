@@ -1,0 +1,62 @@
+{
+ "finance": {
+  "result": [
+   {
+    "start": 0,
+    "count": 3,
+    "total": 146,
+    "records": [
+     {
+      "ticker": "ACALS.PA",
+      "companyName": "CASA1,4%20JUL27",
+      "regularMarketPrice": 98.69,
+      "exchange": "PAR",
+      "marketCap": 287932544508.9004,
+      "peRatioLtm": 16.417699813842773,
+      "totalRevenueLtm": 16130000000.0,
+      "epsGrowthPercentLtm": 27.38319969177246,
+      "totalRevenue1YrGrowthPercentLtm": 6.321199893951416,
+      "netIncomeMarginPercentLtm": 26.968299865722656
+     },
+     {
+      "ticker": "TTE.PA",
+      "companyName": "TotalEnergies SE",
+      "sector": "Energy",
+      "regularMarketPrice": 77.95,
+      "avgDailyVol3m": 3745224.328125,
+      "exchange": "PAR",
+      "marketCap": 169960602731.45874,
+      "netDebtEbitdaLtm": 0.521814,
+      "peRatioLtm": 8.09806,
+      "totalRevenueLtm": 214397000000.0,
+      "ebitdaLtm": 48615000000.0,
+      "epsGrowthPercentLtm": 64.9596,
+      "totalRevenue1YrGrowthPercentLtm": 16.8159,
+      "netIncomeMarginPercentLtm": 10.4558,
+      "forwardDividendYieldPercent": 4.78,
+      "consecutiveYearsOfDividendGrowthCount": 2
+     },
+     {
+      "ticker": "KER.PA",
+      "companyName": "Kering SA",
+      "sector": "Consumer Cyclical",
+      "regularMarketPrice": 154.4,
+      "avgDailyVol3m": 429507.828125,
+      "exchange": "PAR",
+      "marketCap": 18936901094.614014,
+      "netDebtEbitdaLtm": 2.572871,
+      "totalRevenueLtm": 14456000000.0,
+      "ebitdaLtm": 2517000000.0,
+      "epsGrowthPercentLtm": -129.2205,
+      "totalRevenue1YrGrowthPercentLtm": -5.4855,
+      "netIncomeMarginPercentLtm": -1.4734,
+      "forwardDividendYieldPercent": 1.97,
+      "consecutiveYearsOfDividendGrowthCount": 2
+     }
+    ],
+    "useRecords": true
+   }
+  ],
+  "error": null
+ }
+}

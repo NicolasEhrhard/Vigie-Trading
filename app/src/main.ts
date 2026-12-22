@@ -17,6 +17,7 @@ import "./styles/simulation.css";
 import "./styles/etape6.css";
 import "./styles/etape8.css";
 import "./styles/courtiers.css";
+import "./styles/screener.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   onAlertTriggered,
@@ -60,6 +61,7 @@ import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
 import { createRibbon } from "./ui/ribbon";
+import { createScreenerView } from "./ui/screenerView";
 import { createSommaire } from "./ui/sommaire";
 import { createReglagesPanel } from "./ui/reglagesPanel";
 import { createStatusPanel } from "./ui/statusPanel";
@@ -73,13 +75,14 @@ const PRICE_REFRESH_MS = 2000;
 const SYNC_REFRESH_MS = 300;
 const DAY_CURVE_MS = 60_000;
 const DAY_CURVE_RETRY_MS = 10_000;
-/** Ctrl 1 to 5 (Cmd on a Mac). */
+/** Ctrl 1 to 6 (Cmd on a Mac). */
 const VIEW_KEYS: Record<string, View> = {
   "1": "marches",
   "2": "bilan",
   "3": "fiscalite",
   "4": "actualites",
   "5": "projection",
+  "6": "screener",
 };
 
 const report = (error: unknown) => console.error(error);
@@ -196,7 +199,12 @@ async function start(): Promise<void> {
     () => alertes.open(),
     () => views.show("projection"),
     showConnexions,
+    () => views.show("screener"),
   );
+  const screener = createScreenerView({
+    sheet: (isin) => views.openSheet(isin),
+    search: (name) => palette.open(name),
+  });
   const views = createViews((view) => {
     dayPanel.close();
     alertes.close();
@@ -214,6 +222,7 @@ async function start(): Promise<void> {
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
+    if (view === "screener") screener.refresh().catch(report);
   });
 
   /** The pages show the accounts of another broker: nothing of the previous one stays. */

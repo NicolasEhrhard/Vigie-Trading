@@ -1636,3 +1636,43 @@ export const allocationTargetSave = (
   rows: { label: string; pct: number }[],
   baseRevision: number | null,
 ) => askFor<number>("allocation_target_save", { scope, axis, rows, baseRevision });
+
+/** From 1 (weak) to 3 (strong); 0 when the figure is not known. */
+export interface ScreenerMarks {
+  profit: number;
+  growth: number;
+  solid: number;
+  price: number;
+  dividend: number;
+}
+
+/** A company and its figures of the last twelve months. */
+export interface ScreenerCompany {
+  symbol: string;
+  name: string;
+  sector: string;
+  place: string;
+  zone: "FRANCE" | "EURO" | "EUROPE" | "US";
+  margin?: number;
+  growth?: number;
+  profitGrowth?: number;
+  debtYears?: number;
+  /** The operating profit is a loss: a negative `debtYears` then means debts. */
+  operatingLoss: boolean;
+  per?: number;
+  dividend?: number;
+  dividendYears?: number;
+  marks: ScreenerMarks;
+  /** Set when the user holds it. */
+  isin?: string;
+}
+
+export interface Screener {
+  companies: ScreenerCompany[];
+  asOf?: number;
+  /** The exchanges to read again, or for the first time. */
+  due: { code: string; label: string }[];
+}
+
+export const screenerGet = () => readOf<Screener>("screener_get");
+export const screenerUpdate = (code: string) => invoke<void>("screener_update", { code });

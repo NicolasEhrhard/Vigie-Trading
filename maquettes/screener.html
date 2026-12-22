@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie — Screener, maquettes à valider</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --pea:#3987e5; --pea-texte:#8fbdf2; --ombre:rgba(0,0,0,.35); --voile:rgba(8,11,16,.6);
+  --note:#2a2414; --note-trait:#6b5a2a;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#a37a1f;
+  --hausse:#1b8f57; --baisse:#cf3d34; --pea:#2a6fc9; --pea-texte:#2563b0; --ombre:rgba(23,32,43,.14); --voile:rgba(23,32,43,.32);
+  --note:#fbf3df; --note-trait:#d9bf7c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; font: 14px/1.4 "Barlow", system-ui, sans-serif; font-variant-numeric: tabular-nums; background: var(--fond); color: var(--texte); }
+button, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--laiton); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.hausse { color: var(--hausse); } .baisse { color: var(--baisse); } .discret { color: var(--texte-2); } .tres-discret { color: var(--texte-3); }
+
+/* Bandeau de maquette (hors application) */
+.maquette { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; border-bottom: 1px dashed var(--note-trait); background: var(--note); font-size: 13px; }
+.maquette b { color: var(--laiton); }
+.maquette p { flex: 1 1 300px; color: var(--texte-2); }
+
+/* Barre de Vigie */
+.barre { display: flex; align-items: center; gap: 20px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--trait); background: var(--panneau); overflow-x: auto; }
+.barre strong { font-weight: 600; }
+.vues { display: flex; gap: 2px; }
+.vues span { padding: 5px 10px; border-radius: 6px; color: var(--texte-2); white-space: nowrap; }
+.vues span.ici { background: var(--panneau-2); color: var(--texte); box-shadow: inset 0 -2px 0 var(--laiton); }
+
+.segments { display: inline-flex; flex: none; padding: 2px; border: 1px solid var(--trait); border-radius: 7px; }
+.segments button { padding: 3px 10px; border-radius: 5px; color: var(--texte-2); white-space: nowrap; }
+.segments button[aria-pressed="true"] { background: var(--panneau-2); color: var(--texte); box-shadow: inset 0 -2px 0 var(--laiton); }
+.bouton { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 6px; color: var(--texte-2); font-size: 13px; white-space: nowrap; }
+.bouton:hover { color: var(--texte); border-color: var(--texte-3); }
+.bouton.principal { border-color: color-mix(in srgb, var(--laiton) 60%, transparent); color: var(--laiton); }
+.badge { display: inline-block; padding: 0 6px; border: 1px solid var(--trait); border-radius: 4px; color: var(--texte-2); font-size: 11px; line-height: 17px; }
+.badge.pea { border-color: color-mix(in srgb, var(--pea) 60%, transparent); color: var(--pea-texte); }
+select { height: 30px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau); }
+h1 { font-size: 22px; font-weight: 600; } h2 { font-size: 15px; font-weight: 600; }
+
+#ecran { flex: 1; min-height: 0; overflow: auto; }
+.page { max-width: 1240px; margin: 0 auto; padding: 22px 24px 40px; }
+.tete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.tete h1, .tete h2 { margin-right: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 6px 10px; border-bottom: 1px solid var(--trait); color: var(--texte-3); font-size: 12px; font-weight: 500; text-align: right; vertical-align: bottom; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--trait); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+tbody tr { cursor: pointer; } tbody tr:hover td { background: var(--panneau-2); }
+.defile { overflow-x: auto; }
+.nom { font-weight: 500; } .nom small { display: block; color: var(--texte-3); font-size: 12px; font-weight: 400; }
+.vide { padding: 28px 0; color: var(--texte-2); }
+.presque { margin-top: 26px; } .presque p { color: var(--texte-3); font-size: 12px; margin: 2px 0 8px; }
+
+/* A — les cases */
+.a { display: grid; grid-template-columns: 330px 1fr; height: 100%; }
+.a aside { overflow: auto; border-right: 1px solid var(--trait); background: var(--panneau); padding: 14px 14px 30px; }
+.a .droite { overflow: auto; padding: 18px 24px 40px; }
+.a h3 { margin: 16px 0 4px; color: var(--texte-3); font-size: 12px; font-weight: 500; }
+.case { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 7px; align-items: start; }
+.case:hover { background: var(--panneau-2); }
+.case i { width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--texte-3); border-radius: 5px; }
+.case[aria-checked="true"] i { border-color: var(--laiton); background: var(--laiton); }
+.case[aria-checked="true"] i::after { content: ""; display: block; width: 5px; height: 9px; margin: 1px auto; border: solid var(--fond); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.case .reste { color: var(--texte-3); font-size: 12px; line-height: 20px; }
+.niveau { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px 36px; }
+.niveau button { padding: 2px 9px; border: 1px solid var(--trait); border-radius: 999px; color: var(--texte-2); font-size: 12px; }
+.niveau button[aria-pressed="true"] { border-color: var(--laiton); color: var(--texte); background: color-mix(in srgb, var(--laiton) 14%, transparent); }
+.pratique { display: grid; gap: 8px; } .pratique select { width: 100%; }
+
+/* B — la phrase */
+.phrase { margin: 10px 0 14px; font-size: 23px; line-height: 1.75; max-width: 1000px; }
+.phrase .jeton { display: inline; padding: 2px 9px; border-radius: 7px; background: color-mix(in srgb, var(--laiton) 15%, transparent); color: var(--laiton); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.phrase .jeton:hover, .phrase .plus:hover { background: color-mix(in srgb, var(--laiton) 26%, transparent); }
+.phrase .plus { padding: 2px 11px; border: 1px dashed var(--texte-3); border-radius: 7px; color: var(--texte-2); font-size: 16px; }
+.menu { position: fixed; z-index: 20; width: min(380px, calc(100vw - 16px)); max-height: min(440px, 70vh); overflow: auto; padding: 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); }
+.menu button { display: block; width: 100%; padding: 7px 10px; border-radius: 6px; } .menu button:hover, .menu button[aria-pressed="true"] { background: var(--panneau-2); }
+.menu h3 { padding: 8px 10px 2px; color: var(--texte-3); font-size: 12px; font-weight: 500; }
+.menu .retirer { margin-top: 4px; border-top: 1px solid var(--trait); border-radius: 0; color: var(--baisse); }
+.fiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.fiche { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau); }
+.fiche:hover { border-color: var(--texte-3); }
+.fiche .nom { font-size: 15px; } .fiche p { color: var(--texte-2); } .fiche p b { color: var(--texte); font-weight: 600; }
+
+/* C — le classement */
+.profils { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.profils button { flex: 1 1 170px; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 9px; background: var(--panneau); }
+.profils button:hover { border-color: var(--texte-3); } .profils button[aria-pressed="true"] { border-color: var(--laiton); }
+.profils b { display: block; font-weight: 600; } .profils small { color: var(--texte-3); font-size: 12px; }
+.c th { width: 14%; text-align: center; } .c th:first-child { width: auto; } .c td { text-align: center; } .c th:first-child, .c td:first-child { text-align: left; }
+.c th b { display: block; color: var(--texte); font-size: 13px; font-weight: 600; }
+.c th small { display: block; min-height: 32px; margin: 1px 0 6px; font-size: 12px; }
+.c th select { width: 100%; font-size: 12px; padding: 0 4px; }
+.c th.fort select { border-color: var(--laiton); color: var(--laiton); }
+.note { display: inline-flex; gap: 3px; } .note i { width: 16px; height: 7px; border-radius: 2px; background: var(--trait); }
+.note.n3 i, .note.n2 i:nth-child(-n+2) { background: var(--hausse); } .note.n1 i:first-child { background: var(--baisse); }
+.c td small { display: block; color: var(--texte-3); font-size: 12px; }
+.c td.accord { font-size: 16px; font-weight: 600; }
+.c td.sans { opacity: .4; }
+
+/* Fiche en clair, commune */
+#voile { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: var(--voile); }
+.dialogue { width: min(620px, 100%); max-height: 100%; overflow: auto; padding: 20px; border: 1px solid var(--trait); border-radius: 12px; background: var(--panneau); box-shadow: 0 12px 30px var(--ombre); }
+.dialogue li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--trait); list-style: none; }
+.dialogue li small { display: block; color: var(--texte-3); font-size: 12px; } .dialogue li > :last-child { text-align: right; }
+.dialogue footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+@media (max-width: 800px) {
+  .a { display: block; height: auto; } .a aside { border-right: 0; border-bottom: 1px solid var(--trait); }
+  .page, .a .droite { padding-inline: 16px; } .phrase { font-size: 19px; } .c table { min-width: 820px; }
+}
+</style>
+</head>
+<body>
+<div class="maquette">
+  <b>Maquette Screener</b>
+  <div class="segments" id="variantes">
+    <button data-v="a">A · Les cases</button><button data-v="b">B · La phrase</button><button data-v="c">C · Le classement</button>
+  </div>
+  <p id="propos"></p>
+  <button class="bouton" id="theme">Thème clair</button>
+</div>
+<header class="barre">
+  <strong>Vigie</strong>
+  <nav class="vues"><span>Marchés</span><span>Bilan</span><span>Fiscalité</span><span>Actualités</span><span>Projection</span><span class="ici">Screener</span></nav>
+</header>
+<div id="ecran"></div>
+<div class="menu" id="menu" hidden></div>
+<div id="voile" hidden></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const n1 = x => x.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+const signe = x => (x > 0 ? "+" : x < 0 ? "−" : "") + n1(Math.abs(x)) + " %";
+const ton = x => x > 0 ? "hausse" : x < 0 ? "baisse" : "";
+const pl = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+// Sociétés et chiffres inventés. marge = bénéfice pour 100 € de ventes ; an = années bénéficiaires sur 5 ;
+// cash = argent restant pour 100 € de ventes ; ca / ben = évolution sur un an ; caAn = années de hausse de suite ;
+// dette = années de bénéfice pour rembourser (null : non communiqué) ; per ; div = % ; divAn = années de hausse.
+const champs = ["nom","pays","zone","secteur","capi","marge","an","cash","ca","caAn","ben","dette","per","div","divAn","aMoi"];
+const S = [
+  ["Aldric Luxe","France","Europe","Luxe",186,21.4,5,19.2,6.1,4,4.8,0.7,24,1.9,11,1],
+  ["Bréval Énergie","France","Europe","Énergie",131,8.9,4,9.4,-4.2,0,-11.5,0.9,8,5.4,4,1],
+  ["Cordis Santé","France","Europe","Santé",112,14.8,5,16.1,7.9,5,9.2,1.2,17,3.8,12,0],
+  ["Delmas Industrie","France","Europe","Industrie",74,12.1,5,11.3,9.6,5,14.3,1.6,23,1.7,10,0],
+  ["Éole Vive","France","Europe","Énergie",2.1,-6.3,1,-18.5,22.4,5,-31,7.8,null,0,0,0],
+  ["Ferrand Logiciels","France","Europe","Technologie",9.4,17.6,5,20.8,13.2,5,18.1,0.2,28,0.8,6,0],
+  ["Garonne Banque","France","Europe","Banque",48,22.3,5,null,3.4,2,6.7,null,7,6.1,3,0],
+  ["Hexa Télécom","France","Europe","Télécoms",29,6.2,5,8.8,0.9,3,2.1,2.4,12,6.4,1,0],
+  ["Isère Composants","France","Europe","Technologie",3.6,4.1,3,1.2,-9.8,0,-42,1.1,26,0.6,0,0],
+  ["Jaurès Distribution","France","Europe","Distribution",11,1.4,4,1.9,1.8,3,-7.4,2.9,11,4.9,2,0],
+  ["Kessler Automation","Allemagne","Europe","Industrie",142,13.2,5,12.6,5.2,4,8.8,1.8,19,2.6,4,0],
+  ["Lindau Motoren","Allemagne","Europe","Automobile",52,5.1,5,3.3,-3.1,0,-24,3.9,6,6.8,0,0],
+  ["Merin Halbleiter","Pays-Bas","Europe","Technologie",298,27.5,5,24.9,15.7,5,21.6,0.1,31,0.9,14,1],
+  ["Nordhav Pharma","Danemark","Europe","Santé",255,33.1,5,28.4,18.3,5,16.9,0.4,22,2.1,27,0],
+  ["Orsini Alimentari","Italie","Europe","Alimentation",7.8,9.7,5,8.1,4.4,5,5.9,0.8,18,2.4,8,0],
+  ["Pradera Renovables","Espagne","Europe","Énergie",79,10.8,5,-3.7,2.7,2,7.1,4.2,15,4.3,9,0],
+  ["Quillon Aero","France","Europe","Aéronautique",119,7.4,4,6.6,11.8,4,24.5,0.6,27,1.4,3,1],
+  ["Ravel Jeux","France","Europe","Loisirs",1.7,-14.2,2,-9.1,-16.4,0,-58,5.6,null,0,0,0],
+  ["Sundby Verktyg","Suède","Europe","Industrie",68,18.9,5,17.2,3.6,4,2.8,0.9,24,1.9,7,0],
+  ["Halden Cloud","États-Unis","Amérique du Nord","Technologie",2950,35.4,5,29.7,14.9,5,17.4,0.4,33,0.7,21,1],
+  ["Ironwood Retail","États-Unis","Amérique du Nord","Distribution",410,3.2,5,2.9,5.3,5,7.7,1.1,29,1.1,25,0],
+  ["Juniper Bio","États-Unis","Amérique du Nord","Santé",6.2,-48,0,-52,61,4,-12,null,null,0,0,0],
+  ["Kestrel Mobility","États-Unis","Amérique du Nord","Automobile",640,7.9,5,4.2,1.1,5,-22,0.7,88,0,0,1],
+  ["Larkin Foods","États-Unis","Amérique du Nord","Alimentation",260,22.8,5,19.9,2.2,4,3.9,1.9,21,3,30,0],
+  ["Mapleton Rail","Canada","Amérique du Nord","Transport",98,31.2,5,21,4.1,4,6.3,2.6,20,2,28,0],
+  ["Nimbus Pay","États-Unis","Amérique du Nord","Technologie",71,13.8,4,18.3,8.7,5,19.8,0.9,15,0,0,0],
+].map(l => Object.fromEntries(l.map((v, i) => [champs[i], v])));
+S.forEach(s => s.pea = s.zone === "Europe");
+
+// Un critère : ce qu'on lit, deux niveaux (« oui », « exigeant »), et le terme technique, seulement dans le détail.
+const C = [
+  { id:"gagne", g:"Son argent", t:"Gagne de l’argent", p:["gagnent de l’argent","gagnent de l’argent depuis 5 ans"], n:["l’an dernier","5 ans sur 5"],
+    ok:[s=>s.marge>0, s=>s.an===5], v:s=>s.marge>0?`Bénéficiaire ${s.an} ans sur 5`:"En perte l’an dernier", tech:"Résultat net" },
+  { id:"rentable", g:"Son argent", t:"Est rentable", p:["sont rentables","sont très rentables"], n:["garde 8 € sur 100 €","garde 15 € sur 100 €"],
+    ok:[s=>s.marge>=8, s=>s.marge>=15], v:s=>s.marge>0?`Garde ${n1(s.marge)} € sur 100 € de ventes`:`Perd ${n1(-s.marge)} € pour 100 € de ventes`, tech:"Marge nette" },
+  { id:"cash", g:"Son argent", t:"Encaisse plus qu’elle ne dépense", p:["encaissent plus qu’elles ne dépensent","encaissent beaucoup plus qu’elles ne dépensent"], n:["un peu","largement"],
+    ok:[s=>s.cash!==null&&s.cash>0, s=>s.cash>=10], v:s=>s.cash===null?"Non communiqué":`${s.cash>0?"Il lui reste":"Il lui manque"} ${n1(Math.abs(s.cash))} € pour 100 € de ventes`, tech:"Flux de trésorerie disponible" },
+  { id:"ca", g:"Sa croissance", t:"Son chiffre d’affaires progresse", p:["voient leur chiffre d’affaires progresser","voient leur chiffre d’affaires bondir"], n:["en hausse","plus de 10 % sur un an"],
+    ok:[s=>s.ca>0, s=>s.ca>10], v:s=>`${signe(s.ca)} sur un an`, tech:"Croissance du chiffre d’affaires" },
+  { id:"regul", g:"Sa croissance", t:"Grandit année après année", p:["grandissent depuis au moins 3 ans","grandissent depuis au moins 5 ans"], n:["3 ans de suite","5 ans de suite"],
+    ok:[s=>s.caAn>=3, s=>s.caAn>=5], v:s=>s.caAn?`En hausse depuis ${pl(s.caAn,"an")}`:"En baisse l’an dernier", tech:"Régularité du chiffre d’affaires" },
+  { id:"ben", g:"Sa croissance", t:"Ses bénéfices progressent", p:["voient leurs bénéfices progresser","voient leurs bénéfices bondir"], n:["en hausse","plus de 10 % sur un an"],
+    ok:[s=>s.ben>0, s=>s.ben>10], v:s=>`${signe(s.ben)} sur un an`, tech:"Croissance du bénéfice par action" },
+  { id:"dette", g:"Sa solidité", t:"Est peu endettée", p:["sont peu endettées","n’ont presque pas de dettes"], n:["3 ans pour rembourser","moins d’un an"],
+    ok:[s=>s.dette!==null&&s.dette<=3, s=>s.dette!==null&&s.dette<1], v:s=>s.dette===null?"Non communiqué":s.dette<1?"Rembourserait en moins d’un an":`Rembourserait en ${n1(s.dette)} ans`, tech:"Dette nette / EBITDA" },
+  { id:"taille", g:"Sa solidité", t:"Est une grande entreprise", p:["sont grandes","sont géantes"], n:["plus de 10 Md€","plus de 100 Md€"],
+    ok:[s=>s.capi>=10, s=>s.capi>=100], v:s=>`Vaut ${n1(s.capi)} Md€ en bourse`, tech:"Capitalisation" },
+  { id:"prix", g:"Son prix", t:"N’est pas trop chère", p:["ne sont pas trop chères","sont bon marché"], n:["20 ans de bénéfices au plus","12 ans au plus"],
+    ok:[s=>s.per!==null&&s.per<=20, s=>s.per!==null&&s.per<=12], v:s=>s.per===null?"Pas de bénéfice à comparer":`Coûte ${s.per} ans de bénéfices`, tech:"PER" },
+  { id:"div", g:"Ce qu’elle me verse", t:"Verse un dividende", p:["versent un dividende","versent un gros dividende"], n:["même petit","3 % par an ou plus"],
+    ok:[s=>s.div>0, s=>s.div>=3], v:s=>s.div?`${n1(s.div)} % par an`:"Aucun", tech:"Rendement du dividende" },
+  { id:"divAn", g:"Ce qu’elle me verse", t:"Augmente son dividende chaque année", p:["augmentent leur dividende depuis 3 ans","augmentent leur dividende depuis 10 ans"], n:["3 ans de suite","10 ans de suite"],
+    ok:[s=>s.divAn>=3, s=>s.divAn>=10], v:s=>s.divAn?`En hausse depuis ${pl(s.divAn,"an")}`:"Pas de hausse", tech:"Croissance du dividende" },
+];
+const groupes = [...new Set(C.map(c => c.g))];
+const secteurs = [...new Set(S.map(s => s.secteur))].sort((a, b) => a.localeCompare(b, "fr"));
+
+// État commun aux trois maquettes : 0 = peu importe, 1 = oui, 2 = exigeant.
+let vue = "a", choix = { gagne: 1, rentable: 1, ca: 1 }, lieu = "", secteur = "", cacher = false, suivis = new Set();
+const actifs = () => C.filter(c => choix[c.id]);
+const passe = (s, c, niveau = choix[c.id]) => c.ok[niveau - 1](s);
+const base = () => S.filter(s => (!lieu || (lieu === "PEA" ? s.pea : s.zone === lieu)) && (!secteur || s.secteur === secteur) && !(cacher && s.aMoi));
+const manques = s => actifs().filter(c => !passe(s, c));
+const trouve = () => base().filter(s => !manques(s).length).sort((a, b) => b.capi - a.capi);
+const presque = () => actifs().length < 2 ? [] : base().filter(s => manques(s).length === 1).sort((a, b) => b.capi - a.capi).slice(0, 5);
+
+const nom = s => `<div class="nom">${s.nom} ${s.pea ? '<span class="badge pea">PEA</span>' : ""} ${s.aMoi ? '<span class="badge">J’en ai</span>' : ""}${suivis.has(s.nom) ? ' <span class="badge">Suivi</span>' : ""}<small>${s.secteur} · ${s.pays}</small></div>`;
+const lieux = [["","Partout"],["PEA","Éligible au PEA"],["Europe","Europe"],["Amérique du Nord","Amérique du Nord"]];
+const options = (liste, v) => liste.map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("");
+const selLieu = () => `<select id="lieu" aria-label="Où">${options(lieux, lieu)}</select>`;
+const selSecteur = () => `<select id="secteur" aria-label="Secteur">${options([["","Tous les secteurs"], ...secteurs.map(x => [x, x])], secteur)}</select>`;
+const blocPresque = () => { const p = presque(); return p.length ? `<section class="presque"><h2>Il ne leur manque qu’une condition</h2><p>À regarder avant d’assouplir tes choix.</p><table><tbody>${p.map(s => { const c = manques(s)[0]; return `<tr data-s="${s.nom}"><td>${nom(s)}</td><td class="discret" style="white-space:normal">${c.t}, ${c.n[choix[c.id]-1]} : <span class="baisse">non</span><br><span class="tres-discret">${c.v(s)}</span></td></tr>`; }).join("")}</tbody></table></section>` : ""; };
+const vide = `<p class="vide">Aucune entreprise ne remplit toutes ces conditions. Retire-en une, ou passe-la au niveau le plus souple.</p>`;
+
+function A() {
+  const r = trouve();
+  return `<div class="a"><aside>
+    <div class="tete" style="margin:0"><h2>Je veux une entreprise qui…</h2><button class="bouton" data-vider>Effacer</button></div>
+    ${groupes.map(g => `<h3>${g}</h3>` + C.filter(c => c.g === g).map(c => {
+      const on = !!choix[c.id];
+      const reste = r.filter(s => passe(s, c, 1)).length;
+      return `<button class="case" role="checkbox" aria-checked="${on}" data-case="${c.id}"><i></i><span>${c.t}</span><span class="reste" title="Entreprises restantes si tu coches">${on ? "" : reste}</span></button>` +
+        (on ? `<div class="niveau">${c.n.map((t, i) => `<button aria-pressed="${choix[c.id] === i + 1}" data-niveau="${c.id}" data-n="${i + 1}">${t}</button>`).join("")}</div>` : "");
+    }).join("")).join("")}
+    <h3>Où et quoi</h3><div class="pratique">${selLieu()}${selSecteur()}</div>
+    <button class="case" role="checkbox" aria-checked="${cacher}" data-cacher style="margin-top:6px"><i></i><span>Masquer celles que j’ai déjà</span></button>
+  </aside><div class="droite">
+    <div class="tete"><h1>${pl(r.length, "entreprise")} <span class="tres-discret" style="font-size:14px;font-weight:400">sur ${S.length}</span></h1><button class="bouton principal">Enregistrer ce filtre</button></div>
+    ${r.length ? `<div class="defile"><table><thead><tr><th>Entreprise</th><th>Garde sur<br>100 € de ventes</th><th>Chiffre d’affaires<br>sur un an</th><th>Bénéfices<br>sur un an</th><th>Prix en années<br>de bénéfices</th><th>Dividende<br>par an</th></tr></thead><tbody>
+    ${r.map(s => `<tr data-s="${s.nom}"><td>${nom(s)}</td><td class="${s.marge < 0 ? "baisse" : ""}">${n1(s.marge).replace("-", "−")} €</td><td class="${ton(s.ca)}">${signe(s.ca)}</td><td class="${ton(s.ben)}">${signe(s.ben)}</td><td>${s.per ?? "–"}</td><td>${s.div ? n1(s.div) + " %" : "–"}</td></tr>`).join("")}</tbody></table></div>` : vide}
+    ${blocPresque()}</div></div>`;
+}
+
+function B() {
+  const r = trouve(), a = actifs();
+  const jetons = a.map(c => `<button class="jeton" data-jeton="${c.id}">${c.p[choix[c.id] - 1]}</button>`);
+  const suite = jetons.length ? " qui " + (jetons.length > 1 ? jetons.slice(0, -1).join(", ") + " et " : "") + jetons.at(-1) : "";
+  const ou = { "": "de partout", PEA: "éligibles au PEA", Europe: "d’Europe", "Amérique du Nord": "d’Amérique du Nord" }[lieu];
+  const phraseDe = s => {
+    const liste = a.length ? a : C.filter(c => ["rentable", "ca", "prix"].includes(c.id));
+    return liste.slice(0, 4).map(c => `<p>${{ ca: "Chiffre d’affaires : ", ben: "Bénéfices : ", div: "Dividende : ", divAn: "Dividende : ", cash: s.cash === null ? "Argent encaissé : " : "", dette: s.dette === null ? "Dettes : " : "" }[c.id] || ""}<b>${c.v(s)}</b></p>`).join("");
+  };
+  return `<div class="page"><div class="phrase">Montre-moi les entreprises <button class="jeton" data-jeton="lieu">${ou}</button>, <button class="jeton" data-jeton="secteur">${secteur ? "secteur " + secteur.toLowerCase() : "tous secteurs"}</button>${suite}. <button class="plus" data-jeton="plus">+ une condition</button></div>
+    <div class="tete"><h2>${pl(r.length, "entreprise")} sur ${S.length}</h2><button class="bouton" data-vider>Recommencer</button><button class="bouton principal">Enregistrer cette phrase</button></div>
+    ${r.length ? `<div class="fiches">${r.map(s => `<button class="fiche" data-s="${s.nom}">${nom(s)}${phraseDe(s)}</button>`).join("")}</div>` : vide}${blocPresque()}</div>`;
+}
+
+// C : cinq notes de 1 à 3, et l'importance donnée à chacune (0, 1 = compte, 2 = indispensable).
+const note = (fort, moyen) => fort ? 3 : moyen ? 2 : 1;
+const N = [
+  { id:"r", t:"Rentable", d:"Gagne-t-elle bien sa vie ?", f:s=>note(s.marge>=15&&s.an===5, s.marge>=5&&s.an>=4), v:s=>s.marge>0?`garde ${n1(s.marge)} € / 100 €`:"en perte" },
+  { id:"c", t:"En croissance", d:"Vend-elle de plus en plus ?", f:s=>note(s.ca>=8&&s.caAn>=4, s.ca>0), v:s=>`${signe(s.ca)} sur un an` },
+  { id:"s", t:"Solide", d:"A-t-elle peu de dettes ?", f:s=>s.dette===null?0:note(s.dette<1, s.dette<=3), v:s=>s.dette===null?"non communiqué":s.dette<1?"presque pas de dettes":`${n1(s.dette)} ans de dettes` },
+  { id:"p", t:"Bon prix", d:"L’action est-elle abordable ?", f:s=>s.per===null?1:note(s.per<=14, s.per<=22), v:s=>s.per===null?"pas de bénéfice":`${s.per} ans de bénéfices` },
+  { id:"d", t:"Dividende", d:"Me verse-t-elle de l’argent ?", f:s=>note(s.div>=3&&s.divAn>=3, s.div>=1), v:s=>s.div?`${n1(s.div)} % par an`:"aucun" },
+];
+const P = [
+  ["Solides et rentables","Gagnent bien, peu de dettes",{r:2,c:1,s:2,p:0,d:0}],
+  ["En pleine croissance","Vendent toujours plus",{r:1,c:2,s:1,p:0,d:0}],
+  ["Bons dividendes","Versent régulièrement",{r:1,c:0,s:1,p:0,d:2}],
+  ["Pas chères","Rentables et abordables",{r:2,c:0,s:1,p:2,d:0}],
+  ["Équilibrées","Un peu de tout",{r:1,c:1,s:1,p:1,d:1}],
+];
+let poids = { ...P[0][2] };
+function K() {
+  const total = N.reduce((x, k) => x + poids[k.id] * 2, 0);
+  const l = base().filter(s => N.every(k => poids[k.id] < 2 || k.f(s) >= 2))
+    .map(s => ({ s, x: total ? Math.round(100 * N.reduce((x, k) => x + poids[k.id] * Math.max(0, k.f(s) - 1), 0) / total) : null }))
+    .sort((a, b) => b.x - a.x || b.s.capi - a.s.capi);
+  return `<div class="page c"><div class="tete"><h1>Qu’est-ce qui compte pour toi ?</h1>${selLieu()}${selSecteur()}</div>
+    <div class="profils">${P.map((p, i) => `<button data-profil="${i}" aria-pressed="${N.every(k => p[2][k.id] === poids[k.id])}"><b>${p[0]}</b><small>${p[1]}</small></button>`).join("")}</div>
+    <div class="defile"><table><thead><tr><th>${pl(l.length, "entreprise")} sur ${S.length}, la plus proche de tes choix en premier</th>${N.map(k => `<th class="${poids[k.id] === 2 ? "fort" : ""}"><b>${k.t}</b><small>${k.d}</small><select id="poids-${k.id}" data-poids="${k.id}" aria-label="${k.t}">${options([["0","Peu importe"],["1","Ça compte"],["2","Indispensable"]], String(poids[k.id]))}</select></th>`).join("")}<th style="width:80px">Accord</th></tr></thead><tbody>
+    ${l.map(({ s, x }) => `<tr data-s="${s.nom}"><td>${nom(s)}</td>${N.map(k => { const n = k.f(s); return `<td class="${poids[k.id] ? "" : "sans"}"><span class="note n${n}" role="img" aria-label="${["Inconnu","Faible","Correct","Fort"][n]}"><i></i><i></i><i></i></span><small>${k.v(s)}</small></td>`; }).join("")}<td class="accord">${x === null ? "–" : x + " %"}</td></tr>`).join("")}</tbody></table></div>${l.length ? "" : vide}</div>`;
+}
+
+const propos = {
+  a: "Tu coches ce que tu veux ; le chiffre à droite dit combien il resterait d’entreprises. Sociétés et chiffres inventés.",
+  b: "Clique un morceau doré pour le changer ou le retirer. Sociétés et chiffres inventés.",
+  c: "Tu pars d’un profil, puis tu dis ce qui compte. On classe plutôt que d’éliminer. Sociétés et chiffres inventés.",
+};
+function rendre() {
+  const haut = [".a aside", ".a .droite", "#ecran"].map(q => [q, $(q)?.scrollTop || 0]);
+  $("#ecran").innerHTML = { a: A, b: B, c: K }[vue]();
+  haut.forEach(([q, y]) => { if ($(q)) $(q).scrollTop = y; });
+  $("#propos").textContent = propos[vue];
+  document.querySelectorAll("#variantes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === vue));
+}
+function ouvrirMenu(b) {
+  const id = b.dataset.jeton, c = C.find(x => x.id === id), m = $("#menu");
+  const ligne = (attr, t, on) => `<button ${attr} aria-pressed="${!!on}">${t}</button>`;
+  m.innerHTML = c ? c.p.map((t, i) => ligne(`data-niveau="${id}" data-n="${i + 1}"`, `${t.replace(/^./, x => x.toUpperCase())} <span class="tres-discret">· ${c.n[i]}</span>`, choix[id] === i + 1)).join("") + `<button class="retirer" data-niveau="${id}" data-n="0">Retirer cette condition</button>`
+    : id === "lieu" ? lieux.map(([k, t]) => ligne(`data-lieu="${k}"`, t, k === lieu)).join("")
+    : id === "secteur" ? [["", "Tous les secteurs"], ...secteurs.map(x => [x, x])].map(([k, t]) => ligne(`data-secteur="${k}"`, t, k === secteur)).join("")
+    : groupes.map(g => { const l = C.filter(x => x.g === g && !choix[x.id]); return l.length ? `<h3>${g}</h3>` + l.map(x => ligne(`data-niveau="${x.id}" data-n="1"`, x.t)).join("") : ""; }).join("") || `<h3>Toutes les conditions sont déjà là.</h3>`;
+  m.hidden = false;
+  const r = b.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
+  m.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - m.offsetHeight - 8)) + "px";
+}
+function ouvrirFiche(s) {
+  $("#voile").innerHTML = `<div class="dialogue" role="dialog" aria-modal="true" aria-label="${s.nom}"><div class="tete">${nom(s)}<button class="bouton" data-fermer style="margin-left:auto">Fermer</button></div>
+    <ul>${C.map(c => { const inconnu = c.v(s) === "Non communiqué", ok = c.ok[0](s); return `<li><span class="${inconnu ? "tres-discret" : ok ? "hausse" : "baisse"}">${inconnu ? "?" : ok ? "✓" : "✕"}</span><span>${c.t}<small>${c.tech}</small></span><span>${c.v(s)}</span></li>`; }).join("")}</ul>
+    <footer><button class="bouton principal" data-suivre="${s.nom}">${suivis.has(s.nom) ? "Ne plus suivre" : "Ajouter à mes suivis"}</button><button class="bouton" title="Inactif dans la maquette">Voir le graphique</button></footer></div>`;
+  $("#voile").hidden = false;
+  $("[data-fermer]").focus();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button, tr[data-s]"), dansMenu = e.target.closest("#menu");
+  if (!dansMenu) $("#menu").hidden = true;
+  if (e.target.id === "voile") return void ($("#voile").hidden = true);
+  if (!b) return;
+  const d = b.dataset;
+  if (d.jeton) return ouvrirMenu(b);
+  if (d.fermer !== undefined) return void ($("#voile").hidden = true);
+  if (d.s) return ouvrirFiche(S.find(s => s.nom === d.s));
+  if (b.id === "theme") { const clair = document.documentElement.dataset.theme !== "light"; document.documentElement.dataset.theme = clair ? "light" : ""; b.textContent = clair ? "Thème sombre" : "Thème clair"; return; }
+  if (d.v) vue = d.v;
+  else if (d.case) choix[d.case] = choix[d.case] ? 0 : 1;
+  else if (d.niveau) choix[d.niveau] = +d.n;
+  else if (d.lieu !== undefined) lieu = d.lieu;
+  else if (d.secteur !== undefined) secteur = d.secteur;
+  else if (d.cacher !== undefined) cacher = !cacher;
+  else if (d.vider !== undefined) { choix = {}; lieu = secteur = ""; cacher = false; }
+  else if (d.profil) poids = { ...P[+d.profil][2] };
+  else if (d.suivre) { suivis.has(d.suivre) ? suivis.delete(d.suivre) : suivis.add(d.suivre); $("#voile").hidden = true; }
+  else return;
+  $("#menu").hidden = true;
+  rendre();
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "lieu") lieu = t.value; else if (t.id === "secteur") secteur = t.value; else if (t.dataset.poids) poids[t.dataset.poids] = +t.value; else return;
+  rendre();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#menu").hidden = true; $("#voile").hidden = true; } });
+rendre();
+}
+</script>
+</body>
+</html>

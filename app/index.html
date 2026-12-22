@@ -10,7 +10,7 @@
   <header class="barre">
     <button class="nom-app" type="button" aria-haspopup="dialog">Vigie<small id="versionApp"></small><svg class="maj-icone" id="majIcone" hidden viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M8 3.8v6M5.3 7.6 8 10.3l2.7-2.7M4.6 12.2h6.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="screener">Screener</button>
     </nav>
     <button class="recherche" data-action="chercher">Rechercher un titre<kbd>Ctrl K</kbd></button>
     <div class="total"><div class="num" id="total"></div></div>
@@ -432,6 +432,9 @@
         <p class="aide">Ce que deviendrait ton portefeuille selon tes versements, tes retraits et un rendement moyen. Ce n'est ni une prévision ni un conseil.</p></div>
         <div class="projection-grille" id="projectionPage"></div>
       </div>
+    </section>
+    <section id="vueScreener" hidden>
+      <div class="page screener-vue"><div id="screenerPage"></div></div>
     </section>
 
   </main>

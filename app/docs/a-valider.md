@@ -1651,3 +1651,15 @@ Vérifié : tests ; vrai export de l'utilisateur importé dans une base en mémo
 Pas essayé : la vraie fenêtre de Vigie (dont le glisser-déposer), la vraie recherche de Trade Republic, un export de PEA.
 
 Limite jusqu'au lot 111 : un titre détenu chez XTB seulement n'a pas encore de cours Yahoo.
+
+## Screener (après la 0.12.0)
+
+Décidé avec la maquette `maquettes/screener.html`, version C (le classement).
+
+- **Données** : `market/screener.rs` lit 15 places, une à la fois, et les garde un jour dans `market_documents` (sujet `screener`, sans migration). Une place qui échoue garde ses anciens chiffres. Environ 8 s pour tout lire.
+- **Une société, une ligne** : regroupée par nom ou par chiffres identiques ; la ligne européenne l'emporte dès 10 % des échanges de l'américaine.
+- **Notes** : `domain/screener.rs` (seuils dans `marks`). Un chiffre absent vaut « non communiqué », pas « faible » ; il ne passe pas un critère indispensable.
+- **Vocabulaire** : titre simple, puis le ratio et le seuil « fort » dans l'en-tête, le chiffre brut dans la case ; la phrase simple est dans la fiche. Les seuils sont écrits deux fois : `marks` (Rust) et `CRITERIA` (`screenerView.ts`), à changer ensemble.
+- **Écarts à la maquette** : pas de filtre « Éligible au PEA » (Yahoo ne donne pas le siège), remplacé par le lieu de cotation ; rentabilité et croissance jugées sur les 12 derniers mois, sans régularité sur 5 ans ; « Chercher ce titre » ouvre la recherche de Vigie, faute d'ISIN.
+- **Seuils des sociétés** : plus de 1 Md€ en Europe (à peu près, hors euro), plus de 5 Md$ aux États-Unis.
+- **Essayé** : sur un banc d'essai avec les vraies réponses de Yahoo, pas encore dans la fenêtre native.

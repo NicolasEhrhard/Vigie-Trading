@@ -6,6 +6,7 @@ pub mod fundamentals;
 pub mod google_news;
 pub mod openfigi;
 pub mod resolver;
+pub mod screener;
 pub mod yahoo;
 
 use std::collections::{HashMap, HashSet};

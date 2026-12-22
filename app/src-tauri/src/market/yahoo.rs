@@ -16,6 +16,8 @@ const BASE: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
 const CONSENT: &str = "https://fc.yahoo.com";
 const CRUMB: &str = "https://query1.finance.yahoo.com/v1/test/getcrumb";
 const SUMMARY: &str = "https://query2.finance.yahoo.com/v10/finance/quoteSummary";
+/// The search by criteria: the figures of 250 companies in one answer.
+const SCREENER: &str = "https://query2.finance.yahoo.com/v1/finance/screener";
 const SERIES: &str =
     "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries";
 const SERIES_TYPES: &str = "quarterlyDilutedEPS,quarterlyTotalRevenue";
@@ -206,11 +208,16 @@ impl Market {
     /// A call with the client that keeps the cookies of Yahoo. Only a call without answer
     /// is recorded; the address, which may hold the token, never is.
     async fn yahoo_call(&self, topic: &str, url: &str) -> Result<(u16, String), Denied> {
+        self.yahoo_send(topic, self.yahoo_http.get(url)).await
+    }
+
+    async fn yahoo_send(
+        &self,
+        topic: &str,
+        request: reqwest::RequestBuilder,
+    ) -> Result<(u16, String), Denied> {
         self.yahoo_pace().await;
-        let request = self
-            .yahoo_http
-            .get(url)
-            .header(reqwest::header::USER_AGENT, USER_AGENT);
+        let request = request.header(reqwest::header::USER_AGENT, USER_AGENT);
         let response = self
             .fetch(YAHOO, topic, request)
             .await
@@ -287,6 +294,33 @@ impl Market {
                 }
             }
             return self.yahoo_answer(topic, symbol, status, body).await;
+        }
+    }
+
+    /// The raw answer of the search by criteria. A refused token is asked again once.
+    pub async fn yahoo_screen(
+        &self,
+        place: &str,
+        body: &serde_json::Value,
+        topic: &str,
+    ) -> Result<String, Denied> {
+        let mut again = true;
+        loop {
+            let token = self.yahoo_token(topic).await?;
+            let url = format!(
+                "{SCREENER}?crumb={}&lang=en-US&region=US&formatted=false&useRecordsResponse=true",
+                urlencoding::encode(&token)
+            );
+            let request = self.yahoo_http.post(url).json(body);
+            let (status, answer) = self.yahoo_send(topic, request).await?;
+            if matches!(status, 401 | 403) {
+                *self.yahoo_crumb.lock().await = None;
+                if again {
+                    again = false;
+                    continue;
+                }
+            }
+            return self.yahoo_answer(topic, place, status, answer).await;
         }
     }
 

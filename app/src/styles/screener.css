@@ -1,0 +1,41 @@
+/* The Screener (maquettes/screener.html, C) */
+.screener-vue { gap: 16px; }
+#screenerPage { display: grid; gap: 14px; min-width: 0; }
+#screenerPage > [hidden] { display: none; }
+#screenerPage > .bouton { justify-self: start; }
+.scr-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.scr-tete h1 { margin-right: auto; font-size: 22px; font-weight: 600; }
+#screenerPage select { height: 30px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau); color: var(--texte); font: inherit; }
+#screenerPage .aide { margin: 0; }
+.scr-profils { display: flex; flex-wrap: wrap; gap: 8px; }
+.scr-profils button { flex: 1 1 170px; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 9px; background: var(--panneau); text-align: left; }
+.scr-profils button:hover { border-color: var(--texte-3); }
+.scr-profils button[aria-pressed="true"] { border-color: var(--laiton); }
+.scr-profils b { display: block; font-weight: 600; }
+.scr-profils small { color: var(--texte-3); font-size: 12px; }
+.scr-defile { overflow-x: auto; }
+.scr-defile table.donnees { min-width: 860px; }
+#screenerPage th { width: 14%; padding: 6px; text-align: center; vertical-align: bottom; white-space: normal; }
+#screenerPage th:first-child { width: auto; padding-left: 0; text-align: left; }
+#screenerPage th:last-child { width: 80px; }
+#screenerPage th b { display: block; color: var(--texte); font-size: 13px; font-weight: 600; }
+#screenerPage th small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; }
+#screenerPage th .scr-seuil { margin-bottom: 6px; color: var(--texte-3); }
+#screenerPage th select { width: 100%; padding: 0 4px; font-size: 12px; }
+#screenerPage th select.fort { border-color: var(--laiton); color: var(--laiton); }
+#screenerPage td { text-align: center; white-space: normal; }
+#screenerPage td:first-child { text-align: left; }
+#screenerPage td small { display: block; color: var(--texte-3); font-size: 12px; }
+#screenerPage .scr-chiffre { display: block; font-variant-numeric: tabular-nums; }
+#screenerPage td.sans { opacity: 0.45; }
+.scr-ouvrir { width: 100%; text-align: left; }
+.scr-nom { font-weight: 500; }
+.scr-accord { font-size: 16px; font-weight: 600; }
+.scr-note { display: inline-flex; gap: 3px; }
+.scr-note i { width: 16px; height: 7px; border-radius: 2px; background: var(--trait); }
+.scr-note.n3 i, .scr-note.n2 i:nth-child(-n+2) { background: var(--hausse); }
+.scr-note.n1 i:first-child { background: var(--baisse); }
+.dialogue .corps ul.scr-detail { padding: 0; list-style: none; color: var(--texte); }
+.dialogue .corps .scr-detail li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--trait); }
+.scr-detail small { display: block; color: var(--texte-3); font-size: 12px; }
+.scr-detail li > :last-child { text-align: right; }

@@ -148,6 +148,8 @@ pub fn run() {
             views::projection::past_rates,
             views::repartition::allocation_target,
             views::repartition::allocation_target_save,
+            views::screener::screener_get,
+            views::screener::screener_update,
             print::print_page,
             update::update_check,
             update::update_install,
