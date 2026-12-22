@@ -91,7 +91,7 @@ export function notReady(status: AiStatus | null): { title: string; text: string
   if (status?.access === "api") {
     return {
       title: "ajoute ta clé API Anthropic",
-      text: `Elle est enregistrée dans ${secretStore}, comme ton code Trade Republic. Tu peux aussi passer par ton abonnement Claude, au choix dans les réglages.`,
+      text: `Elle est enregistrée dans ${secretStore}, comme les identifiants de tes courtiers. Tu peux aussi passer par ton abonnement Claude, au choix dans les réglages.`,
       action: "Ajouter une clé API",
     };
   }

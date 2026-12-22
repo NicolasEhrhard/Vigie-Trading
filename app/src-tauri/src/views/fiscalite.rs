@@ -67,21 +67,26 @@ struct Settings {
 
 /// The rates of the flat tax of `year`, as the user set them (PLAN-6 § 5.1).
 pub(crate) fn flat_rates(conn: &Connection, year: i32) -> Result<Rates, AppError> {
-    Ok(read_settings(conn, year)?.rates)
+    Ok(read_settings(conn, &Whose::Every, year)?.rates)
 }
 
-fn read_settings(conn: &Connection, year: i32) -> Result<Settings, AppError> {
+fn read_settings(conn: &Connection, whose: &Whose, year: i32) -> Result<Settings, AppError> {
     let number = |key: String| -> Result<Option<f64>, AppError> {
         Ok(repo::setting_get(conn, &key)?.and_then(|text| parse_number(&text)))
     };
     let defaults = Rates::default_for(year);
+    // What was paid into a PEA before, and when it was opened, belong to one broker.
+    let own = |key: &str| match whose.connection() {
+        None | Some(TRADE_REPUBLIC_CONNECTION) => key.to_owned(),
+        Some(connection) => format!("{key}:{connection}"),
+    };
     Ok(Settings {
         rates: Rates {
             ir: number(format!("tax.rate_ir.{year}"))?.unwrap_or(defaults.ir),
             ps: number(format!("tax.rate_ps.{year}"))?.unwrap_or(defaults.ps),
         },
-        prior_deposits: number("tax.pea_prior_deposits".to_owned())?.unwrap_or(0.0),
-        open_date: repo::setting_get(conn, "tax.pea_open_date")?
+        prior_deposits: number(own("tax.pea_prior_deposits"))?.unwrap_or(0.0),
+        open_date: repo::setting_get(conn, &own("tax.pea_open_date"))?
             .and_then(|text| text.trim().parse::<NaiveDate>().ok()),
         tmi: number("tax.tmi".to_owned())?.filter(|tmi| BRACKETS.contains(tmi)),
     })
@@ -157,7 +162,7 @@ pub(crate) fn taxes_left(
         let inputs = Inputs {
             year,
             today,
-            rates: read_settings(conn, year)?.rates,
+            rates: read_settings(conn, whose, year)?.rates,
             // Neither the PEA nor « Si je vendais » count in the tax of a year.
             pea: PeaInput {
                 open_date: None,
@@ -177,7 +182,7 @@ fn load(conn: &mut Connection, whose: &Whose, year: i32) -> Result<Loaded, AppEr
     let closes = crypto_closes(conn, &ops)?;
     Ok(Loaded {
         entries: read_entries(conn, whose)?,
-        settings: read_settings(conn, year)?,
+        settings: read_settings(conn, whose, year)?,
         ops,
         closes,
     })
@@ -230,8 +235,8 @@ fn estimate_loaded(loaded: &Loaded, prices: &PriceBoard, year: i32, today: Naive
 }
 
 /// What the tax return of a year asks, once the year is over.
-fn declared(tax: &TaxYear, year: i32, today: NaiveDate) -> Option<Declaration> {
-    (year < today.year()).then(|| declaration::declare(tax, year))
+fn declared(tax: &TaxYear, year: i32, today: NaiveDate, broker: &str) -> Option<Declaration> {
+    (year < today.year()).then(|| declaration::declare(tax, year).of_broker(broker))
 }
 
 /// What the screen shows: the estimate of the year, the comparison, the deadlines and, for a
@@ -263,6 +268,8 @@ pub(crate) async fn screen(
     today: NaiveDate,
 ) -> Result<TaxScreen, AppError> {
     check_year(year)?;
+    let named = whose.clone();
+    let broker = db.call(move |conn| repo::broker_name(conn, &named)).await?;
     let loaded = db
         .call({
             let whose = whose.clone();
@@ -278,7 +285,7 @@ pub(crate) async fn screen(
             .map(|tmi| tax::compare(&tax.summary, tmi, tax.rates)),
         current_year: today.year(),
         expiring: tax::expiring(&results, today.year()),
-        declaration: declared(&tax, year, today),
+        declaration: declared(&tax, year, today, &broker),
         pea_countdown: tax
             .pea
             .five_years
@@ -306,7 +313,7 @@ pub async fn five_years_due(db: &Db, today: NaiveDate) -> Result<bool, AppError>
             return Ok(false);
         }
         let ops = repo::tax_operations(conn, &repo::Whose::Every)?;
-        let settings = read_settings(conn, today.year())?;
+        let settings = read_settings(conn, &repo::Whose::Every, today.year())?;
         let input = PeaInput {
             open_date: settings.open_date,
             prior_deposits: 0.0,
@@ -496,7 +503,7 @@ fn export_declaration(declaration: &Declaration) -> String {
     let mut text = String::new();
     let mut push = |fields: Vec<String>| text.push_str(&line(&fields));
     push(vec![format!("Pour ta déclaration {}", declaration.year)]);
-    push(texts(&[declaration.intro]));
+    push(texts(&[declaration.intro.as_str()]));
     if let Some(warning) = declaration.other_year {
         push(texts(&[warning]));
     }
@@ -521,8 +528,10 @@ fn export_declaration(declaration: &Declaration) -> String {
     }
     if let Some(withheld) = declaration.withheld {
         push(vec![
-            "Impôts retenus sur tes dividendes du CTO et tes intérêts (nature non précisée par Trade Republic)"
-                .to_owned(),
+            format!(
+                "Impôts retenus sur tes dividendes du CTO et tes intérêts (nature non précisée par {})",
+                declaration.broker
+            ),
             money(withheld),
         ]);
     }
@@ -754,7 +763,12 @@ pub async fn tax_export(
     let whose = Whose::Of(connection);
     let today = today();
     let tax = compute(&state.db, &whose, &state.prices, year, today).await?;
-    let declaration = declared(&tax, year, today);
+    let named = whose.clone();
+    let broker = state
+        .db
+        .call(move |conn| repo::broker_name(conn, &named))
+        .await?;
+    let declaration = declared(&tax, year, today, &broker);
     let path = write_export(&export_dir(&app)?, &whose, year, &tax, declaration.as_ref())?;
     Ok(path.display().to_string())
 }
@@ -789,6 +803,24 @@ mod tests {
     use crate::domain::perf::end_of_day;
 
     const ISIN: &str = "US0378331005";
+
+    #[tokio::test]
+    async fn what_was_paid_before_into_a_pea_belongs_to_its_broker() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            repo::setting_set(conn, "tax.pea_prior_deposits", "1500")?;
+            repo::setting_set(conn, "tax.pea_prior_deposits:xtb", "20")?;
+            repo::setting_set(conn, "tax.pea_open_date", "2020-01-02")?;
+            let of = |connection| read_settings(conn, &Whose::of(connection), 2026);
+            assert_eq!(of("tr")?.prior_deposits, 1500.0);
+            assert_eq!(of("xtb")?.prior_deposits, 20.0);
+            assert_eq!(of("xtb")?.open_date, None);
+            assert_eq!(of("tr")?.open_date, Some(day(2020, 1, 2)));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
 
     fn day(year: i32, month: u32, number: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, number).unwrap()

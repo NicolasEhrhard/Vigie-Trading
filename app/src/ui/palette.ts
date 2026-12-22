@@ -1,10 +1,10 @@
 import { search, watchlistAdd, type PriceUpdate, type SearchHit } from "../api";
 import { nombre, nomCompte, pct, sens } from "../format";
-import { listCanChange, marketName } from "../marche";
+import { listCanChange, marketLive, marketName } from "../marche";
 import { isMod } from "../platform";
 
 const TYPING_DELAY_MS = 250;
-const NOTHING = "Aucun titre de ce nom n'est disponible chez Trade Republic.";
+const nothing = () => `Aucun titre de ce nom n'est disponible chez ${marketName() || "Trade Republic"}.`;
 const NOTHING_KNOWN = "Aucun titre de ce nom parmi ceux que Vigie connaît.";
 
 /** What the search without a source of the market says first. */
@@ -134,7 +134,7 @@ export function createPalette(
     choice = 0;
     render();
     if (answered && !rows()) {
-      results.appendChild(node("li", "discret aucun", narrowed ? NOTHING_KNOWN : NOTHING));
+      results.appendChild(node("li", "discret aucun", narrowed ? NOTHING_KNOWN : nothing()));
     }
   }
 
@@ -185,6 +185,9 @@ export function createPalette(
     /** Opens empty, or already searching for `query`. */
     open(query = ""): void {
       background.dataset.ouvert = "true";
+      background.querySelector(".pied span")!.textContent = marketLive()
+        ? `Seuls les titres disponibles chez ${marketName()} apparaissent.`
+        : "Seuls les titres déjà connus de Vigie apparaissent.";
       input.value = query;
       hits = [];
       limited = false;

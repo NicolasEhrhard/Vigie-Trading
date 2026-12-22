@@ -307,7 +307,7 @@
         <p class="echeance" id="fiscEcheance" hidden></p>
         <p class="echeance" id="fiscLevier" hidden>Les comptes à levier ne sont pas encore calculés ici.</p>
 
-        <div class="bandeau">Estimation calculée à partir des opérations Trade Republic synchronisées. Elle ne remplace ni l'imprimé fiscal unique (IFU) envoyé par Trade Republic, ni un conseil fiscal. Les opérations faites chez d'autres courtiers ne sont pas comptées.</div>
+        <div class="bandeau" id="fiscBandeau">Estimation calculée à partir des opérations Trade Republic synchronisées. Elle ne remplace ni l'imprimé fiscal unique (IFU) envoyé par Trade Republic, ni un conseil fiscal. Les opérations faites chez d'autres courtiers ne sont pas comptées.</div>
 
         <section class="resume" id="fiscResume"></section>
 
@@ -326,7 +326,7 @@
         <section class="deux" data-sommaire="Dividendes et reports">
           <div>
             <h2>Dividendes et intérêts</h2>
-            <p class="aide">Brut = net reçu + impôts retenus par Trade Republic. Les dividendes du PEA ne sont pas imposés tant que tu ne retires rien.</p>
+            <p class="aide">Brut = net reçu + impôts retenus par <span data-courtier>Trade Republic</span>. Les dividendes du PEA ne sont pas imposés tant que tu ne retires rien.</p>
             <table class="donnees"><thead><tr><th class="g">Origine</th><th>Brut</th><th>Impôts retenus</th><th>Net reçu</th></tr></thead><tbody id="fiscRevenus"></tbody></table>
           </div>
           <div>
@@ -342,7 +342,7 @@
           <div class="plafond"><i id="fiscPlafond"></i></div>
           <p class="aide" id="fiscPlafondTexte"></p>
           <div class="taux" style="margin-top:6px">
-            <div class="champ"><label for="fiscAvant">Versements faits avant Trade Republic</label><input id="fiscAvant" type="number" min="0" step="any" value="0"></div>
+            <div class="champ"><label for="fiscAvant">Versements faits avant <span data-courtier>Trade Republic</span></label><input id="fiscAvant" type="number" min="0" step="any" value="0"></div>
             <div class="champ"><label for="fiscOuverture">Date d'ouverture, si le PEA a été transféré</label><input id="fiscOuverture" type="date"></div>
           </div>
         </section>
@@ -383,7 +383,7 @@
           </div>
           <table class="donnees"><tbody id="fiscBareme"></tbody></table>
           <p id="fiscEcart" hidden></p>
-          <p class="aide">L'option pour le barème vaut pour tous tes revenus de capitaux de l'année, pas seulement ceux de Trade Republic. Ne sont pas comptés : la CSG déductible (6,8 %) l'année suivante, l'abattement pour durée de détention des titres achetés avant 2018, et le reste de ton foyer fiscal.</p>
+          <p class="aide">L'option pour le barème vaut pour tous tes revenus de capitaux de l'année, pas seulement ceux de <span data-courtier>Trade Republic</span>. Ne sont pas comptés : la CSG déductible (6,8 %) l'année suivante, l'abattement pour durée de détention des titres achetés avant 2018, et le reste de ton foyer fiscal.</p>
         </section>
 
         <section class="declaration" id="fiscDeclaration" data-sommaire="Ma déclaration" hidden></section>
@@ -474,7 +474,7 @@
   <div class="palette" role="dialog" aria-label="Chercher un titre">
     <input id="saisie" placeholder="Nom, ISIN ou symbole…" autocomplete="off">
     <ul id="resultats"></ul>
-    <div class="pied">Seuls les titres disponibles chez Trade Republic apparaissent. Entrée pour ouvrir, Ctrl Entrée pour suivre, Échap pour fermer.</div>
+    <div class="pied"><span>Seuls les titres disponibles chez Trade Republic apparaissent.</span> Entrée pour ouvrir, Ctrl Entrée pour suivre, Échap pour fermer.</div>
   </div>
 </div>
 </body>

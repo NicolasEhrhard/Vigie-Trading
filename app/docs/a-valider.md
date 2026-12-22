@@ -1710,3 +1710,15 @@ Choix faits seul, à confirmer :
 Vérifié : place en dollars, en pence, jour férié, division, Yahoo en panne, Trade Republic déconnecté ; photographies identiques. Vrais services interrogés avec quatre titres publics et des opérations inventées. Banc d'essai `scripts/etape11-import.html#sanscours`.
 
 Pas essayé : la vraie fenêtre de Vigie avec le vrai export. Les courbes n'ont été vues qu'avec de fausses données.
+
+## Étape 11 — Lot 112 : les textes
+
+Les textes nomment le courtier affiché et la vraie source des prix (« cours Yahoo, différés » chez XTB) : graphique, fiche, fiscalité et ses rapports, recherche, briefing, export. Chez Trade Republic, rien ne change à l'écran.
+
+Choix faits seul, à confirmer :
+
+1. Les instructions envoyées à Claude ne nomment plus aucun courtier ; `PLAN-2.md`, qui les cite mot pour mot, suit.
+2. La recherche de titres, et la recherche des ISIN à l'import, nomment toujours Trade Republic : c'est bien lui qui répond.
+3. Versements passés et date d'ouverture du PEA : chaque courtier a les siens. Ils étaient communs, ce qui aurait compté ceux de Trade Republic dans un PEA XTB.
+
+Vérifié : tests ; banc `scripts/etape12.html` (`#xtbseul`, puis deux courtiers), avec de fausses données. Pas essayé : la vraie fenêtre de Vigie, les rapports imprimés.

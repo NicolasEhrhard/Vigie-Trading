@@ -39,7 +39,7 @@ import {
   type Unit,
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
-import { listCanChange, NEEDS_CONNECTION, onMarketChange } from "../marche";
+import { delayedPrices, listCanChange, NEEDS_CONNECTION, priceSource, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
 import { chartColours } from "../theme";
@@ -89,8 +89,8 @@ function figure(value: number, decimals: 0 | 2 | 4 = 2): string {
 }
 /** Candles on screen when a chart opens; zooming out reaches the rest of the history. */
 const VISIBLE_CANDLES = 180;
-const NO_CHART_TEXT =
-  "Aucun cours de bourse trouvé pour ce titre. Les gains restent calculés avec les prix Trade Republic.";
+const noChartText = () =>
+  `Aucun cours de bourse trouvé pour ce titre.${delayedPrices() ? "" : ` Les gains restent calculés avec les ${priceSource()}.`}`;
 /** The unit, as said of the prices. */
 const IN_UNIT: Record<Unit, string> = {
   "1m": "en 1 min",
@@ -576,7 +576,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     if (current) options.push(new Option("Rechercher à nouveau les bourses", REFRESH_SOURCES));
     places.replaceChildren(...options);
     sourceLine.textContent = selected
-      ? `Graphique : cours ${selected.label}. Gains : prix Trade Republic.`
+      ? `Graphique : cours ${selected.label}. Gains : ${priceSource()}.`
       : "";
   }
 
@@ -1032,7 +1032,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   function showNoSource(): void {
     emptyKey = "";
-    emptyText.textContent = NO_CHART_TEXT;
+    emptyText.textContent = noChartText();
     emptyOther.hidden = true;
     switchPlace.hidden = true;
     retry.hidden = false;

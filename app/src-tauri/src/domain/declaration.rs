@@ -10,6 +10,7 @@ use crate::domain::tax::{CryptoSale, TaxYear, DIVIDENDS_CTO, INTERESTS};
 const FORMS_YEAR: i32 = 2025;
 const HALF_CENT: f64 = 0.005;
 
+const TRADE_REPUBLIC: &str = "Trade Republic";
 const INTRO: &str = "Aide indicative. Compare avec l'IFU ou les documents fiscaux de Trade Republic, s'il y en a, avant de déclarer.";
 const OTHER_YEAR: &str =
     "Cases relevées dans les notices des revenus 2025 : vérifie-les pour une autre année.";
@@ -85,7 +86,10 @@ pub struct Form2074 {
 #[serde(rename_all = "camelCase")]
 pub struct Declaration {
     pub year: i32,
-    pub intro: &'static str,
+    pub intro: String,
+    /// The broker the figures come from, for the texts of the export.
+    #[serde(skip)]
+    pub broker: String,
     /// For another year than that of the forms.
     pub other_year: Option<&'static str>,
     pub boxes: Vec<BoxLine>,
@@ -319,6 +323,15 @@ fn form_2074(tax: &TaxYear, year: i32) -> Option<Form2074> {
 }
 
 /// `tax` is the estimate of `year`, which must be over.
+impl Declaration {
+    /// Says whose documents to compare with.
+    pub fn of_broker(mut self, broker: &str) -> Self {
+        self.intro = self.intro.replace(TRADE_REPUBLIC, broker);
+        broker.clone_into(&mut self.broker);
+        self
+    }
+}
+
 pub fn declare(tax: &TaxYear, year: i32) -> Declaration {
     let withheld: f64 = tax
         .income
@@ -328,7 +341,8 @@ pub fn declare(tax: &TaxYear, year: i32) -> Declaration {
         .sum();
     Declaration {
         year,
-        intro: INTRO,
+        intro: INTRO.to_owned(),
+        broker: TRADE_REPUBLIC.to_owned(),
         other_year: (year != FORMS_YEAR).then_some(OTHER_YEAR),
         boxes: boxes(tax),
         withheld: (withheld > HALF_CENT).then_some(withheld),

@@ -112,7 +112,7 @@ fn exposure(
             kind: Kind::Exposure,
             day: paris_day(last),
             title: format!("Tes expositions ont changé : achats ou ventes sur {lines} ligne(s)"),
-            source: "opérations Trade Republic".to_owned(),
+            source: format!("opérations {}", repo::broker_name(conn, whose)?),
             isin: None,
             private: true,
         });
@@ -181,7 +181,10 @@ pub(crate) fn read(
             kind: Kind::Deadline,
             day: Some(line.day),
             title: format!("{} : {} le {}", line.name, line.label(), date(line.day)),
-            source: "Trade Republic".to_owned(),
+            source: match whose.connection() {
+                None | Some(TRADE_REPUBLIC_CONNECTION) => "Trade Republic".to_owned(),
+                Some(_) => "Calendrier des sociétés".to_owned(),
+            },
             isin: Some(line.isin.clone()),
             private: false,
         });

@@ -13,6 +13,7 @@ import {
   type Scope,
   type TaxScreen,
 } from "../api";
+import { brokerName, delayedPrices } from "../marche";
 import { closeNote, dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
 import { isMac } from "../platform";
 
@@ -280,7 +281,7 @@ function bilanReport(bilan: Bilan, scope: Scope, year: number): HTMLElement[] {
   parts.push(table(["Poste", String(year), "Depuis l'origine"], costs, "couts"));
   parts.push(...costSentences(bilan.costs, eur).map((sentence) => el("p", "", sentence)));
 
-  parts.push(el("p", "pied", "Chiffres calculés par Vigie à partir des opérations Trade Republic synchronisées. Ils peuvent différer des relevés officiels."));
+  parts.push(el("p", "pied", `Chiffres calculés par Vigie à partir des opérations ${brokerName()} ${delayedPrices() ? "connues de Vigie" : "synchronisées"}. Ils peuvent différer des relevés officiels.`));
   return parts;
 }
 
@@ -312,7 +313,7 @@ export function taxFigures(result: TaxScreen, money: (value: number) => string, 
       : { label: "Plus-values crypto", value: signed(summary.cryptoNet), note: `cessions ${proceeds}`, signed: summary.cryptoNet },
     { label: "Dividendes bruts imposables", value: money(summary.dividendsGross), note: "hors PEA" },
     { label: "Intérêts", value: money(summary.interestGross), note: "compte espèces" },
-    { label: "Impôts déjà retenus", value: money(summary.withheld), note: "par Trade Republic" },
+    { label: "Impôts déjà retenus", value: money(summary.withheld), note: `par ${brokerName()}` },
     { label: "Impôt restant estimé", value: money(summary.taxLeft), note: `au taux de ${RATE.format(rates.ir + rates.ps)} %` },
   ];
 }
@@ -338,7 +339,7 @@ export function declarationNodes(declaration: Declaration, money: (value: number
   );
   if (declaration.withheld !== null) {
     parts.push(
-      el("p", "", `Impôts retenus sur tes dividendes du CTO et tes intérêts : ${money(declaration.withheld)} (nature non précisée par Trade Republic).`),
+      el("p", "", `Impôts retenus sur tes dividendes du CTO et tes intérêts : ${money(declaration.withheld)} (nature non précisée par ${brokerName()}).`),
     );
   }
 
@@ -472,7 +473,7 @@ function taxReport(result: TaxScreen, year: number): HTMLElement[] {
   }
 
   parts.push(
-    el("p", "pied", "Estimation indicative pour un résident fiscal français, calculée à partir des seules opérations Trade Republic. Elle ne remplace ni l'IFU ni la déclaration de revenus."),
+    el("p", "pied", `Estimation indicative pour un résident fiscal français, calculée à partir des seules opérations ${brokerName()}. Elle ne remplace ni ${delayedPrices() ? `les documents fiscaux de ${brokerName()}` : "l'IFU"} ni la déclaration de revenus.`),
   );
   return parts;
 }

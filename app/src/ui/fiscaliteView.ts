@@ -10,9 +10,11 @@ import {
   type Simulator,
   type TaxScreen,
   type TaxYear,
+  brokerNow,
+  perBroker,
 } from "../api";
 import { dateFr, estDiscret, montant, montantSigne, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
-import { connectionsNow, onConnectionsView } from "../marche";
+import { brokerName, connectionsNow, onConnectionsView } from "../marche";
 import { declarationNodes, imprimerFiscalite, taxFigures } from "./rapport";
 
 export const PEA_CEILING = 150_000;
@@ -642,7 +644,21 @@ export function createFiscaliteView() {
     flatRate.textContent = `Total : ${RATE.format(result.rates.ir + result.rates.ps)} %`;
   }
 
+  /** The broker named by the texts of the page: the figures are those of the one on screen. */
+  const standard = find("#fiscBandeau").textContent!;
+  function renderBroker(): void {
+    const name = brokerName();
+    document.querySelectorAll("[data-courtier]").forEach((span) => (span.textContent = name));
+    const text =
+      brokerNow() === "tr"
+        ? standard
+        : `Estimation calculée à partir des opérations ${name} connues de Vigie. Elle ne remplace ni les documents fiscaux de ${name}, ni un conseil fiscal. Les opérations faites chez d'autres courtiers ne sont pas comptées.`;
+    // The mosaic holds a copy of the notice.
+    document.querySelectorAll("#vueFiscalite .bandeau").forEach((notice) => (notice.textContent = text));
+  }
+
   function render(result: TaxScreen, shown: number): void {
+    renderBroker();
     renderYears(result, shown);
     renderDeadline(result);
     renderSummary(result);
@@ -767,8 +783,8 @@ export function createFiscaliteView() {
       }, SAVE_DELAY_MS);
     });
   }
-  save(prior, () => "tax.pea_prior_deposits");
-  save(opening, () => "tax.pea_open_date");
+  save(prior, () => perBroker("tax.pea_prior_deposits"));
+  save(opening, () => perBroker("tax.pea_open_date"));
   save(incomeTax, () => `tax.rate_ir.${year ?? defaultYear()}`);
   save(socialLevies, () => `tax.rate_ps.${year ?? defaultYear()}`);
 

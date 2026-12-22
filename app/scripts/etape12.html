@@ -7,7 +7,7 @@
   Charge la vraie page et le vrai `main.ts` avec un cœur simulé et des chiffres inventés, ceux de la
   maquette : les deux se comparent. `npx vite --port 1420`, puis
   `http://127.0.0.1:1420/scripts/etape12.html`, avec au besoin :
-  `#zero`, `#un`, `#huit` (le nombre de courtiers), `#etats` (un code demandé, un fichier ancien, un
+  `#zero`, `#un`, `#xtbseul` (XTB seul), `#huit` (le nombre de courtiers), `#etats` (un code demandé, un fichier ancien, un
   courtier déconnecté), `#deux` (deux comptes IG de devises différentes), `#lent` (les réponses de
   Trade Republic arrivent après 1,5 s). `?neuf` oublie les réglages gardés.
   `window.essai` porte la situation et chaque question posée au cœur ; `window.relire()` la relit.
@@ -24,6 +24,7 @@ globalThis.Date = class extends Vraie {
 const cas = location.hash.slice(1);
 if (cas === "zero") essai.liste = [];
 if (cas === "un") essai.liste = ["tr"];
+if (cas === "xtbseul") essai.liste = ["xtb"];
 if (cas === "huit") essai.liste = ["tr", "xtb", "ig", "bb", "ib", "kr", "dg", "et"];
 if (cas === "etats") {
   essai.etats = {

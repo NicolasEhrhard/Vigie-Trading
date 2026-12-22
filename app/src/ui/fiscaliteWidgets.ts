@@ -1,6 +1,7 @@
 // What a tile of a dashboard of the Fiscalité can show. The figures are those of the Fiscalité
 // page; the forms of the page are made again here, the simulator is the one of the page, moved.
-import { settingsSet, type TaxScreen } from "../api";
+import { perBroker, settingsSet, type TaxScreen } from "../api";
+import { brokerName } from "../marche";
 import { dateFr, montant, montantSigne, nombre, qte, sensPerso } from "../format";
 import { node, row } from "./bilanView";
 import type { GridContext, GridWidget, Mounted } from "./dashboardGrid";
@@ -25,10 +26,12 @@ const report = (error: unknown) => console.error(error);
 const signed = (value: number) => `num ${sensPerso(value)}`;
 
 /** One of the six figures at the top of the page. */
-function headline(index: number, name: string, help: string): Widget {
+function headline(index: number, name: string, help: string | (() => string)): Widget {
   return {
     title: (year) => `${name} ${year}`,
-    help,
+    get help() {
+      return typeof help === "string" ? help : help();
+    },
     w: 1,
     h: 1,
     mount: simple(({ result }: Data) => {
@@ -158,13 +161,14 @@ function rates(body: HTMLElement, _tile: unknown, context: Context): Mounted<Dat
 }
 
 function peaSettings(body: HTMLElement, _tile: unknown, context: Context): Mounted<Data> {
-  const prior = field("tbAvant", "Versements faits avant Trade Republic", "number", () => "tax.pea_prior_deposits", context);
-  const opening = field("tbOuverture", "Date d'ouverture, si le PEA a été transféré", "date", () => "tax.pea_open_date", context);
+  const prior = field("tbAvant", "", "number", () => perBroker("tax.pea_prior_deposits"), context);
+  const opening = field("tbOuverture", "Date d'ouverture, si le PEA a été transféré", "date", () => perBroker("tax.pea_open_date"), context);
   const wrapper = node("div", "taux tb-champs");
   wrapper.append(prior.box, opening.box);
   body.appendChild(wrapper);
   return {
     draw({ result }) {
+      prior.box.querySelector("label")!.textContent = `Versements faits avant ${brokerName()}`;
       setValue(prior.input, String(result.pea.priorDeposits));
       setValue(opening.input, result.pea.openDateSetting ?? "");
     },
@@ -195,7 +199,7 @@ export const WIDGETS: Record<string, Widget> = {
   pvcrypto: headline(1, "Plus-values crypto", "Gain net des cessions de crypto"),
   bruts: headline(2, "Dividendes bruts", "Dividendes imposables, hors PEA"),
   interets: headline(3, "Intérêts", "Intérêts du compte espèces"),
-  retenus: headline(4, "Impôts retenus", "Déjà prélevés par Trade Republic"),
+  retenus: headline(4, "Impôts retenus", () => `Déjà prélevés par ${brokerName()}`),
   ventescto: {
     title: (year) => `Ventes du CTO en ${year}`,
     help: "Chaque vente et son résultat",

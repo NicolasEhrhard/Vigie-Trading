@@ -23,6 +23,13 @@ export const pricesCome = () => live || delayedPrices();
 /** Whether the list of what is watched can change: Vigie keeps it for a broker without prices. */
 export const listCanChange = pricesCome;
 
+/** Name of the broker of the pages. */
+export const brokerName = () =>
+  latest?.connections.find((card) => card.id === brokerNow())?.brokerName ?? "Trade Republic";
+
+/** Where the gains of the broker of the pages take their prices. */
+export const priceSource = () => (delayedPrices() ? "cours Yahoo, différés" : `prix ${brokerName()}`);
+
 /** Name of the connection that carries the source of the market; empty while unknown. */
 export const marketName = () => name;
 

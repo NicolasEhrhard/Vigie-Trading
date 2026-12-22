@@ -90,7 +90,7 @@ export function createCompareMenu(choose: (comparison: Comparison) => void) {
       if (ticket !== request) return;
       hits = [];
       results.replaceChildren(
-        node("p", "discret", "La recherche a besoin de la connexion à Trade Republic."),
+        node("p", "discret", `La recherche a besoin de la connexion à ${marketName() || "Trade Republic"}.`),
       );
     }
   }

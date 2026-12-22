@@ -213,6 +213,27 @@ impl Whose {
     }
 }
 
+/// The name of the broker a screen shows, as its texts say it.
+pub fn broker_name(conn: &Connection, whose: &Whose) -> Result<String, AppError> {
+    let Some(connection) = whose
+        .connection()
+        .filter(|connection| *connection != catalogue::TRADE_REPUBLIC_CONNECTION)
+    else {
+        return Ok("Trade Republic".to_owned());
+    };
+    let found: Option<(String, String)> = conn
+        .query_row(
+            "SELECT broker, label FROM connections WHERE id = ?1",
+            [connection],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(found.map_or_else(
+        || "ce courtier".to_owned(),
+        |(broker, label)| catalogue::find(&broker).map_or(label, |entry| entry.name.to_owned()),
+    ))
+}
+
 /// Positions currently held.
 pub fn held(conn: &Connection, whose: &Whose) -> Result<Vec<HeldRow>, AppError> {
     let mut statement = conn.prepare(

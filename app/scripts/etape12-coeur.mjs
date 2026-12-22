@@ -200,7 +200,7 @@ function repondre(nom, a) {
     courant.deconnecte = attend(courant.id); courant.vide = !essai.liste.length;
     const t = a?.isin ? parIsin[a.isin] : undefined;
     switch (nom) {
-      case "connections_list": return { connections: essai.liste.map(carte), marketLive: !attend("tr"), toReview: 0, serviceFailing: essai.panne };
+      case "connections_list": return { connections: essai.liste.map(carte), marketLive: essai.liste.includes("tr") && !attend("tr"), toReview: 0, serviceFailing: essai.panne };
       case "brokers_day": return essai.liste.map((id) => { const c = chiffres(id), lev = COURTIERS[id].types[0] === "levier"; return { connection: id, gain: attend(id) ? undefined : c.jour, pct: attend(id) ? undefined : (c.jour / (c.total - c.jour)) * 100, curve: lev && !attend(id) ? courbeJour(id) : [] }; });
       case "leverage_view": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => compteLevier(i + 1)) };
       case "connection_logout": essai.etats[a.id] = { status: "DISCONNECTED", date: NOW - 3 * JOUR }; return null;

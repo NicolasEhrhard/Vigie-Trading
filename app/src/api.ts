@@ -11,6 +11,9 @@ export function setBroker(connection: string): void {
   broker = connection;
 }
 
+/** The key of a setting that each broker keeps for itself; Trade Republic has the one it had. */
+export const perBroker = (key: string) => (broker === "tr" ? key : `${key}:${broker}`);
+
 /** What changes something, or costs something: asked once, for the broker of that moment. */
 const askFor = <T>(command: string, args: Record<string, unknown> = {}) =>
   invoke<T>(command, { ...args, connection: broker });

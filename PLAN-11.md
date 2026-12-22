@@ -85,7 +85,7 @@ La migration tient dans une transaction, comme les précédentes : si elle écho
 
 **Lot 111 — Les cours.** *Fait.* D6 : une boucle de marché qui ne dépend pas de la session Trade Republic (`sync/quotes.rs`). La place est choisie en euros d'abord, puis contrôlée avec les prix payés. Les clôtures d'avant une division d'actions sont rendues telles qu'elles étaient cotées. Les taux viennent des fichiers publiés par la BCE (`eurofxref-hist`), l'autre service répondant en 20 à 35 secondes. Un titre sans aucun cours affiche « — » ; dans les totaux, il compte au dernier prix payé, et Vigie dit combien de titres sont dans ce cas.
 
-**Lot 112 — Les textes.** Remplacer les noms en dur par le nom de la connexion et la vraie source des prix. Passer chaque page avec XTB seul, puis avec les deux courtiers.
+**Lot 112 — Les textes.** *Fait.* Remplacer les noms en dur par le nom de la connexion et la vraie source des prix. Passer chaque page avec XTB seul, puis avec les deux courtiers. Au passage : les versements passés et la date d'ouverture du PEA sont gardés par courtier.
 
 **Lot 113 — Livraison.** Photographie XTB ajoutée à côté des autres, captures dans `docs/captures/etape11/`, mesures, `connecteurs.md`, `NOUVEAUTES.md`, version 0.13.0. L'essai avec le vrai fichier et la décision de publier reviennent à l'utilisateur.
 

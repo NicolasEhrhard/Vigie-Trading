@@ -35,7 +35,7 @@ import {
   signe,
   NO_PRICE,
 } from "../format";
-import { listCanChange, marketLive, NEEDS_CONNECTION, onMarketChange } from "../marche";
+import { delayedPrices, listCanChange, marketLive, priceSource, NEEDS_CONNECTION, onMarketChange } from "../marche";
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
@@ -59,8 +59,8 @@ import {
 
 /** The sheet of an instrument that was never read, while nothing can read it. */
 const SHEET_NOT_READ = "Fiche pas encore lue : elle le sera à la prochaine connexion.";
-const NO_CHART_TEXT =
-  "Aucun cours de bourse trouvé pour ce titre. Les gains restent calculés avec les prix Trade Republic.";
+const noChartText = () =>
+  `Aucun cours de bourse trouvé pour ce titre.${delayedPrices() ? "" : ` Les gains restent calculés avec les ${priceSource()}.`}`;
 const WAITING_CONTEXT =
   "Le contexte est écrit par Claude, à partir de recherches sur le web, quand l'analyse est lancée.";
 const WAITING_FIGURE =
@@ -256,7 +256,7 @@ export function createFicheView(deps: {
     technicalLine.replaceChildren(...parts);
 
     find("#ficheSousPrix").textContent = technical?.lastDay
-      ? `Clôture du ${dateFr(technical.lastDay)} · graphique : cours ${technical.sourceLabel ?? ""} · gains : prix Trade Republic`
+      ? `Clôture du ${dateFr(technical.lastDay)} · graphique : cours ${technical.sourceLabel ?? ""} · gains : ${priceSource()}`
       : instrument && !instrument.sheetRead && !marketLive()
         ? SHEET_NOT_READ
         : "";
@@ -560,7 +560,7 @@ export function createFicheView(deps: {
 
   function noChart(host: HTMLElement): boolean {
     if (bars.length) return false;
-    host.replaceChildren(node("p", "vide", NO_CHART_TEXT));
+    host.replaceChildren(node("p", "vide", noChartText()));
     return true;
   }
 
@@ -644,7 +644,7 @@ export function createFicheView(deps: {
       const minis: Drawing[] = [];
       const cards = technical?.performances ?? [];
       if (!cards.length) {
-        host.replaceChildren(node("p", "vide", NO_CHART_TEXT));
+        host.replaceChildren(node("p", "vide", noChartText()));
         find("#fichePiedPerf").textContent = "";
         return null;
       }
@@ -905,7 +905,9 @@ export function createFicheView(deps: {
     );
     find("#ficheSocietePied").textContent = sheet?.updatedAt
       ? `Chiffres fournis par Trade Republic, mis à jour le ${dateFr(parisDay(sheet.updatedAt))}.`
-      : "Chiffres fournis par Trade Republic.";
+      : marketLive()
+        ? "Chiffres fournis par Trade Republic."
+        : "";
   }
 
   function renderHistory(): void {
