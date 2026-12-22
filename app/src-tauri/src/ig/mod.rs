@@ -617,6 +617,16 @@ impl IgClient {
                 .await
                 .map_err(|error| Failure::Other(error.into()))?;
             if status.is_success() {
+                // Choosing another account gives a new token, and ends the one before.
+                if matches!(call, Call::ChooseAccount) {
+                    let mut tokens = self.tokens.lock().await;
+                    if cst.is_some() {
+                        tokens.cst.clone_from(&cst);
+                    }
+                    if security.is_some() {
+                        tokens.security.clone_from(&security);
+                    }
+                }
                 let json = if text.trim().is_empty() {
                     Value::Null
                 } else {
@@ -1168,5 +1178,21 @@ mod tests {
             .collect();
         assert_eq!(calls.len(), 3);
         assert!(calls[0].query.contains("filter=SNAPSHOT_ONLY"));
+    }
+
+    #[tokio::test]
+    async fn the_tokens_given_with_another_account_replace_the_old_ones() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "PUT",
+            "/session",
+            vec![FauxReply::json(200, "{}").with("X-SECURITY-TOKEN", "jeton-2")],
+        );
+        let ig = client(&server);
+        ig.positions("BBBBB").await.unwrap();
+        let seen = server.seen();
+        let read = seen.iter().find(|call| call.path == "/positions").unwrap();
+        assert_eq!(read.header("cst"), Some("cst-1"));
+        assert_eq!(read.header("x-security-token"), Some("jeton-2"));
     }
 }
