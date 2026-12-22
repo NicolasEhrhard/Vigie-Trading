@@ -307,3 +307,19 @@ async fn the_real_services_price_every_kind_of_place() {
         .unwrap();
     println!("{} points of the day", series.len());
 }
+
+#[test]
+fn a_move_of_an_earlier_day_says_its_day_to_a_broker_without_prices() {
+    let board = PriceBoard::default();
+    let yesterday = LivePrice {
+        price: 0.62,
+        previous_close: 0.73,
+        day: Some(day("2026-12-21")),
+    };
+    board.update_market("T1", yesterday);
+    let past = |connection, today| board.past_session(Some(connection), "T1", day(today));
+    assert_eq!(past("xtb", "2026-12-22"), Some(day("2026-12-21")));
+    assert_eq!(past("xtb", "2026-12-21"), None);
+    // Trade Republic has its own prices: nothing changes for it.
+    assert_eq!(past("tr", "2026-12-22"), None);
+}

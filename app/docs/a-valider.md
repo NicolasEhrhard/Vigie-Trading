@@ -1737,3 +1737,12 @@ Choix faits seul, à confirmer :
 2. Les captures viennent du navigateur avec un cœur simulé et des chiffres inventés.
 
 Pas essayé : la vraie fenêtre de Vigie avec ton vrai export.
+
+## XTB : TradingView pour trouver les ISIN (22 décembre 2026)
+
+- **Pourquoi** : sans Trade Republic connecté, aucun titre nouveau n'était trouvé.
+- **Ce qui change** : chaque symbole est aussi cherché chez TradingView. La règle ne change pas : un ISIN n'est **proposé** que si OpenFIGI cite le même symbole sur la même place.
+- **Symboles renommés par XTB** (`SE1.US`) : cherchés aussi sans le chiffre ; le titre est dans la liste, à choisir puis à confirmer.
+- **Ce qui part sur internet** : symboles et noms vers TradingView aussi. Ni quantité, ni montant, ni compte.
+- **Limite** : ce n'est pas une interface publiée par TradingView ; elle peut changer ou refuser sans prévenir.
+- **Recherche (Ctrl K) d'un courtier sans catalogue** (XTB) : elle porte sur les actions et ETF de toutes les places, chez TradingView, et non plus sur ceux de Trade Republic. Ce qui est tapé part vers TradingView. Un titre trouvé peut être ouvert et suivi ; son cours en haut n'apparaît qu'une fois suivi.

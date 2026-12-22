@@ -289,6 +289,7 @@ impl Quotes {
                         price: live.price,
                         day_change_pct: live.day_change_pct(),
                         market: true,
+                        session: live.day.filter(|day| *day < crate::commands::today()),
                     }]));
                     // The prices in real time judge the alerts when there are some.
                     if self.prices.get(&line.isin).is_none() {

@@ -24,6 +24,7 @@ use crate::domain::positions::position;
 use crate::error::AppError;
 use crate::events;
 use crate::market::candles::{self, Candle, Displayed, Interval};
+use crate::market::tradingview::{self, Hit};
 use crate::state::AppState;
 use crate::sync::{self, LivePrice, PriceBoard, Request};
 use crate::tr::auth::AuthStatus;
@@ -1071,6 +1072,8 @@ pub struct WatchItem {
     price: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     day_change_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session: Option<NaiveDate>,
 }
 
 #[derive(Serialize)]
@@ -1130,6 +1133,8 @@ pub struct InstrumentView {
     price: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     day_change_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session: Option<NaiveDate>,
     sources: Vec<SourceView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     chosen: Option<ChosenSource>,
@@ -1150,6 +1155,7 @@ pub async fn instrument_get(
     if cached.unwrap_or(false) {
         return instrument_view(&state, whose, isin).await;
     }
+    ensure_sheet(&state, &whose, &isin).await?;
     let known = {
         let isin = isin.clone();
         state
@@ -1214,6 +1220,9 @@ async fn instrument_view(
     isin: String,
 ) -> Result<InstrumentView, AppError> {
     let live = state.prices.shown(whose.connection(), &isin);
+    let session = state
+        .prices
+        .past_session(whose.connection(), &isin, today());
     state
         .db
         .call(move |conn| {
@@ -1238,6 +1247,7 @@ async fn instrument_view(
                 watched,
                 price: live.map(|live| live.price),
                 day_change_pct: live.and_then(|live| live.day_change_pct()),
+                session,
                 sources,
                 chosen,
                 sheet_read: instrument.updated_at != 0,
@@ -1464,6 +1474,7 @@ pub(crate) async fn watchlist_items(
                         group,
                         price: None,
                         day_change_pct: None,
+                        session: None,
                     })
                 })
                 .collect::<Result<Vec<_>, AppError>>()
@@ -1473,6 +1484,7 @@ pub(crate) async fn watchlist_items(
         if let Some(live) = prices.shown(shown.connection(), &item.isin) {
             item.price = Some(live.price);
             item.day_change_pct = live.day_change_pct();
+            item.session = prices.past_session(shown.connection(), &item.isin, today());
         }
     }
     Ok(items)
@@ -1485,6 +1497,7 @@ pub async fn watchlist_add(
     isin: String,
 ) -> Result<(), AppError> {
     let whose = Whose::Of(connection);
+    ensure_sheet(&state, &whose, &isin).await?;
     if !repo::list_of_broker(&whose) {
         // A broker whose list Vigie cannot read: the list is kept here, and nothing is sent.
         let added = isin.clone();
@@ -1530,8 +1543,62 @@ pub struct SearchResults {
     limited: bool,
 }
 
+/// Gives a first sheet to a title found by the search of a broker without its own prices, so
+/// that it can be opened and followed. Nothing is done for one Vigie knows, and nothing is
+/// written when the search does not answer.
+async fn ensure_sheet(state: &AppState, whose: &Whose, isin: &str) -> Result<(), AppError> {
+    if !whose.connection().is_some_and(quotes::from_market) {
+        return Ok(());
+    }
+    let key = isin.to_owned();
+    let known = state
+        .db
+        .call(move |conn| repo::instrument_get(conn, &key))
+        .await?;
+    if known.is_some() {
+        return Ok(());
+    }
+    // A failure is recorded by the call.
+    let Ok(hits) = state.market.search_symbols(isin).await else {
+        return Ok(());
+    };
+    let Some(hit) = tradingview::titles(hits)
+        .into_iter()
+        .find(|hit| hit.isin.as_deref() == Some(isin))
+    else {
+        return Ok(());
+    };
+    let kind = if hit.kind == "fund" { "ETF" } else { "STOCK" };
+    let isin = isin.to_owned();
+    state
+        .db
+        .call(move |conn| repo::instrument_seed(conn, &isin, &hit.description, kind))
+        .await
+}
+
+/// What Vigie knows first, then what TradingView finds besides.
+fn with_found(mut hits: Vec<SearchHit>, found: Vec<Hit>) -> Vec<SearchHit> {
+    for hit in tradingview::titles(found) {
+        let Some(isin) = hit.isin else { continue };
+        if !hits.iter().any(|known| known.isin == isin) {
+            hits.push(SearchHit {
+                isin,
+                name: hit.description,
+                exchange_label: Some(hit.source_id),
+                pea_eligible: None,
+                held_in: None,
+                price: None,
+                day_change_pct: None,
+            });
+        }
+    }
+    hits.truncate(SEARCH_LIMIT);
+    hits
+}
+
 /// The instruments returned by the Trade Republic search; without a connection, those Vigie
-/// already knows (PLAN-8 § 5.4), without asking anyone.
+/// already knows (PLAN-8 § 5.4), without asking anyone. A broker without its own catalogue
+/// searches the whole market instead, at TradingView: only the words typed leave the computer.
 #[tauri::command]
 pub async fn search(
     state: State<'_, AppState>,
@@ -1544,6 +1611,19 @@ pub async fn search(
         return Ok(SearchResults {
             hits: Vec::new(),
             limited: false,
+        });
+    }
+    if whose.connection().is_some_and(quotes::from_market) {
+        let known = search_known(&state.db, &whose, &state.prices, query).await?;
+        return Ok(match state.market.search_symbols(query).await {
+            Ok(found) => SearchResults {
+                hits: with_found(known, found),
+                limited: false,
+            },
+            Err(_) => SearchResults {
+                hits: known,
+                limited: true,
+            },
         });
     }
     let Ok(channel) = state.channel() else {

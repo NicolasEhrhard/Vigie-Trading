@@ -46,6 +46,8 @@ pub struct PriceUpdate {
     pub day_change_pct: Option<f64>,
     /// A delayed price of the public market, for the brokers that give none.
     pub market: bool,
+    /// The day of the move, when it is not today: the exchange has not opened since.
+    pub session: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone)]
@@ -126,6 +128,18 @@ impl PriceBoard {
             .or_else(|| self.get(isin))
     }
 
+    /// The day the move shown to a broker is that of, when it is an earlier one than `today`.
+    /// Only for the delayed prices: before the opening they still tell the day before.
+    pub fn past_session(
+        &self,
+        connection: Option<&str>,
+        isin: &str,
+        today: NaiveDate,
+    ) -> Option<NaiveDate> {
+        let connection = connection.filter(|connection| quotes_db::from_market(connection))?;
+        self.of(connection, isin)?.day.filter(|day| *day < today)
+    }
+
     /// The best price known, for an alert, which belongs to no broker.
     pub fn any(&self, isin: &str) -> Option<LivePrice> {
         let prices = self.lock();
@@ -163,6 +177,7 @@ impl PriceBoard {
                     price: live.price,
                     day_change_pct: live.day_change_pct(),
                     market: false,
+                    session: None,
                 })
             })
             .collect()

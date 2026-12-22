@@ -94,6 +94,9 @@ export function parisDay(ts: number): string {
   return new Date((ts + parisOffset(ts)) * 1000).toISOString().slice(0, 10);
 }
 
+/** « 26 nov. », for a day of the last weeks. */
+export const jourCourt = (day: string): string => dateFr(day).replace(/ \d{4}$/, "");
+
 /** « 26 nov. 2026 » from a `YYYY-MM-DD` day. */
 export function dateFr(day: string): string {
   const [year, month, date] = day.split("-").map(Number);

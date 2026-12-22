@@ -1,4 +1,5 @@
-//! Public services: chart prices (OpenFIGI, Yahoo Finance, Binance) and press headlines.
+//! Public services: chart prices (OpenFIGI, Yahoo Finance, Binance), the symbol search of
+//! TradingView and press headlines.
 
 pub mod binance;
 pub mod candles;
@@ -8,6 +9,7 @@ pub mod google_news;
 pub mod openfigi;
 pub mod resolver;
 pub mod screener;
+pub mod tradingview;
 pub mod yahoo;
 
 use std::collections::{HashMap, HashSet};
@@ -26,6 +28,7 @@ pub const YAHOO: &str = "YAHOO";
 pub const BINANCE: &str = "BINANCE";
 pub const OPENFIGI: &str = "OPENFIGI";
 pub const GOOGLE_NEWS: &str = "GOOGLE_NEWS";
+pub const TRADINGVIEW: &str = "TRADINGVIEW";
 
 pub struct Market {
     /// Has no cookie store: nothing of the Trade Republic session can leak here.

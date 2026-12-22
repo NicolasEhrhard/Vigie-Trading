@@ -1,14 +1,18 @@
 import { search, watchlistAdd, type PriceUpdate, type SearchHit } from "../api";
 import { nombre, nomCompte, pct, sens } from "../format";
-import { listCanChange, marketLive, marketName } from "../marche";
+import { delayedPrices, listCanChange, marketLive, marketName } from "../marche";
 import { isMod } from "../platform";
 
 const TYPING_DELAY_MS = 250;
-const nothing = () => `Aucun titre de ce nom n'est disponible chez ${marketName() || "Trade Republic"}.`;
+const nothing = () =>
+  delayedPrices()
+    ? "Aucune action ni aucun ETF de ce nom."
+    : `Aucun titre de ce nom n'est disponible chez ${marketName() || "Trade Republic"}.`;
 const NOTHING_KNOWN = "Aucun titre de ce nom parmi ceux que Vigie connaît.";
 
 /** What the search without a source of the market says first. */
 function limitedNote(): string {
+  if (delayedPrices()) return "Recherche limitée aux titres déjà connus : TradingView n'a pas répondu.";
   const who = marketName() || "La source du marché";
   return `Recherche limitée aux titres déjà connus : ${who} n'est pas connecté.`;
 }
@@ -24,7 +28,7 @@ function node<K extends keyof HTMLElementTagNameMap>(
   return created;
 }
 
-/** Search among the instruments Trade Republic offers (Ctrl K). */
+/** Search of a title (Ctrl K): among those of Trade Republic, or of the whole market. */
 export function createPalette(
   onOpen: (isin: string) => void,
   onAlerts: () => void,
@@ -188,9 +192,11 @@ export function createPalette(
     /** Opens empty, or already searching for `query`. */
     open(query = ""): void {
       background.dataset.ouvert = "true";
-      background.querySelector(".pied span")!.textContent = marketLive()
-        ? `Seuls les titres disponibles chez ${marketName()} apparaissent.`
-        : "Seuls les titres déjà connus de Vigie apparaissent.";
+      background.querySelector(".pied span")!.textContent = delayedPrices()
+        ? "Actions et ETF de toutes les places, cherchés chez TradingView."
+        : marketLive()
+          ? `Seuls les titres disponibles chez ${marketName()} apparaissent.`
+          : "Seuls les titres déjà connus de Vigie apparaissent.";
       input.value = query;
       hits = [];
       limited = false;

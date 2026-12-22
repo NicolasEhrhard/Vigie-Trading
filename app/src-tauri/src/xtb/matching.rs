@@ -37,6 +37,38 @@ const EXCHANGES: [(&str, &[&str]); 13] = [
     ("SE", &["SS"]),
 ];
 
+/// Exchanges of TradingView by suffix of XTB, with the country where one name covers several.
+const TRADINGVIEW_EXCHANGES: [(&str, &[&str], Option<&str>); 13] = [
+    ("US", &["NASDAQ", "NYSE", "AMEX", "OTC"], None),
+    ("DE", &["XETR"], None),
+    ("FR", &["EURONEXT"], Some("FR")),
+    ("UK", &["LSE"], None),
+    ("NL", &["EURONEXT"], Some("NL")),
+    ("IT", &["MIL"], None),
+    ("ES", &["BME"], None),
+    ("BE", &["EURONEXT"], Some("BE")),
+    ("CH", &["SIX"], None),
+    ("PT", &["EURONEXT"], Some("PT")),
+    ("PL", &["GPW"], None),
+    ("DK", &["OMXCOP"], None),
+    ("SE", &["OMXSTO"], None),
+];
+
+/// Whether a listing of TradingView is `text` on the exchange of the symbol of XTB.
+pub fn listed_as(code: &str, text: &str, symbol: &str, exchange: &str, country: &str) -> bool {
+    let Some((_, suffix)) = code.rsplit_once('.') else {
+        return false;
+    };
+    plain(symbol) == plain(text)
+        && TRADINGVIEW_EXCHANGES
+            .iter()
+            .any(|(known, exchanges, only)| {
+                *known == suffix
+                    && exchanges.contains(&exchange)
+                    && only.is_none_or(|only| only == country)
+            })
+}
+
 /// The symbol of Yahoo for one of XTB, `AIR.FR`: the exchanges end their symbols otherwise. The
 /// ISIN was not looked at.
 pub fn yahoo_symbol(code: &str) -> Option<String> {
@@ -258,9 +290,11 @@ fn known_under(conn: &Connection, code: &str) -> Result<Vec<Candidate>, AppError
 
 /// Where the names and the listings come from: the sessions of Vigie, or the answers of a test.
 pub trait Sources: Sync {
-    /// The instruments a text finds, best first; an error when no search is open.
+    /// The instruments a text finds for a symbol of XTB, best first; an error when no source
+    /// answered.
     fn search(
         &self,
+        code: &str,
         text: &str,
     ) -> impl std::future::Future<Output = Result<Vec<Candidate>, AppError>> + Send;
     /// The listings of at most `BATCH_SIZE` ISINs, in order.
@@ -306,10 +340,22 @@ pub async fn propose(
                 (index, text.to_owned())
             })
             .filter(|(_, text)| !text.is_empty())
+            .flat_map(|(index, text)| {
+                // XTB writes `SE1` for a symbol it had to rename: the plain one is asked too.
+                let bare = text.trim_end_matches(|c: char| c.is_ascii_digit());
+                let bare = (by_symbol && !bare.is_empty() && bare != text).then(|| bare.to_owned());
+                // The plain one first: what it finds is the likelier.
+                [bare, Some(text)]
+                    .into_iter()
+                    .flatten()
+                    .map(move |text| (index, text))
+            })
             .collect();
         let kept = if by_symbol { BY_SYMBOL } else { BY_NAME };
         let answers: Vec<_> = stream::iter(left)
-            .map(|(index, text)| async move { (index, sources.search(&text).await) })
+            .map(|(index, text)| async move {
+                (index, sources.search(&titles[index].code, &text).await)
+            })
             .buffered(SEARCHES_AT_ONCE)
             .collect()
             .await;

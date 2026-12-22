@@ -91,7 +91,7 @@ pub const CATALOGUE: &[Entry] = &[
 ];
 
 /// The sources of failures that are not a broker: the data providers and the application.
-const OTHER_ERROR_SOURCES: [&str; 8] = [
+const OTHER_ERROR_SOURCES: [&str; 9] = [
     "YAHOO",
     "BINANCE",
     "OPENFIGI",
@@ -100,6 +100,7 @@ const OTHER_ERROR_SOURCES: [&str; 8] = [
     "GOOGLE_NEWS",
     "TREASURY",
     "ECB",
+    "TRADINGVIEW",
 ];
 
 pub fn find(code: &str) -> Option<&'static Entry> {
@@ -121,7 +122,7 @@ pub fn error_source_known(source: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::market::{BINANCE, GOOGLE_NEWS, OPENFIGI, YAHOO};
+    use crate::market::{BINANCE, GOOGLE_NEWS, OPENFIGI, TRADINGVIEW, YAHOO};
 
     #[test]
     fn each_broker_code_is_unique_and_written_in_capitals() {
@@ -158,6 +159,7 @@ mod tests {
             BINANCE,
             OPENFIGI,
             GOOGLE_NEWS,
+            TRADINGVIEW,
             "APP",
             "ANTHROPIC",
             "TREASURY",

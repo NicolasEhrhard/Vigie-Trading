@@ -52,7 +52,7 @@ Tout ce qu'une connexion garde dans le coffre porte le nom `<identifiant de la c
 
 ### Les sources d'erreur
 
-`app_errors.source` n'a plus de liste en SQL. `ErrorLog::record_error` la contrôle avec `catalogue::error_source_known` : les sources des courtiers du catalogue, plus `YAHOO`, `BINANCE`, `OPENFIGI`, `APP`, `ANTHROPIC`, `GOOGLE_NEWS`, `TREASURY` et `ECB`. Une source inconnue n'est jamais perdue : elle est écrite sous `APP`, sujet « source inconnue », avec son nom dans le message.
+`app_errors.source` n'a plus de liste en SQL. `ErrorLog::record_error` la contrôle avec `catalogue::error_source_known` : les sources des courtiers du catalogue, plus `YAHOO`, `BINANCE`, `OPENFIGI`, `APP`, `ANTHROPIC`, `GOOGLE_NEWS`, `TREASURY`, `ECB` et `TRADINGVIEW`. Une source inconnue n'est jamais perdue : elle est écrite sous `APP`, sujet « source inconnue », avec son nom dans le message.
 
 ### Lire les connexions
 
@@ -236,7 +236,7 @@ Remplace la barre décrite au lot 101 : il n'y a plus de total ni de gain réuni
 XTB n'a pas d'interface ouverte à ses clients : Vigie lit **le fichier Excel** que la personne exporte, et ne fait **aucun appel réseau à XTB**. Le contenu du fichier est décrit dans [xtb.md](xtb.md), les échantillons inventés sont dans `xtb-samples/`.
 
 - **La lecture** (`xtb/workbook.rs`, `xtb/statement.rs`) : fonctions pures ; 20 Mo et 2 millions de cellules au plus. Un fichier douteux (colonne absente, ligne d'achat ou de vente illisible, total faux, devise autre que l'euro) est refusé en entier. Les lignes de CFD sont comptées et laissées de côté.
-- **Les titres** (`xtb/matching.rs`) : le fichier n'a pas d'ISIN. Chaque symbole est associé à un ISIN contrôlé (clé, puis OpenFIGI), gardé dans `instrument_aliases`. Aucun achat n'est écrit sans son ISIN.
+- **Les titres** (`xtb/matching.rs`) : le fichier n'a pas d'ISIN. Vigie cherche chaque symbole chez TradingView, et chez Trade Republic quand il est connecté, puis contrôle l'ISIN (clé, puis OpenFIGI) ; il est gardé dans `instrument_aliases`. La recherche de TradingView (`market/tradingview.rs`) est celle de son site, pas une interface publiée : si elle change, la panne est écrite sous `TRADINGVIEW` et la saisie à la main reste. Aucun achat n'est écrit sans son ISIN.
 - **L'import** (`xtb/import.rs`) : `preview` n'écrit rien ; `commit` écrit tout ou rien, dans une transaction. Une opération connue n'est pas réécrite : la même période importée deux fois n'ajoute rien, un fichier plus ancien ne ramène pas ses anciennes positions.
 - **Les cours** (`sync/quotes.rs`) : clôtures Yahoo en euros, ou converties au taux de la BCE, dans `market_daily_close` ; relues toutes les 5 minutes. Un titre sans cours affiche « — ».
 - **Retirer XTB** efface ses comptes et ses opérations, rien d'un autre courtier. Le fichier de la personne n'est ni copié ni touché.

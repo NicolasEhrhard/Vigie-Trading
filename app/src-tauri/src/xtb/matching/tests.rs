@@ -41,7 +41,7 @@ struct Fake {
 }
 
 impl Sources for Fake {
-    async fn search(&self, text: &str) -> Result<Vec<Candidate>, AppError> {
+    async fn search(&self, _code: &str, text: &str) -> Result<Vec<Candidate>, AppError> {
         self.searched.lock().unwrap().push(text.to_owned());
         if self.offline {
             return Err(AppError::NotConnected);
@@ -158,6 +158,8 @@ async fn proposes_only_what_is_checked() {
             // XTB renames the symbol: a suggestion, not a proposal.
             ("Sea", vec![SEA]),
             ("SE1", vec!["pas un isin"]),
+            // The symbol without the digit XTB added.
+            ("SE", vec![SEA]),
         ]),
         ..Default::default()
     };
@@ -365,6 +367,37 @@ async fn open_figi_agrees_on_well_known_instruments() {
     }
     let (_, renamed) = check(&online, "SE1.US", SEA).await.unwrap();
     assert!(matches!(renamed, Verdict::Differs { .. }), "{renamed:?}");
+}
+
+/// Asks TradingView for public symbols: `cargo test trading_view -- --ignored`.
+#[tokio::test]
+#[ignore = "asks the network"]
+async fn trading_view_finds_what_trade_republic_is_not_there_for() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let db = Db::open_in_memory().unwrap();
+    let errors = crate::error::ErrorLog::new(db.clone(), || {});
+    let market = crate::market::Market::new(db.clone(), errors).unwrap();
+    let online = super::super::Online {
+        channel: None,
+        market: &market,
+    };
+    let titles = [
+        title("RKLB.US", "Rocket Lab"),
+        title("SE1.US", "Sea"),
+        title("NCLR.UK", "Uranium and Nuclear Energy"),
+        title("USAR.US", "USA Rare Earth"),
+        title("AIR.FR", "Airbus"),
+        title("EUNL.DE", "Core MSCI World"),
+    ];
+    let matches = propose(&db, &online, &titles).await.unwrap();
+    for (title, found) in titles.iter().zip(&matches.found) {
+        println!("{} {found:?}", title.code);
+    }
+    assert!(!matches.partial);
+    // The search by ISIN gives a title found its first sheet.
+    let hits = market.search_symbols(AIR).await.unwrap();
+    let found = crate::market::tradingview::titles(hits);
+    assert!(found.iter().any(|hit| hit.isin.as_deref() == Some(AIR)));
 }
 
 /// A command of Tauri needs a future that moves between threads: checked by the compiler.

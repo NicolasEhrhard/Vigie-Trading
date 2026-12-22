@@ -60,6 +60,8 @@ export interface WatchItem {
   exchangeLabel?: string;
   price?: number;
   dayChangePct?: number;
+  /** `YYYY-MM-DD` of the move, when it is not today's. */
+  session?: string;
 }
 
 /** What a connection can do: the screens read this, never the name of the broker. */
@@ -146,6 +148,8 @@ export interface Instrument {
   watched: boolean;
   price?: number;
   dayChangePct?: number;
+  /** `YYYY-MM-DD` of the move, when it is not today's. */
+  session?: string;
   sources: (ChartSource & { label: string; rank: number })[];
   chosen?: ChartSource;
   /** Its sheet was read at least once. */
@@ -805,6 +809,8 @@ export interface PriceUpdate {
   isin: string;
   price: number;
   dayChangePct?: number;
+  /** `YYYY-MM-DD` of the move, when it is not today's. */
+  session?: string | null;
   /** A delayed price of the public market, for the brokers that give none. */
   market: boolean;
 }

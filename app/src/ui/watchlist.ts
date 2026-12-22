@@ -1,6 +1,6 @@
 import { simulationMenu } from "./simulationMenu";
 import type { PriceUpdate, WatchItem } from "../api";
-import { css, nombre, pct, sens } from "../format";
+import { css, jourCourt, nombre, pct, sens } from "../format";
 import { remember, state } from "../state";
 import { sortBy } from "./tri";
 
@@ -58,10 +58,13 @@ function element(tag: string, className: string, text = ""): HTMLElement {
   return created;
 }
 
-function showQuote(row: Element, price?: number, change?: number): void {
+function showQuote(row: Element, price?: number, change?: number, session?: string | null): void {
   const [priceLine, changeLine] = row.querySelectorAll(".droite > div");
   priceLine.textContent = price === undefined ? "" : nombre(price);
   changeLine.textContent = change === undefined ? "" : pct(change);
+  // Not today's move: its day is said under it.
+  row.querySelector(".droite > .seance")?.remove();
+  if (change !== undefined && session) priceLine.parentElement?.append(element("div", "seance p", jourCourt(session)));
   changeLine.className = change === undefined ? "" : sens(change);
 }
 
@@ -85,7 +88,7 @@ export function createWatchlist(onSelect: (isin: string) => void) {
     const quote = element("span", "droite num");
     quote.append(document.createElement("div"), document.createElement("div"));
     button.append(names, document.createElement("canvas"), quote);
-    showQuote(button, item.price, item.dayChangePct);
+    showQuote(button, item.price, item.dayChangePct, item.session);
     button.addEventListener("click", () => onSelect(item.isin));
     const line = document.createElement("li");
     line.appendChild(button);
@@ -192,11 +195,12 @@ export function createWatchlist(onSelect: (isin: string) => void) {
           if (item.isin !== update.isin) continue;
           item.price = update.price;
           item.dayChangePct = update.dayChangePct;
+          item.session = update.session ?? undefined;
         }
         list
           .querySelectorAll(`.ligne-titre[data-isin="${CSS.escape(update.isin)}"]`)
           .forEach((line) => {
-            showQuote(line, update.price, update.dayChangePct);
+            showQuote(line, update.price, update.dayChangePct, update.session);
             drawSpark(line.querySelector("canvas")!, days[update.isin], update.price);
           });
       }

@@ -38,7 +38,7 @@ import {
   type PriceUpdate,
   type Unit,
 } from "../api";
-import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
+import { css, dateFr, eur, jourCourt, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { delayedPrices, listCanChange, NEEDS_CONNECTION, priceSource, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
@@ -542,9 +542,9 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     return chosen ? { ...chosen, label: chosen.symbol, rank: 0 } : instrument.sources[0];
   }
 
-  function showQuote(price?: number, change?: number): void {
+  function showQuote(price?: number, change?: number, session?: string | null): void {
     priceLine.textContent = price === undefined ? "" : eur(price);
-    changeLine.textContent = change === undefined ? "" : `${pct(change)} aujourd'hui`;
+    changeLine.textContent = change === undefined ? "" : `${pct(change)} ${session ? `séance du ${jourCourt(session)}` : "aujourd'hui"}`;
     changeLine.className = change === undefined ? "num" : `num ${sens(change)}`;
   }
 
@@ -557,7 +557,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     if (current?.heldIn) {
       badges.append(node("span", "badge", `Dans mon ${nomCompte(current.heldIn)}`));
     }
-    showQuote(current?.price, current?.dayChangePct);
+    showQuote(current?.price, current?.dayChangePct, current?.session);
     follow.hidden = !current;
     follow.textContent = current?.watched ? "★ Ne plus suivre" : "☆ Suivre";
     // The list belongs to the source of the market: without it, nothing can be changed.
@@ -1246,7 +1246,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
         if (instrument?.isin !== update.isin) continue;
         instrument.price = update.price;
         instrument.dayChangePct = update.dayChangePct;
-        showQuote(update.price, update.dayChangePct);
+        instrument.session = update.session ?? undefined;
+        showQuote(update.price, update.dayChangePct, update.session);
       }
     },
   };

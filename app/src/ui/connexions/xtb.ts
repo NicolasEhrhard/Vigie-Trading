@@ -266,7 +266,7 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
       dropZone(),
     ];
     if (error) parts.push(alertLine(fileName ? `« ${fileName} » : ${error}` : error));
-    parts.push(node("p", "note", "Le fichier est lu sur cet ordinateur et n'est envoyé nulle part. Seuls le symbole et le nom des titres servent à chercher leur ISIN chez Trade Republic et OpenFIGI."));
+    parts.push(node("p", "note", "Le fichier est lu sur cet ordinateur et n'est envoyé nulle part. Seuls le symbole et le nom des titres servent à chercher leur ISIN chez TradingView, OpenFIGI et Trade Republic s'il est connecté."));
     return parts;
   }
 
@@ -471,7 +471,7 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
       parts.push(node("h3", "", title));
       if (searching) parts.push(node("p", "note", "Recherche des titres… Cela peut prendre une minute."));
       if (partial && left > 0) {
-        const again = node("p", "avis", "La recherche n'a pas répondu pour tous les titres. Connecte Trade Republic pour qu'elle les trouve, ou saisis leur ISIN. ");
+        const again = node("p", "avis", "La recherche n'a pas répondu pour tous les titres. Relance-la, ou saisis leur ISIN. ");
         again.append(button("Chercher à nouveau", "lien", () => void searchTitles()));
         parts.push(again);
       }
