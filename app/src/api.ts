@@ -1047,6 +1047,16 @@ export interface LeverageHistoryAccount {
 export const leverageHistory = (connection: string) =>
   invoke<{ accounts: LeverageHistoryAccount[] }>("leverage_history", { connection });
 
+export interface LeverageCurve {
+  /** `index`: the same money on the index, without leverage. */
+  points: { day: string; value: number; invested: number; index?: number }[];
+  label?: string;
+  problem?: string;
+}
+
+export const leverageCurve = (connection: string, account: string, key: BenchmarkKey | "NONE") =>
+  invoke<LeverageCurve>("leverage_curve", { connection, account, key });
+
 /** The day of one connection, from its own accounts; no gain while nothing tells it. */
 export interface BrokerDay {
   connection: string;

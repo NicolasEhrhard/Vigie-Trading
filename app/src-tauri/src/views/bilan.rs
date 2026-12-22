@@ -1003,16 +1003,11 @@ pub(crate) async fn bilan_at(
     Ok(build(entries, &known, scope, year, prices, today, now))
 }
 
-/// What the money put into `scope` would be worth on an index quoted in euros.
-#[tauri::command]
-pub async fn benchmark_curve(
-    state: State<'_, AppState>,
-    connection: String,
-    scope: String,
-    key: String,
-) -> Result<BenchmarkCurve, AppError> {
-    let whose = Whose::Of(connection);
-    check_scope(&scope)?;
+/// The name and the daily closes of an index quoted in euros, refreshed when the source answers.
+pub(crate) async fn index_candles(
+    state: &AppState,
+    key: &str,
+) -> Result<(&'static str, Vec<Candle>), AppError> {
     let (_, label, symbol) = BENCHMARKS
         .iter()
         .find(|(name, _, _)| *name == key)
@@ -1042,6 +1037,20 @@ pub async fn benchmark_curve(
         return Err(AppError::Invalid(NOT_IN_EUROS.into()));
     }
 
+    Ok((label, candles))
+}
+
+/// What the money put into `scope` would be worth on an index quoted in euros.
+#[tauri::command]
+pub async fn benchmark_curve(
+    state: State<'_, AppState>,
+    connection: String,
+    scope: String,
+    key: String,
+) -> Result<BenchmarkCurve, AppError> {
+    let whose = Whose::Of(connection);
+    check_scope(&scope)?;
+    let (label, candles) = index_candles(&state, &key).await?;
     benchmark_at(&state.db, &whose, &scope, label, &candles, today()).await
 }
 

@@ -9,6 +9,8 @@ import {
 } from "../api";
 import { dateFr, estDiscret, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
 import { isCash } from "./courtiers/choix";
+import { createCourbe } from "./courbeLevier";
+import { grid } from "./grille";
 import { figure, KIND, moment, money, node } from "./connexions/levier";
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -84,33 +86,7 @@ function openSection(account: LeverageAccount | undefined): HTMLElement {
   );
 }
 
-/** The result of the closed positions added one after the other, from zero. */
-function curve(account: LeverageHistoryAccount): SVGElement {
-  const NS = "http://www.w3.org/2000/svg";
-  const sums = [0];
-  for (let i = account.closed.length - 1; i >= 0; i--) sums.push(sums[sums.length - 1] + account.closed[i].gain);
-  const top = Math.max(...sums);
-  const bottom = Math.min(...sums);
-  const span = top - bottom || 1;
-  const y = (value: number) => 4 + ((top - value) / span) * 112;
-  const x = (rank: number) => (rank / Math.max(1, sums.length - 1)) * 600;
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 600 120");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("class", "courbe-cumul");
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Résultat cumulé des positions fermées");
-  const zero = document.createElementNS(NS, "line");
-  for (const [name, value] of [["x1", 0], ["x2", 600], ["y1", y(0)], ["y2", y(0)]] as const) {
-    zero.setAttribute(name, String(value));
-  }
-  const path = document.createElementNS(NS, "polyline");
-  path.setAttribute("points", sums.map((value, i) => `${x(i)},${y(value)}`).join(" "));
-  svg.append(zero, path);
-  return svg;
-}
-
-function accountNodes(account: LeverageHistoryAccount, held: LeverageAccount | undefined): HTMLElement[] {
+function accountNodes(account: LeverageHistoryAccount, held: LeverageAccount | undefined, chart: HTMLElement): HTMLElement[] {
   const { totals, currency } = account;
   const amount = (value: number) => money(value, currency, true);
   const signed = (value: number): Cell => [amount(value), `num ${value === 0 ? "" : sensPerso(value)}`];
@@ -142,9 +118,13 @@ function accountNodes(account: LeverageHistoryAccount, held: LeverageAccount | u
   const period = `Depuis le ${dateFr(parisDay(account.since))}${account.asOf === undefined ? "" : ` · lu le ${moment(account.asOf)}`}`;
   const parts = [section("Vue d’ensemble", period, tiles), openSection(held)];
 
-  if (account.closed.length > 1 && !estDiscret()) {
-    parts.push(section("Résultat cumulé", "Une marche par position fermée, sans les options ni les frais.", curve(account)));
-  }
+  parts.push(
+    section(
+      "Ton compte face à l'indice",
+      "La valeur de ce compte, avec ses options et ses frais, et ce que le même argent vaudrait sur l'indice, sans levier.",
+      chart,
+    ),
+  );
 
   parts.push(
     section(
@@ -167,74 +147,105 @@ function accountNodes(account: LeverageHistoryAccount, held: LeverageAccount | u
     ),
   );
 
+  const key = (name: string) => `${account.id}:${name}`;
+  const day = (ts: number): [string] => [dateFr(parisDay(ts))];
+  const level = (value: number | undefined): [string] => [value === undefined ? "—" : nombre(value)];
+  const sense = (side: string | undefined) => (side === undefined ? "—" : side === "BUY" ? "Achat" : "Vente");
+
+  if (account.markets.length > 0) {
+    parts.push(
+      section(
+        "Par marché",
+        "",
+        grid(key("markets"), {
+          rows: account.markets.map((market, rank) => ({ ...market, rank: rank + 1 })),
+          sort: { column: 0, desc: false },
+          result: { of: (market) => market.gain, write: amount },
+          columns: [
+            { title: "Rang", num: true, value: (m) => m.rank, cell: (m) => [String(m.rank)] },
+            { title: "Marché", value: (m) => m.name, cell: (m) => [m.name] },
+            { title: "Fermées", num: true, value: (m) => m.trades, cell: (m) => [String(m.trades)] },
+            { title: "Résultat", num: true, value: (m) => m.gain, cell: (m) => signed(m.gain) },
+          ],
+        }),
+      ),
+    );
+  }
+
+  if (account.closed.length > 0) {
+    parts.push(
+      section(
+        "Positions fermées",
+        "",
+        grid(key("closed"), {
+          rows: account.closed,
+          sort: { column: 0, desc: true },
+          result: { of: (position) => position.gain, write: amount },
+          choice: { label: "Achat et vente", of: (position) => sense(position.side) },
+          columns: [
+            { title: "Fermée le", num: true, value: (p) => p.closedAt, cell: (p) => day(p.closedAt) },
+            { title: "Marché", value: (p) => p.name, cell: (p) => [p.name] },
+            { title: "Sens", value: (p) => sense(p.side), cell: (p) => [sense(p.side)] },
+            { title: "Taille", num: true, value: (p) => p.size, cell: (p) => [p.size === undefined ? "—" : qte(p.size)] },
+            { title: "Ouverture", num: true, value: (p) => p.openLevel, cell: (p) => level(p.openLevel) },
+            { title: "Clôture", num: true, value: (p) => p.closeLevel, cell: (p) => level(p.closeLevel) },
+            {
+              title: "Durée",
+              num: true,
+              value: (p) => (p.openedAt === undefined ? undefined : p.closedAt - p.openedAt),
+              cell: (p) => [lasted(p.openedAt, p.closedAt)],
+            },
+            { title: "Résultat", num: true, value: (p) => p.gain, cell: (p) => signed(p.gain) },
+          ],
+        }),
+      ),
+    );
+  } else {
+    parts.push(section("Positions fermées", "", node("p", "discret", "Aucune position fermée sur la période.")));
+  }
+
   if (account.options.length > 0) {
     parts.push(
       section(
         "Options à barrière",
         "IG n'en donne que les primes. Sans prime reçue, l'option est perdue (barrière touchée) ou encore ouverte.",
-        table(
-          [["Dernière prime"], ["Option", "texte"], ["Payé", "num"], ["Reçu", "num"], ["Résultat", "num"]],
-          account.options.map((option) => [
-            [dateFr(parisDay(option.ts))],
-            [option.name, "texte"],
-            [money(option.paid, currency), "num"],
-            [money(option.received, currency), "num"],
-            signed(option.received - option.paid),
-          ]),
-        ),
+        grid(key("options"), {
+          rows: account.options,
+          sort: { column: 0, desc: true },
+          result: { of: (option) => option.received - option.paid, write: amount },
+          columns: [
+            { title: "Dernière prime", num: true, value: (o) => o.ts, cell: (o) => day(o.ts) },
+            { title: "Option", value: (o) => o.name, cell: (o) => [o.name] },
+            { title: "Payé", num: true, value: (o) => o.paid, cell: (o) => [money(o.paid, currency)] },
+            { title: "Reçu", num: true, value: (o) => o.received, cell: (o) => [money(o.received, currency)] },
+            { title: "Résultat", num: true, value: (o) => o.received - o.paid, cell: (o) => signed(o.received - o.paid) },
+          ],
+        }),
       ),
     );
   }
 
   if (account.movements.length > 0) {
-    const all = node("details");
-    all.append(
-      node("summary", "", `Voir les ${account.movements.length} lignes`),
-      table(
-        [["Date"], ["Type", "texte"], ["Libellé", "texte"], ["Montant", "num"]],
-        account.movements.map((line) => [
-          [dateFr(parisDay(line.ts))],
-          [MOVEMENT[line.kind], "texte"],
-          [line.label, "texte"],
-          signed(line.amount),
-        ]),
+    parts.push(
+      section(
+        "Frais, dividendes, versements et virements",
+        "",
+        grid(key("movements"), {
+          rows: account.movements,
+          sort: { column: 0, desc: true },
+          result: { of: (line) => line.amount, write: amount },
+          choice: { label: "Tous les types", of: (line) => MOVEMENT[line.kind] },
+          columns: [
+            { title: "Date", num: true, value: (l) => l.ts, cell: (l) => day(l.ts) },
+            { title: "Type", value: (l) => MOVEMENT[l.kind], cell: (l) => [MOVEMENT[l.kind]] },
+            { title: "Libellé", value: (l) => l.label, cell: (l) => [l.label] },
+            { title: "Montant", num: true, value: (l) => l.amount, cell: (l) => signed(l.amount) },
+          ],
+        }),
       ),
     );
-    parts.push(section("Frais, dividendes, versements et virements", "", all));
   }
 
-  if (account.closed.length === 0) {
-    parts.push(section("Positions fermées", "", node("p", "discret", "Aucune position fermée sur la période.")));
-    return parts;
-  }
-
-  parts.push(
-    section(
-      "Par marché",
-      "",
-      table(
-        [["Marché"], ["Fermées", "num"], ["Résultat", "num"]],
-        account.markets.map((market) => [[market.name], [String(market.trades), "num"], signed(market.gain)]),
-      ),
-    ),
-    section(
-      "Positions fermées",
-      "",
-      table(
-        [["Fermée le"], ["Marché", "texte"], ["Sens", "texte"], ["Taille", "num"], ["Ouverture", "num"], ["Clôture", "num"], ["Durée", "num"], ["Résultat", "num"]],
-        account.closed.map((position) => [
-          [dateFr(parisDay(position.closedAt))],
-          [position.name, "texte"],
-          [position.side === undefined ? "—" : position.side === "BUY" ? "Achat" : "Vente", "texte"],
-          [position.size === undefined ? "—" : qte(position.size), "num"],
-          [position.openLevel === undefined ? "—" : nombre(position.openLevel), "num"],
-          [position.closeLevel === undefined ? "—" : nombre(position.closeLevel), "num"],
-          [lasted(position.openedAt, position.closedAt), "num"],
-          signed(position.gain),
-        ]),
-      ),
-    ),
-  );
   return parts;
 }
 
@@ -247,6 +258,9 @@ export function createHistorique(current: () => ConnectionCard | null) {
   let held: LeverageAccount[] = [];
   let drawn = "";
 
+  const curve = createCourbe();
+  let connection = "";
+
   function render(): void {
     const account = accounts.find((one) => one.id === chosen) ?? accounts[0];
     // Read again once a minute: the page is redrawn only when something changed.
@@ -254,8 +268,6 @@ export function createHistorique(current: () => ConnectionCard | null) {
     const key = JSON.stringify([account, open, accounts.length, estDiscret()]);
     if (key === drawn) return;
     drawn = key;
-    // A list left unfolded stays so when the page is drawn again.
-    const unfolded = root.querySelector("details")?.open ?? false;
     if (!account) {
       root.replaceChildren(node("p", "discret", "Aucun compte n'a encore été lu."));
       return;
@@ -275,11 +287,10 @@ export function createHistorique(current: () => ConnectionCard | null) {
       }
       parts.push(choice);
     }
-    parts.push(...accountNodes(account, open));
+    curve.show(connection, account);
+    parts.push(...accountNodes(account, open, curve.element));
     parts.push(node("p", "discret", "Les comptes à levier ne sont pas encore calculés dans la fiscalité."));
     root.replaceChildren(...parts);
-    const list = root.querySelector("details");
-    if (list) list.open = unfolded;
   }
 
   async function refresh(): Promise<void> {
@@ -287,6 +298,7 @@ export function createHistorique(current: () => ConnectionCard | null) {
     if (!card || isCash(card)) return;
     if (asked !== card.id) {
       asked = card.id;
+      connection = card.id;
       accounts = [];
       held = [];
       drawn = "";

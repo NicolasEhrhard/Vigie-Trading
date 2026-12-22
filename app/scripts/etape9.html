@@ -78,6 +78,13 @@ const history = {
       totals: { gain: 0, trades: 0, wins: 0, losses: 0, options: 0, fees: 0, dividends: 0, deposits: 0, withdrawals: 0, transfers: 0 } },
   ],
 };
+// The curve of an account: invented too, one point a day.
+const curvePoints = Array.from({ length: 70 }, (_, i) => ({
+  day: new Date((NOW - (69 - i) * 86400) * 1000).toISOString().slice(0, 10),
+  value: 1000 + 120 * Math.sin(i / 7) + i,
+  invested: i < 40 ? 1200 : 1000,
+  index: 1000 + i * 2.5,
+}));
 const view = (connections) => ({ connections, marketLive: true, toReview: connections.filter((c) => c.status !== "UP_TO_DATE").length, serviceFailing: false });
 const scenarios = {
   vide: () => view([]),
@@ -130,6 +137,7 @@ mockIPC((name, args) => {
       return null;
     case "leverage_view": return args.connection === "ig" ? leverage : { accounts: [] };
     case "leverage_history": return history;
+    case "leverage_curve": return args.key === "NONE" ? { points: curvePoints.map(({ index, ...rest }) => rest) } : { points: curvePoints, label: "MSCI World" };
     case "connection_logout": scenario = "deconnecte"; return null;
     case "settings_get": return null;
     case "app_version": return "0.12.0";

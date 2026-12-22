@@ -4,8 +4,22 @@
 .historique-levier > .segments { justify-self: start; }
 .historique-levier .defile { overflow-x: auto; }
 .historique-levier table .num { text-align: right; white-space: nowrap; }
-.courbe-cumul { display: block; width: 100%; height: 160px; }
-.courbe-cumul polyline { fill: none; stroke: var(--laiton); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.courbe-cumul line { stroke: var(--trait); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .historique-levier table .texte { text-align: left; }
-.historique-levier summary { cursor: pointer; margin-bottom: 8px; color: var(--texte-2); font-size: 13px; }
+.outils-grille { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.outils-grille input, .outils-grille select { height: 30px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 7px; background: var(--panneau-2); color: var(--texte); font: inherit; font-size: 13px; }
+.outils-grille input { flex: 0 1 260px; }
+.outils-grille span { margin-left: auto; font-size: 13px; }
+.defile-grille { max-height: 420px; overflow: auto; border-bottom: 1px solid var(--trait); }
+.grille th { position: sticky; top: 0; background: var(--fond); }
+.grille th button { display: inline-flex; gap: 4px; align-items: center; color: inherit; font: inherit; }
+.grille th button:hover, .grille th[aria-sort] { color: var(--texte); }
+.grille th[aria-sort="ascending"] button::after { content: "▲"; font-size: 8px; }
+.grille th[aria-sort="descending"] button::after { content: "▼"; font-size: 8px; }
+.historique-levier .grille td:first-child, .historique-levier .grille th:first-child { text-align: left; padding-left: 0; }
+.courbe-levier .reglages { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; }
+.courbe-levier label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texte-2); }
+.courbe-levier select { background: var(--panneau-2); color: var(--texte); border: 1px solid var(--trait); border-radius: 6px; padding: 3px 6px; font: inherit; }
+.courbe-levier .legende { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 13px; color: var(--texte-2); }
+.courbe-levier .legende b { color: var(--texte); font-weight: 600; }
+.courbe-levier .zone-courbe { position: relative; height: 300px; margin-top: 8px; }
+body.discret .courbe-levier .zone-courbe { visibility: hidden; }

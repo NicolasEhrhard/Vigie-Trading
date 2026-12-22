@@ -79,14 +79,22 @@ pub fn category_of(broker_type: &str, name: &str) -> Option<Category> {
     }
 }
 
+/// The name of a market without the rate of exchange IG writes after it, which would make one
+/// market of each conversion.
+pub fn without_rate(name: &str) -> &str {
+    [" converted at ", " Converti à ", " converti à "]
+        .iter()
+        .fold(name, |name, mark| name.split(mark).next().unwrap_or(name))
+        .trim()
+}
+
 /// The name of the option a premium is for, without the words around it.
 pub fn option_of(name: &str) -> &str {
     let rest = PREMIUMS
         .iter()
         .find_map(|start| name.strip_prefix(start))
         .unwrap_or(name);
-    let rest = rest.split(" Converti ").next().unwrap_or(rest);
-    rest.split(" converted ").next().unwrap_or(rest).trim()
+    without_rate(rest)
 }
 
 /// What an operation of IG is for the calculations; `None` for a type this version has not seen.

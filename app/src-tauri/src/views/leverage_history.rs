@@ -5,16 +5,17 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDateTime};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, Weekday};
 use serde::Serialize;
 use tauri::State;
 
-use crate::broker::ig::{category_of, option_of, Category};
+use crate::broker::ig::{category_of, option_of, without_rate, Category};
 use crate::db::leverage::{self, LevAccount, LevOperation};
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::views::bilan::index_candles;
 
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -230,7 +231,8 @@ fn history_of(
         }
         let name = operation
             .instrument_name
-            .clone()
+            .as_deref()
+            .map(|name| without_rate(name).to_owned())
             .unwrap_or_else(|| "Marché sans nom".to_owned());
         let market = markets.entry(name.clone()).or_default();
         market.0 += operation.amount;
@@ -305,6 +307,166 @@ pub async fn leverage_history(
     connection: String,
 ) -> Result<LeverageHistory, AppError> {
     history_at(&state.db, &connection).await
+}
+
+/// One day of the curve of an account.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct CurvePoint {
+    pub day: NaiveDate,
+    /// What the account was worth, the positions then open left aside.
+    pub value: f64,
+    /// The money put into the account, less what was taken out.
+    pub invested: f64,
+    /// What that same money would be worth on the index, without leverage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LeverageCurve {
+    pub points: Vec<CurvePoint>,
+    /// The name of the index of `points`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<&'static str>,
+    /// Why there is no index although one was asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+/// Each weekday from the first operation to `today`, and the weekend days that have one.
+///
+/// What the account held before the first operation read is what IG says it holds now less all
+/// that moved since: it counts as money put in the first day. `running` is the gain of the
+/// positions still open, added to the last day.
+fn curve_of(
+    operations: &[LevOperation],
+    balance: f64,
+    running: f64,
+    closes: &BTreeMap<NaiveDate, f64>,
+    today: NaiveDate,
+) -> Vec<CurvePoint> {
+    let mut moves: BTreeMap<NaiveDate, (f64, f64)> = BTreeMap::new();
+    for operation in operations {
+        let Some(day) = paris_day(operation.ts) else {
+            continue;
+        };
+        let day_move = moves.entry(day).or_default();
+        day_move.0 += operation.amount;
+        if matches!(category(operation), Category::Cash | Category::Transfer) {
+            day_move.1 += operation.amount;
+        }
+    }
+    let Some(first) = moves.keys().next().copied() else {
+        return Vec::new();
+    };
+    let moved: f64 = moves.values().map(|day| day.0).sum();
+    // Under a cent, it is the rounding of the sums.
+    let opening = Some(balance - moved)
+        .filter(|opening| opening.abs() >= 0.01)
+        .unwrap_or(0.0);
+    let oldest = closes.values().next().copied();
+    let price = |day: NaiveDate| {
+        closes
+            .range(..=day)
+            .next_back()
+            .map(|(_, close)| *close)
+            .or(oldest)
+            .filter(|close| *close > 0.0)
+    };
+    let (mut value, mut invested, mut parts) = (opening, opening, 0.0);
+    if let Some(close) = price(first) {
+        parts = opening / close;
+    }
+    let last = today.max(*moves.keys().next_back().unwrap_or(&first));
+    let mut points: Vec<CurvePoint> = first
+        .iter_days()
+        .take_while(|day| *day <= last)
+        .filter(|day| {
+            !matches!(day.weekday(), Weekday::Sat | Weekday::Sun)
+                || moves.contains_key(day)
+                || *day == last
+        })
+        .map(|day| {
+            let (all, flow) = moves.get(&day).copied().unwrap_or_default();
+            value += all;
+            invested += flow;
+            let close = price(day);
+            if let Some(close) = close {
+                parts += flow / close;
+            }
+            CurvePoint {
+                day,
+                value,
+                invested,
+                index: close.map(|close| parts * close),
+            }
+        })
+        .collect();
+    if let Some(point) = points.last_mut() {
+        point.value += running;
+    }
+    points
+}
+
+/// The curve of one account of a connection, compared with an index (`NONE` for none). The
+/// indices are quoted in euros: an account in another currency has none.
+#[tauri::command]
+pub async fn leverage_curve(
+    state: State<'_, AppState>,
+    connection: String,
+    account: String,
+    key: String,
+) -> Result<LeverageCurve, AppError> {
+    let (operations, balance, currency) = state
+        .db
+        .call(move |conn| {
+            let found = leverage::accounts_of(conn, &connection)?
+                .into_iter()
+                .find(|one| one.id == account)
+                .ok_or_else(|| AppError::Invalid("Ce compte n'est pas connu.".into()))?;
+            Ok((
+                leverage::operations_of(conn, &found.id)?,
+                leverage::latest_balance(conn, &found.id)?,
+                found.currency,
+            ))
+        })
+        .await?;
+    let Some(balance) = balance else {
+        return Ok(LeverageCurve {
+            points: Vec::new(),
+            label: None,
+            problem: None,
+        });
+    };
+    let (mut closes, mut label, mut problem) = (BTreeMap::new(), None, None);
+    if key != "NONE" {
+        if currency != "EUR" {
+            problem =
+                Some("Les indices sont en euros : pas de comparaison pour ce compte.".to_owned());
+        } else {
+            match index_candles(&state, &key).await {
+                Ok((name, candles)) => {
+                    label = Some(name);
+                    closes = candles
+                        .iter()
+                        .filter_map(|candle| Some((paris_day(candle.t)?, candle.c)))
+                        .collect();
+                }
+                Err(error) => problem = Some(error.to_string()),
+            }
+        }
+    }
+    Ok(LeverageCurve {
+        points: curve_of(
+            &operations,
+            balance.balance,
+            balance.profit_loss,
+            &closes,
+            chrono::Utc::now().date_naive(),
+        ),
+        label,
+        problem,
+    })
 }
 
 #[cfg(test)]
@@ -415,6 +577,32 @@ mod tests {
     }
 
     #[test]
+    fn the_curve_follows_the_account_and_puts_the_same_money_on_the_index() {
+        let day = |d: u32| NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+        // Wednesday the 9th to Friday the 11th; the index gains 10 % after the deposit.
+        let operations = [
+            named("d", DECEMBER, "DEPO", "Paiement par carte", 1000.0),
+            deal("a", DECEMBER + 86_400, -300.0),
+        ];
+        let closes = BTreeMap::from([(day(9), 100.0), (day(10), 110.0)]);
+        // IG says 800: 100 more than what moved, held before the first line read.
+        let points = curve_of(&operations, 800.0, 50.0, &closes, day(11));
+        let read: Vec<_> = points
+            .iter()
+            .map(|p| (p.day, p.value, p.invested, p.index.map(f64::round)))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (day(9), 1100.0, 1100.0, Some(1100.0)),
+                (day(10), 800.0, 1100.0, Some(1210.0)),
+                (day(11), 850.0, 1100.0, Some(1210.0)),
+            ]
+        );
+        assert!(curve_of(&[], 800.0, 0.0, &closes, day(11)).is_empty());
+    }
+
+    #[test]
     fn a_month_is_the_one_of_paris() {
         assert_eq!(month_of(NIGHT), "2026-12");
     }
@@ -441,6 +629,21 @@ mod tests {
             Some(DECEMBER)
         );
         assert_eq!(opened_at("{}"), None);
+    }
+
+    #[test]
+    fn the_rate_of_exchange_does_not_split_a_market() {
+        let at = |id: &str, rate: &str| {
+            let mut line = deal(id, DECEMBER, 1.0);
+            line.instrument_name = Some(format!("Or ($1) converted at {rate}"));
+            line
+        };
+        let read = history_of(account(), None, &[at("a", "0.84"), at("b", "0.85")]);
+        assert_eq!(read.markets.len(), 1);
+        assert_eq!(
+            (&*read.markets[0].name, read.markets[0].trades),
+            ("Or ($1)", 2)
+        );
     }
 
     #[test]
