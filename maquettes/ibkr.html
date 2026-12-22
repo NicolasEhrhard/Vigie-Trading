@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie — maquette : IBKR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Maquette de PLAN-13, validée le 22/12/2026. Couleurs de app/src/styles/theme.css. Comptes, quantités et cours inventés.
+   La couleur et les initiales d'IBKR sont provisoires. Les chemins chez IBKR sont à vérifier sur un vrai compte. */
+@font-face { font-family:"Barlow"; font-weight:400; src:local("Barlow"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Barlow"; font-weight:600; src:local("Barlow SemiBold"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); }
+:root {
+  color-scheme:dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --mm1:#3987e5; --ambre:#d28e05;
+  --voile:rgba(8,11,16,.6); --ombre:rgba(0,0,0,.35); --grille:rgba(43,54,68,.55);
+  --courtier:#2f6fd0;
+}
+:root[data-theme="light"] {
+  color-scheme:light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#8a6614;
+  --hausse:#157a47; --baisse:#c2332b; --mm1:#2a6fc9; --ambre:#8a5d00;
+  --voile:rgba(23,32,43,.32); --ombre:rgba(23,32,43,.14); --grille:rgba(120,135,155,.22);
+}
+* { box-sizing:border-box; }
+body { margin:0; background:#0b0f14; color:var(--texte); font:15px/1.4 "Barlow","Segoe UI",system-ui,sans-serif; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--laiton); outline-offset:2px; }
+[hidden] { display:none !important; }
+.num { font-variant-numeric:tabular-nums; }
+.hausse { color:var(--hausse); } .baisse { color:var(--baisse); }
+
+/* la régie : hors application */
+.regie { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:10px 16px; border-bottom:1px solid #222c38; color:#9aa5b4; font-size:13px; }
+.regie b { color:#e4e8ee; margin-left:8px; } .regie b:first-child { margin-left:0; }
+.regie button { padding:4px 11px; border:1px solid #2b3644; border-radius:999px; background:#121821; color:#c8d0da; }
+.regie button[aria-pressed="true"] { border-color:#d4ae5a; color:#d4ae5a; }
+.note { padding:9px 16px; border-bottom:1px solid #222c38; background:#161d27; color:#c8d0da; font-size:14px; }
+.note b { color:#d4ae5a; font-weight:600; }
+
+/* la fenêtre : les deux rangées de l'étape 12 */
+.fenetre { position:relative; display:flex; flex-direction:column; min-height:calc(100vh - 120px); background:var(--fond); }
+.rang1 { display:flex; align-items:center; gap:6px; padding:6px 14px 0; border-bottom:1px solid var(--trait); background:var(--panneau); min-height:50px; }
+.app { margin-right:12px; font-weight:600; font-size:16px; line-height:1.1; padding-bottom:6px; } .app small { display:block; font-weight:400; font-size:11px; color:var(--texte-3); }
+.onglet { display:flex; align-items:center; gap:8px; align-self:stretch; padding:4px 14px 4px 8px; border:0; border-radius:10px 10px 0 0; background:none; text-align:left; line-height:1.2; }
+.onglet small { display:block; font-size:12px; white-space:nowrap; }
+.onglet[aria-current] { background:color-mix(in srgb, var(--courtier) 24%, var(--panneau)); }
+.logo { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:600; }
+.logo.tr { background:#c3cad5; color:#1b1f27; } .logo.ig { background:#e4572e; color:#fff; } .logo.xtb { background:#a3122b; color:#fff; } .logo.ib { background:#2f6fd0; color:#fff; }
+.logo.grand { width:44px; height:44px; font-size:15px; }
+.plus { width:28px; height:28px; border:1.5px dashed var(--texte-3); border-radius:50%; background:none; color:var(--texte-2); line-height:1; }
+.pousse { flex:1; }
+.cherche { padding:5px 12px; margin-bottom:6px; border:1px solid var(--trait); border-radius:8px; color:var(--texte-3); min-width:180px; }
+.rang2 { display:flex; align-items:center; gap:14px; min-height:52px; padding:6px 14px; border-bottom:1px solid var(--trait); background:color-mix(in srgb, var(--courtier) 24%, var(--panneau)); }
+.famille { padding:2px 10px; border:1px solid var(--trait); border-radius:999px; font-size:13px; color:var(--texte-2); }
+.vues { display:flex; gap:2px; }
+.vues button { padding:6px 11px; border:0; border-radius:8px; background:none; color:var(--texte-2); }
+.vues button[aria-current] { background:var(--panneau-2); color:var(--texte); box-shadow:inset 0 -2px 0 var(--laiton); }
+.total { font-size:18px; font-weight:600; white-space:nowrap; }
+.jour { padding:4px 12px; border-radius:8px; background:var(--panneau-2); font-weight:600; white-space:nowrap; line-height:1.2; }
+.jour small { display:block; font-weight:400; font-size:12px; }
+
+.bandeau { display:flex; align-items:center; gap:10px; padding:8px 16px; border-bottom:1px solid var(--trait); background:var(--panneau); color:var(--texte-2); }
+.bandeau i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--hausse); }
+.bandeau.vieux i { background:var(--ambre); }
+.bandeau strong { color:var(--texte); font-weight:600; }
+.bandeau button { margin-left:auto; padding:5px 14px; white-space:nowrap; }
+.bandeau button + button { margin-left:0; }
+
+.marches { flex:1; display:grid; grid-template-columns:236px minmax(0,1fr) 300px; }
+.liste, .perf { padding:14px 12px; background:var(--panneau); }
+.liste { border-right:1px solid var(--trait); } .perf { border-left:1px solid var(--trait); }
+h2 { margin:0 0 10px; font-size:15px; font-weight:600; }
+.valeurs { margin:0; padding:0; list-style:none; }
+.valeurs button { display:grid; grid-template-columns:1fr auto; gap:0 8px; width:100%; padding:8px; border:0; border-radius:8px; background:none; text-align:left; }
+.valeurs button:hover, .valeurs button[aria-current] { background:var(--panneau-2); }
+.valeurs .t { font-weight:600; }
+.valeurs small { color:var(--texte-2); font-size:13px; }
+.valeurs .num { text-align:right; }
+.centre { padding:14px 18px; min-width:0; }
+.entete { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 28px; margin-bottom:12px; }
+.entete h1 { margin:0; font-size:22px; font-weight:600; }
+.infos { color:var(--texte-2); font-size:13px; }
+.prix { font-size:22px; font-weight:600; }
+.graphe { display:block; width:100%; height:auto; }
+.source { margin:6px 0 0; color:var(--texte-3); font-size:13px; }
+table { width:100%; border-collapse:collapse; }
+th { padding:4px 0; color:var(--texte-2); font-size:13px; font-weight:400; text-align:left; }
+td { padding:7px 0; border-top:1px solid var(--trait); vertical-align:top; }
+td + td, th + th { padding-left:10px; }
+.droite { text-align:right; white-space:nowrap; }
+.sous { display:block; font-size:13px; color:var(--texte-2); }
+.titre { display:block; font-weight:600; }
+.periodes { margin:0 0 16px; padding:0; list-style:none; }
+.periodes li { display:flex; justify-content:space-between; padding:4px 0; }
+.provisoire { display:inline-block; padding:0 7px; border:1px dashed var(--ambre); border-radius:999px; font-size:12px; color:var(--ambre); }
+
+.voile { position:absolute; inset:0; display:grid; place-items:start center; padding:40px 16px 24px; background:var(--voile); z-index:10; }
+.dialogue { width:min(600px,100%); border:1px solid var(--trait); border-radius:16px; background:var(--panneau); box-shadow:0 24px 60px var(--ombre); }
+.dialogue header { display:flex; align-items:center; gap:12px; padding:18px 22px 10px; }
+.dialogue header h2 { flex:1; margin:0; font-size:19px; }
+.fermer { width:30px; height:30px; border:0; border-radius:50%; background:none; color:var(--texte-2); font-size:20px; line-height:1; }
+.corps { padding:4px 22px 20px; }
+.corps p { margin:0 0 14px; color:var(--texte-2); }
+.corps h3 { margin:18px 0 8px; font-size:15px; font-weight:600; }
+.choix { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.carte { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:14px; border:1px solid var(--trait); border-radius:12px; background:var(--panneau-2); text-align:left; }
+.carte:hover { border-color:var(--laiton); }
+.marche { margin:0 0 16px; padding-left:22px; color:var(--texte-2); }
+.marche li { padding:2px 0 2px 4px; } .marche strong { color:var(--texte); font-weight:600; }
+.depot { display:block; width:100%; padding:24px 16px; border:1.5px dashed var(--texte-3); border-radius:12px; background:var(--panneau-2); text-align:center; }
+.depot.refus { border-color:var(--baisse); }
+.erreur { margin:12px 0 0 !important; color:var(--baisse) !important; }
+.discret { margin:14px 0 0 !important; font-size:13px; }
+.encart { margin:14px 0 0; padding:10px 13px; border:1px solid var(--trait); border-radius:10px; background:var(--panneau-2); color:var(--texte-2); font-size:14px; }
+.encart b { color:var(--texte); font-weight:600; }
+.compte-lignes { display:flex; flex-wrap:wrap; gap:4px 22px; margin:0; padding:0; list-style:none; color:var(--texte-2); }
+.compte-lignes b { color:var(--texte); font-weight:600; }
+.champ { display:block; margin-bottom:12px; } .champ span { display:block; margin-bottom:4px; font-size:14px; color:var(--texte-2); }
+.champ input { width:100%; padding:8px 11px; border:1px solid var(--trait); border-radius:8px; background:var(--panneau-2); }
+.actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:18px; }
+.retour { margin-right:auto; padding:8px 0; border:0; background:none; color:var(--texte-2); }
+.principal, .secondaire { padding:8px 18px; border:1px solid var(--trait); border-radius:999px; background:transparent; }
+.principal { border-color:var(--laiton); color:var(--laiton); font-weight:600; }
+.principal:hover { background:var(--laiton); color:#10151c; }
+
+@media (max-width:1100px) { .marches { grid-template-columns:200px minmax(0,1fr) 260px; } .cherche { display:none; } }
+@media (max-width:820px) {
+  .rang1, .rang2, .bandeau { flex-wrap:wrap; } .marches { grid-template-columns:minmax(0,1fr); } .centre { order:-1; }
+  .liste, .perf { border:0; border-top:1px solid var(--trait); } .choix { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<div class="regie" role="toolbar" aria-label="Contrôles de la maquette">
+  <b>Palier 1, fichier</b>
+  <button data-aller="choix">1. Ajouter IBKR</button>
+  <button data-aller="depot">2. Déposer le fichier</button>
+  <button data-aller="verif">3. Vérifier</button>
+  <button data-aller="refus">Fichier refusé</button>
+  <button data-aller="fichier">La page</button>
+  <b>Palier 2, jeton</b>
+  <button data-aller="jeton">4. Saisir le jeton</button>
+  <button data-aller="auto">Achat du jour</button>
+  <button data-aller="expire">Jeton expiré</button>
+  <b>Palier 3, en option</b>
+  <button data-aller="direct">IB Gateway relié</button>
+  <button data-aller="coupe">À reconnecter</button>
+  <button id="theme">Thème clair</button>
+</div>
+<div class="note" id="note"></div>
+<div class="fenetre">
+  <header class="rang1" id="rang1"></header>
+  <div class="rang2" id="rang2"></div>
+  <div id="contenu" style="display:contents"></div>
+  <div class="voile" id="voile" hidden><div class="dialogue" id="dialogue" role="dialog" aria-modal="true" aria-labelledby="titreDialogue"></div></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const nb = (x, d = 2) => x.toLocaleString('fr-FR', { minimumFractionDigits:d, maximumFractionDigits:d });
+const eur = (x, d = 2) => nb(x, d) + ' €';
+const signe = (x, f) => (x < 0 ? '−' : '+') + f(Math.abs(x));
+const pct = (x) => signe(x, (v) => nb(v) + ' %');
+const ton = (x) => x < 0 ? 'baisse' : 'hausse';
+
+const BASE = [
+  { nom:'Vanguard FTSE All-World', isin:'IE00BK5BQT80', place:'Xetra', q:60, pru:108.40, cours:131.20, veille:130.45, graine:7 },
+  { nom:'Microsoft', isin:'US5949181045', place:'Nasdaq, converti en €', q:14, pru:352.10, cours:401.80, veille:404.30, graine:21 },
+  { nom:'ASML', isin:'NL0010273215', place:'Euronext Amsterdam', q:6, pru:642.00, cours:712.50, veille:701.90, graine:33 },
+  { nom:'NVIDIA', isin:'US67066G1040', place:'Nasdaq, converti en €', q:25, pru:121.30, cours:158.42, veille:156.20, graine:58 },
+];
+const PROVISOIRES = ['auto','expire','direct','coupe'];
+const PAGES = ['fichier', ...PROVISOIRES];
+let ecran = 'choix', titre = 0;
+
+const NOTES = {
+  choix:"IBKR s'ajoute par le « + ». <b>À discuter :</b> on commence toujours par le fichier, le jeton vient ensuite. Ou veux-tu pouvoir saisir le jeton tout de suite ?",
+  depot:"Le rapport se compose une fois chez IBKR. <b>À discuter :</b> la marche à suivre est plus longue que chez XTB. Les noms des menus sont à vérifier.",
+  verif:"Pas de titres à associer : IBKR donne l'ISIN. <b>À discuter :</b> options, futures, CFD et change sont laissés de côté et comptés. En détiens-tu ?",
+  refus:"Un compte dont la devise de base n'est pas l'euro est refusé en entier. <b>À discuter :</b> quelle est la tienne ?",
+  fichier:"La page est celle de XTB, sans Projection. <b>À discuter :</b> « Mettre à jour automatiquement » dans le bandeau, c'est la porte vers le jeton.",
+  jeton:"Trois champs, une fois. Le second numéro (confirmations) donne les achats du jour. <b>À discuter :</b> la durée du jeton, donc la fréquence à laquelle tu acceptes de le refaire.",
+  auto:"Un achat du jour arrive « provisoire », puis le rapport du lendemain le confirme sans doublon. <b>À discuter :</b> l'étiquette est-elle utile ? 15 minutes te suffisent-elles ?",
+  expire:"Rien n'est effacé : les cours continuent, seules les opérations s'arrêtent. <b>À discuter :</b> veux-tu être prévenu quelques jours avant ?",
+  direct:"Même page, les opérations arrivent à l'instant. <b>À discuter :</b> cela vaut-il d'installer IB Gateway et de le laisser ouvert ?",
+  coupe:"IB Gateway fermé, téléphone connecté ou mot de passe de la semaine : Vigie retombe sur le jeton et le dit.",
+};
+
+function positions() {
+  const t = BASE.map((x) => ({ ...x }));
+  if (PROVISOIRES.includes(ecran)) { const a = t[2]; a.pru = (a.pru * a.q + 708.20 * 2) / (a.q + 2); a.q += 2; a.nouveau = true; }
+  return t;
+}
+const total = (t, f) => t.reduce((s, x) => s + f(x), 0);
+
+function onglet(c, nom, ligne, classe, actif) {
+  return `<button class="onglet" ${actif ? 'aria-current="page"' : ''}><span class="logo ${c}">${{tr:'TR',xtb:'XT',ig:'IG',ib:'IB'}[c]}</span><span><span class="titre">${nom}</span><small class="num ${classe}">${ligne}</small></span></button>`;
+}
+
+function entetes() {
+  const page = PAGES.includes(ecran), t = positions();
+  const v = total(t, (x) => x.q * x.cours), j = v - total(t, (x) => x.q * x.veille);
+  const ligne = ecran === 'expire' ? 'Jeton expiré' : signe(j, eur);
+  $('rang1').innerHTML = `<div class="app">Vigie<small>0.15.0</small></div>${onglet('tr','Trade Republic','+171,63 €','hausse',!page)}${onglet('xtb','XTB','+61,08 €','hausse')}${onglet('ig','IG','+110,00 €','hausse')}${page ? onglet('ib','IBKR', ligne, ecran === 'expire' ? '' : ton(j), true) : ''}<button class="plus" data-aller="choix" aria-label="Connecter un courtier">+</button><span class="pousse"></span><span class="cherche">Rechercher un titre</span>`;
+  document.documentElement.style.setProperty('--courtier', page ? '#2f6fd0' : '#8b96a8');
+  $('rang2').innerHTML = `<span class="famille">Comptant</span><nav class="vues" aria-label="Pages"><button aria-current="page">Marchés</button><button>Bilan</button><button>Fiscalité</button><button>Actualités</button></nav><span class="pousse"></span>${page ? `<span class="total num">${eur(v,0)}</span><span class="jour num ${ton(j)}">${signe(j, eur)}<small>${pct(j / (v - j) * 100)} aujourd'hui</small></span>` : ''}`;
+}
+
+function bandeau() {
+  if (ecran === 'fichier') return `<div class="bandeau"><i></i><span><strong>Opérations jusqu'au 21 déc. 2026</strong>, lues dans ton fichier IBKR</span><button class="secondaire" data-aller="jeton">Mettre à jour automatiquement</button><button class="secondaire" data-aller="depot">Importer la suite</button></div>`;
+  if (ecran === 'auto') return `<div class="bandeau"><i></i><span><strong>Opérations à jour à 14:45</strong> · relevé complet du 21 déc. · cours Yahoo, différés</span><button class="secondaire">Synchroniser</button></div>`;
+  if (ecran === 'expire') return `<div class="bandeau vieux"><i></i><span><strong>Ton jeton IBKR a expiré.</strong> Tes opérations s'arrêtent au 22 déc. à 14:45. Les cours restent à jour.</span><button class="principal" data-aller="jeton">Saisir un nouveau jeton</button></div>`;
+  if (ecran === 'direct') return `<div class="bandeau"><i></i><span><strong>En direct</strong> · relié à IB Gateway, en lecture seule · cours Yahoo, différés</span></div>`;
+  return `<div class="bandeau vieux"><i></i><span><strong>IB Gateway ne répond pas.</strong> Vigie continue avec le jeton : opérations à jour à 14:45.</span><button class="principal" data-aller="direct">Réessayer</button></div>`;
+}
+
+/* Des bougies inventées, toujours les mêmes, qui finissent au cours du titre. */
+function graphe(t) {
+  let g = t.graine; const hasard = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  const n = 90, brut = [1]; for (let i = 1; i <= n; i++) brut.push(brut[i - 1] * (1 + (hasard() - .46) * .022));
+  const k = t.cours / brut[n], b = [];
+  for (let i = 1; i <= n; i++) { const o = brut[i-1]*k, c = brut[i]*k, m = t.cours*.006; b.push({ o, c, h:Math.max(o,c)+hasard()*m, l:Math.min(o,c)-hasard()*m }); }
+  const L = 900, H = 400, D = 62, bas = Math.min(...b.map((x) => x.l)), haut = Math.max(...b.map((x) => x.h));
+  const y = (v) => 16 + (haut - v) / (haut - bas) * (H - 48), pas = (L - D) / n, x = (i) => (i + .5) * pas;
+  let s = '';
+  for (let i = 0; i < 5; i++) { const v = bas + (haut - bas) * i / 4; s += `<line x1="0" x2="${L-D}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grille)"/><text x="${L-D+8}" y="${y(v)+4}" fill="var(--texte-3)" font-size="13">${nb(v)}</text>`; }
+  b.forEach((c, i) => { const col = c.c >= c.o ? 'var(--hausse)' : 'var(--baisse)'; s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}"/><rect x="${x(i)-pas*.33}" width="${pas*.66}" y="${y(Math.max(c.o,c.c))}" height="${Math.max(1.5,Math.abs(y(c.o)-y(c.c)))}" fill="${col}"/>`; });
+  for (const i of t.nouveau ? [14, 52, 89] : [14, 52]) { const yy = Math.min(H - 14, y(b[i].l) + 8); s += `<path d="M${x(i)} ${yy}l6 10h-12z" fill="var(--laiton)"/>`; }
+  return `<svg class="graphe" viewBox="0 0 ${L} ${H}" role="img" aria-label="Cours de ${t.nom}, avec tes achats">${s}</svg>`;
+}
+
+function page() {
+  const tous = positions(), t = tous[titre], v = t.cours - t.veille;
+  const val = total(tous, (x) => x.q * x.cours), j = val - total(tous, (x) => x.q * x.veille), g = val - total(tous, (x) => x.q * x.pru);
+  const prov = ecran !== 'direct' && PROVISOIRES.includes(ecran) ? ' <span class="provisoire">provisoire</span>' : '';
+  const operations = PROVISOIRES.includes(ecran)
+    ? `<h2>Opérations du jour</h2><table class="periodes"><tbody><tr><td>${ecran === 'direct' ? '15:52' : '14:38'}</td><td>Achat de 2 ASML${prov}</td><td class="droite num">−1 416,40 €</td></tr></tbody></table>` : '';
+  return bandeau() + `<div class="marches">
+    <aside class="liste"><h2>Mes titres</h2><ul class="valeurs">${tous.map((x, i) => { const p = (x.cours / x.veille - 1) * 100; return `<li><button data-titre="${i}" ${i === titre ? 'aria-current="true"' : ''}><span class="t">${x.nom}</span><span class="num">${nb(x.cours)}</span><small>${x.place}</small><small class="num ${ton(p)}">${pct(p)}</small></button></li>`; }).join('')}</ul></aside>
+    <main class="centre"><div class="entete"><div><h1>${t.nom}</h1><div class="infos">${t.isin} · Dans mon CTO</div></div><div><div class="prix num">${eur(t.cours)}</div><div class="num ${ton(v)}">${signe(v, eur)} (${pct(v / t.veille * 100)})</div></div></div>
+      ${graphe(t)}<p class="source">Les triangles marquent tes achats.</p></main>
+    <aside class="perf">${operations}<h2>Mes gains</h2><ul class="periodes"><li><span>Aujourd'hui</span><span class="num ${ton(j)}">${signe(j, (x) => eur(x,0))}</span></li><li><span>Depuis le début</span><span class="num ${ton(g)}">${signe(g, (x) => eur(x,0))}</span></li></ul>
+      <h2>Positions</h2><table><thead><tr><th>Titre</th><th class="droite">Valeur</th><th class="droite">Gain</th></tr></thead><tbody>${[...tous].sort((a, b) => b.q*b.cours - a.q*a.cours).map((x) => { const p = (x.cours / x.pru - 1) * 100; return `<tr><td>${x.nom}<span class="sous">${x.q} titres</span></td><td class="droite num">${eur(x.q * x.cours, 0)}</td><td class="droite num ${ton(p)}">${pct(p)}</td></tr>`; }).join('')}</tbody></table></aside></div>`;
+}
+
+const FEUILLE = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg>';
+const tete = (t) => `<header><span class="logo ib">IB</span><h2 id="titreDialogue">${t}</h2><button class="fermer" data-aller="fichier" aria-label="Fermer">×</button></header>`;
+
+function dialogue() {
+  if (ecran === 'choix') return `<header><h2 id="titreDialogue">Connecter un courtier</h2><button class="fermer" data-aller="fichier" aria-label="Fermer">×</button></header><div class="corps"><p>Chacun garde son espace : rien ne se mélange.</p><div class="choix">
+    <button class="carte" data-aller="depot"><span class="logo ib grand">IB</span><span class="titre">Interactive Brokers</span><span class="sous">Comptant · fichier, puis mise à jour automatique</span></button></div></div>`;
+  if (ecran === 'depot' || ecran === 'refus') return tete('Ajouter IBKR') + `<div class="corps">
+    <p>Vigie lit un rapport que tu composes une fois chez IBKR. Aucun mot de passe à donner.</p>
+    <ol class="marche"><li>Dans ton espace IBKR, ouvre <strong>Performance &amp; Reports</strong>, puis <strong>Flex Queries</strong>.</li><li>Crée une requête d'<strong>activité</strong> avec les sections <strong>Open Positions</strong>, <strong>Trades</strong>, <strong>Cash Transactions</strong> et <strong>Corporate Actions</strong>. Format <strong>XML</strong>.</li><li>Lance-la <strong>une fois par année</strong>, depuis l'ouverture du compte.</li></ol>
+    <button class="depot ${ecran === 'refus' ? 'refus' : ''}" data-aller="verif">${FEUILLE}<span class="titre">Dépose les fichiers ici</span><span class="sous">un par année, tous à la fois si tu veux</span></button>
+    ${ecran === 'refus' ? '<p class="erreur" role="alert">Ce compte a le dollar pour devise de base. Vigie ne lit que les comptes IBKR en euros. Rien n\'a été importé.</p>' : ''}
+    <p class="discret">Les fichiers sont lus sur cet ordinateur et ne sont envoyés nulle part.</p>
+    <div class="actions"><button class="retour" data-aller="choix">‹ Retour</button></div></div>`;
+  if (ecran === 'verif') return tete('Vérifier avant d\'ajouter') + `<div class="corps"><p>3 fichiers · compte U•••4821 en euros · du 12 mars 2024 au 21 déc. 2026</p>
+    <h3>Quel est ce compte ?</h3><div class="actions" style="justify-content:flex-start;margin:0"><button class="principal" aria-pressed="true">Compte-titres (CTO)</button><button class="secondaire" aria-pressed="false">PEA</button></div>
+    <h3>64 opérations lues</h3><ul class="compte-lignes"><li><b>29</b> achats</li><li><b>4</b> ventes</li><li><b>18</b> dividendes</li><li><b>13</b> versements et frais</li></ul>
+    <h3>4 titres détenus</h3><table><tbody>${BASE.map((x) => `<tr><td>${x.nom}<span class="sous">${x.isin}</span></td><td class="droite num">${x.q} titres</td></tr>`).join('')}</tbody></table>
+    <div class="encart"><b>Laissé de côté :</b> 3 opérations sur options (+212,40 €) et 7 conversions de devises. Vigie ne les compte pas.</div>
+    <p class="discret hausse">Les quantités calculées correspondent aux positions du fichier.</p>
+    <div class="actions"><button class="retour" data-aller="depot">‹ Retour</button><button class="principal" data-aller="fichier">Ajouter 64 opérations</button></div></div>`;
+  if (ecran === 'jeton') return tete('Mettre à jour automatiquement') + `<div class="corps"><p>Un jeton sert seulement à télécharger tes rapports : il ne peut ni passer d'ordre ni déplacer d'argent.</p>
+    <ol class="marche"><li>Dans <strong>Flex Queries</strong>, ouvre <strong>Flex Web Configuration</strong> et active le service.</li><li>Crée un jeton avec la <strong>plus longue durée</strong> proposée.</li><li>Note le numéro de ta requête d'activité, et crée une requête de <strong>confirmations de transactions</strong>.</li></ol>
+    <label class="champ"><span>Jeton</span><input type="password" value="000000000000000000" autocomplete="off"></label>
+    <label class="champ"><span>Numéro de la requête d'activité</span><input value="1000001"></label>
+    <label class="champ"><span>Numéro de la requête de confirmations</span><input value="1000002"></label>
+    <p class="discret">Le jeton est gardé dans le coffre de ton ordinateur. Vigie lit l'activité une fois par jour, et les achats du jour toutes les 15 minutes.</p>
+    <div class="actions"><button class="secondaire" data-aller="fichier">Plus tard</button><button class="principal" data-aller="auto">Vérifier et enregistrer</button></div></div>`;
+  return '';
+}
+
+function dessiner() {
+  entetes();
+  $('note').innerHTML = NOTES[ecran];
+  $('contenu').innerHTML = PAGES.includes(ecran) ? page() : '<div style="flex:1;min-height:640px"></div>';
+  const d = dialogue(); $('voile').hidden = !d; $('dialogue').innerHTML = d;
+  document.querySelectorAll('.regie [data-aller]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aller === ecran)));
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.id === 'theme') { const clair = document.documentElement.dataset.theme !== 'light'; document.documentElement.dataset.theme = clair ? 'light' : 'dark'; b.textContent = clair ? 'Thème sombre' : 'Thème clair'; return; }
+  if (b.dataset.titre) titre = Number(b.dataset.titre);
+  else if (b.dataset.aller) ecran = b.dataset.aller;
+  else return;
+  dessiner();
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ecran = 'fichier'; dessiner(); } });
+if (NOTES[location.hash.slice(1)]) ecran = location.hash.slice(1);
+dessiner();
+</script>
+</body>
+</html>
