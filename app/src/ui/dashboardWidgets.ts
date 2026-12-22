@@ -24,6 +24,7 @@ import type {
   RiskStats,
   TargetView,
 } from "../api";
+import { brokerNow } from "../api";
 import {
   css,
   dateFr,
@@ -415,6 +416,7 @@ function feesTile({ fees }: Data): Node[] {
 }
 
 function projectionTile({ projection }: Data): Node[] {
+  if (brokerNow() === "xtb") return [empty("Pas de projection chez XTB.")];
   if (!projection) return [empty("Lecture…")];
   const years = projection.main.years;
   const last = years[years.length - 1];

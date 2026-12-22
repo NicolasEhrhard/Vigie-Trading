@@ -32,7 +32,7 @@ export function createPalette(
   onConnections: () => void,
   onScreener: () => void,
   /** Whether the broker open has this page. */
-  hasScreener: () => boolean,
+  offers: (page: "projection" | "screener") => boolean,
 ) {
   const background = document.querySelector<HTMLElement>("#palette")!;
   const input = document.querySelector<HTMLInputElement>("#saisie")!;
@@ -79,7 +79,10 @@ export function createPalette(
     const query = input.value.trim().toLowerCase();
     if (query.length < 3) return undefined;
     return COMMANDS.find(
-      ({ name, run }) => name.toLowerCase().startsWith(query) && (run !== onScreener || hasScreener()),
+      ({ name, run }) =>
+        name.toLowerCase().startsWith(query) &&
+        (run !== onScreener || offers("screener")) &&
+        (run !== onGoals || offers("projection")),
     );
   };
   /** Rows taken by the command, above the instruments. */

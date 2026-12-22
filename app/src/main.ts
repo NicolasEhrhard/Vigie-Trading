@@ -205,7 +205,7 @@ async function start(): Promise<void> {
     () => views.show("projection"),
     () => courtiers.openAdd(),
     () => views.show("screener"),
-    () => views.offers("screener"),
+    (page) => views.offers(page),
   );
   const screener = createScreenerView({
     sheet: (isin) => views.openSheet(isin),

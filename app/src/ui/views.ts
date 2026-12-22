@@ -17,7 +17,9 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
   // The page of a broker of leveraged accounts is its own space, and nothing else.
   if (card === null || !isCash(card)) return ["courtier"];
-  const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection"];
+  const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites"];
+  // XTB has no projection.
+  if (card.broker !== "XTB") views.push("projection");
   // The screener looks for a title to follow or to look up at the source of the market.
   return card.capabilities.livePrices ? [...views, "screener"] : views;
 }

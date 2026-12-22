@@ -1722,3 +1722,7 @@ Choix faits seul, à confirmer :
 3. Versements passés et date d'ouverture du PEA : chaque courtier a les siens. Ils étaient communs, ce qui aurait compté ceux de Trade Republic dans un PEA XTB.
 
 Vérifié : tests ; banc `scripts/etape12.html` (`#xtbseul`, puis deux courtiers), avec de fausses données. Pas essayé : la vraie fenêtre de Vigie, les rapports imprimés.
+
+## Étape 11 — Pas de Projection chez XTB
+
+Demandé par l'utilisateur : XTB n'a ni l'onglet Projection ni sa commande dans la recherche. Une tuile « Projection » posée sur un tableau de bord y affiche « Pas de projection chez XTB ». Les autres courtiers gardent la page.
