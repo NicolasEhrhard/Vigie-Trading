@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.1
+
+- **XTB, import** : Vigie trouve beaucoup plus d'ISIN, même sans Trade Republic connecté. Les titres sont aussi cherchés chez TradingView ; seuls leur symbole et leur nom y sont envoyés.
+- **XTB, recherche (Ctrl K)** : elle porte sur les actions et ETF de toutes les places, chez TradingView, et non plus sur ceux de Trade Republic. Ce que tu y tapes part vers TradingView.
+- **XTB, avant l'ouverture d'une bourse** : la variation d'un titre dit la date de sa séance, au lieu d'« aujourd'hui ».
+
 ## 0.14.0
 
 Rien ne donne de conseil, et Vigie ne passe jamais d'ordre.
