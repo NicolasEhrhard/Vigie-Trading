@@ -305,3 +305,40 @@ async fn a_real_export_goes_through_the_import() {
     })
     .await;
 }
+
+/// Times of an import of 5 000 operations: `node scripts/xtb-echantillons.mjs --gros <folder>`,
+/// then `VIGIE_XTB_GROS=<folder>/gros.xlsx cargo test --release mesures_xtb -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "mesure : VIGIE_XTB_GROS=<fichier>"]
+async fn mesures_xtb() {
+    let path = std::env::var_os("VIGIE_XTB_GROS").expect("VIGIE_XTB_GROS");
+    let bytes = std::fs::read(path).unwrap();
+    let mut times: [Vec<f64>; 3] = Default::default();
+    for _ in 0..20 {
+        let bytes = bytes.clone();
+        let db = Db::open_in_memory().unwrap();
+        let taken = db
+            .call(move |conn| {
+                let clock = std::time::Instant::now();
+                preview(conn, &bytes)?;
+                let first = clock.elapsed();
+                commit(conn, &bytes, Some("CTO"), &choices(), NOW)?;
+                let second = clock.elapsed();
+                commit(conn, &bytes, None, &[], NOW + 1)?;
+                Ok([first, second - first, clock.elapsed() - second])
+            })
+            .await
+            .unwrap();
+        for (all, one) in times.iter_mut().zip(taken) {
+            all.push(one.as_secs_f64() * 1000.0);
+        }
+    }
+    println!("{} octets", bytes.len());
+    for (name, mut all) in ["aperçu", "premier import", "même fichier"]
+        .into_iter()
+        .zip(times)
+    {
+        all.sort_by(f64::total_cmp);
+        println!("{name} : médiane {:.1} ms, 95e {:.1} ms", all[10], all[18]);
+    }
+}

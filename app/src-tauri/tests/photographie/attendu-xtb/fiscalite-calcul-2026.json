@@ -1,0 +1,60 @@
+{
+  "carry": [],
+  "cryptoSales": [],
+  "ctoSales": [],
+  "income": [],
+  "pea": {
+    "beforeFiveYears": true,
+    "ceilingLeft": 150000.0,
+    "deposits": 0.0,
+    "fiveYears": null,
+    "gain": -0.0,
+    "openDateSetting": null,
+    "opened": null,
+    "planWouldClose": true,
+    "priorDeposits": 0.0,
+    "value": -0.0,
+    "withdrawalTax": 0.0
+  },
+  "rates": {"ir":12.8,"ps":18.6},
+  "summary": {
+    "base": 0.0,
+    "carryUsed": 0.0,
+    "cryptoExempt": false,
+    "cryptoGain": -0.0,
+    "cryptoNet": -0.0,
+    "cryptoProceeds": -0.0,
+    "cryptoSales": 0,
+    "ctoNet": -0.0,
+    "ctoSales": 0,
+    "dividendsGross": 0.0,
+    "interestGross": 0.0,
+    "taxLeft": 0.0,
+    "withheld": -0.0
+  },
+  "whatIf": {
+    "latent": 544.0,
+    "lines": [
+      {
+        "isin": "US5949181045",
+        "latent": 423.0,
+        "name": "Microsoft",
+        "pmp": 360.0,
+        "qty": 6.0,
+        "tax": 132.822,
+        "value": 2583.0
+      },
+      {
+        "isin": "NL0000235190",
+        "latent": 121.0,
+        "name": "Airbus",
+        "pmp": 150.0,
+        "qty": 2.0,
+        "tax": 37.994,
+        "value": 421.0
+      }
+    ],
+    "tax": 170.81600000000003
+  },
+  "years": [2025]
+}

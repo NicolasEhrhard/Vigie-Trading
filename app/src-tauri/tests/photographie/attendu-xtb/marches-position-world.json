@@ -1,0 +1,12 @@
+{
+  "dividends": 0.0,
+  "gain": 0.0,
+  "gainToday": 0.0,
+  "pru": 0.0,
+  "qty": 0.0,
+  "trades": [
+    {"amount":561.0,"qty":5.5,"side":"SELL","ts":1744279200},
+    {"amount":550.0,"qty":5.5,"side":"BUY","ts":1739178000}
+  ],
+  "value": 0.0
+}

@@ -1,0 +1,11 @@
+{
+  "account": "CTO",
+  "dividends": 0.0,
+  "gain": 121.0,
+  "gainPct": 40.33333333333333,
+  "gainToday": 0.0,
+  "pru": 150.0,
+  "qty": 2.0,
+  "trades": [{"amount":300.0,"qty":2.0,"side":"BUY","ts":1741079700}],
+  "value": 421.0
+}

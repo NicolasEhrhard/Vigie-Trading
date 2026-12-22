@@ -1,0 +1,140 @@
+{
+  "carry": [],
+  "comparison": {"gap":16.11944,"pfu":29.706,"scale":45.82544,"tmi":30.0},
+  "cryptoSales": [],
+  "ctoSales": [
+    {
+      "cost": 550.0,
+      "day": "2025-04-10",
+      "gain": 11.0,
+      "isin": "IE00B4L5Y983",
+      "name": "Core MSCI World",
+      "pmp": 100.0,
+      "proceeds": 561.0,
+      "qty": 5.5
+    },
+    {
+      "cost": 1440.0,
+      "day": "2025-06-10",
+      "gain": 80.0,
+      "isin": "US5949181045",
+      "name": "Microsoft",
+      "pmp": 360.0,
+      "proceeds": 1520.0,
+      "qty": 4.0
+    }
+  ],
+  "currentYear": 2026,
+  "declaration": {
+    "boxes": [
+      {
+        "amount": 7.6,
+        "case": "2DC",
+        "content": "Dividendes bruts du CTO, jamais ceux du PEA",
+        "form": "2042",
+        "label": "Revenus des actions et parts (abattement de 40 % si option barème)"
+      },
+      {
+        "amount": 0.42,
+        "case": "2TR",
+        "content": "Intérêts des espèces, avant impôt",
+        "form": "2042",
+        "label": "Intérêts et autres produits de placement à revenu fixe"
+      },
+      {
+        "amount": null,
+        "case": "2AB",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Crédits d'impôt sur valeurs étrangères"
+      },
+      {
+        "amount": null,
+        "case": "2CK",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Prélèvement forfaitaire non libératoire déjà versé"
+      },
+      {
+        "amount": null,
+        "case": "2BH",
+        "content": "À reprendre de l'IFU",
+        "form": "2042",
+        "label": "Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option barème"
+      },
+      {
+        "amount": 91.0,
+        "case": "3VG",
+        "content": "Résultat des ventes du CTO, moins les moins-values antérieures imputées",
+        "form": "2042-C",
+        "label": "Gains de cession de valeurs mobilières : plus-value avant abattement"
+      }
+    ],
+    "form2074": null,
+    "form2086": null,
+    "intro": "Aide indicative. Compare avec l'IFU ou les documents fiscaux de XTB, s'il y en a, avant de déclarer.",
+    "otherYear": null,
+    "reminder": "Les comptes ouverts hors de France se déclarent sur le formulaire 3916 (et 3916-bis pour un compte d'actifs numériques). Vérifie si c'est ton cas, et coche alors la case 8UU de la 2042.",
+    "withheld": 1.14,
+    "year": 2025
+  },
+  "expiring": -0.0,
+  "income": [
+    {"gross":7.6,"label":"Dividendes du CTO","net":6.46,"withheld":1.14},
+    {"gross":0.42,"label":"Intérêts des espèces","net":0.42,"withheld":0.0}
+  ],
+  "pea": {
+    "beforeFiveYears": true,
+    "ceilingLeft": 150000.0,
+    "deposits": 0.0,
+    "fiveYears": null,
+    "gain": -0.0,
+    "openDateSetting": null,
+    "opened": null,
+    "planWouldClose": true,
+    "priorDeposits": 0.0,
+    "value": -0.0,
+    "withdrawalTax": 0.0
+  },
+  "rates": {"ir":12.8,"ps":17.2},
+  "summary": {
+    "base": 99.02,
+    "carryUsed": 0.0,
+    "cryptoExempt": false,
+    "cryptoGain": -0.0,
+    "cryptoNet": -0.0,
+    "cryptoProceeds": -0.0,
+    "cryptoSales": 0,
+    "ctoNet": 91.0,
+    "ctoSales": 2,
+    "dividendsGross": 7.6,
+    "interestGross": 0.42,
+    "taxLeft": 28.566,
+    "withheld": 1.14
+  },
+  "whatIf": {
+    "latent": 544.0,
+    "lines": [
+      {
+        "isin": "US5949181045",
+        "latent": 423.0,
+        "name": "Microsoft",
+        "pmp": 360.0,
+        "qty": 6.0,
+        "tax": 126.9,
+        "value": 2583.0
+      },
+      {
+        "isin": "NL0000235190",
+        "latent": 121.0,
+        "name": "Airbus",
+        "pmp": 150.0,
+        "qty": 2.0,
+        "tax": 36.3,
+        "value": 421.0
+      }
+    ],
+    "tax": 163.2
+  },
+  "years": [2025]
+}

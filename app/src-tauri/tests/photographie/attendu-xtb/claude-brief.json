@@ -1,0 +1,21 @@
+{
+  "portefeuille": {"gainJour":0.0,"gainJourPct":0.0,"valeur":3004.0},
+  "positions": [
+    {
+      "compte": "CTO",
+      "contributionJour": 0.0,
+      "isin": "NL0000235190",
+      "nom": "Airbus",
+      "poidsPct": 14.01,
+      "variationJourPct": 0.0
+    },
+    {
+      "compte": "CTO",
+      "contributionJour": 0.0,
+      "isin": "US5949181045",
+      "nom": "Microsoft",
+      "poidsPct": 85.99,
+      "variationJourPct": 0.0
+    }
+  ]
+}

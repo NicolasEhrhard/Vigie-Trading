@@ -1,0 +1,7 @@
+{
+  "comparison": {
+    "coverage": 1.0,
+    "rows": [{"label":"Actions","outside":false,"pct":100.0,"value":3004.0}],
+    "total": 3004.0
+  }
+}

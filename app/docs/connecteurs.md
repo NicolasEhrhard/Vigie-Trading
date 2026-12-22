@@ -42,6 +42,7 @@ Chaque courtier a une ligne dans `broker/catalogue.rs` : code (jamais modifié, 
 |---|---|---|---|---|---|---|
 | `TRADE_REPUBLIC` | Trade Republic | `UNOFFICIAL` | `CASH` | oui | non | oui |
 | `IG` | IG | `OFFICIAL_API` | `LEVERAGED` | non (cours à la minute) | non | non |
+| `XTB` | XTB | `FILE_IMPORT` | `CASH` | non (cours différés) | non | oui, gardée par Vigie |
 
 Les types normalisés rendus par un connecteur sont dans `broker/model.rs` : `BrokerAccount`, `InstrumentRef`, `BrokerPosition`, `BrokerOperation` (avec son `Kind` et son `Flow`). Les fonctions du contrat n'écrivent jamais en base : c'est la synchronisation qui écrit, dans une transaction par connexion.
 
@@ -229,3 +230,14 @@ Remplace la barre décrite au lot 101 : il n'y a plus de total ni de gain réuni
 - **La rangée du courtier** (`ui/entete.ts`) : ses pages dépendent de ce que la connexion *peut faire* (`viewsOf` dans `ui/views.ts`), jamais de son nom. `livePrices` donne le Screener ; la famille `LEVERAGED` donne la page « Positions », le levier et la marge.
 - **La place** : page et titre ouverts, gardés par courtier (`ui.placeCourtiers`).
 - **Ajouter un courtier** ne demande rien de plus ici : son onglet, sa couleur et ses pages viennent du catalogue et de ses capacités.
+
+## L'import de XTB (étape 11)
+
+XTB n'a pas d'interface ouverte à ses clients : Vigie lit **le fichier Excel** que la personne exporte, et ne fait **aucun appel réseau à XTB**. Le contenu du fichier est décrit dans [xtb.md](xtb.md), les échantillons inventés sont dans `xtb-samples/`.
+
+- **La lecture** (`xtb/workbook.rs`, `xtb/statement.rs`) : fonctions pures ; 20 Mo et 2 millions de cellules au plus. Un fichier douteux (colonne absente, ligne d'achat ou de vente illisible, total faux, devise autre que l'euro) est refusé en entier. Les lignes de CFD sont comptées et laissées de côté.
+- **Les titres** (`xtb/matching.rs`) : le fichier n'a pas d'ISIN. Chaque symbole est associé à un ISIN contrôlé (clé, puis OpenFIGI), gardé dans `instrument_aliases`. Aucun achat n'est écrit sans son ISIN.
+- **L'import** (`xtb/import.rs`) : `preview` n'écrit rien ; `commit` écrit tout ou rien, dans une transaction. Une opération connue n'est pas réécrite : la même période importée deux fois n'ajoute rien, un fichier plus ancien ne ramène pas ses anciennes positions.
+- **Les cours** (`sync/quotes.rs`) : clôtures Yahoo en euros, ou converties au taux de la BCE, dans `market_daily_close` ; relues toutes les 5 minutes. Un titre sans cours affiche « — ».
+- **Retirer XTB** efface ses comptes et ses opérations, rien d'un autre courtier. Le fichier de la personne n'est ni copié ni touché.
+- **Les tests de photographie** : `photographie_de_xtb` importe `complet.xlsx` sur la base figée et compare les pages à `tests/photographie/attendu-xtb/`.

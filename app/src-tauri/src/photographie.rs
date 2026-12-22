@@ -976,6 +976,125 @@ async fn chaque_connexion_ne_compte_que_ses_comptes_comptants() {
     }
 }
 
+// ---- La photographie de XTB (PLAN-11 lot 113) ----------------------------------------------
+
+const MSFT: &str = "US5949181045";
+const AIRBUS: &str = "NL0000235190";
+const WORLD: &str = "IE00B4L5Y983";
+
+/// La base figée avec, en plus, l'échantillon inventé `complet.xlsx` importé comme un CTO, des
+/// clôtures de marché écrites à la main et rien d'autre : ni réseau, ni fichier réel.
+async fn base_with_xtb() -> (Db, PathBuf) {
+    let file = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/xtb-samples/complet.xlsx"),
+    )
+    .expect("complet.xlsx");
+    let (db, path) = open_frozen();
+    db.call(move |conn| {
+        let choices =
+            [("MSFT.US", MSFT), ("AIR.FR", AIRBUS), ("EUNL.DE", WORLD)].map(|(code, isin)| {
+                crate::xtb::matching::Choice {
+                    code: code.into(),
+                    isin: isin.into(),
+                    name: None,
+                }
+            });
+        crate::xtb::import::commit(conn, &file, Some("CTO"), &choices, NOW - 86_400)?;
+        for (isin, first) in [(MSFT, 380.0), (AIRBUS, 160.0), (WORLD, 95.0)] {
+            let closes: Vec<(NaiveDate, f64)> = NaiveDate::from_ymd_opt(2025, 1, 1)
+                .unwrap()
+                .iter_days()
+                .take_while(|day| *day < today())
+                .step_by(7)
+                .enumerate()
+                .map(|(week, day)| (day, first + week as f64 * 0.5))
+                .collect();
+            crate::db::quotes::save(conn, isin, "ESSAI", &closes)?;
+        }
+        Ok(())
+    })
+    .await
+    .expect("import de l'échantillon");
+    (db, path)
+}
+
+/// Les pages d'un courtier lu par fichier, sur ses seules opérations.
+#[tokio::test]
+async fn photographie_de_xtb() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (db, path) = base_with_xtb().await;
+    let prices = price_board();
+    prices.update(MSFT, live(430.0, 428.0));
+    prices.update(AIRBUS, live(208.0, 207.0));
+    prices.update(WORLD, live(145.0, 144.2));
+    let whose = Whose::of("xtb");
+    let today = today();
+    let mut shots = Shots::in_folder(folder_xtb());
+
+    for scope in ["ALL", "CTO"] {
+        shots.json(
+            &format!("marches-resume-{scope}"),
+            portfolio_summary_at(&db, &whose, &prices, scope, today, NOW).await,
+        );
+    }
+    for (name, isin) in [("msft", MSFT), ("airbus", AIRBUS), ("world", WORLD)] {
+        shots.json(
+            &format!("marches-position-{name}"),
+            position_detail_at(&db, &whose, &prices, isin, today, NOW).await,
+        );
+    }
+    let benchmark = candles_of(&db, "YAHOO", "EUNL.DE").await;
+    for year in [2025, 2026] {
+        shots.json(
+            &format!("bilan-{year}"),
+            bilan_at(&db, &whose, &prices, "ALL", year, today, NOW).await,
+        );
+        shots.json(
+            &format!("fiscalite-calcul-{year}"),
+            fiscalite::compute(&db, &whose, &prices, year, today).await,
+        );
+        shots.json(
+            &format!("fiscalite-ecran-{year}"),
+            fiscalite::screen(&db, &whose, &prices, year, today).await,
+        );
+    }
+    shots.json(
+        "bilan-reference",
+        benchmark_at(&db, &whose, "ALL", "MSCI World", &benchmark, today).await,
+    );
+    shots.json(
+        "frais",
+        frais::fees_at(
+            &db, &whose, &prices, "ALL", 10, 5.0, 100.0, true, today, NOW,
+        )
+        .await,
+    );
+    for axis in AXES {
+        shots.json(
+            &format!("cible-{axis}"),
+            target_at(&db, &whose, &prices, "ALL", axis, today).await,
+        );
+    }
+    shots.json(
+        "tableau-de-bord",
+        db.call(move |conn| briefing::read(conn, &Whose::of("xtb"), "ALL", today, NOW))
+            .await,
+    );
+    shots.json(
+        "claude-brief",
+        brief_context(&db, &whose, &prices, today, NOW).await,
+    );
+    shots.finish();
+    drop(db);
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}
+
+fn folder_xtb() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/photographie/attendu-xtb")
+}
+
 // ---- Base de démonstration (PLAN-8 lot 89) ------------------------------------------------
 
 /// Écrit `mon-suivi.db` dans le dossier `VIGIE_DEMO_DIR` : la base v8 figée, migrée, avec une

@@ -121,6 +121,21 @@ function export_({ ops = OPERATIONS, entete = E_ESPECES, fin = '2025-07-10', dev
   ]);
 }
 
+// `--gros <dossier>` : seulement un grand fichier pour les mesures, écrit hors du dépôt.
+const gros = process.argv.indexOf('--gros');
+if (gros > 0) {
+  const moment = (i) => new Date(Date.UTC(2025, 0, 1) + i * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+  const titres = [MSFT, AIR, EUNL];
+  const ops = Array.from({ length: 5000 }, (_, i) => {
+    const titre = titres[i % 3], id = String(910000000 + i), position = String(810000000 + i);
+    return i % 5 === 4
+      ? op('Stocks/ETF sale', titre, moment(i), 105, id, 'CLOSE BUY 1 @ 105', position)
+      : op('Stock purchase', titre, moment(i), -100, id, 'OPEN BUY 1 @ 100', position);
+  }).reverse();
+  writeFileSync(`${process.argv[gros + 1]}/gros.xlsx`, export_({ ops, fin: '2025-09-01', fermees: [], ouvertes: [] }));
+  process.exit(0);
+}
+
 mkdirSync(DOSSIER, { recursive: true });
 const ecrire = (nom, octets) => writeFileSync(new URL(nom, DOSSIER), octets);
 const remplace = (id, colonne, valeur) => OPERATIONS.map((l) => (l[6] === id ? l.map((v, c) => (c === colonne ? valeur : v)) : l));

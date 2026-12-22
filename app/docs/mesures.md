@@ -348,3 +348,15 @@ Lecture : l'ajout d'IG (capital, gain du jour par ses 600 lectures, détail par 
 | Synchronisation rejouée | 24,0 ms | 25,4 ms | — |
 
 Changement d'onglet, dans un navigateur avec un cœur simulé qui répond aussitôt, 20 passages : médiane 29 ms, au plus 35 ms (plafond 300 ms). C'est le temps de l'écran seul : celui de la vraie fenêtre y ajoute les lectures ci-dessus. Il n'a pas été mesuré.
+
+## Étape 11, lot 113 (XTB)
+
+2026-12-22, fichier inventé de 5 000 opérations (2,2 Mo), base en mémoire, version compilée, 20 passes. `node scripts/xtb-echantillons.mjs --gros <dossier>`, puis `VIGIE_XTB_GROS=<dossier>/gros.xlsx cargo test --release mesures_xtb -- --ignored --nocapture`.
+
+| Mesure | Médiane | 95e centile |
+|---|---|---|
+| Aperçu (lecture du fichier) | 105 ms | 114 ms |
+| Premier import | 220 ms | 231 ms |
+| Même fichier importé à nouveau | 125 ms | 131 ms |
+
+Non mesuré : l'association des titres et la lecture des clôtures, qui dépendent du réseau.

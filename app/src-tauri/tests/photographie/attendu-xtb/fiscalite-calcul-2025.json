@@ -1,0 +1,84 @@
+{
+  "carry": [],
+  "cryptoSales": [],
+  "ctoSales": [
+    {
+      "cost": 550.0,
+      "day": "2025-04-10",
+      "gain": 11.0,
+      "isin": "IE00B4L5Y983",
+      "name": "Core MSCI World",
+      "pmp": 100.0,
+      "proceeds": 561.0,
+      "qty": 5.5
+    },
+    {
+      "cost": 1440.0,
+      "day": "2025-06-10",
+      "gain": 80.0,
+      "isin": "US5949181045",
+      "name": "Microsoft",
+      "pmp": 360.0,
+      "proceeds": 1520.0,
+      "qty": 4.0
+    }
+  ],
+  "income": [
+    {"gross":7.6,"label":"Dividendes du CTO","net":6.46,"withheld":1.14},
+    {"gross":0.42,"label":"Intérêts des espèces","net":0.42,"withheld":0.0}
+  ],
+  "pea": {
+    "beforeFiveYears": true,
+    "ceilingLeft": 150000.0,
+    "deposits": 0.0,
+    "fiveYears": null,
+    "gain": -0.0,
+    "openDateSetting": null,
+    "opened": null,
+    "planWouldClose": true,
+    "priorDeposits": 0.0,
+    "value": -0.0,
+    "withdrawalTax": 0.0
+  },
+  "rates": {"ir":12.8,"ps":17.2},
+  "summary": {
+    "base": 99.02,
+    "carryUsed": 0.0,
+    "cryptoExempt": false,
+    "cryptoGain": -0.0,
+    "cryptoNet": -0.0,
+    "cryptoProceeds": -0.0,
+    "cryptoSales": 0,
+    "ctoNet": 91.0,
+    "ctoSales": 2,
+    "dividendsGross": 7.6,
+    "interestGross": 0.42,
+    "taxLeft": 28.566,
+    "withheld": 1.14
+  },
+  "whatIf": {
+    "latent": 544.0,
+    "lines": [
+      {
+        "isin": "US5949181045",
+        "latent": 423.0,
+        "name": "Microsoft",
+        "pmp": 360.0,
+        "qty": 6.0,
+        "tax": 126.9,
+        "value": 2583.0
+      },
+      {
+        "isin": "NL0000235190",
+        "latent": 121.0,
+        "name": "Airbus",
+        "pmp": 150.0,
+        "qty": 2.0,
+        "tax": 36.3,
+        "value": 421.0
+      }
+    ],
+    "tax": 163.2
+  },
+  "years": [2025]
+}

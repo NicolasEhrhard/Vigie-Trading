@@ -1,0 +1,14 @@
+{
+  "account": "CTO",
+  "dividends": 6.46,
+  "gain": 423.0,
+  "gainPct": 19.58333333333333,
+  "gainToday": 0.0,
+  "pru": 360.0,
+  "qty": 6.0,
+  "trades": [
+    {"amount":1520.0,"qty":4.0,"side":"SELL","ts":1749565800},
+    {"amount":3600.0,"qty":10.0,"side":"BUY","ts":1737385200}
+  ],
+  "value": 2583.0
+}

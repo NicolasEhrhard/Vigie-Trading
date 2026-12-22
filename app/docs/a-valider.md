@@ -1726,3 +1726,14 @@ Vérifié : tests ; banc `scripts/etape12.html` (`#xtbseul`, puis deux courtiers
 ## Étape 11 — Pas de Projection chez XTB
 
 Demandé par l'utilisateur : XTB n'a ni l'onglet Projection ni sa commande dans la recherche. Une tuile « Projection » posée sur un tableau de bord y affiche « Pas de projection chez XTB ». Les autres courtiers gardent la page.
+
+## Étape 11 — Lot 113 : la livraison de XTB
+
+Photographie XTB (`tests/photographie/attendu-xtb/`), captures (`docs/captures/etape11/`), mesures, `connecteurs.md`. Les notes de version et le numéro étaient déjà dans la 0.14.0 (le plan disait 0.13.0).
+
+Choix faits seul, à confirmer :
+
+1. La photographie fige les chiffres de XTB tels qu'ils sortent aujourd'hui sur l'échantillon inventé `complet.xlsx` : elle signale un changement, elle ne prouve pas qu'ils sont justes.
+2. Les captures viennent du navigateur avec un cœur simulé et des chiffres inventés.
+
+Pas essayé : la vraie fenêtre de Vigie avec ton vrai export.
