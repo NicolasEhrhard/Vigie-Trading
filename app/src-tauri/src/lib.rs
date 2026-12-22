@@ -71,6 +71,7 @@ pub fn run() {
             start_alert_checks(app.handle().clone());
             start_connection(app.handle().clone());
             start_leveraged_connections(app.handle().clone());
+            start_market_quotes(app.handle());
             start_chart_updates(app.handle().clone());
             tracing::info!("application started");
             Ok(())
@@ -205,22 +206,32 @@ fn start_leveraged_connections(app: AppHandle) {
     tauri::async_runtime::spawn(async move { ig.resume().await });
 }
 
+/// Whether the main window can be seen now.
+fn window_visible(app: &AppHandle) -> impl Fn() -> bool + Send + 'static {
+    let app = app.clone();
+    move || {
+        app.get_webview_window("main").is_some_and(|window| {
+            window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true)
+        })
+    }
+}
+
+/// Prices what is held at the brokers that give no price, whatever is connected (PLAN-11 D6).
+fn start_market_quotes(app: &AppHandle) {
+    let quotes = app.state::<AppState>().market_quotes();
+    tauri::async_runtime::spawn(sync::quotes::run(quotes, window_visible(app)));
+}
+
 fn start_chart_updates(app: AppHandle) {
     let (market, displayed) = {
         let state = app.state::<AppState>();
         (Arc::clone(&state.market), state.displayed.subscribe())
     };
-    let for_visibility = app.clone();
+    let visible = window_visible(&app);
     tauri::async_runtime::spawn(market::candles::keep_updated(
         market,
         displayed,
-        move || {
-            for_visibility
-                .get_webview_window("main")
-                .is_some_and(|window| {
-                    window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true)
-                })
-        },
+        visible,
         move |series| events::candles_updated(&app, series.isin.clone(), series.unit.clone()),
     ));
 }

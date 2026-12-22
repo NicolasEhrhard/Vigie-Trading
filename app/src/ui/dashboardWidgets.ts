@@ -38,6 +38,7 @@ import {
   pctPerso,
   qte,
   sensPerso,
+  closeNote,
 } from "../format";
 import {
   BILAN_AXES,
@@ -99,7 +100,7 @@ function todayLine(bilan: Bilan): Node {
   line.append(
     node("span", `num ${sensPerso(gain)}`, `${montantSigne(gain)} (${pctPerso(change)})`),
     " ",
-    node("span", "tres-discret", bilan.totalIsClose ? "aujourd'hui · cours de clôture" : "aujourd'hui"),
+    node("span", "tres-discret", bilan.totalIsClose ? `aujourd'hui · ${closeNote(bilan)}` : "aujourd'hui"),
   );
   return line;
 }
@@ -622,10 +623,11 @@ export const WIDGETS: Record<string, Widget> = {
             const sold = position.soldOn !== undefined;
             const name = td(position.name, "");
             if (position.soldOn) name.append(" ", node("span", "badge", `Vendu le ${dateFr(position.soldOn)}`));
-            const value = td(sold ? "—" : montant(position.value, 0));
+            const unknown = sold || position.unpriced === true;
+            const value = td(unknown ? "—" : montant(position.value, 0));
             const latent = td(
-              sold ? "—" : montantSigne(position.latent, 0),
-              sold ? "num" : `num ${sensPerso(position.latent)}`,
+              unknown ? "—" : montantSigne(position.latent, 0),
+              unknown ? "num" : `num ${sensPerso(position.latent)}`,
             );
             const line = narrow
               ? tr(name, value)

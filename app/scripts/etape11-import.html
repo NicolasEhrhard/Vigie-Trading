@@ -7,7 +7,7 @@
   La vraie page et le vrai formulaire, avec un cœur simulé et des chiffres inventés.
   `npx vite --port 1420`, puis `http://127.0.0.1:1420/scripts/etape11-import.html` : premier import.
   `#suite` : XTB déjà là, deux opérations de plus. `#ancien` : fichier de plus de 30 jours.
-  `#ecart` : quantités différentes. `#refus` : fichier refusé. `#horsligne` : recherche sans réponse.
+  `#sanscours` : une position sans cours ; `__prices([...])` envoie des cours. `#ecart` : quantités différentes. `#refus` : fichier refusé. `#horsligne` : recherche sans réponse.
 -->
 <script type="module">
 import { mockIPC } from "@tauri-apps/api/mocks";
@@ -23,7 +23,7 @@ const card = (id, broker, label, colour, capabilities, accounts, age) => ({
 });
 const xtb = (age) => card("xtb", "XTB", "XTB", "#a3122b", caps("FILE_IMPORT", false), ["CTO"], age);
 let connections = [card("tr", "TRADE_REPUBLIC", "Trade Republic", "#c3cad5", caps("UNOFFICIAL", true), ["PEA", "CTO"], 90)];
-const setUp = ["suite", "ancien"].includes(mode);
+const setUp = ["suite", "ancien", "sanscours"].includes(mode);
 if (setUp) connections.push(xtb(mode === "ancien" ? 47 * DAY : 2 * DAY));
 const candidate = (isin, name) => ({ isin, name });
 const known = (code, name, isin) => ({ code, name, held: true, found: { state: "KNOWN", candidate: candidate(isin, name) } });
@@ -56,7 +56,7 @@ window.__calls = [];
 mockIPC((name, args) => {
   window.__calls.push({ name, args });
   switch (name) {
-    case "connections_list": return { connections, marketLive: true, toReview: 0, serviceFailing: false };
+    case "connections_list": return { connections, marketLive: mode !== "sanscours", toReview: 0, serviceFailing: false };
     case "catalogue_list": return [
       ["TRADE_REPUBLIC", "Trade Republic", "#c3cad5", caps("UNOFFICIAL", true)],
       ["IG", "IG", "#e4572e", { ...caps("OFFICIAL_API", false), families: ["LEVERAGED"] }],
@@ -83,14 +83,23 @@ mockIPC((name, args) => {
     case "settings_get": return saved.get(args.key) ?? null;
     case "settings_set": saved.set(args.key, args.value); return null;
     case "app_version": return "0.12.0";
-    case "portfolio_summary": return { total: 1111, totalIsClose: false, today: { gain: 11, pct: 1 }, todayLines: [], periods: [], curve: [], positions: [] };
+    case "brokers_day": return [{ connection: "tr", gain: 5, pct: 0.5, curve: [] }, { connection: "xtb", gain: 11, pct: 1, curve: [] }];
+    case "portfolio_summary": if (mode === "sanscours" && args.connection === "xtb") return {
+      total: 1111, totalIsClose: true, unpriced: 1, today: { gain: 11, pct: 1 }, todayLines: [], periods: [], curve: [],
+      positions: [
+        { isin: "FR0000000001", name: "Titre coté", qty: 3, value: 1071, gainPct: 4 },
+        { isin: "XX0000000003", name: "Titre sans cours", qty: 4, value: 40, unpriced: true },
+      ],
+    };
+    return { total: 1111, totalIsClose: false, today: { gain: 11, pct: 1 }, todayLines: [], periods: [], curve: [], positions: [] };
     case "watchlist_get": return [{ isin: "FR0000000001", name: `Titre ${args.connection}`, group: "CTO", price: 10, dayChangePct: 1 }];
     case "day_sparks": return {};
     case "search": return { hits: [], limited: false };
     case "chart_data": return { candles: [], indicators: [], trades: [], pruConverted: false, loadFailed: false };
     case "instrument_get": return { isin: args.isin, name: args.isin, kind: "STOCK", watched: false, sources: [], sheetRead: true };
     case "news_feed": return { enabled: false, refreshing: false, positions: [], market: [], followed: 0, leftOut: 0 };
-    case "day_curve": case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "ai_running": return [];
+    case "day_curve": window.__asked = (window.__asked ?? 0) + 1; return [];
+    case "errors_recent": case "alerts_list": case "alert_log": case "indicator_catalog": case "ai_running": return [];
     default: return null;
   }
 }, { shouldMockEvents: true });
@@ -100,6 +109,8 @@ const page = new DOMParser().parseFromString(html, "text/html");
 page.querySelectorAll("script").forEach((script) => script.remove());
 document.body.innerHTML = page.body.innerHTML;
 await import("../src/main.ts");
+/** Sends prices, as the core does. */
+window.__prices = (updates) => emit("prices", updates);
 /** Gives an invented file to the form, as the person would. */
 window.__file = (name = "EUR_10000001_2025-01-15_2025-07-10.xlsx") => {
   const picker = document.querySelector(".import-xtb input[type=file]");

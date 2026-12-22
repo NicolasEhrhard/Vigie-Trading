@@ -1,6 +1,6 @@
 import { search, watchlistAdd, type PriceUpdate, type SearchHit } from "../api";
 import { nombre, nomCompte, pct, sens } from "../format";
-import { marketLive, marketName } from "../marche";
+import { listCanChange, marketName } from "../marche";
 import { isMod } from "../platform";
 
 const TYPING_DELAY_MS = 250;
@@ -161,8 +161,8 @@ export function createPalette(
 
   async function follow(index: number): Promise<void> {
     const hit = hitAt(index);
-    // Following needs the list of the source of the market.
-    if (!hit || !marketLive()) return;
+    // Following needs a list that can change.
+    if (!hit || !listCanChange()) return;
     await watchlistAdd(hit.isin);
     close();
   }

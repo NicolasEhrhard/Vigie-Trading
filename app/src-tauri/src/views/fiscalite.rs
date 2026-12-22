@@ -92,7 +92,8 @@ fn held_on(account: &str, entries: &[Entry], prices: &PriceBoard) -> Vec<HeldLin
     let mut lines: BTreeMap<&str, (String, f64, f64, f64)> = BTreeMap::new();
     for entry in entries
         .iter()
-        .filter(|entry| entry.account_kind == account && entry.qty > 0.0)
+        // Without a price, nothing can be said of a sale.
+        .filter(|entry| entry.account_kind == account && entry.qty > 0.0 && !entry.unpriced)
     {
         let line = lines
             .entry(&entry.isin)

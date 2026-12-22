@@ -11,6 +11,7 @@ use tauri::{AppHandle, State};
 
 use crate::ai::tools::folded;
 use crate::alerts::Rule;
+use crate::db::quotes;
 use crate::db::repo::Whose;
 use crate::db::repo::{self, AppErrorRow};
 use crate::db::Db;
@@ -106,6 +107,9 @@ pub struct PositionLine {
     /// Shares held, all accounts together.
     qty: f64,
     value: f64,
+    /// No price is known: `value` is what was last paid.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unpriced: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     gain_pct: Option<f64>,
 }
@@ -130,12 +134,30 @@ pub struct DayLine {
 pub struct PortfolioSummary {
     pub(crate) total: f64,
     total_is_close: bool,
+    /// Lines held without a price, counted at what was last paid.
+    #[serde(skip_serializing_if = "is_zero")]
+    unpriced: usize,
     pub(crate) today: TodayGain,
     /// The gain of the day line by line; the lines add up to `today`.
     today_lines: Vec<DayLine>,
     periods: Vec<PeriodGain>,
     curve: Vec<CurvePoint>,
     positions: Vec<PositionLine>,
+}
+
+/// Left out of the answer: the usual case.
+pub(crate) fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
+/// How many instruments are held without a price.
+pub(crate) fn unpriced(entries: &[Entry]) -> usize {
+    let lines: BTreeSet<&str> = entries
+        .iter()
+        .filter(|entry| entry.unpriced)
+        .map(|entry| entry.isin.as_str())
+        .collect();
+    lines.len()
 }
 
 #[derive(Serialize)]
@@ -154,6 +176,8 @@ pub struct PositionDetail {
     qty: f64,
     pru: f64,
     value: f64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unpriced: bool,
     gain: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     gain_pct: Option<f64>,
@@ -171,32 +195,57 @@ pub(crate) struct Entry {
     pub(crate) name: String,
     /// Quantity given by Trade Republic.
     pub(crate) qty: f64,
+    /// Held without any price known: neither its connection nor the market gives one. It counts
+    /// at the price last paid, and the screens show no price for it.
+    pub(crate) unpriced: bool,
     pub(crate) holding: Holding,
 }
 
 impl Entry {
     /// Live price, else the last close; the flag tells which.
     pub(crate) fn price(&self, prices: &PriceBoard) -> Option<(f64, bool)> {
-        match prices.get(&self.isin) {
+        if self.unpriced {
+            return None;
+        }
+        match prices.of(&self.connection_id, &self.isin) {
             Some(live) => Some((live.price, false)),
-            None => self
-                .holding
-                .closes
-                .values()
-                .next_back()
-                .map(|close| (*close, true)),
+            None => self.last_close().map(|close| (close, true)),
         }
     }
 
+    fn last_close(&self) -> Option<f64> {
+        self.holding.closes.values().next_back().copied()
+    }
+
     pub(crate) fn value(&self, prices: &PriceBoard) -> f64 {
-        self.price(prices)
-            .map_or(0.0, |(price, _)| self.qty * price)
+        let price = self.price(prices).map(|(price, _)| price);
+        self.qty * price.or_else(|| self.last_close()).unwrap_or(0.0)
     }
 
     /// Cost of the shares held, from the operations.
     pub(crate) fn cost(&self) -> f64 {
         position(&self.holding.movements).pru * self.qty
     }
+}
+
+/// Before the first close of the market, or without any, the prices paid stand in: an
+/// instrument the market no longer quotes would otherwise be worth nothing while it was held,
+/// and its sale would look like a gain.
+fn add_paid_prices(holding: &mut Holding) {
+    let first = holding.closes.keys().next().copied();
+    let paid: Vec<(NaiveDate, f64)> = holding
+        .movements
+        .iter()
+        .filter(|m| matches!(m.kind, Kind::Buy | Kind::Sell) && m.shares > 0.0)
+        .filter_map(|m| {
+            let day = chrono::DateTime::from_timestamp(m.ts, 0)?
+                .with_timezone(&Paris)
+                .date_naive();
+            Some((day, m.amount / m.shares))
+        })
+        .filter(|(day, price)| *price > 0.0 && first.is_none_or(|first| *day < first))
+        .collect();
+    holding.closes.extend(paid);
 }
 
 /// Every instrument held or traded, by account.
@@ -213,10 +262,17 @@ pub(crate) fn read_entries(conn: &mut Connection, whose: &Whose) -> Result<Vec<E
     }
     let mut entries = Vec::new();
     for ((account, isin), (mut holding, qty)) in found {
-        holding.closes = repo::closes(conn, &isin)?;
+        let connection_id = connections.get(&account).cloned().unwrap_or_default();
+        holding.closes = quotes::closes_for(conn, &connection_id, &isin)?;
+        let mut unpriced = false;
+        if quotes::from_market(&connection_id) {
+            unpriced = qty > 0.0 && holding.closes.is_empty();
+            add_paid_prices(&mut holding);
+        }
         entries.push(Entry {
             account_kind: kinds.get(&account).cloned().unwrap_or_default(),
-            connection_id: connections.get(&account).cloned().unwrap_or_default(),
+            connection_id,
+            unpriced,
             name: repo::instrument_get(conn, &isin)?.map_or_else(|| isin.clone(), |row| row.name),
             isin,
             qty,
@@ -561,23 +617,25 @@ pub(crate) fn summarise(
     });
 
     // One line per instrument, even when two accounts hold it.
-    let mut held: BTreeMap<&str, (&str, f64, f64, f64)> = BTreeMap::new();
+    let mut held: BTreeMap<&str, (&str, f64, f64, f64, bool)> = BTreeMap::new();
     for entry in entries.iter().filter(|entry| entry.qty > 0.0) {
         let line = held
             .entry(&entry.isin)
-            .or_insert((&entry.name, 0.0, 0.0, 0.0));
+            .or_insert((&entry.name, 0.0, 0.0, 0.0, false));
         line.1 += entry.value(prices);
         line.2 += entry.cost();
         line.3 += entry.qty;
+        line.4 |= entry.unpriced;
     }
     let mut positions: Vec<PositionLine> = held
         .into_iter()
-        .map(|(isin, (name, value, cost, qty))| PositionLine {
+        .map(|(isin, (name, value, cost, qty, unpriced))| PositionLine {
             isin: isin.to_owned(),
             name: name.to_owned(),
             qty,
             value,
-            gain_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
+            unpriced,
+            gain_pct: (cost > 0.0 && !unpriced).then(|| (value / cost - 1.0) * 100.0),
         })
         .collect();
     positions.sort_by(|a, b| b.value.total_cmp(&a.value));
@@ -585,6 +643,7 @@ pub(crate) fn summarise(
     PortfolioSummary {
         total,
         total_is_close,
+        unpriced: unpriced(entries),
         today: today_gain,
         today_lines: day_lines(entries, prices, today, now),
         periods,
@@ -608,7 +667,10 @@ pub(crate) fn gain_of_the_day(
     now: i64,
 ) -> Option<Day> {
     let held: Vec<&Entry> = entries.iter().filter(|entry| entry.qty > 0.0).collect();
-    let waiting = !held.is_empty() && held.iter().all(|entry| prices.get(&entry.isin).is_none());
+    let waiting = !held.is_empty()
+        && held
+            .iter()
+            .all(|entry| prices.of(&entry.connection_id, &entry.isin).is_none());
     if entries.is_empty() || waiting {
         return None;
     }
@@ -653,7 +715,11 @@ fn day_lines(entries: &[Entry], prices: &PriceBoard, today: NaiveDate, now: i64)
                 gain: found.gain,
                 pct: found.pct,
                 day_change_pct: prices
-                    .get(&entry.isin)
+                    .of(&entry.connection_id, &entry.isin)
+                    // Before the opening, a delayed price still tells the day before.
+                    .filter(|live| {
+                        !quotes::from_market(&entry.connection_id) || live.day == Some(today)
+                    })
                     .and_then(|live| live.day_change_pct()),
             }
         })
@@ -766,8 +832,8 @@ pub async fn day_curve(
     state: State<'_, AppState>,
     connection: String,
 ) -> Result<Vec<DayPoint>, AppError> {
+    let delayed = quotes::from_market(&connection);
     let whose = Whose::Of(connection);
-    let channel = state.history_channel()?;
     let today = today();
     let last_night = perf::end_of_day(today.pred_opt().unwrap_or(today));
     let (entries, wanted) = state
@@ -790,6 +856,16 @@ pub async fn day_curve(
 
     // One failure fails the whole curve: without its prices an instrument would stay flat
     // and the curve would give wrong amounts.
+    if delayed {
+        let mut history = DayPrices::new();
+        for isin in wanted.into_keys() {
+            let series = sync::quotes::day_series(&state.db, &state.market, &isin).await?;
+            history.insert(isin, series);
+        }
+        let now = Utc::now().timestamp();
+        return Ok(day_points(&entries, &history, &state.prices, today, now));
+    }
+    let channel = state.history_channel()?;
     let requests = wanted.into_iter().map(|(isin, exchange)| {
         let channel = channel.clone();
         async move {
@@ -832,8 +908,8 @@ pub async fn day_sparks(
     state: State<'_, AppState>,
     connection: String,
 ) -> Result<HashMap<String, Vec<f64>>, AppError> {
-    let whose = Whose::Of(connection);
-    let channel = state.history_channel()?;
+    let delayed = quotes::from_market(&connection);
+    let whose = Whose::of(&connection);
     let wanted = state
         .db
         .call(move |conn| {
@@ -849,6 +925,24 @@ pub async fn day_sparks(
         .await?;
     let last_night = perf::end_of_day(today().pred_opt().unwrap_or_else(today));
 
+    if delayed {
+        let mut sparks = HashMap::new();
+        for isin in wanted.into_keys() {
+            let Some(live) = state.prices.of(&connection, &isin) else {
+                continue;
+            };
+            if live.previous_close <= 0.0 || live.day != Some(today()) {
+                continue;
+            }
+            // One that fails does not take the others away.
+            if let Ok(series) = sync::quotes::day_series(&state.db, &state.market, &isin).await {
+                let now = Utc::now().timestamp();
+                sparks.insert(isin, day_spark_points(&series, live, last_night, now));
+            }
+        }
+        return Ok(sparks);
+    }
+    let channel = state.history_channel()?;
     let requests = wanted
         .into_iter()
         .filter_map(|(isin, exchange)| {
@@ -949,6 +1043,7 @@ fn detail(
         qty,
         pru: if qty > 0.0 { cost / qty } else { 0.0 },
         value,
+        unpriced: entries.iter().any(|entry| entry.unpriced),
         gain: value - cost,
         gain_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
         gain_today: {
@@ -1118,7 +1213,7 @@ async fn instrument_view(
     whose: Whose,
     isin: String,
 ) -> Result<InstrumentView, AppError> {
-    let live = state.prices.get(&isin);
+    let live = state.prices.shown(whose.connection(), &isin);
     state
         .db
         .call(move |conn| {
@@ -1347,7 +1442,7 @@ pub(crate) async fn watchlist_items(
     whose: &Whose,
     prices: &PriceBoard,
 ) -> Result<Vec<WatchItem>, AppError> {
-    let whose = whose.clone();
+    let (whose, shown) = (whose.clone(), whose.clone());
     let mut items = db
         .call(move |conn| {
             watch_lines(conn, &whose)?
@@ -1375,7 +1470,7 @@ pub(crate) async fn watchlist_items(
         })
         .await?;
     for item in &mut items {
-        if let Some(live) = prices.get(&item.isin) {
+        if let Some(live) = prices.shown(shown.connection(), &item.isin) {
             item.price = Some(live.price);
             item.day_change_pct = live.day_change_pct();
         }
@@ -1469,6 +1564,7 @@ pub async fn search(
             return Err(error);
         }
     };
+    let shown = whose.clone();
     let mut hits = state
         .db
         .call(move |conn| {
@@ -1496,7 +1592,7 @@ pub async fn search(
         })
         .await?;
     for hit in &mut hits {
-        if let Some(live) = state.prices.get(&hit.isin) {
+        if let Some(live) = state.prices.shown(shown.connection(), &hit.isin) {
             hit.price = Some(live.price);
             hit.day_change_pct = live.day_change_pct();
         }
@@ -1522,7 +1618,7 @@ pub(crate) async fn search_known(
     if words.is_empty() {
         return Ok(Vec::new());
     }
-    let whose = whose.clone();
+    let (whose, shown) = (whose.clone(), whose.clone());
     let mut hits = db
         .call(move |conn| {
             let held = repo::held(conn, &whose)?;
@@ -1562,7 +1658,7 @@ pub(crate) async fn search_known(
         })
         .await?;
     for hit in &mut hits {
-        if let Some(live) = prices.get(&hit.isin) {
+        if let Some(live) = prices.shown(shown.connection(), &hit.isin) {
             hit.price = Some(live.price);
             hit.day_change_pct = live.day_change_pct();
         }
@@ -1736,6 +1832,7 @@ mod day_curve_tests {
             isin: ISIN.into(),
             name: "Titre".into(),
             qty,
+            unpriced: false,
             holding: Holding {
                 movements,
                 closes: BTreeMap::from([(date(1), 100.0), (date(2), 103.0)]),

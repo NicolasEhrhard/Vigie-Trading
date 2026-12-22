@@ -7,6 +7,7 @@ use serde_json::{json, Map, Value};
 
 use crate::ai::analysis::Chart;
 use crate::commands::read_entries;
+use crate::db::quotes;
 use crate::db::repo::{self, Whose};
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
@@ -183,8 +184,12 @@ pub async fn instrument_context(
     let technical = fiche::technical_data(db, market, isin, today).await?;
     let news = fiche::news_items(db, isin).await?;
     let key = isin.to_owned();
+    let connection = whose.connection().unwrap_or_default().to_owned();
     let (row, closes) = db
-        .call(move |conn| Ok((repo::instrument_get(conn, &key)?, repo::closes(conn, &key)?)))
+        .call(move |conn| {
+            let closes = quotes::closes_for(conn, &connection, &key)?;
+            Ok((repo::instrument_get(conn, &key)?, closes))
+        })
         .await?;
     let name = row
         .as_ref()
@@ -220,7 +225,7 @@ pub async fn instrument_context(
     );
 
     // The price and the change of the day are those of Trade Republic.
-    let live = prices.get(isin);
+    let live = prices.shown(whose.connection(), isin);
     let last_close = closes.values().next_back().copied();
     let change = live.and_then(|live| live.day_change_pct()).or_else(|| {
         let mut last_two = closes.values().rev();
@@ -371,7 +376,7 @@ pub async fn brief_context(
             let own = perf::periods(std::slice::from_ref(&holding), today, now, value);
             let own = &own[0];
             let change = prices
-                .get(&entry.isin)
+                .of(&entry.connection_id, &entry.isin)
                 .and_then(|live| live.day_change_pct())
                 .or(own.pct);
             let mut line = Map::new();

@@ -43,6 +43,8 @@ import {
   pctPerso,
   qte,
   sensPerso,
+  closeNote,
+  UNPRICED_WHY,
 } from "../format";
 import { chartColours } from "../theme";
 import { drawPie, share } from "./camembert";
@@ -347,7 +349,8 @@ export function createBilanView(
   function renderHeader(bilan: Bilan): void {
     valueLine.textContent = montant(bilan.total, 0);
     if (bilan.totalIsClose) {
-      const note = node("span", "discret", " (cours de clôture)");
+      const note = node("span", "discret", ` (${closeNote(bilan)})`);
+      if (bilan.unpriced) note.title = UNPRICED_WHY;
       note.style.fontSize = "14px";
       note.style.fontWeight = "400";
       valueLine.append(note);
@@ -879,8 +882,8 @@ export function createBilanView(
       const swatch = node("span", "compte");
       swatch.style.background = accountColours[position.account];
       account.append(swatch, nomCompte(position.account));
-      const latent = cell("", sold ? "num" : `num ${sensPerso(position.latent)}`);
-      if (sold) latent.textContent = "—";
+      const latent = cell("", sold || position.unpriced ? "num" : `num ${sensPerso(position.latent)}`);
+      if (sold || position.unpriced) latent.textContent = "—";
       else {
         latent.append(montantSigne(position.latent, 0));
         if (position.latentPct !== undefined) {
@@ -893,7 +896,7 @@ export function createBilanView(
         cell(qte(position.qty)),
         cell(sold ? "—" : nombre(position.pru)),
         cell(sold || position.price === undefined ? "—" : nombre(position.price)),
-        cell(sold ? "—" : montant(position.value, 0)),
+        cell(sold || position.unpriced ? "—" : montant(position.value, 0)),
         cell(sold ? "—" : `${nombre(position.weightPct)} %`),
         latent,
         cell(position.dividends > 0 ? montant(position.dividends) : "—"),

@@ -24,7 +24,7 @@ function notice(card: ConnectionCard): Notice | null {
           text: " Si tu as acheté ou vendu depuis, importe la suite.",
           action,
         }
-      : { tone: "", strong: `Opérations jusqu'au ${day}`, text: `, lues dans ton fichier ${card.label}`, action };
+      : { tone: "", strong: `Opérations jusqu'au ${day}`, text: " · cours Yahoo, différés", action };
   }
   const meanwhile = isCash(card)
     ? " En attendant, tu vois les derniers cours de clôture."

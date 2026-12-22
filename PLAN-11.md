@@ -83,7 +83,7 @@ La migration tient dans une transaction, comme les précédentes : si elle écho
 
 **Lot 110 — L'import dans Vigie.** *Fait.* Commandes `import_preview` (n'écrit rien) et `import_commit` (une transaction). Formulaire `xtb.ts`, « Importer la suite », bandeau, retrait. Les quantités calculées sont comparées aux positions du fichier s'il les contient ; un écart est montré avant l'ajout.
 
-**Lot 111 — Les cours.** D6 : une boucle de marché qui ne dépend pas de la session Trade Republic.
+**Lot 111 — Les cours.** *Fait.* D6 : une boucle de marché qui ne dépend pas de la session Trade Republic (`sync/quotes.rs`). La place est choisie en euros d'abord, puis contrôlée avec les prix payés. Les clôtures d'avant une division d'actions sont rendues telles qu'elles étaient cotées. Les taux viennent des fichiers publiés par la BCE (`eurofxref-hist`), l'autre service répondant en 20 à 35 secondes. Un titre sans aucun cours affiche « — » ; dans les totaux, il compte au dernier prix payé, et Vigie dit combien de titres sont dans ce cas.
 
 **Lot 112 — Les textes.** Remplacer les noms en dur par le nom de la connexion et la vraie source des prix. Passer chaque page avec XTB seul, puis avec les deux courtiers.
 

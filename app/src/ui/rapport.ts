@@ -13,7 +13,7 @@ import {
   type Scope,
   type TaxScreen,
 } from "../api";
-import { dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
+import { closeNote, dateFr, eur, eurSigne, MOIS, nomCompte, nombre, parisDay, pct, quantite, sens } from "../format";
 import { isMac } from "../platform";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -218,7 +218,7 @@ function bilanReport(bilan: Bilan, scope: Scope, year: number): HTMLElement[] {
     box.append(el("span", "", label), el("b", className, value));
     if (note) box.appendChild(el("small", "", note));
   };
-  figure("Valeur actuelle", eur(bilan.total, 0), bilan.totalIsClose ? "cours de clôture" : undefined);
+  figure("Valeur actuelle", eur(bilan.total, 0), bilan.totalIsClose ? closeNote(bilan) : undefined);
   figure("Gain du jour", eurSigne(bilan.today.gain), pct(bilan.today.pct), sens(bilan.today.gain));
   for (const period of bilan.periods) figure(period.label, eurSigne(period.gain, 0), pct(period.pct), sens(period.gain));
   if (bilan.irr !== undefined) figure("Rendement annuel moyen", pct(bilan.irr), bilan.irrNote, sens(bilan.irr));
@@ -255,9 +255,9 @@ function bilanReport(bilan: Bilan, scope: Scope, year: number): HTMLElement[] {
       nomCompte(position.account),
       gone ? "—" : quantite(position.qty),
       gone ? "—" : nombre(position.pru),
-      gone ? "—" : eur(position.value, 0),
+      gone || position.unpriced ? "—" : eur(position.value, 0),
       gone ? "—" : `${nombre(position.weightPct)} %`,
-      gone ? "—" : gainCell(position.latent, 0),
+      gone || position.unpriced ? "—" : gainCell(position.latent, 0),
       position.dividends > 0 ? eur(position.dividends) : "—",
       gainCell(position.yearGain, 0),
     ];

@@ -4,10 +4,11 @@
 use std::collections::BTreeMap;
 
 use chrono::{Months, NaiveDate};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 
+use crate::db::quotes;
 use crate::db::repo::{self, Whose};
 use crate::domain::closes::close_at;
 use crate::error::AppError;
@@ -56,15 +57,12 @@ pub(crate) fn american(
         if repo::instrument_get(conn, &row.isin)?.is_none_or(|found| found.kind != "STOCK") {
             continue;
         }
-        let price = match prices.get(&row.isin) {
+        let connection = whose.connection().unwrap_or_default();
+        let price = match prices.of(connection, &row.isin) {
             Some(live) => Some(live.price),
-            None => conn
-                .query_row(
-                    "SELECT close FROM tr_daily_close WHERE isin = ?1 ORDER BY day DESC LIMIT 1",
-                    [&row.isin],
-                    |found| found.get(0),
-                )
-                .optional()?,
+            None => quotes::closes_for(conn, connection, &row.isin)?
+                .into_values()
+                .next_back(),
         };
         value += price.map_or(0.0, |price| price * row.qty);
     }

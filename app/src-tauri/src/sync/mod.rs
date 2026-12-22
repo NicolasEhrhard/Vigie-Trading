@@ -18,7 +18,7 @@ use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use crate::alerts::{self, Triggered};
 use crate::broker::catalogue;
 use crate::broker::Connector;
-use crate::db::Db;
+use crate::db::{quotes as quotes_db, Db};
 use crate::error::{AppError, ErrorLog};
 use crate::market::Market;
 use crate::tr::auth::TrSession;
@@ -44,6 +44,8 @@ pub struct PriceUpdate {
     pub isin: String,
     pub price: f64,
     pub day_change_pct: Option<f64>,
+    /// A delayed price of the public market, for the brokers that give none.
+    pub market: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -85,9 +87,12 @@ impl LivePrice {
 struct Prices {
     latest: HashMap<String, LivePrice>,
     changed: HashSet<String>,
+    /// The delayed prices of the public market, apart from those of Trade Republic.
+    market: HashMap<String, LivePrice>,
 }
 
-/// Last Trade Republic price of each followed instrument.
+/// Last Trade Republic price of each followed instrument, and last price of the public market of
+/// what is held elsewhere.
 #[derive(Clone, Default)]
 pub struct PriceBoard(Arc<Mutex<Prices>>);
 
@@ -103,8 +108,46 @@ impl PriceBoard {
         }
     }
 
+    /// The price that values what `connection` holds: its own, or that of the market.
+    pub fn of(&self, connection: &str, isin: &str) -> Option<LivePrice> {
+        let prices = self.lock();
+        if quotes_db::from_market(connection) {
+            prices.market.get(isin).copied()
+        } else {
+            prices.latest.get(isin).copied()
+        }
+    }
+
+    /// The price to show in the space of a connection, for an instrument it may not hold: for
+    /// want of a price of the market, the one of Trade Republic.
+    pub fn shown(&self, connection: Option<&str>, isin: &str) -> Option<LivePrice> {
+        connection
+            .and_then(|connection| self.of(connection, isin))
+            .or_else(|| self.get(isin))
+    }
+
+    /// The best price known, for an alert, which belongs to no broker.
+    pub fn any(&self, isin: &str) -> Option<LivePrice> {
+        let prices = self.lock();
+        let live = prices.latest.get(isin).or_else(|| prices.market.get(isin));
+        live.copied()
+    }
+
+    /// Returns whether the price changed.
+    pub fn update_market(&self, isin: &str, price: LivePrice) -> bool {
+        self.lock().market.insert(isin.to_owned(), price) != Some(price)
+    }
+
+    /// Forgets the prices of the market of the other instruments.
+    pub fn keep_market(&self, wanted: impl Fn(&str) -> bool) {
+        self.lock().market.retain(|isin, _| wanted(isin));
+    }
+
+    /// Forgets the prices of Trade Republic: its session is over. Those of the market stay.
     pub fn clear(&self) {
-        *self.lock() = Prices::default();
+        let mut prices = self.lock();
+        prices.latest.clear();
+        prices.changed.clear();
     }
 
     /// The prices that changed since the last call.
@@ -119,6 +162,7 @@ impl PriceBoard {
                     isin,
                     price: live.price,
                     day_change_pct: live.day_change_pct(),
+                    market: false,
                 })
             })
             .collect()
@@ -258,6 +302,7 @@ struct Synchroniser {
 mod broker;
 pub mod leverage;
 mod market;
+pub mod quotes;
 
 // The control of the quantities runs in `broker`; the photograph reads it from here.
 #[cfg(test)]

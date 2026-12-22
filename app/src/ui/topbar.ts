@@ -1,5 +1,5 @@
 import type { PortfolioSummary } from "../api";
-import { montant, montantSigne, parisParts, pctPerso, sensPerso } from "../format";
+import { closeNote, montant, montantSigne, parisParts, pctPerso, sensPerso, UNPRICED_WHY } from "../format";
 import type { View } from "../state";
 
 /** The total and the gain of the day of the broker open; « — » for what is not known. */
@@ -29,7 +29,8 @@ export function showTotals(summary: PortfolioSummary): void {
   // The note stands under the figure, so that the bar keeps its height in a narrow window.
   if (summary.totalIsClose) {
     const note = document.createElement("small");
-    note.textContent = "cours de clôture";
+    note.textContent = closeNote(summary);
+    if (summary.unpriced) note.title = UNPRICED_WHY;
     total.appendChild(note);
   }
   if (dayPoints.length) {

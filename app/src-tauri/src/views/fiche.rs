@@ -159,6 +159,9 @@ pub(crate) struct SheetPosition {
     pub(crate) qty: f64,
     pub(crate) pru: f64,
     pub(crate) value: f64,
+    /// No price is known: `value` is what was last paid.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) unpriced: bool,
     pub(crate) latent: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) latent_pct: Option<f64>,
@@ -438,6 +441,7 @@ pub(crate) fn sheet_position(
         qty,
         pru: cost / qty,
         value,
+        unpriced: mine.iter().any(|entry| entry.unpriced),
         latent: value - cost,
         latent_pct: (cost > 0.0).then(|| (value / cost - 1.0) * 100.0),
         weight_pct: if total > 0.0 {

@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use chrono::NaiveDate;
-use rusqlite::OptionalExtension;
 use serde::Serialize;
 use tauri::State;
 
+use crate::db::quotes;
 use crate::db::repo::{self, Whose};
 use crate::domain::outlook::{self, Case};
 use crate::error::AppError;
@@ -124,18 +124,18 @@ pub async fn outlook_get(
         }
         None => (BTreeMap::new(), "EUR".to_owned()),
     };
-    let live = state.prices.get(&isin).map(|live| live.price);
+    let live = state
+        .prices
+        .shown(whose.connection(), &isin)
+        .map(|live| live.price);
     let key = isin.clone();
     let line = state
         .db
         .call(move |conn| {
-            let close: Option<f64> = conn
-                .query_row(
-                    "SELECT close FROM tr_daily_close WHERE isin = ?1 ORDER BY day DESC LIMIT 1",
-                    [&key],
-                    |row| row.get(0),
-                )
-                .optional()?;
+            let connection = whose.connection().unwrap_or_default();
+            let close = quotes::closes_for(conn, connection, &key)?
+                .into_values()
+                .next_back();
             let qty = repo::held(conn, &whose)?
                 .iter()
                 .filter(|row| row.isin == key)

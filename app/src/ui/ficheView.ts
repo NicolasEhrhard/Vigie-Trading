@@ -33,8 +33,9 @@ import {
   sens,
   sensPerso,
   signe,
+  NO_PRICE,
 } from "../format";
-import { marketLive, NEEDS_CONNECTION, onMarketChange } from "../marche";
+import { listCanChange, marketLive, NEEDS_CONNECTION, onMarketChange } from "../marche";
 import { FICHE_RANGES, remember, state, type FicheChart, type FicheRange } from "../state";
 import { createAttentes } from "./attentesView";
 import { AI_SHEET_WARNING, createInstrumentBanner, sourceList } from "./claudeCard";
@@ -263,8 +264,8 @@ export function createFicheView(deps: {
     follow.hidden = !instrument;
     follow.textContent = instrument?.watched ? "★ Ne plus suivre" : "☆ Suivre";
     // The list belongs to the source of the market: without it, nothing can be changed.
-    follow.disabled = !marketLive();
-    follow.title = marketLive() ? "" : NEEDS_CONNECTION;
+    follow.disabled = !listCanChange();
+    follow.title = listCanChange() ? "" : NEEDS_CONNECTION;
   }
 
   find("#ficheSuivre").addEventListener("click", async (event) => {
@@ -279,7 +280,7 @@ export function createFicheView(deps: {
       // Recorded by the core, and shown by the status indicator.
       report(error);
     } finally {
-      button.disabled = !marketLive();
+      button.disabled = !listCanChange();
     }
   });
   onMarketChange(() => renderHeader());
@@ -485,11 +486,13 @@ export function createFicheView(deps: {
       return;
     }
     // The shares are worth the live price when there is one.
-    const current = price();
+    const current = position.unpriced ? undefined : price();
     const value = current === undefined ? position.value : position.qty * current;
     const latent = value - position.qty * position.pru;
     const latentPct = position.pru > 0 ? (value / (position.qty * position.pru) - 1) * 100 : undefined;
-    const gain = node("div", `num ${sensPerso(latent)}`, `${montantSigne(latent)} (${pctPerso(latentPct)}) de gain latent`);
+    const gain = position.unpriced
+      ? node("div", "discret", NO_PRICE)
+      : node("div", `num ${sensPerso(latent)}`, `${montantSigne(latent)} (${pctPerso(latentPct)}) de gain latent`);
     gain.style.margin = "2px 0 8px";
     const lines: Figure[] = [
       { label: "Quantité", value: qte(position.qty) },
@@ -502,7 +505,7 @@ export function createFicheView(deps: {
     figures(table, lines);
     host.append(
       node("div", "sous", `Dans mon ${nomCompte(position.account)}`),
-      node("div", "gros num", montant(value)),
+      node("div", "gros num", position.unpriced ? "—" : montant(value)),
       gain,
       table,
     );

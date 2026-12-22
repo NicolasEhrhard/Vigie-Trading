@@ -1,6 +1,7 @@
 //! Exchange prices (§ 4.3), always with `period1`/`period2`, never `range`; results and
 //! funds (PLAN-4 § 4.1), which need a cookie and a token.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -45,6 +46,22 @@ struct Series {
     #[serde(default)]
     timestamp: Vec<i64>,
     indicators: Indicators,
+    #[serde(default)]
+    events: Events,
+}
+
+#[derive(Deserialize, Default)]
+struct Events {
+    #[serde(default)]
+    splits: HashMap<String, Split>,
+}
+
+/// Shares divided (or grouped) at a date: 10 for 1, say.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Split {
+    date: i64,
+    numerator: f64,
+    denominator: f64,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +69,8 @@ struct Series {
 struct Meta {
     currency: Option<String>,
     exchange_name: Option<String>,
+    regular_market_price: Option<f64>,
+    regular_market_time: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +97,35 @@ pub struct History {
     pub candles: Vec<Candle>,
     pub currency: Option<String>,
     pub exchange_name: Option<String>,
+    /// The splits of the period, when they were asked for.
+    pub splits: Vec<Split>,
+    /// The last price of the regular session: `(unix seconds, price)`.
+    pub last: Option<(i64, f64)>,
+}
+
+impl History {
+    /// The closes as they were quoted: Yahoo divides those before a split, while the operations
+    /// of that time count the shares of that time. The period has to go to now.
+    ///
+    /// Yahoo often leaves the last closes empty for hours: the last price ends the list.
+    pub fn as_quoted(&self) -> Vec<(i64, f64)> {
+        let last = self.last.filter(|(t, price)| {
+            *price > 0.0 && self.candles.last().is_none_or(|candle| candle.t < *t)
+        });
+        self.candles
+            .iter()
+            .map(|candle| {
+                let factor: f64 = self
+                    .splits
+                    .iter()
+                    .filter(|split| split.date > candle.t && split.denominator > 0.0)
+                    .map(|split| split.numerator / split.denominator)
+                    .product();
+                (candle.t, candle.c * factor)
+            })
+            .chain(last)
+            .collect()
+    }
 }
 
 /// Why a history could not be read.
@@ -153,6 +201,11 @@ fn parse(body: &str) -> Result<History, Failure> {
         candles,
         currency: series.meta.currency,
         exchange_name: series.meta.exchange_name,
+        splits: series.events.splits.into_values().collect(),
+        last: series
+            .meta
+            .regular_market_time
+            .zip(series.meta.regular_market_price),
     })
 }
 
@@ -184,9 +237,11 @@ impl Market {
             candles: Vec::new(),
             currency: None,
             exchange_name: None,
+            splits: Vec::new(),
+            last: None,
         };
         for (start, end) in slices(interval, from, to) {
-            let part = self.yahoo_slice(symbol, interval, start, end).await?;
+            let part = self.yahoo_slice(symbol, interval, start, end, "").await?;
             history.currency = part.currency.or(history.currency);
             history.exchange_name = part.exchange_name.or(history.exchange_name);
             history.candles.extend(part.candles);
@@ -194,6 +249,12 @@ impl Market {
         history.candles.sort_by_key(|candle| candle.t);
         history.candles.dedup_by_key(|candle| candle.t);
         Ok(history)
+    }
+
+    /// Daily candles between two unix times, with the splits.
+    pub async fn yahoo_daily(&self, symbol: &str, from: i64, to: i64) -> Result<History, Failure> {
+        self.yahoo_slice(symbol, Interval::D1, from, to, "&events=split")
+            .await
     }
 
     /// Waits for the pause between two calls to Yahoo.
@@ -342,10 +403,11 @@ impl Market {
         interval: Interval,
         from: i64,
         to: i64,
+        more: &str,
     ) -> Result<History, Failure> {
         self.yahoo_pace().await;
         let url = format!(
-            "{BASE}/{}?period1={from}&period2={to}&interval={}",
+            "{BASE}/{}?period1={from}&period2={to}&interval={}{more}",
             urlencoding::encode(symbol),
             interval.as_str()
         );
@@ -381,6 +443,20 @@ mod tests {
     use super::*;
     use crate::db::{repo, Db};
     use crate::error::ErrorLog;
+
+    #[test]
+    fn the_closes_before_a_split_are_given_back_as_they_were_quoted() {
+        let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":13.0,
+            "regularMarketTime":3500},"timestamp":[1000,2000,3000],
+            "events":{"splits":{"2000":{"date":2000,"numerator":10.0,"denominator":1.0}}},
+            "indicators":{"quote":[{"close":[11.0,12.0,null]}]}}],"error":null}}"#;
+        let history = parse(body).unwrap();
+        // The day without a close takes the last price.
+        assert_eq!(
+            history.as_quoted(),
+            [(1000, 110.0), (2000, 12.0), (3500, 13.0)]
+        );
+    }
 
     #[test]
     fn skips_points_without_a_close() {

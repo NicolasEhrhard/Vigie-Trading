@@ -37,6 +37,29 @@ const EXCHANGES: [(&str, &[&str]); 13] = [
     ("SE", &["SS"]),
 ];
 
+/// The symbol of Yahoo for one of XTB, `AIR.FR`: the exchanges end their symbols otherwise. The
+/// ISIN was not looked at.
+pub fn yahoo_symbol(code: &str) -> Option<String> {
+    let (ticker, place) = code.rsplit_once('.')?;
+    let end = match place {
+        "US" => "",
+        "FR" => ".PA",
+        "DE" => ".DE",
+        "UK" => ".L",
+        "NL" => ".AS",
+        "IT" => ".MI",
+        "ES" => ".MC",
+        "BE" => ".BR",
+        "CH" => ".SW",
+        "PT" => ".LS",
+        "PL" => ".WA",
+        "DK" => ".CO",
+        "SE" => ".ST",
+        _ => return None,
+    };
+    (!ticker.is_empty()).then(|| format!("{}{end}", ticker.replace(['.', '/', ' '], "-")))
+}
+
 /// Results of a search kept: by symbol the right one comes first, by name it may come later.
 const BY_SYMBOL: usize = 3;
 const BY_NAME: usize = 5;

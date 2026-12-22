@@ -1,4 +1,4 @@
-import { catalogueList, connectionsList, onConnectionsChanged, type ConnectionsView } from "./api";
+import { brokerNow, catalogueList, connectionsList, onConnectionsChanged, type ConnectionsView } from "./api";
 
 /**
  * Whether a source of prices in real time answers (PLAN-8 D5). The screens read this, never the
@@ -12,6 +12,16 @@ let latest: ConnectionsView | null = null;
 const viewListeners = new Set<(view: ConnectionsView) => void>();
 
 export const marketLive = () => live;
+
+/** Whether the broker of the pages gives no price: theirs come from the public market, delayed. */
+export const delayedPrices = () =>
+  latest?.connections.find((card) => card.id === brokerNow())?.capabilities.livePrices === false;
+
+/** Whether prices can come for the pages: from the source in real time, or from the market. */
+export const pricesCome = () => live || delayedPrices();
+
+/** Whether the list of what is watched can change: Vigie keeps it for a broker without prices. */
+export const listCanChange = pricesCome;
 
 /** Name of the connection that carries the source of the market; empty while unknown. */
 export const marketName = () => name;

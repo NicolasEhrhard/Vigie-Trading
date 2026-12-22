@@ -234,6 +234,10 @@ async fn portfolio_summary(
                 number(entry.price(env.prices).map(|(price, _)| price)),
             );
             line.insert("valeur".into(), json!(r2(value)));
+            if entry.unpriced {
+                let note = "Aucun cours connu : valeur au dernier prix payé, gain inconnu.";
+                line.insert("sansCours".into(), json!(note));
+            }
             line.insert(
                 "poidsPct".into(),
                 json!(if total > 0.0 {

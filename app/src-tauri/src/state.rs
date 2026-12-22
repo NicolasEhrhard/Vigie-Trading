@@ -135,6 +135,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub session: Arc<TrSession>,
     pub prices: PriceBoard,
+    /// Asks the prices of the public market to be read now.
+    pub quotes: Arc<tokio::sync::Notify>,
     pub market: Arc<Market>,
     /// The chart on screen, whose candles are kept up to date.
     pub displayed: watch::Sender<Option<Displayed>>,
@@ -191,6 +193,7 @@ impl AppState {
             http,
             session,
             prices: PriceBoard::default(),
+            quotes: Arc::default(),
             market,
             displayed: watch::channel(None).0,
             sheet_refreshing: Mutex::default(),
@@ -207,7 +210,7 @@ impl AppState {
 
     /// Judges the alerts of an instrument against what is already known of it.
     pub async fn check_alerts_now(&self, isin: &str) {
-        if let Some(live) = self.prices.get(isin) {
+        if let Some(live) = self.prices.any(isin) {
             sync::check_alerts(&self.db, &self.errors, &self.emit, isin, live).await;
         }
         let (today, now) = alerts::today_and_now();
@@ -315,15 +318,31 @@ impl AppState {
     /// The accounts of a connection changed without a synchronisation (a file was read, or what
     /// it gave was removed): every screen reads again.
     pub fn accounts_changed(&self) {
+        self.quotes.notify_one();
         (self.emit)(Event::ConnectionsChanged);
         (self.emit)(Event::Done(crate::sync::Done::Transactions));
     }
 
     pub fn request_sync(&self, request: Request) {
+        if matches!(request, Request::WatchlistChanged | Request::AlertsChanged) {
+            self.quotes.notify_one();
+        }
         self.connections.with(TRADE_REPUBLIC_CONNECTION, |live| {
             // Fails only when the synchronisation has just been stopped.
             let _ = live.requests.send(request);
         });
+    }
+
+    /// What the loop of the prices of the public market works with.
+    pub fn market_quotes(&self) -> sync::quotes::Quotes {
+        sync::quotes::Quotes {
+            db: self.db.clone(),
+            errors: self.errors.clone(),
+            market: Arc::clone(&self.market),
+            prices: self.prices.clone(),
+            emit: Arc::clone(&self.emit),
+            wake: Arc::clone(&self.quotes),
+        }
     }
 
     /// Opens the main channel and synchronises once connected; stops both when the

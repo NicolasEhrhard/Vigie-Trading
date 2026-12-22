@@ -56,7 +56,7 @@ import { createFiscaliteDashboard, createFiscaliteModes } from "./ui/fiscaliteDa
 import { createFiscaliteView } from "./ui/fiscaliteView";
 import { createFocusPanel } from "./ui/focusPanel";
 import { createGainsPanel } from "./ui/gainsPanel";
-import { marketLive, onConnectionsView, onMarketChange, startMarket } from "./marche";
+import { delayedPrices, onConnectionsView, onMarketChange, pricesCome, startMarket } from "./marche";
 import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
 import { isCash } from "./ui/courtiers/choix";
@@ -526,7 +526,7 @@ async function start(): Promise<void> {
       dayPanel.showCurve(kept.points);
     }
     // Nothing is asked without a source of the market: it is asked again when one answers.
-    if (fresh || !marketLive()) return;
+    if (fresh || !pricesCome()) return;
     dayCurves.set(id, { at: Date.now(), points: [] });
     try {
       const points = await dayCurve();
@@ -548,7 +548,7 @@ async function start(): Promise<void> {
   /** The curves of the list move slowly too; asked again sooner while there is none. */
   let daySparksAt = 0;
   async function showDaySparks(): Promise<void> {
-    if (!marketLive()) return;
+    if (!pricesCome()) return;
     if (Date.now() - daySparksAt < DAY_CURVE_MS) return;
     daySparksAt = Date.now();
     const sooner = DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
@@ -595,7 +595,15 @@ async function start(): Promise<void> {
 
   const actualitesAfterNews = throttled(() => actualites.load(), SYNC_REFRESH_MS);
 
-  await onPrices((updates) => {
+  // What a broker without prices holds follows the delayed ones: a price in real time of the same
+  // title would not be the one its figures are made of.
+  const delayed = new Set<string>();
+  await onPrices((received) => {
+    for (const { isin, market } of received) if (market) delayed.add(isin);
+    const updates = received.filter(({ isin, market }) =>
+      delayedPrices() ? market || !delayed.has(isin) : !market,
+    );
+    if (!updates.length) return;
     actualites.prices(updates);
     watchlist.prices(updates);
     chart.prices(updates);

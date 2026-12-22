@@ -39,7 +39,7 @@ import {
   type Unit,
 } from "../api";
 import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
-import { marketLive, NEEDS_CONNECTION, onMarketChange } from "../marche";
+import { listCanChange, NEEDS_CONNECTION, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
 import { chartColours } from "../theme";
@@ -561,8 +561,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     follow.hidden = !current;
     follow.textContent = current?.watched ? "★ Ne plus suivre" : "☆ Suivre";
     // The list belongs to the source of the market: without it, nothing can be changed.
-    follow.disabled = !marketLive();
-    follow.title = marketLive() ? "" : NEEDS_CONNECTION;
+    follow.disabled = !listCanChange();
+    follow.title = listCanChange() ? "" : NEEDS_CONNECTION;
 
     const selected = selectedSource();
     const options = (current?.sources ?? []).map((source) => {
@@ -1201,7 +1201,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
       // Recorded by the core, and shown by the status indicator.
       console.error(error);
     } finally {
-      follow.disabled = !marketLive();
+      follow.disabled = !listCanChange();
     }
   });
   onMarketChange(() => renderHeader());

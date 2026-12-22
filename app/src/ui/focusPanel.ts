@@ -9,7 +9,7 @@ import {
   type PositionDetail,
 } from "../api";
 import { alertRow } from "./alertesPanel";
-import { dateFr, eur, montant, montantSigne, nomCompte, parisDay, pctPerso, qte, sensPerso } from "../format";
+import { dateFr, eur, montant, montantSigne, NO_PRICE, nomCompte, parisDay, pctPerso, qte, sensPerso } from "../format";
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -132,20 +132,24 @@ export function createFocusPanel() {
       );
     } else {
       const content = node("div", "contenu");
-      const gain = node(
-        "div",
-        `num depuis-achat ${sensPerso(detail.gain)}`,
-        `${montantSigne(detail.gain)} (${pctPerso(detail.gainPct)}) depuis l'achat`,
-      );
+      const gain = detail.unpriced
+        ? node("div", "depuis-achat discret", NO_PRICE)
+        : node(
+            "div",
+            `num depuis-achat ${sensPerso(detail.gain)}`,
+            `${montantSigne(detail.gain)} (${pctPerso(detail.gainPct)}) depuis l'achat`,
+          );
       const figures = node("div", "chiffres num");
       const figure = (label: string, value: string, tone = "") => {
         figures.append(node("span", "discret", label), node("span", tone, value));
       };
       figure("Quantité", qte(detail.qty));
       figure("Prix de revient", eur(detail.pru));
-      figure("Gain aujourd'hui", montantSigne(detail.gainToday), sensPerso(detail.gainToday));
+      if (!detail.unpriced) {
+        figure("Gain aujourd'hui", montantSigne(detail.gainToday), sensPerso(detail.gainToday));
+      }
       figure("Dividendes reçus", montant(detail.dividends));
-      content.append(node("div", "gros num", montant(detail.value)), gain, figures);
+      content.append(node("div", "gros num", detail.unpriced ? "—" : montant(detail.value)), gain, figures);
       positionBlock.replaceChildren(
         node("h2", "", `Ma position dans mon ${nomCompte(detail.account)}`),
         content,

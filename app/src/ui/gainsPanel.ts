@@ -142,7 +142,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
         const gain = position.gainPct;
         row.append(
           titleCell(position),
-          cell("td", "num", montant(position.value, 0)),
+          cell("td", "num", position.unpriced ? "—" : montant(position.value, 0)),
           cell("td", gain === undefined ? "num" : `num ${sensPerso(gain)}`, pctPerso(gain)),
         );
         row.tabIndex = 0;

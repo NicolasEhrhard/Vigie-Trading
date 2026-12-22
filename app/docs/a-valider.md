@@ -1650,7 +1650,7 @@ Vérifié : tests ; vrai export de l'utilisateur importé dans une base en mémo
 
 Pas essayé : la vraie fenêtre de Vigie (dont le glisser-déposer), la vraie recherche de Trade Republic, un export de PEA.
 
-Limite jusqu'au lot 111 : un titre détenu chez XTB seulement n'a pas encore de cours Yahoo.
+Un titre détenu chez XTB seulement n'avait pas encore de cours Yahoo : réglé au lot 111.
 
 ## Screener (après la 0.12.0)
 
@@ -1689,3 +1689,24 @@ Choix faits en route :
 7. Corrigé en passant : Vigie ouverte sur IG dessinait le graphique de Trade Republic écrasé au premier passage.
 
 Reste ouvert : les textes « Trade Republic » écrits en dur s'affichent encore chez XTB (sous le graphique, dans la fiche, la fiscalité et ses exports). C'est le lot 112 de PLAN-11.
+
+## Étape 11 — Lot 111 : les cours sans Trade Republic
+
+`sync/quotes.rs` : une boucle à part, lancée avec Vigie. Elle lit les cours des titres détenus, suivis ou sous alerte toutes les 5 minutes, fenêtre visible, et ne fait rien sans compte XTB. Les clôtures vont dans `market_daily_close`, en euros ; `tr_daily_close` n'est jamais écrit par XTB.
+
+- **Chaque courtier garde ses prix** : un titre détenu des deux côtés vaut le prix Trade Republic chez l'un et le cours Yahoo chez l'autre. La fin de la session Trade Republic n'efface que ses prix.
+- **Place** : en euros d'abord, puis les autres, converties au taux de la BCE du jour. Une place dont les clôtures s'éloignent des prix payés (rapport hors de 0,7 à 1,43 pour plus de la moitié des opérations) est refusée. Deux places ne se mélangent jamais.
+- **Division d'actions** : Yahoo divise les anciennes clôtures ; Vigie les rend telles qu'elles étaient cotées, car les opérations comptent les actions de l'époque.
+- **BCE** : fichiers `eurofxref-hist`. L'autre service de la BCE, par devise et période, a répondu en 20 à 50 secondes à l'essai.
+- **Yahoo en panne** : les dernières clôtures restent, annoncées comme telles, et la recherche reprend au tour suivant.
+- **Titre sans aucun cours** : « — » sur sa ligne. Dans les totaux, il compte au dernier prix payé, et Vigie écrit « 1 titre sans cours ».
+
+Choix faits seul, à confirmer :
+
+1. Compter un titre sans cours au dernier prix payé. Le compter à zéro ferait apparaître une perte qui n'existe pas.
+2. Avant la première clôture connue, les prix payés servent de clôtures : sinon la vente d'un titre sorti de la cote passerait pour un gain.
+3. Une alerte sur un titre détenu chez les deux est jugée sur le prix en temps réel de Trade Republic quand il y en a un.
+
+Vérifié : place en dollars, en pence, jour férié, division, Yahoo en panne, Trade Republic déconnecté ; photographies identiques. Vrais services interrogés avec quatre titres publics et des opérations inventées. Banc d'essai `scripts/etape11-import.html#sanscours`.
+
+Pas essayé : la vraie fenêtre de Vigie avec le vrai export. Les courbes n'ont été vues qu'avec de fausses données.

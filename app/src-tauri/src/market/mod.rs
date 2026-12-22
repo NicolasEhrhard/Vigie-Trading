@@ -2,6 +2,7 @@
 
 pub mod binance;
 pub mod candles;
+pub mod ecb;
 pub mod fundamentals;
 pub mod google_news;
 pub mod openfigi;
@@ -65,6 +66,22 @@ impl Market {
             unresolved: Default::default(),
             daily: broadcast::channel(64).0,
         })
+    }
+
+    /// A market no service of which answers.
+    #[cfg(test)]
+    pub fn unreachable(db: Db, errors: ErrorLog) -> Self {
+        let nowhere = || {
+            reqwest::Client::builder()
+                .proxy(reqwest::Proxy::all("http://127.0.0.1:1").unwrap())
+                .build()
+                .unwrap()
+        };
+        Self {
+            http: nowhere(),
+            yahoo_http: nowhere(),
+            ..Self::new(db, errors).unwrap()
+        }
     }
 
     /// The series of daily candles completed from now on.

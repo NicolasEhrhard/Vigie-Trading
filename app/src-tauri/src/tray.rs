@@ -239,7 +239,7 @@ async fn check_portfolio(state: &AppState, entries: Option<&[Entry]>, day: Optio
     let current = entries
         .iter()
         .filter(|entry| entry.qty > 0.0)
-        .filter_map(|entry| state.prices.get(&entry.isin)?.day)
+        .filter_map(|entry| state.prices.of(&entry.connection_id, &entry.isin)?.day)
         .any(|day| day == today);
     if !current {
         return;

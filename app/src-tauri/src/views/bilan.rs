@@ -76,6 +76,9 @@ pub struct PositionRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     price: Option<f64>,
     value: f64,
+    /// No price is known: `value` is what was last paid.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unpriced: bool,
     weight_pct: f64,
     latent: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +110,9 @@ pub struct BilanView {
     expected_dividends: ExpectedDividends,
     total: f64,
     total_is_close: bool,
+    /// Lines held without a price, counted at what was last paid.
+    #[serde(skip_serializing_if = "crate::commands::is_zero")]
+    unpriced: usize,
     today: TodayGain,
     periods: Vec<PeriodGain>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -314,6 +320,7 @@ fn position_rows(
                 pru: if qty > 0.0 { cost / qty } else { 0.0 },
                 price: group[0].price(prices).map(|(price, _)| price),
                 value,
+                unpriced: group.iter().any(|entry| entry.unpriced),
                 weight_pct: if total > 0.0 {
                     value / total * 100.0
                 } else {
@@ -796,6 +803,7 @@ fn build(
         expected_dividends: expected_dividends(&entries, today),
         total,
         total_is_close,
+        unpriced: crate::commands::unpriced(&entries),
         today: today_gain,
         periods,
         irr: annual.rate,
@@ -902,6 +910,7 @@ pub(crate) fn scope_allocation(
             isin: entry.isin.clone(),
             name: entry.name.clone(),
             qty: entry.qty,
+            unpriced: entry.unpriced,
             // Only the last close serves, when no live price is known.
             holding: Holding {
                 movements: Vec::new(),
@@ -1397,6 +1406,7 @@ mod tests {
             isin: ISIN.into(),
             name: "Société".into(),
             qty,
+            unpriced: false,
             holding: Holding {
                 movements,
                 closes: BTreeMap::new(),

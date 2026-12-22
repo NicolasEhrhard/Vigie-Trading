@@ -113,3 +113,14 @@ export function ilYa(ts: number, now: number): string {
 export function css(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
+
+/** Said where a position has no price. */
+export const NO_PRICE = "Aucun cours connu";
+export const UNPRICED_WHY =
+  "Aucun cours n'a été trouvé pour ces titres : ils comptent au dernier prix payé.";
+
+/** Under a total that is not made of prices of now only. */
+export function closeNote({ unpriced = 0 }: { unpriced?: number }): string {
+  if (!unpriced) return "cours de clôture";
+  return `${unpriced} ${unpriced > 1 ? "titres" : "titre"} sans cours`;
+}

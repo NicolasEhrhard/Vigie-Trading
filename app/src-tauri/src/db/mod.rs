@@ -4,6 +4,7 @@ pub mod expectations;
 pub mod funds;
 pub mod imports;
 pub mod leverage;
+pub mod quotes;
 pub mod repo;
 
 use std::path::Path;

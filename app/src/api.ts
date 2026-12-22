@@ -236,6 +236,8 @@ export interface Gain {
 export interface PortfolioSummary {
   total: number;
   totalIsClose: boolean;
+  /** Lines held without a price, counted at what was last paid; absent when there is none. */
+  unpriced?: number;
   today: Gain;
   /**
    * The gain of the day by line, the best first; they add up to `today`. `dayChangePct` is
@@ -244,7 +246,8 @@ export interface PortfolioSummary {
   todayLines: (Gain & { isin: string; name: string; account: string; dayChangePct?: number })[];
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
-  positions: { isin: string; name: string; qty: number; value: number; gainPct?: number }[];
+  /** `unpriced`: no price is known, `value` is what was last paid. */
+  positions: { isin: string; name: string; qty: number; value: number; unpriced?: boolean; gainPct?: number }[];
 }
 
 export interface PositionDetail {
@@ -252,6 +255,7 @@ export interface PositionDetail {
   qty: number;
   pru: number;
   value: number;
+  unpriced?: boolean;
   gain: number;
   gainPct?: number;
   gainToday: number;
@@ -279,6 +283,7 @@ export interface BilanPosition {
   pru: number;
   price?: number;
   value: number;
+  unpriced?: boolean;
   weightPct: number;
   latent: number;
   latentPct?: number;
@@ -388,6 +393,7 @@ export interface Bilan {
   expectedDividends: ExpectedDividends;
   total: number;
   totalIsClose: boolean;
+  unpriced?: number;
   today: Gain;
   periods: (Gain & { label: string })[];
   irr?: number;
@@ -433,6 +439,7 @@ export interface SheetPosition {
   qty: number;
   pru: number;
   value: number;
+  unpriced?: boolean;
   latent: number;
   latentPct?: number;
   weightPct: number;
@@ -795,6 +802,8 @@ export interface PriceUpdate {
   isin: string;
   price: number;
   dayChangePct?: number;
+  /** A delayed price of the public market, for the brokers that give none. */
+  market: boolean;
 }
 
 /** The way Claude is reached: the subscription through Claude Code, or an API key. */
