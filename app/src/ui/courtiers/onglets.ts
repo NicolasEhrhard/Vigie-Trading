@@ -73,7 +73,7 @@ export function createOnglets(
     if (open) go.setAttribute("aria-current", "true");
     const words = node("span");
     words.append(node("b", "", card.label), secondLine(card));
-    go.append(dot(card.brokerName, card.colour), words);
+    go.append(dot(card.broker, card.brokerName, card.colour), words);
     box.append(go);
     if (open) {
       const more = button("⋯", "plus", () => openMenu(card.id));
@@ -247,7 +247,7 @@ export function createOnglets(
       const card = cards().find((one) => one.id === id);
       if (!card) return [];
       const line = item("", () => onChoose(id));
-      line.append(dot(card.brokerName, card.colour), node("span", "", card.label), secondLine(card));
+      line.append(dot(card.broker, card.brokerName, card.colour), node("span", "", card.label), secondLine(card));
       return [line];
     });
     place("+", rest, lines);

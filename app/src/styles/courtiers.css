@@ -2,6 +2,10 @@
 
 .logo-courtier { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
 .logo-courtier.grand { width: 44px; height: 44px; font-size: 15px; }
+.logo-courtier.image { overflow: hidden; }
+.logo-courtier img { width: 100%; height: 100%; object-fit: cover; }
+/* The mark of Trade Republic is black on nothing: it needs a light ground. */
+.logo-courtier[data-courtier="TRADE_REPUBLIC"] { background: #fff; }
 .logo-courtier.plus { background: transparent; border: 1.5px dashed var(--texte-3); color: var(--texte-2); font-size: 20px; font-weight: 400; }
 
 /* Les boutons du dialogue et du menu d'un onglet. */

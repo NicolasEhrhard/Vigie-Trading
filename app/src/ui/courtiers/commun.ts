@@ -3,6 +3,9 @@
 import { connectionLogout, importRemove, type Capabilities, type ConnectionCard } from "../../api";
 import { dateFr, parisDay, parisParts } from "../../format";
 import { refreshConnections } from "../../marche";
+import igLogo from "../../assets/logos/ig.png";
+import tradeRepublicLogo from "../../assets/logos/trade_republic.svg";
+import xtbLogo from "../../assets/logos/xtb.png";
 
 export const ACCESS: Record<Capabilities["access"], string> = {
   UNOFFICIAL: "Accès non officiel",
@@ -62,7 +65,10 @@ export function button(label: string, className = "", onClick?: (event: MouseEve
   return created;
 }
 
-/** The initials of a name, for the dot of a broker (until its logo is drawn). */
+/** The icon of each broker that has one, by its code in the catalogue. */
+const LOGOS: Record<string, string> = { TRADE_REPUBLIC: tradeRepublicLogo, IG: igLogo, XTB: xtbLogo };
+
+/** The initials of a name, for the dot of a broker that has no icon. */
 function initials(name: string): string {
   const words = name.split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2);
@@ -76,11 +82,23 @@ function textOn(colour: string): string {
   return light > 150 ? "#1b1f27" : "#f4f6f9";
 }
 
-export function dot(name: string, colour: string, big = false): HTMLElement {
-  const created = node("span", big ? "logo-courtier grand" : "logo-courtier", initials(name));
-  created.style.background = colour;
-  created.style.color = textOn(colour);
+/** The round mark of a broker: its icon, or else its initials on its colour. */
+export function dot(code: string, name: string, colour: string, big = false): HTMLElement {
+  const created = node("span", big ? "logo-courtier grand" : "logo-courtier");
   created.setAttribute("aria-hidden", "true");
+  const logo = LOGOS[code];
+  if (logo) {
+    const image = node("img");
+    image.src = logo;
+    image.alt = "";
+    created.classList.add("image");
+    created.dataset.courtier = code;
+    created.append(image);
+  } else {
+    created.textContent = initials(name);
+    created.style.background = colour;
+    created.style.color = textOn(colour);
+  }
   return created;
 }
 

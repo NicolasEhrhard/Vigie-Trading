@@ -84,7 +84,7 @@ export function createDialogue(onOpen: () => void, onDone: (connection: string) 
     card.disabled = !usable;
     const families = entry.capabilities.families.map((one) => FAMILY[one]).join(" · ");
     card.append(
-      dot(entry.name, entry.colour, true),
+      dot(entry.code, entry.name, entry.colour, true),
       node("span", "titre", entry.name),
       node("span", "sous", families),
       node(
