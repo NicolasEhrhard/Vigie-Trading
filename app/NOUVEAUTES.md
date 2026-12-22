@@ -6,6 +6,10 @@ Une section par version, la plus récente en haut. La section de la version publ
 
 Rien ne donne de conseil, et Vigie ne passe jamais d'ordre.
 
+- **IG**, un second courtier, par l'API officielle et en lecture seule : ton compte spread betting ou CFD, ses positions, sa marge, son levier. Le capital compte, l'exposition jamais.
+- **XTB**, un troisième courtier, par l'import de son relevé Excel : mêmes pages que Trade Republic, sauf Projection et Screener. Les CFD du fichier sont laissés de côté.
+- **IG, page Historique** : pour chaque compte, le résultat net, les positions ouvertes et fermées, les options à barrière (primes payées et reçues), les frais, dividendes, versements, retraits et virements, mois par mois et marché par marché. Une courbe compare la valeur de chaque compte à un indice (MSCI World, S&P 500 ou CAC 40) sans levier. Les longues listes se filtrent et se trient. Vigie lit tout l'historique qu'IG donne, et ne prend plus les frais pour des retraits.
+- **Screener**, nouvel onglet (Ctrl+6) : tu dis ce qui compte pour toi (rentable, en croissance, solide, bon prix, dividende), et Vigie classe environ 2 600 sociétés d'Europe et des États-Unis, la plus proche de tes choix en premier. Cinq profils tout prêts pour commencer, un filtre par lieu de cotation et par secteur. Chaque critère affiche son ratio (marge nette, croissance du chiffre d'affaires, dette nette / EBITDA, PER, rendement), le seuil d'une bonne note et le chiffre de la société ; un clic sur une société explique chaque chiffre en clair. Les chiffres viennent de Yahoo Finance et sont relus une fois par jour, à l'ouverture de l'onglet. C'est un classement selon tes choix, pas un conseil.
 - **Un onglet par courtier**, tout en haut : son nom, son gain du jour et son état. En dessous, une rangée à la couleur du courtier ouvert, avec ses pages, sa valeur et sa courbe du jour. Tu sais toujours chez qui tu es, et rien n'est additionné entre deux courtiers.
 - **Chaque courtier garde sa place** : en revenant sur son onglet, tu retrouves la page et le titre que tu avais laissés.
 - **Les trois points de l'onglet** : synchroniser ou importer la suite d'un fichier, déplacer l'onglet, déconnecter ou retirer le courtier. Tu peux aussi faire glisser les onglets. Le « + » en ajoute un.
@@ -14,11 +18,10 @@ Rien ne donne de conseil, et Vigie ne passe jamais d'ordre.
 - **Clavier** : Ctrl+Tab passe au courtier suivant, Ctrl+Maj+Tab au précédent. Ctrl+1, Ctrl+2, etc. ouvrent les pages dans l'ordre où elles sont affichées.
 - Le Screener est une page de Trade Republic seulement.
 - La liste des courtiers quitte les réglages : tout se fait depuis les onglets.
+- **Mes gains** : sous chaque position, le nombre de titres que tu détiens.
+- **Mises à jour** : une icône verte s'affiche à côté de « Vigie » quand une version attend ; un clic sur ce titre ouvre la fenêtre. Fermer la fenêtre de Vigie la quitte désormais : l'option de la zone de notification est supprimée.
 
-## À venir
-
-- **IG, page Historique** : pour chaque compte, le résultat net, les positions ouvertes et fermées, les options à barrière (primes payées et reçues), les frais, dividendes, versements, retraits et virements, mois par mois et marché par marché. Une courbe compare la valeur de chaque compte à un indice (MSCI World, S&P 500 ou CAC 40) sans levier. Les longues listes se filtrent et se trient. Vigie lit tout l'historique qu'IG donne, et ne prend plus les frais pour des retraits.
-- **Screener**, nouvel onglet (Ctrl+6) : tu dis ce qui compte pour toi (rentable, en croissance, solide, bon prix, dividende), et Vigie classe environ 2 600 sociétés d'Europe et des États-Unis, la plus proche de tes choix en premier. Cinq profils tout prêts pour commencer, un filtre par lieu de cotation et par secteur. Chaque critère affiche son ratio (marge nette, croissance du chiffre d'affaires, dette nette / EBITDA, PER, rendement), le seuil d'une bonne note et le chiffre de la société ; un clic sur une société explique chaque chiffre en clair. Les chiffres viennent de Yahoo Finance et sont relus une fois par jour, à l'ouverture de l'onglet. C'est un classement selon tes choix, pas un conseil.
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
 
 ## 0.12.0
 
