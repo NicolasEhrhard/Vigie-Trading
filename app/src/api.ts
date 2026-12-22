@@ -992,6 +992,53 @@ export interface LeverageView {
 export const leverageView = (connection: string) =>
   invoke<LeverageView>("leverage_view", { connection });
 
+export interface ClosedPosition {
+  id: string;
+  name: string;
+  side?: "BUY" | "SELL";
+  size?: number;
+  openLevel?: number;
+  closeLevel?: number;
+  openedAt?: number;
+  closedAt: number;
+  /** « 2026-12 », the month of the close. */
+  month: string;
+  gain: number;
+}
+
+/** The sums of a period: the closed positions, then what is told apart from them. */
+export interface LeverageSums {
+  gain: number;
+  trades: number;
+  wins: number;
+  losses: number;
+  /** Fees, adjustments and every other operation. */
+  other: number;
+  deposits: number;
+  /** Negative: what left the account. */
+  withdrawals: number;
+}
+
+export interface LeverageHistoryAccount {
+  id: string;
+  label: string;
+  kind: string;
+  currency: string;
+  since?: number;
+  asOf?: number;
+  totals: LeverageSums;
+  averageWin?: number;
+  averageLoss?: number;
+  /** The latest month first. */
+  months: (LeverageSums & { month: string })[];
+  markets: { name: string; gain: number; trades: number }[];
+  /** The latest close first. */
+  closed: ClosedPosition[];
+}
+
+export const leverageHistory = (connection: string) =>
+  invoke<{ accounts: LeverageHistoryAccount[] }>("leverage_history", { connection });
+
 /** The day of one connection, from its own accounts; no gain while nothing tells it. */
 export interface BrokerDay {
   connection: string;

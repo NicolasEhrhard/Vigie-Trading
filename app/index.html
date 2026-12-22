@@ -20,7 +20,7 @@
   <header class="barre rangee-courtier">
     <span class="type-c" id="typeCourtier"></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="screener">Screener</button><button type="button" data-vue="courtier" hidden>Positions</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="screener">Screener</button><button type="button" data-vue="courtier" hidden>Positions</button><button type="button" data-vue="historique" hidden>Historique</button>
     </nav>
     <div class="total" id="enteteLevier" hidden><div class="num"></div><small>levier</small></div>
     <div class="total" id="enteteMarge" hidden><div class="num"></div><small>marge utilisée</small></div>
@@ -96,6 +96,9 @@
   <main class="page-vue">
     <section id="vueCourtier" hidden>
       <div class="espace-courtier" id="espaceCourtier"></div>
+    </section>
+    <section id="vueHistorique" hidden>
+      <div class="page historique-levier" id="historiqueLevier"></div>
     </section>
     <section id="vueBilan" hidden>
       <div class="tb-mode">

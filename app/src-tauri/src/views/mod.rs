@@ -16,6 +16,7 @@ pub mod fiscalite;
 pub mod frais;
 pub mod imports;
 pub mod leverage;
+pub mod leverage_history;
 pub mod outlook;
 pub mod projection;
 pub mod repartition;

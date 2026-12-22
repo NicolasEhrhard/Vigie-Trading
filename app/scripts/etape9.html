@@ -51,6 +51,31 @@ const leverage = {
     },
   ],
 };
+// The closed positions of the Historique page: invented too.
+const at = (days) => NOW - days * 86400;
+const closedLine = (id, name, side, size, openLevel, closeLevel, gain, days, month) =>
+  ({ id, name, side, size, openLevel, closeLevel, openedAt: at(days + 3), closedAt: at(days), month, gain });
+const history = {
+  accounts: [
+    {
+      id: "ig:AAAAA", label: "Spread bet", kind: "SPREADBET", currency: "EUR", since: at(70), asOf: SYNCED,
+      totals: { gain: 113.5, trades: 3, wins: 2, losses: 1, other: -4.2, deposits: 1000, withdrawals: -200 },
+      averageWin: 76.75, averageLoss: -40,
+      months: [
+        { month: "2026-12", gain: 153.5, trades: 2, wins: 2, losses: 0, other: -4.2, deposits: 0, withdrawals: -200 },
+        { month: "2026-11", gain: -40, trades: 1, wins: 0, losses: 1, other: 0, deposits: 1000, withdrawals: 0 },
+      ],
+      markets: [{ name: "Marché fictif A", gain: 153.5, trades: 2 }, { name: "Marché fictif B", gain: -40, trades: 1 }],
+      closed: [
+        closedLine("1", "Marché fictif A", "BUY", 5, 7480, 7505.1, 125.5, 2, "2026-12"),
+        closedLine("2", "Marché fictif A", "SELL", 2, 7520, 7506, 28, 9, "2026-12"),
+        closedLine("3", "Marché fictif B", "BUY", 10, 50, 46, -40, 40, "2026-11"),
+      ],
+    },
+    { id: "ig:BBBBB", label: "CFD", kind: "CFD", currency: "EUR", asOf: SYNCED, months: [], markets: [], closed: [],
+      totals: { gain: 0, trades: 0, wins: 0, losses: 0, other: 0, deposits: 0, withdrawals: 0 } },
+  ],
+};
 const view = (connections) => ({ connections, marketLive: true, toReview: connections.filter((c) => c.status !== "UP_TO_DATE").length, serviceFailing: false });
 const scenarios = {
   vide: () => view([]),
@@ -102,6 +127,7 @@ mockIPC((name, args) => {
       scenario = "connecte";
       return null;
     case "leverage_view": return args.connection === "ig" ? leverage : { accounts: [] };
+    case "leverage_history": return history;
     case "connection_logout": scenario = "deconnecte"; return null;
     case "settings_get": return null;
     case "app_version": return "0.12.0";

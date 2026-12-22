@@ -118,7 +118,7 @@ La partie A ne dépend pas d'IG et se livre seule. **La partie B attend une prem
 
 **Lot 121 — Positions.** Source de données dans `chartView.ts`, commande des bougies à levier, liste, niveaux, compte à droite, périodes.
 
-**Lot 122 — Marge et Historique.** Calculs en Rust, fonctions pures et testées ; les deux pages.
+**Lot 122 — Marge et Historique.** Calculs en Rust, fonctions pures et testées ; les deux pages. *La page Historique est faite le 22 décembre 2026, avant les lots 119 à 121, à la demande de l'utilisateur ; elle reste à confronter à un vrai compte. La page Marge reste à faire.*
 
 **Lot 123 — Frais de nuit et Actualités.** D13 et D16. Sans type de frais certain, la page Frais de nuit n'est pas livrée, et c'est dit.
 

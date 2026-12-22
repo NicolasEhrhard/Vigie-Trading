@@ -11,12 +11,14 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   projection: "#vueProjection",
   screener: "#vueScreener",
   courtier: "#vueCourtier",
+  historique: "#vueHistorique",
 };
 
 /** The pages of a broker, from what its connection can do. */
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
-  // The page of a broker of leveraged accounts is its own space, and nothing else.
-  if (card === null || !isCash(card)) return ["courtier"];
+  if (card === null) return ["courtier"];
+  // A broker of leveraged accounts has its positions and what it closed, nothing of the others.
+  if (!isCash(card)) return ["courtier", "historique"];
   const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites"];
   // XTB has no projection.
   if (card.broker !== "XTB") views.push("projection");
@@ -71,7 +73,7 @@ export function createViews(onShown: (view: View) => void) {
       tabs.offer(views);
       const target = page && page !== "fiche" && views.includes(page) ? page : views.includes(state.view) ? state.view : views[0];
       // The page of a cash broker is the one Vigie opens on; the space of another is not kept.
-      if (target === "courtier") showForNow(target);
+      if (target === "courtier" || target === "historique") showForNow(target);
       else if (target !== state.view) remember("view", target);
       if (target !== "fiche") before = target;
       render();

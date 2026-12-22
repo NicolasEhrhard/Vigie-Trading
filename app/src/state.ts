@@ -2,7 +2,7 @@ import { settingsGet, settingsSet, type Scope, type Unit } from "./api";
 import { isKnown, loadCatalog } from "./indicatorCatalog";
 
 export type Mode = "desk" | "focus";
-export const VIEWS = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener", "courtier"] as const;
+export const VIEWS = ["marches", "bilan", "fiche", "fiscalite", "actualites", "projection", "screener", "courtier", "historique"] as const;
 export type View = (typeof VIEWS)[number];
 export const BILAN_RANGES = ["1M", "3M", "YTD", "1A", "Tout"] as const;
 export type BilanRange = (typeof BILAN_RANGES)[number];

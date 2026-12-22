@@ -46,6 +46,8 @@ import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
 import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
+import { createHistorique } from "./ui/historiqueView";
+import "./styles/historique.css";
 import { createChartView } from "./ui/chartView";
 import { createClaudeDialogs } from "./ui/claudeDialogs";
 import { createBilanModes, createDashboardView } from "./ui/dashboardView";
@@ -150,6 +152,7 @@ async function start(): Promise<void> {
     (isin, periodEnd) => openResults(isin, periodEnd),
   );
   // The long page and the dashboards, one at a time.
+  const historique = createHistorique(() => courtiers.current());
   const bilan = createBilanModes(
     createBilanView((isin) => views.openSheet(isin), dialogs, openResults),
     createDashboardView((isin) => views.openSheet(isin), dialogs, (view) => views.show(view)),
@@ -225,6 +228,7 @@ async function start(): Promise<void> {
       bilan.loadBrief().catch(report);
     }
     if (view === "fiche") fiche.show().catch(report);
+    if (view === "historique") historique.refresh().catch(report);
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
@@ -629,7 +633,10 @@ async function start(): Promise<void> {
   });
   // The accounts to leverage are read and priced by their own connection, once a minute, and
   // tell it only by the state of the connections: the figures of the bar follow it.
-  onConnectionsView(() => gainsAfterSync());
+  onConnectionsView(() => {
+    gainsAfterSync();
+    if (state.view === "historique") historique.refresh().catch(report);
+  });
   await onNewsUpdated(({ key }) => {
     if (state.view === "actualites") actualitesAfterNews();
     fiche.updated(key);

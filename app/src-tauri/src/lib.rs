@@ -144,6 +144,7 @@ pub fn run() {
             views::imports::import_remove,
             views::connexions::connection_sync,
             views::leverage::leverage_view,
+            views::leverage_history::leverage_history,
             views::brokers_day::brokers_day,
             views::connexions::connections_sync_all,
             views::projection::projection_run,
