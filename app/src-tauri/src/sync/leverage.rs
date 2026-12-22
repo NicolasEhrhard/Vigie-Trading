@@ -383,7 +383,10 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
     let connection = reading.connection.clone();
     match reading
         .db
-        .call(move |conn| connections::mark_synced(conn, &connection, now))
+        .call(move |conn| {
+            connections::mark_synced(conn, &connection, now)?;
+            connections::mark_whole(conn, &connection, now)
+        })
         .await
     {
         Ok(()) => Outcome::Complete,

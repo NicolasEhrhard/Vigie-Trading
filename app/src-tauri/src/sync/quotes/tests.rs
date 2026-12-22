@@ -119,6 +119,19 @@ async fn base() -> Db {
     db
 }
 
+#[tokio::test]
+async fn trade_republic_is_not_asked_the_closes_of_another_broker() {
+    let held = |connection: Option<&'static str>| async move {
+        base()
+            .await
+            .call(move |conn| crate::db::repo::isins_held_since(conn, connection, 0))
+            .await
+            .unwrap()
+    };
+    assert_eq!(held(Some("tr")).await, ["BOTH"]);
+    assert_eq!(held(None).await, ["BOTH", "GONE", "LOST"]);
+}
+
 async fn summary(db: &Db, connection: &str, prices: &PriceBoard) -> serde_json::Value {
     let now = noon("2026-12-22");
     let whose = Whose::of(connection);

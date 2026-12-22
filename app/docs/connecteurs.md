@@ -89,6 +89,14 @@ Un seul booléen que l'écran lit à la place de « Trade Republic est-il connec
 
 `connection_sync(id)` et `connections_sync_all()` envoient `Request::Now` à la synchronisation : elle relit les positions, puis les opérations, par les lectures qui existent déjà (aucun appel nouveau). Deux demandes rapprochées n'en font qu'une (`NowGate`). Une connexion qui n'est pas vivante répond `NotConnected`, sans rien écrire au journal.
 
+#### « Synchro en échec » : la cause et quoi faire
+
+- **Ce qui compte** : une erreur de la source du courtier dans les dix dernières minutes, sauf une question sur un seul titre (`INSTRUMENT_TOPICS` : fiche, historique, cours, actualités…). Un titre que Trade Republic ne cote pas ne dit rien de la connexion ; l'erreur reste au journal.
+- **Quand cela s'arrête** : dès que positions et opérations ont été relues sans échec (`connections::mark_whole`, réglage `connexion.lue.<id>`), ou après dix minutes.
+- **La cause** : `failure` (`views/panne.rs`) porte la phrase affichée et le premier geste à proposer (`SYNC`, `RECONNECT`, `WAIT`). Une réponse brute du courtier n'est jamais montrée.
+- **Se reconnecter** : `connection_reconnect(id)` rouvre la session avec ce que garde le coffre, puis relit tout. Trade Republic peut demander une confirmation sur le téléphone. Sans identifiants gardés, l'écran ouvre le formulaire.
+- **Les clôtures de Trade Republic** ne sont demandées que pour ses propres titres, et à côté du reste : elles ne retardent ni les cours en direct, ni « Synchroniser maintenant ».
+
 #### Aucun nom de courtier dans les écrans
 
 La vue Connexions, l'indicateur et le panneau d'état de la barre du haut, le démarrage, les états vides et l'entrée de la palette ne nomment aucun courtier : ils lisent le catalogue, les capacités et l'état rendus par Rust. Seule exception, le formulaire de connexion propre à chaque courtier (`src/ui/connexions/`), choisi par `formulaires.ts` à partir du code du catalogue.
@@ -161,7 +169,7 @@ IG est une variante de `Connector` (`Connector::Ig`) et une ligne du catalogue (
 - **Les secrets** : `ig.apikey`, `ig.username`, `ig.password`, `ig.env` (`demo` ou `live`), dans le même coffre que ceux de Trade Republic (`secrets::IgVault`). Ils ne sont écrits **qu'après** que IG a accepté la connexion. « Se déconnecter et oublier mes identifiants » (`connection_logout(id)`) efface ceux de la connexion donnée et d'aucune autre ; les données lues restent, datées, et la carte dit « Déconnecté ». `auth_logout` a disparu.
 - **La vie de la connexion** (`ig/link.rs`, `IgLink`) : au formulaire, la connexion s'ouvre, les identifiants sont gardés, la connexion `ig` est créée dans `connections` (une seule par courtier), puis la lecture démarre. Au lancement de l'application, `resume` relit le coffre et reconnecte seule, sans rien demander. Un refus d'IG à la reconnexion n'est **pas** retenté (un mot de passe faux répété bloquerait le compte) : la carte dit « Déconnecté » et offre « Se connecter ». Une panne de réseau, elle, est retentée toutes les minutes (« Reconnexion… »).
 - **La lecture** : au branchement, puis toutes les 30 minutes, ou à la demande (« Synchroniser maintenant »). Un compte dont la lecture échoue garde ce qu'il avait et les autres sont lus quand même ; la connexion n'est datée (`last_sync_at`, `data_as_of`) que si tout a été lu. L'historique remonte d'un an à la première lecture, puis d'une semaine avant la dernière opération connue (une opération déjà écrite n'est pas réécrite).
-- **Les échecs** : un échec d'IG s'écrit sous la source `IG` et la carte dit « Ne répond plus » pendant dix minutes. Ce que cette version ne sait pas lire (type de compte, type d'opération, ligne illisible) s'écrit sous `APP`, sujet `levier` : dit, mais jamais compté comme une panne de service.
+- **Les échecs** : un échec d'IG s'écrit sous la source `IG` et la carte dit « Synchro en échec » pendant dix minutes, ou jusqu'à une lecture complète réussie. Ce que cette version ne sait pas lire (type de compte, type d'opération, ligne illisible) s'écrit sous `APP`, sujet `levier` : dit, mais jamais compté comme une panne de service.
 - **Changer d'environnement** (démo puis réel, ou l'inverse) oublie les comptes lus de l'autre environnement (`lev_*` de la connexion ; les marchés et les cours restent) : ce n'est pas le même compte, et ce qui avait été lu n'est qu'une copie.
 - **La carte** : les comptes (« Spread betting », « CFD »), le **capital** (soldes plus gains en cours, D5) quand tous les comptes sont en euros et lus, rien sinon. Le gain en cours, la marge, l'exposition et le levier viennent au lot 100.
 

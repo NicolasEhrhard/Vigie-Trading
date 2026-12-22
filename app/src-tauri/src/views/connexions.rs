@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::broker::catalogue::{self, Entry as BrokerEntry};
+use crate::broker::trade_republic::INSTRUMENT_TOPICS;
 use crate::broker::{AccessKind, Capabilities, Connector};
 use crate::commands::read_entries;
 use crate::db::leverage::{self, LevAccount, LevBalance};
@@ -18,6 +19,7 @@ use crate::domain::leverage as figures;
 use crate::error::AppError;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
+use crate::views::panne::{self, Failure};
 
 /// A failure this recent makes a connection fail (PLAN-8 D3): ten minutes.
 const RECENT_SECS: i64 = 10 * 60;
@@ -83,9 +85,14 @@ pub fn status_of(session: Option<SessionFacts>, has_data: bool, failing: bool) -
     }
 }
 
-/// A quantity gap is listed but says nothing of a service that stopped answering.
+/// A quantity gap is listed but says nothing of a service that stopped answering. Neither does
+/// a question about one instrument that the broker does not list.
 fn service_failed(source: &str, topic: &str) -> bool {
-    !(source == "APP" && (topic == "positions" || topic == crate::sync::leverage::DATA_TOPIC))
+    match source {
+        "APP" => topic != "positions" && topic != crate::sync::leverage::DATA_TOPIC,
+        "TRADE_REPUBLIC" => !INSTRUMENT_TOPICS.contains(&topic),
+        _ => true,
+    }
 }
 
 #[cfg(test)]
@@ -114,6 +121,12 @@ pub struct ConnectionView {
     /// What the connection waits for, when its status is `ACTION_NEEDED`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub action: Option<Action>,
+    /// What went wrong lately, and what to do about it. Absent once everything was read again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
+    /// When everything was last read without a failure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole_at: Option<i64>,
     /// The accounts attached: « PEA », « CTO », « Crypto ».
     pub accounts: Vec<String>,
     /// What its accounts are worth; absent in discreet mode, and for a connection without account.
@@ -175,6 +188,12 @@ pub async fn connection_sync(state: State<'_, AppState>, id: String) -> Result<(
     state.sync_now(&id)
 }
 
+/// Opens the session again with the identifiers saved. Fails when there are none.
+#[tauri::command]
+pub async fn connection_reconnect(state: State<'_, AppState>, id: String) -> Result<(), AppError> {
+    state.reconnect(&id)
+}
+
 #[tauri::command]
 pub async fn connections_sync_all(state: State<'_, AppState>) -> Result<(), AppError> {
     state.sync_all_now()
@@ -187,7 +206,10 @@ struct Read {
     accounts: Vec<(String, String)>,
     /// The accounts of the leveraged brokers, with their latest figures (PLAN-9).
     leveraged: Vec<(LevAccount, Option<LevBalance>)>,
-    failures: Vec<(String, String)>,
+    /// Newest first.
+    failures: Vec<repo::AppErrorRow>,
+    /// When each connection was last read whole.
+    whole: HashMap<String, i64>,
     discreet: bool,
 }
 
@@ -230,8 +252,15 @@ pub(crate) async fn connections_at(
                     leveraged.push((account, latest));
                 }
             }
+            let mut whole = HashMap::new();
+            for row in &rows {
+                if let Some(at) = connections::whole_at(conn, &row.id)? {
+                    whole.insert(row.id.clone(), at);
+                }
+            }
             Ok(Read {
                 rows,
+                whole,
                 leveraged,
                 entries: read_entries(conn, &repo::Whose::Every)?,
                 accounts: repo::account_kinds_by_connection(conn)?,
@@ -259,18 +288,27 @@ pub(crate) async fn connections_at(
             .iter()
             .filter(|(account, _)| account.connection_id == row.id)
             .collect();
-        let failing = read
+        let session = sessions.get(&row.id).copied();
+        let whole_at = read.whole.get(&row.id).copied();
+        // Once everything was read again, what failed before is over. And who disconnected on
+        // purpose, which erases the identifiers, has nothing to be told.
+        let failure = read
             .failures
             .iter()
-            .any(|(source, topic)| source == entry.error_source && service_failed(source, topic));
-        let session = sessions.get(&row.id).copied();
+            .find(|error| {
+                error.source == entry.error_source
+                    && service_failed(&error.source, &error.topic)
+                    && whole_at.is_none_or(|at| error.ts > at)
+            })
+            .filter(|_| session.is_some_and(|facts| facts.credentials))
+            .map(|error| panne::explain(entry.name, error));
         let has_data = mine.is_some() || !leveraged.is_empty() || row.last_sync_at.is_some();
         // A file has no session: what was read from it is there, and says its date.
         let from_file = connector.capabilities().access == AccessKind::FileImport;
         let status = if from_file && has_data {
             ConnectionStatus::UpToDate
         } else {
-            status_of(session, has_data, failing)
+            status_of(session, has_data, failure.is_some())
         };
         if status == ConnectionStatus::NotSetUp {
             continue;
@@ -320,6 +358,8 @@ pub(crate) async fn connections_at(
             data_as_of: row.data_as_of,
             status,
             action: action_of(session),
+            failure,
+            whole_at,
             accounts,
             value,
             value_is_close,
@@ -327,8 +367,8 @@ pub(crate) async fn connections_at(
         });
     }
     let to_review = views.iter().filter(|view| view.status.to_review()).count();
-    let service_failing = read.failures.iter().any(|(source, topic)| {
-        !catalogue::is_broker_source(source) && service_failed(source, topic)
+    let service_failing = read.failures.iter().any(|error| {
+        !catalogue::is_broker_source(&error.source) && service_failed(&error.source, &error.topic)
     });
     Ok(ConnectionsView {
         connections: views,
@@ -578,6 +618,51 @@ mod tests {
         // Not connected, the failure changes nothing.
         let off = view(&db, &only(S::LoggedOut, true)).await;
         assert_eq!(off.connections[0].status, ConnectionStatus::Disconnected);
+    }
+
+    #[tokio::test]
+    async fn an_instrument_the_broker_does_not_list_does_not_fail_the_connection() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW - 60))
+            .await
+            .unwrap();
+        insert_error(&db, NOW - 10, "TRADE_REPUBLIC", "aggregateHistoryLight").await;
+        insert_error(&db, NOW - 10, "TRADE_REPUBLIC", "instrument").await;
+        let seen = view(&db, &only(S::Connected, true)).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::UpToDate);
+        assert!(seen.connections[0].failure.is_none());
+        assert!(!seen.service_failing);
+    }
+
+    #[tokio::test]
+    async fn a_failure_is_explained_until_everything_is_read_again() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW - 60))
+            .await
+            .unwrap();
+        let connected = only(S::Connected, true);
+        insert_error(&db, NOW - 20, "TRADE_REPUBLIC", "export").await;
+        let seen = view(&db, &connected).await;
+        let failure = seen.connections[0].failure.as_ref().unwrap();
+        assert_eq!(failure.at, NOW - 20);
+        assert!(failure.reason.contains("tes opérations"));
+        // One part read again is not enough; the whole is.
+        db.call(|conn| connections::mark_synced(conn, "tr", NOW - 10))
+            .await
+            .unwrap();
+        let seen = view(&db, &connected).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::Failing);
+        db.call(|conn| connections::mark_whole(conn, "tr", NOW - 10))
+            .await
+            .unwrap();
+        let seen = view(&db, &connected).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::UpToDate);
+        assert!(seen.connections[0].failure.is_none());
+        assert_eq!(seen.connections[0].whole_at, Some(NOW - 10));
+        // A later failure counts again.
+        insert_error(&db, NOW - 5, "TRADE_REPUBLIC", "export").await;
+        let seen = view(&db, &connected).await;
+        assert_eq!(seen.connections[0].status, ConnectionStatus::Failing);
     }
 
     #[tokio::test]

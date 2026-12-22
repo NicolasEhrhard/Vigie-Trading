@@ -13,7 +13,7 @@ function shortState(card: ConnectionCard): string {
     case "ACTION_NEEDED":
       return card.action === "CODE" ? "code demandé" : "confirme sur ton téléphone";
     case "FAILING":
-      return "ne répond plus";
+      return "synchro en échec";
     default:
       return "déconnecté";
   }

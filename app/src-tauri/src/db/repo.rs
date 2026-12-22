@@ -126,11 +126,20 @@ pub fn account_kinds_by_connection(conn: &Connection) -> Result<Vec<(String, Str
     Ok(rows)
 }
 
-/// The failures written since `since` (unix seconds): `(source, topic)`.
-pub fn app_errors_since(conn: &Connection, since: i64) -> Result<Vec<(String, String)>, AppError> {
-    let mut statement = conn.prepare("SELECT source, topic FROM app_errors WHERE ts > ?1")?;
+/// The failures written since `since` (unix seconds), newest first.
+pub fn app_errors_since(conn: &Connection, since: i64) -> Result<Vec<AppErrorRow>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT ts, source, topic, message FROM app_errors WHERE ts > ?1 ORDER BY id DESC",
+    )?;
     let rows = statement
-        .query_map(params![since], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .query_map(params![since], |row| {
+            Ok(AppErrorRow {
+                ts: row.get(0)?,
+                source: row.get(1)?,
+                topic: row.get(2)?,
+                message: row.get(3)?,
+            })
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -672,16 +681,22 @@ pub fn tracked_isins(conn: &Connection) -> Result<Vec<String>, AppError> {
     )
 }
 
-/// Instruments held now, or bought or sold since `since` (unix seconds).
-pub fn isins_held_since(conn: &Connection, since: i64) -> Result<Vec<String>, AppError> {
+/// Instruments held now, or bought or sold since `since` (unix seconds), at one connection or,
+/// without one, at any.
+pub fn isins_held_since(
+    conn: &Connection,
+    connection: Option<&str>,
+    since: i64,
+) -> Result<Vec<String>, AppError> {
     strings(
         conn,
-        "SELECT isin FROM broker_positions WHERE qty > 0
+        "SELECT isin FROM broker_positions
+               WHERE qty > 0 AND (?1 IS NULL OR connection_id = ?1)
          UNION SELECT isin FROM transactions
                WHERE isin IS NOT NULL AND (kind IN ('BUY', 'SELL') OR flow = 'SHARES_IN')
-                 AND ts >= ?1
+                 AND (?1 IS NULL OR connection_id = ?1) AND ts >= ?2
          ORDER BY 1",
-        params![since],
+        params![connection, since],
     )
 }
 

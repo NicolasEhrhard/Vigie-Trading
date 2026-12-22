@@ -8,7 +8,7 @@
   maquette : les deux se comparent. `npx vite --port 1420`, puis
   `http://127.0.0.1:1420/scripts/etape12.html`, avec au besoin :
   `#zero`, `#un`, `#xtbseul` (XTB seul), `#huit` (le nombre de courtiers), `#etats` (un code demandé, un fichier ancien, un
-  courtier déconnecté), `#deux` (deux comptes IG de devises différentes), `#lent` (les réponses de
+  courtier déconnecté), `#panne`, `#session`, `#injoignable` (Trade Republic en échec), `#deux` (deux comptes IG de devises différentes), `#lent` (les réponses de
   Trade Republic arrivent après 1,5 s). `?neuf` oublie les réglages gardés.
   `window.essai` porte la situation et chaque question posée au cœur ; `window.relire()` la relit.
 -->
@@ -32,6 +32,13 @@ if (cas === "etats") {
     xtb: { date: NOW - 47 * 86400 },
     ig: { status: "DISCONNECTED", date: NOW - 3 * 86400 },
   };
+}
+if (cas === "panne" || cas === "session" || cas === "injoignable") {
+  essai.etats.tr = {
+    panne: { status: "FAILING", date: NOW - 3600, failure: { at: NOW - 60, reason: "Trade Republic n'a pas répondu en lisant tes positions.", remedy: "SYNC" } },
+    session: { status: "FAILING", date: NOW - 3600, failure: { at: NOW - 60, reason: "Trade Republic n'accepte plus ta session : reconnecte-toi.", remedy: "RECONNECT" } },
+    injoignable: { status: "CONNECTING", date: NOW - 3600 },
+  }[cas];
 }
 if (cas === "deux") essai.comptesIg = 2;
 if (cas === "lent") essai.lent = { tr: 1500 };

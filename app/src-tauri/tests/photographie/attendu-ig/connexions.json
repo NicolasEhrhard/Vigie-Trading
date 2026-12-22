@@ -21,7 +21,8 @@
       "runningGain": 248.0,
       "status": "UP_TO_DATE",
       "value": 12748.0,
-      "valueIsClose": false
+      "valueIsClose": false,
+      "wholeAt": 1797274800
     },
     {
       "accounts": ["PEA","CTO","Crypto"],

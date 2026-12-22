@@ -95,6 +95,20 @@ pub fn mark_synced(conn: &Connection, id: &str, now: i64) -> Result<(), AppError
     Ok(())
 }
 
+/// The setting that says when a connection was last read whole, followed by its id.
+const WHOLE_READ: &str = "connexion.lue.";
+
+/// Everything of the connection was just read without a failure: the failures before are over.
+pub fn mark_whole(conn: &Connection, id: &str, now: i64) -> Result<(), AppError> {
+    super::repo::setting_set(conn, &format!("{WHOLE_READ}{id}"), &now.to_string())
+}
+
+/// When the connection was last read whole.
+pub fn whole_at(conn: &Connection, id: &str) -> Result<Option<i64>, AppError> {
+    let kept = super::repo::setting_get(conn, &format!("{WHOLE_READ}{id}"))?;
+    Ok(kept.and_then(|at| at.parse().ok()))
+}
+
 /// The data of a connection are as of `now`, without it having been read whole: its prices were
 /// refreshed. `last_sync_at` stays the time of the last complete read.
 pub fn mark_data_as_of(conn: &Connection, id: &str, now: i64) -> Result<(), AppError> {

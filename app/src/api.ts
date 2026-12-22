@@ -96,6 +96,10 @@ export interface ConnectionCard {
   status: ConnectionStatus;
   /** What the connection waits for, when `status` is `ACTION_NEEDED`. */
   action?: "CODE" | "CONFIRMATION";
+  /** What went wrong lately, and what to try first. Absent once everything was read again. */
+  failure?: { at: number; reason: string; remedy: "SYNC" | "RECONNECT" | "WAIT" };
+  /** When everything was last read without a failure. */
+  wholeAt?: number;
   /** « PEA », « CTO », « Crypto ». */
   accounts: string[];
   /** Absent in discreet mode. */
@@ -1162,6 +1166,8 @@ export const search = (query: string) =>
 export const connectionsList = () => invoke<ConnectionsView>("connections_list");
 export const catalogueList = () => invoke<CatalogueEntry[]>("catalogue_list");
 export const connectionSync = (id: string) => invoke<void>("connection_sync", { id });
+/** Opens the session again with the identifiers saved; fails when there are none. */
+export const connectionReconnect = (id: string) => invoke<void>("connection_reconnect", { id });
 export const connectionsSyncAll = () => invoke<void>("connections_sync_all");
 
 export const instrumentGet = (isin: string, cached = false) => readOf<Instrument>("instrument_get", { isin, cached });

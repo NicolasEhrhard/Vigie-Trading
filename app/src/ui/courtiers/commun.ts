@@ -22,7 +22,7 @@ const STATE_TEXT: Record<Exclude<ConnectionCard["status"], "ACTION_NEEDED">, str
   NOT_SET_UP: "",
   UP_TO_DATE: "À jour",
   CONNECTING: "Reconnexion…",
-  FAILING: "Ne répond plus",
+  FAILING: "Synchro en échec",
   DISCONNECTED: "Déconnecté",
 };
 

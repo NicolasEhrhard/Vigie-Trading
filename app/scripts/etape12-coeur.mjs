@@ -187,7 +187,7 @@ function carte(id) {
   const c = COURTIERS[id], e = essai.etats[id] ?? {}, lev = c.types[0] === "levier", date = e.date ?? NOW - 60, d = reglages.get("ui.discret") === "1";
   return { id, broker: id === "tr" ? "TRADE_REPUBLIC" : id.toUpperCase(), brokerName: c.nom, country: "FR", label: c.nom, environment: "LIVE", colour: c.coul,
     capabilities: { access: c.fichier ? "FILE_IMPORT" : lev ? "OFFICIAL_API" : "UNOFFICIAL", families: [FAMILLE[c.types[0]]], livePrices: id === "tr", taxDocument: false, watchlist: id === "tr" },
-    lastSyncAt: date, dataAsOf: date, status: e.status ?? "UP_TO_DATE", action: e.action, accounts: c.comptes, value: d ? undefined : chiffres(id).total, valueIsClose: false, runningGain: lev && !d ? chiffres(id).gain : undefined };
+    lastSyncAt: date, dataAsOf: date, status: e.status ?? "UP_TO_DATE", action: e.action, failure: e.failure, wholeAt: e.wholeAt, accounts: c.comptes, value: d ? undefined : chiffres(id).total, valueIsClose: false, runningGain: lev && !d ? chiffres(id).gain : undefined };
 }
 function compteLevier(n) {
   const c = chiffres("ig");
@@ -204,6 +204,9 @@ function repondre(nom, a) {
       case "brokers_day": return essai.liste.map((id) => { const c = chiffres(id), lev = COURTIERS[id].types[0] === "levier"; return { connection: id, gain: attend(id) ? undefined : c.jour, pct: attend(id) ? undefined : (c.jour / (c.total - c.jour)) * 100, curve: lev && !attend(id) ? courbeJour(id) : [] }; });
       case "leverage_view": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => compteLevier(i + 1)) };
       case "connection_logout": essai.etats[a.id] = { status: "DISCONNECTED", date: NOW - 3 * JOUR }; return null;
+      // Une lecture demandée réussit après une seconde et demie ; une reconnexion demande le téléphone.
+      case "connection_sync": setTimeout(() => { essai.etats[a.id] = { date: NOW, wholeAt: Math.floor(Date.now() / 1000) }; globalThis.relire(); }, 1500); return null;
+      case "connection_reconnect": essai.etats[a.id] = { status: "CONNECTING", date: NOW - 3600 }; setTimeout(() => { essai.etats[a.id] = { status: "ACTION_NEEDED", action: "CONFIRMATION", date: NOW - 3600 }; globalThis.relire(); }, 1500); return null;
       case "import_remove": essai.liste = essai.liste.filter((id) => id !== "xtb"); return null;
       case "screener_get": return { companies: [], due: [] };
       case "auth_status": return { state: "connected" };

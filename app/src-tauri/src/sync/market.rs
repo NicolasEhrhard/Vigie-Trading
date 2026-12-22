@@ -1,10 +1,12 @@
 //! The market side of the synchronisation: the sheets of the instruments, the details of the
 //! funds, the exchanges, the fundamentals, the daily closes and the follow of the prices.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::{Months, Utc};
 use rusqlite::Connection;
+use tokio::task::JoinSet;
 
 use super::{
     check_alerts, paris_day, Context, Done, Event, LivePrice, Synchroniser, DEFAULT_EXCHANGE,
@@ -229,16 +231,35 @@ impl Synchroniser {
         });
     }
 
-    pub(super) async fn closes(&mut self) {
+    /// Reads the closes beside the rest: an instrument that Trade Republic does not answer about
+    /// takes twenty seconds, and must hold neither the live prices nor « Synchroniser maintenant ».
+    pub(super) fn closes_aside(&mut self) {
+        let aside = Synchroniser {
+            context: self.context.clone(),
+            history: self.history.clone(),
+            tickers: HashMap::new(),
+            displayed: None,
+            tasks: JoinSet::new(),
+        };
+        self.tasks.spawn(async move { aside.closes().await });
+    }
+
+    async fn closes(&self) {
         let since = Utc::now()
             .checked_sub_months(Months::new(HELD_WINDOW_MONTHS))
             .map_or(0, |date| date.timestamp());
+        let connection = self.context.connection.clone();
         let isins = self
             .context
             .db
-            .call(move |conn| repo::isins_held_since(conn, since))
+            .call(move |conn| {
+                Ok((
+                    repo::isins_held_since(conn, None, since)?,
+                    repo::isins_held_since(conn, Some(&connection), since)?,
+                ))
+            })
             .await;
-        let isins = match isins {
+        let (every, isins) = match isins {
             Ok(isins) => isins,
             Err(error) => {
                 self.record("APP", "aggregateHistoryLight", &error.to_string())
@@ -248,7 +269,9 @@ impl Synchroniser {
         };
         tracing::info!(instruments = isins.len(), "reading daily closes");
         // Instruments already sold need their sheet too, for their exchange.
-        self.sheets(&isins).await;
+        self.sheets(&every).await;
+        // The other brokers take their closes from the public market: theirs are not asked here,
+        // where some of their instruments are not even listed.
         let mut read = false;
         for isin in isins {
             let result = self.closes_of(&isin).await;

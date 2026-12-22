@@ -252,15 +252,17 @@ pub async fn run(
     };
 
     sync.accounts().await;
-    sync.portfolio().await;
+    let positions = sync.portfolio().await;
     sync.watchlist().await;
     sync.sheets(&[]).await;
     sync.fund_details().await;
     sync.exchanges().await;
     sync.fundamentals();
-    sync.transactions().await;
-    sync.closes().await;
+    if sync.transactions().await && positions {
+        sync.whole().await;
+    }
     sync.follow_prices().await;
+    sync.closes_aside();
 
     let every = |period: Duration| {
         let mut interval = interval_at(Instant::now() + period, period);
@@ -272,15 +274,14 @@ pub async fn run(
     loop {
         tokio::select! {
             _ = portfolio.tick() => {
-                sync.portfolio().await;
-                sync.transactions().await;
+                sync.now().await;
                 sync.sheets(&[]).await;
                 sync.fund_details().await;
                 sync.exchanges().await;
                 sync.fundamentals();
                 sync.follow_prices().await;
             }
-            _ = closes.tick() => sync.closes().await,
+            _ = closes.tick() => sync.closes_aside(),
             request = requests.recv() => match request {
                 Some(Request::WatchlistChanged) => {
                     sync.watchlist().await;
@@ -351,8 +352,10 @@ impl Synchroniser {
 
     /// What the user asks to read again: the positions, then the operations.
     async fn now(&self) {
-        self.portfolio().await;
-        self.transactions().await;
+        let positions = self.portfolio().await;
+        if self.transactions().await && positions {
+            self.whole().await;
+        }
     }
 
     /// The source the failures of the broker are written under (`app_errors.source`).
@@ -496,10 +499,10 @@ mod tests {
         let portfolio = position("Done(Portfolio)").expect("positions read");
         let transactions = position("Done(Transactions)").expect("operations read");
         assert!(portfolio < transactions, "{told:?}");
-        // Each read stamps the connection, and says so.
+        // Each read stamps the connection, and says so; so does the whole of them.
         assert_eq!(
             told.iter().filter(|e| *e == "ConnectionsChanged").count(),
-            2,
+            3,
             "{told:?}"
         );
         let cash = account_id(CONNECTION, CASH_ACCOUNT);

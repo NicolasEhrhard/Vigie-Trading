@@ -18,6 +18,7 @@ pub mod imports;
 pub mod leverage;
 pub mod leverage_history;
 pub mod outlook;
+pub mod panne;
 pub mod projection;
 pub mod repartition;
 pub mod screener;

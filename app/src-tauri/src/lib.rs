@@ -143,6 +143,7 @@ pub fn run() {
             views::imports::import_commit,
             views::imports::import_remove,
             views::connexions::connection_sync,
+            views::connexions::connection_reconnect,
             views::leverage::leverage_view,
             views::leverage_history::leverage_history,
             views::leverage_history::leverage_curve,

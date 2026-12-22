@@ -72,7 +72,8 @@
 .bandeau-courtier[data-etat="gris"]::before { background: var(--texte-3); }
 .bandeau-courtier[data-etat="panne"]::before { background: var(--baisse); }
 .bandeau-courtier strong { color: var(--texte); font-weight: 600; }
-.bandeau-courtier .bascule { margin-left: auto; }
+.bandeau-courtier .bascule { flex: none; margin-left: auto; }
+.bandeau-courtier .bascule + .bascule { margin-left: 0; }
 .bandeau-courtier .bascule.fort { border-color: var(--laiton); color: var(--laiton); }
 
 /* Les filtres par compte : ceux des comptes que le courtier a. */

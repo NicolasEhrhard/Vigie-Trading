@@ -1,11 +1,12 @@
 // The first row of the window: one tab per broker, its menu, and the « + ». The order is the
 // person's. A tab says the gain of the day of its own accounts, or what its connection waits for.
-import { brokersDay, connectionSync, type ConnectionCard } from "../../api";
+import { brokersDay, type ConnectionCard } from "../../api";
 import { MASQUE, estDiscret, montantSigne, sensPerso } from "../../format";
 import { connectionsNow } from "../../marche";
 import { remember } from "../../state";
 import { cards, chosen } from "./choix";
 import { button, dot, freshness, fromFile, isOld, node, removeConnection, removeName, removeText, report } from "./commun";
+import { readingOf, reconnect, syncNow } from "./relance";
 
 const EVERY_MS = 60_000;
 /** The connections change in bursts while a synchronisation runs. */
@@ -19,10 +20,12 @@ export interface DayOfBroker {
 
 /** What a tab says instead of its gain, with its tone; null when there is nothing to do. */
 function waiting(card: ConnectionCard): { text: string; tone: string } | null {
+  if (readingOf(card) === "running") return { text: "Synchronisation…", tone: "eteint" };
+  if (card.status === "CONNECTING") return { text: "Reconnexion…", tone: "eteint" };
   if (card.status === "ACTION_NEEDED") {
     return { text: card.action === "CODE" ? "Code demandé" : "Confirmation attendue", tone: "attend" };
   }
-  if (card.status === "FAILING") return { text: "Ne répond plus", tone: "panne" };
+  if (card.status === "FAILING") return { text: "Synchro en échec", tone: "panne" };
   if (card.status === "DISCONNECTED") return { text: "Déconnecté", tone: "eteint" };
   if (fromFile(card) && isOld(card)) return { text: "Fichier ancien", tone: "attend" };
   return null;
@@ -185,14 +188,19 @@ export function createOnglets(
     return text;
   }
 
-  /** What there is to do about the connection now. */
-  function mainAction(card: ConnectionCard): HTMLElement {
+  /** What there is to do about the connection now, the most useful first. */
+  function mainActions(card: ConnectionCard): HTMLElement[] {
     const form = () => dialog.openForm(card.broker);
-    if (fromFile(card)) return item("Importer la suite", form);
-    if (card.status === "DISCONNECTED") return item("Se connecter", form);
-    if (card.status === "ACTION_NEEDED" && card.action === "CODE") return item("Saisir le code", form);
-    const sync = () => void connectionSync(card.id).catch(report);
-    return item("Synchroniser maintenant", sync, card.status !== "UP_TO_DATE");
+    if (fromFile(card)) return [item("Importer la suite", form)];
+    if (card.status === "DISCONNECTED") return [item("Se connecter", form)];
+    const again = item("Se reconnecter", () => void reconnect(card, dialog.openForm));
+    if (card.status === "ACTION_NEEDED") {
+      return card.action === "CODE" ? [item("Saisir le code", form), again] : [again];
+    }
+    if (card.status === "CONNECTING") return [again];
+    const running = readingOf(card) === "running";
+    const sync = item(running ? "Synchronisation…" : "Synchroniser maintenant", () => void syncNow(card), running);
+    return [sync, again];
   }
 
   function openMenu(id: string): void {
@@ -207,8 +215,8 @@ export function createOnglets(
     if (!card || !under) return;
     const gone = card.status === "DISCONNECTED";
     place(id, under, [
-      info(card.accounts.join(", "), freshness(card)),
-      mainAction(card),
+      info(card.accounts.join(", "), freshness(card), card.failure?.reason ?? ""),
+      ...mainActions(card),
       node("hr"),
       item("Déplacer l'onglet à gauche", () => move(id, at - 1), at === 0),
       item("Déplacer l'onglet à droite", () => move(id, at + 1), at === all.length - 1),

@@ -31,6 +31,20 @@ pub const CRYPTO_ACCOUNT: &str = "CRYPTO";
 /// amount: they count as bought at the close of the day they arrived.
 pub const FREE_RECEIPT: &str = "FREE_RECEIPT";
 
+/// What is asked about one instrument or one search, not about the account: a failure there (an
+/// instrument Trade Republic does not list, most often) says nothing of the connection.
+pub const INSTRUMENT_TOPICS: [&str; 9] = [
+    "aggregateHistoryLight",
+    "etfDetails",
+    "instrument",
+    "instrumentSuitability",
+    "neonNews",
+    "neonSearch",
+    "neonSearchTags",
+    "stockDetails",
+    "ticker",
+];
+
 /// What Vigie does with a type of operation of Trade Republic, as validated in
 /// `docs/tr-correspondances.md`. `None` for a type never seen: it counts as `Kind::Ignore`
 /// and must be reported.

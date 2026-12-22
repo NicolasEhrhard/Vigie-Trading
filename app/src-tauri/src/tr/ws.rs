@@ -1,7 +1,7 @@
 //! Real time channel: subscriptions, `A`/`D`/`C`/`E` messages and reconnection.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -70,6 +70,7 @@ pub struct Channel {
     next_key: Arc<AtomicU64>,
     errors: ErrorLog,
     session: Arc<TrSession>,
+    closed: Arc<AtomicBool>,
 }
 
 /// Stream of answers to one subscription. Dropping it unsubscribes.
@@ -97,8 +98,10 @@ impl Channel {
     /// Must be called from within the async runtime.
     pub fn open(kind: Kind, session: Arc<TrSession>, errors: ErrorLog) -> Self {
         let (commands, receiver) = mpsc::unbounded_channel();
+        let closed = Arc::new(AtomicBool::new(false));
         let connection = Connection {
             kind,
+            closed: Arc::clone(&closed),
             session: Arc::clone(&session),
             errors: errors.clone(),
             active: BTreeMap::new(),
@@ -109,6 +112,7 @@ impl Channel {
             next_key: Arc::default(),
             errors,
             session,
+            closed,
         }
     }
 
@@ -151,6 +155,7 @@ impl Channel {
     }
 
     pub fn close(&self) {
+        self.closed.store(true, Ordering::Release);
         let _ = self.commands.send(Command::Close);
     }
 }
@@ -179,6 +184,8 @@ enum ConnectError {
 
 struct Connection {
     kind: Kind,
+    /// Closed by its owner: another channel may already speak for the session.
+    closed: Arc<AtomicBool>,
     session: Arc<TrSession>,
     errors: ErrorLog,
     active: BTreeMap<u64, Active>,
@@ -271,7 +278,7 @@ impl Connection {
     }
 
     fn report_link(&self, up: bool) {
-        if self.kind == Kind::Main {
+        if self.kind == Kind::Main && !self.closed.load(Ordering::Acquire) {
             self.session.set_link_up(up);
         }
     }

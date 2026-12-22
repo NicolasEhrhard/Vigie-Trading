@@ -2,6 +2,13 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.2
+
+- **Trade Republic n'est plus dit en panne à tort** : des titres présents seulement chez XTB suffisaient à afficher « Ne répond plus » et retardaient les cours en direct au démarrage.
+- **Quand une synchronisation échoue**, le bandeau et le menu de l'onglet disent pourquoi et quoi faire. « Synchroniser maintenant » reste utilisable, et l'alerte disparaît dès que tout a été relu.
+- **Se reconnecter**, nouveau dans le menu de l'onglet (Trade Republic et IG) : Vigie rouvre la connexion avec tes identifiants enregistrés. Trade Republic peut te demander de confirmer sur ton téléphone.
+- **Connexion qui traîne** : un bandeau le dit, et tu peux renvoyer la demande de confirmation.
+
 ## 0.14.1
 
 - **XTB, import** : Vigie trouve beaucoup plus d'ISIN, même sans Trade Republic connecté. Les titres sont aussi cherchés chez TradingView ; seuls leur symbole et leur nom y sont envoyés.

@@ -64,11 +64,27 @@ impl Synchroniser {
         self.report("accountPairs", result).await;
     }
 
-    pub(super) async fn portfolio(&self) {
+    /// Tells whether the positions were read.
+    pub(super) async fn portfolio(&self) -> bool {
         let result = self.read_portfolios().await;
-        if self.report("compactPortfolioByType", result).await {
+        let read = self.report("compactPortfolioByType", result).await;
+        if read {
             (self.context.emit)(Event::Done(Done::Portfolio));
         }
+        read
+    }
+
+    /// The positions and the operations were both just read: the connection answers.
+    pub(super) async fn whole(&self) {
+        let connection = self.context.connection.clone();
+        let now = Utc::now().timestamp();
+        let marked = self
+            .context
+            .db
+            .call(move |conn| connections::mark_whole(conn, &connection, now))
+            .await;
+        self.report("store", marked).await;
+        (self.context.emit)(Event::ConnectionsChanged);
     }
 
     async fn read_portfolios(&self) -> Result<(), AppError> {
@@ -109,13 +125,16 @@ impl Synchroniser {
         Ok(())
     }
 
-    pub(super) async fn transactions(&self) {
+    /// Tells whether the operations were read.
+    pub(super) async fn transactions(&self) -> bool {
         let result = self.read_transactions().await;
-        if self.report("export", result).await {
+        let read = self.report("export", result).await;
+        if read {
             let check = self.check_positions().await;
             self.report("positions", check).await;
             (self.context.emit)(Event::Done(Done::Transactions));
         }
+        read
     }
 
     /// Reports the instruments whose computed quantity differs from Trade Republic's.

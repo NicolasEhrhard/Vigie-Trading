@@ -254,6 +254,31 @@ impl AppState {
             .ok_or(AppError::NotConnected)
     }
 
+    /// Opens the session of a connection again with what the vault holds, and reads everything
+    /// again. The broker may ask for a confirmation on the phone. `NotConnected` when nothing is
+    /// saved: the person must type the identifiers.
+    pub fn reconnect(&self, id: &str) -> Result<(), AppError> {
+        match id {
+            IG_CONNECTION if self.ig.facts().credentials => {
+                let ig = Arc::clone(&self.ig);
+                tokio::spawn(async move { ig.resume().await });
+                Ok(())
+            }
+            TRADE_REPUBLIC_CONNECTION => {
+                let attempt = self
+                    .session
+                    .prepare_resume()
+                    .ok_or(AppError::NotConnected)?;
+                // Closed once the session is no longer connected, so that new channels open with it.
+                self.close_live();
+                let session = Arc::clone(&self.session);
+                tokio::spawn(async move { session.resume(attempt).await });
+                Ok(())
+            }
+            _ => Err(AppError::NotConnected),
+        }
+    }
+
     /// The same for every connection that is alive. `NotConnected` when there is none.
     pub fn sync_all_now(&self) -> Result<(), AppError> {
         let mut ids = self.connections.ids_alive();
@@ -357,14 +382,16 @@ impl AppState {
             ConnectionState::Reconnecting => {}
             ConnectionState::LoggedOut
             | ConnectionState::WaitingConfirmation
-            | ConnectionState::NeedsAuthenticatorCode => {
-                if let Some(live) = self.connections.take(TRADE_REPUBLIC_CONNECTION) {
-                    live.synchronisation.abort();
-                    live.channel.close();
-                    live.history.close();
-                    self.prices.clear();
-                }
-            }
+            | ConnectionState::NeedsAuthenticatorCode => self.close_live(),
+        }
+    }
+
+    fn close_live(&self) {
+        if let Some(live) = self.connections.take(TRADE_REPUBLIC_CONNECTION) {
+            live.synchronisation.abort();
+            live.channel.close();
+            live.history.close();
+            self.prices.clear();
         }
     }
 
@@ -438,6 +465,12 @@ mod tests {
         let state = AppState::new(&folder, || {}, emit).unwrap();
         assert!(matches!(state.sync_now("tr"), Err(AppError::NotConnected)));
         assert!(matches!(state.sync_all_now(), Err(AppError::NotConnected)));
+        // Without identifiers there is nothing to connect again with: the form must ask.
+        assert!(matches!(state.reconnect("ig"), Err(AppError::NotConnected)));
+        assert!(matches!(
+            state.reconnect("xtb"),
+            Err(AppError::NotConnected)
+        ));
         let rows = state
             .db
             .call(|conn| crate::db::repo::app_errors_recent(conn, 10))
