@@ -1012,11 +1012,15 @@ export interface LeverageSums {
   trades: number;
   wins: number;
   losses: number;
-  /** Fees, adjustments and every other operation. */
-  other: number;
+  /** The premiums of the barrier options: those received less those paid. */
+  options: number;
+  fees: number;
+  dividends: number;
   deposits: number;
-  /** Negative: what left the account. */
+  /** Negative: what left IG. */
   withdrawals: number;
+  /** Moved from the other accounts, less what was moved to them. */
+  transfers: number;
 }
 
 export interface LeverageHistoryAccount {
@@ -1034,6 +1038,10 @@ export interface LeverageHistoryAccount {
   markets: { name: string; gain: number; trades: number }[];
   /** The latest close first. */
   closed: ClosedPosition[];
+  /** The premiums of each barrier option, the latest first. */
+  options: { name: string; paid: number; received: number; ts: number }[];
+  /** Every other line, the latest first. */
+  movements: { ts: number; label: string; kind: "FEE" | "DIVIDEND" | "CASH" | "TRANSFER"; amount: number }[];
 }
 
 export const leverageHistory = (connection: string) =>

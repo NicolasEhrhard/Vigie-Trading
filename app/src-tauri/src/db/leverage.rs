@@ -372,6 +372,15 @@ pub fn add_operations(conn: &Connection, operations: &[LevOperation]) -> Result<
     Ok(added)
 }
 
+/// Forgets the operations of an account, before its whole history is written again.
+pub fn clear_operations(conn: &Connection, account_id: &str) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM lev_operations WHERE account_id = ?1",
+        [account_id],
+    )?;
+    Ok(())
+}
+
 /// The operations of an account, the oldest first.
 pub fn operations_of(conn: &Connection, account_id: &str) -> Result<Vec<LevOperation>, AppError> {
     let mut statement = conn.prepare(

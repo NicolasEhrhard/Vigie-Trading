@@ -51,6 +51,19 @@ Aucun champ d'ISIN dans les positions, les marchés ni les transactions rendus p
 - **Contrôle** : la somme des gains calculés de toutes les positions du compte doit retomber sur `balance.profitLoss`, à une marge près (arrondis et écarts de change). Un écart plus grand est écrit au journal comme les écarts de quantité de Trade Republic (source `APP`), sans bloquer. C'est ce contrôle qui dira, sur le compte démo, si la formule est exacte pour chaque type de marché.
 - **Opérations** : une ligne `DEAL` est une position fermée ; son `profitAndLoss` est le gain réalisé. `DEPO` et `WITH` sont un dépôt et un retrait (`flow` `DEPOSIT` et `WITHDRAWAL`, déjà dans `classify.rs`). Tout autre type (frais de financement, ajustement de dividende, intérêts…) est `OTHER` et signalé tant qu'il n'est pas vu sur un vrai compte.
 
+## Vu sur un vrai compte (22 décembre 2026)
+
+Compte réel en français. Il répond au point 1 ci-dessous.
+
+| `transactionType` | Ce que c'est |
+|---|---|
+| `ORDRE` | Position fermée (`DEAL` dans un compte en anglais) |
+| `DEPO` / `WITH` | Un crédit / un débit, **pas** forcément un dépôt / un retrait. Le nom de la ligne dit ce que c'est |
+| `DIVIDEND` | Ajustement de dividende |
+| `CHART` | Frais du service de graphiques |
+
+Sous `DEPO` et `WITH`, d'après `instrumentName` : versements et retraits (« Paiement par carte », « Apple Pay Deposit », « Paypal withdrawal », « Retourné sur la carte bancaire »), virements entre ses comptes (« Funds Transfer to / from … »), primes d'options à barrière (« Option premium received … », « Prime option payée … »), et tout le reste en frais (financement, intérêts, charge administrative, `COMM`, `IFTT`, `CRPREM`). `cashTransaction` vaut faux partout : il ne sert à rien ici. Les options à barrière n'ont aucune ligne `ORDRE`, seulement leurs primes.
+
 ## À confirmer sur le compte démo de l'utilisateur (avant le lot 100)
 
 | # | Question | Ce que ça change |

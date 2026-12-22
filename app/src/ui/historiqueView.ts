@@ -1,6 +1,12 @@
 // What a broker of leveraged accounts closed: the result, month by month and market by market,
 // then each position. One account at a time: two currencies are never added.
-import { leverageHistory, type ConnectionCard, type LeverageHistoryAccount } from "../api";
+import {
+  leverageHistory,
+  leverageView,
+  type ConnectionCard,
+  type LeverageAccount,
+  type LeverageHistoryAccount,
+} from "../api";
 import { dateFr, estDiscret, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
 import { isCash } from "./courtiers/choix";
 import { figure, KIND, moment, money, node } from "./connexions/levier";
@@ -49,6 +55,35 @@ function section(title: string, help: string, ...content: (Element | SVGElement)
   return created;
 }
 
+const MOVEMENT = { FEE: "Frais", DIVIDEND: "Dividende", CASH: "Versement ou retrait", TRANSFER: "Virement entre comptes" };
+
+/** The positions still open, as IG last gave them. */
+function openSection(account: LeverageAccount | undefined): HTMLElement {
+  const positions = account?.positions ?? [];
+  const help = account?.asOf === undefined ? "" : `Lu le ${moment(account.asOf)}`;
+  if (positions.length === 0) {
+    return section("Positions ouvertes", help, node("p", "discret", "IG ne rend aucune position ouverte sur ce compte."));
+  }
+  return section(
+    "Positions ouvertes",
+    help,
+    table(
+      [["Ouverte le"], ["Marché", "texte"], ["Sens", "texte"], ["Taille", "num"], ["Ouverture", "num"], ["Cours", "num"], ["Gain en cours", "num"]],
+      positions.map((position) => [
+        [position.openedAt === undefined ? "—" : dateFr(parisDay(position.openedAt))],
+        [position.name, "texte"],
+        [position.side === "BUY" ? "Achat" : "Vente", "texte"],
+        [qte(position.size), "num"],
+        [nombre(position.openLevel), "num"],
+        [position.price === undefined ? "—" : nombre(position.price), "num"],
+        position.gain === undefined
+          ? ["—", "num"]
+          : [money(position.gain, position.currency, true), `num ${sensPerso(position.gain)}`],
+      ]),
+    ),
+  );
+}
+
 /** The result of the closed positions added one after the other, from zero. */
 function curve(account: LeverageHistoryAccount): SVGElement {
   const NS = "http://www.w3.org/2000/svg";
@@ -75,20 +110,21 @@ function curve(account: LeverageHistoryAccount): SVGElement {
   return svg;
 }
 
-function accountNodes(account: LeverageHistoryAccount): HTMLElement[] {
+function accountNodes(account: LeverageHistoryAccount, held: LeverageAccount | undefined): HTMLElement[] {
   const { totals, currency } = account;
   const amount = (value: number) => money(value, currency, true);
   const signed = (value: number): Cell => [amount(value), `num ${value === 0 ? "" : sensPerso(value)}`];
   const optional = (value: number | undefined) => (value === undefined ? "—" : amount(value));
 
   if (account.since === undefined) {
-    return [node("p", "discret", "Aucune opération n'a encore été lue pour ce compte.")];
+    return [openSection(held), node("p", "discret", "Aucune opération n'a encore été lue pour ce compte.")];
   }
+  const net = totals.gain + totals.options + totals.fees + totals.dividends;
 
   const tiles = node("div", "chiffres-levier");
   tiles.append(
-    figure("Résultat des positions fermées", amount(totals.gain), "", sensPerso(totals.gain)),
-    figure("Positions fermées", String(totals.trades), `${count(totals.wins, "gagnante")} · ${count(totals.losses, "perdante")}`),
+    figure("Résultat net", amount(net), "positions, options, frais et dividendes", sensPerso(net)),
+    figure("Positions fermées", amount(totals.gain), `${totals.trades} · ${count(totals.wins, "gagnante")} · ${count(totals.losses, "perdante")}`, sensPerso(totals.gain)),
     figure(
       "Réussite",
       totals.trades === 0 || estDiscret() ? "—" : `${Math.round((totals.wins / totals.trades) * 100)} %`,
@@ -96,15 +132,18 @@ function accountNodes(account: LeverageHistoryAccount): HTMLElement[] {
     ),
     figure("Gain moyen", optional(account.averageWin), "par position gagnante"),
     figure("Perte moyenne", optional(account.averageLoss), "par position perdante"),
-    figure("Frais et ajustements", amount(totals.other), "hors résultat ci-dessus", sensPerso(totals.other)),
-    figure("Dépôts", money(totals.deposits, currency)),
+    figure("Options à barrière", amount(totals.options), "primes reçues − payées", sensPerso(totals.options)),
+    figure("Frais et intérêts", amount(totals.fees), "financement, commissions, taxes", sensPerso(totals.fees)),
+    figure("Dividendes", amount(totals.dividends), "ajustements", sensPerso(totals.dividends)),
+    figure("Versements", money(totals.deposits, currency)),
     figure("Retraits", money(-totals.withdrawals, currency)),
+    figure("Virements entre comptes", amount(totals.transfers)),
   );
   const period = `Depuis le ${dateFr(parisDay(account.since))}${account.asOf === undefined ? "" : ` · lu le ${moment(account.asOf)}`}`;
-  const parts = [section("Vue d’ensemble", period, tiles)];
+  const parts = [section("Vue d’ensemble", period, tiles), openSection(held)];
 
   if (account.closed.length > 1 && !estDiscret()) {
-    parts.push(section("Résultat cumulé", "Une marche par position fermée, sans les frais.", curve(account)));
+    parts.push(section("Résultat cumulé", "Une marche par position fermée, sans les options ni les frais.", curve(account)));
   }
 
   parts.push(
@@ -112,18 +151,57 @@ function accountNodes(account: LeverageHistoryAccount): HTMLElement[] {
       "Mois par mois",
       "",
       table(
-        [["Mois"], ["Fermées", "num"], ["Résultat", "num"], ["Frais et ajustements", "num"], ["Dépôts", "num"], ["Retraits", "num"]],
+        [["Mois"], ["Fermées", "num"], ["Positions", "num"], ["Options", "num"], ["Frais", "num"], ["Dividendes", "num"], ["Versements", "num"], ["Retraits", "num"], ["Virements", "num"]],
         account.months.map((month) => [
           [monthName(month.month)],
           [String(month.trades), "num"],
           signed(month.gain),
-          signed(month.other),
+          signed(month.options),
+          signed(month.fees),
+          signed(month.dividends),
           [money(month.deposits, currency), "num"],
           [money(-month.withdrawals, currency), "num"],
+          signed(month.transfers),
         ]),
       ),
     ),
   );
+
+  if (account.options.length > 0) {
+    parts.push(
+      section(
+        "Options à barrière",
+        "IG n'en donne que les primes. Sans prime reçue, l'option est perdue (barrière touchée) ou encore ouverte.",
+        table(
+          [["Dernière prime"], ["Option", "texte"], ["Payé", "num"], ["Reçu", "num"], ["Résultat", "num"]],
+          account.options.map((option) => [
+            [dateFr(parisDay(option.ts))],
+            [option.name, "texte"],
+            [money(option.paid, currency), "num"],
+            [money(option.received, currency), "num"],
+            signed(option.received - option.paid),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  if (account.movements.length > 0) {
+    const all = node("details");
+    all.append(
+      node("summary", "", `Voir les ${account.movements.length} lignes`),
+      table(
+        [["Date"], ["Type", "texte"], ["Libellé", "texte"], ["Montant", "num"]],
+        account.movements.map((line) => [
+          [dateFr(parisDay(line.ts))],
+          [MOVEMENT[line.kind], "texte"],
+          [line.label, "texte"],
+          signed(line.amount),
+        ]),
+      ),
+    );
+    parts.push(section("Frais, dividendes, versements et virements", "", all));
+  }
 
   if (account.closed.length === 0) {
     parts.push(section("Positions fermées", "", node("p", "discret", "Aucune position fermée sur la période.")));
@@ -166,14 +244,18 @@ export function createHistorique(current: () => ConnectionCard | null) {
   let chosen = "";
   let asked = "";
   let accounts: LeverageHistoryAccount[] = [];
+  let held: LeverageAccount[] = [];
   let drawn = "";
 
   function render(): void {
     const account = accounts.find((one) => one.id === chosen) ?? accounts[0];
     // Read again once a minute: the page is redrawn only when something changed.
-    const key = JSON.stringify([account, accounts.length, estDiscret()]);
+    const open = held.find((one) => one.id === account?.id);
+    const key = JSON.stringify([account, open, accounts.length, estDiscret()]);
     if (key === drawn) return;
     drawn = key;
+    // A list left unfolded stays so when the page is drawn again.
+    const unfolded = root.querySelector("details")?.open ?? false;
     if (!account) {
       root.replaceChildren(node("p", "discret", "Aucun compte n'a encore été lu."));
       return;
@@ -193,9 +275,11 @@ export function createHistorique(current: () => ConnectionCard | null) {
       }
       parts.push(choice);
     }
-    parts.push(...accountNodes(account));
+    parts.push(...accountNodes(account, open));
     parts.push(node("p", "discret", "Les comptes à levier ne sont pas encore calculés dans la fiscalité."));
     root.replaceChildren(...parts);
+    const list = root.querySelector("details");
+    if (list) list.open = unfolded;
   }
 
   async function refresh(): Promise<void> {
@@ -204,13 +288,15 @@ export function createHistorique(current: () => ConnectionCard | null) {
     if (asked !== card.id) {
       asked = card.id;
       accounts = [];
+      held = [];
       drawn = "";
       root.replaceChildren(node("p", "discret", "Lecture de l'historique…"));
     }
     try {
-      const read = await leverageHistory(card.id);
+      const [read, now] = await Promise.all([leverageHistory(card.id), leverageView(card.id)]);
       if (asked !== card.id) return;
       accounts = read.accounts;
+      held = now.accounts;
       render();
     } catch (error) {
       drawn = "";

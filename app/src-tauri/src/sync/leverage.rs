@@ -20,7 +20,7 @@ use crate::broker::model::{
 use crate::db::leverage::{
     self, LevAccount, LevBalance, LevInstrument, LevOperation, LevPosition, LevPrice,
 };
-use crate::db::{connections, Db};
+use crate::db::{connections, repo, Db};
 use crate::domain::leverage::{gains_agree, totals, Holding, Side};
 use crate::error::{AppError, ErrorLog};
 use crate::ig::{IgClient, SOURCE};
@@ -37,8 +37,11 @@ const PRICES_EVERY: Duration = Duration::from_secs(60);
 const FULL_READ_GAP: Duration = Duration::from_secs(5 * 60);
 /// The readings of every minute are kept this long; after, one a day.
 const MINUTE_READINGS_DAYS: i64 = 3;
-/// The first read of the history goes back this far.
-const FIRST_HISTORY_DAYS: u64 = 365;
+/// The first read of the history goes back this far: all IG has.
+const FIRST_HISTORY_DAYS: u64 = 3650;
+/// The setting that says the whole history of an account was read, followed by its id. An
+/// account without it is read whole again, and what was kept of it is replaced.
+const WHOLE_HISTORY: &str = "lev.history.whole.";
 /// A later read starts this long before the latest operation known, so that one that was
 /// written late is not missed (the ones already stored are left as they are).
 const HISTORY_OVERLAP_DAYS: u64 = 7;
@@ -109,6 +112,10 @@ struct Fetched {
     account: LevBrokerAccount,
     holdings: LevHoldings,
     operations: LevOperationsRead,
+    /// The operations are the whole history: they replace those that were kept.
+    whole: bool,
+    /// Why the history could not be read; the positions and the figures are kept all the same.
+    history_failed: Option<AppError>,
 }
 
 /// Reads one account at the broker.
@@ -122,14 +129,16 @@ async fn fetch(
         .positions(&account.external_id)
         .await
         .map_err(|error| ("positions", error))?;
-    let operations = ig
-        .operations(&account.external_id, from, to)
-        .await
-        .map_err(|error| ("operations", error))?;
+    let (operations, history_failed) = match ig.operations(&account.external_id, from, to).await {
+        Ok(operations) => (operations, None),
+        Err(error) => (LevOperationsRead::default(), Some(error)),
+    };
     Ok(Fetched {
         account,
         holdings,
         operations,
+        whole: false,
+        history_failed,
     })
 }
 
@@ -242,7 +251,11 @@ fn write_account(
         .operations
         .iter()
         .map(|operation| LevOperation {
-            id: format!("{id}:{}", operation.id),
+            // IG may give one reference to several lines (a position and its fees).
+            id: format!(
+                "{id}:{}:{}:{}:{}",
+                operation.id, operation.broker_type, operation.ts, operation.amount
+            ),
             account_id: id.clone(),
             ts: operation.ts,
             broker_type: operation.broker_type.clone(),
@@ -257,7 +270,15 @@ fn write_account(
             raw: operation.raw.clone(),
         })
         .collect();
-    leverage::add_operations(conn, &operations)
+    if fetched.whole {
+        leverage::clear_operations(conn, &id)?;
+    }
+    let added = leverage::add_operations(conn, &operations)?;
+    // A history with a line that could not be read is asked whole again next time.
+    if fetched.whole && fetched.operations.problems.is_empty() {
+        repo::setting_set(conn, &format!("{WHOLE_HISTORY}{id}"), "1")?;
+    }
+    Ok(added)
 }
 
 /// Whether a read found all it was asked for.
@@ -298,13 +319,22 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
             .db
             .call({
                 let id = id.clone();
-                move |conn| leverage::last_operation_ts(conn, &id)
+                move |conn| {
+                    let whole = repo::setting_get(conn, &format!("{WHOLE_HISTORY}{id}"))?;
+                    Ok(match whole {
+                        Some(_) => leverage::last_operation_ts(conn, &id)?,
+                        None => None,
+                    })
+                }
             })
             .await
             .unwrap_or(None);
         let from = history_from(latest, today);
         let fetched = match fetch(ig, account, from, today).await {
-            Ok(fetched) => fetched,
+            Ok(fetched) => Fetched {
+                whole: latest.is_none() && fetched.history_failed.is_none(),
+                ..fetched
+            },
             Err((topic, error)) => {
                 fail(reading, topic, &error).await;
                 complete = false;
@@ -318,6 +348,10 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
             .chain(&fetched.operations.problems)
         {
             note(reading, problem).await;
+        }
+        if let Some(error) = &fetched.history_failed {
+            fail(reading, "operations", error).await;
+            complete = false;
         }
         if let Some(gap) = gain_gap(&fetched) {
             note(reading, &gap).await;
@@ -908,6 +942,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_account_read_before_is_read_whole_once_and_what_was_kept_is_replaced() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        read_once(&reading, Ig { client: &client }, 1_800_000_000).await;
+        // As a version before this one left it: a line of its own, and no mark.
+        reading
+            .db
+            .call(|conn| {
+                conn.execute("UPDATE lev_operations SET id = 'old:' || id", [])?;
+                conn.execute("DELETE FROM settings WHERE key LIKE 'lev.history.%'", [])?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        read_once(&reading, Ig { client: &client }, 1_800_000_600).await;
+        let ids: Vec<String> = reading
+            .db
+            .call(|conn| {
+                Ok(leverage::operations_of(conn, "ig:AAAAA")?
+                    .into_iter()
+                    .map(|operation| operation.id)
+                    .collect())
+            })
+            .await
+            .unwrap();
+        assert_eq!(ids.len(), 3);
+        assert!(ids.iter().all(|id| id.starts_with("ig:AAAAA:")), "{ids:?}");
+    }
+
+    #[tokio::test]
+    async fn a_history_that_fails_keeps_the_positions_and_is_asked_whole_again() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "GET",
+            "/history/transactions",
+            vec![Reply::json(500, r#"{"errorCode":"error.fictive"}"#)],
+        );
+        let client = client(&server);
+        let (reading, _) = reading().await;
+        let outcome = read_once(&reading, Ig { client: &client }, 1_800_000_000).await;
+        assert_eq!(outcome, Outcome::Partial);
+        let (positions, marks) = reading
+            .db
+            .call(|conn| {
+                Ok((
+                    leverage::positions_of(conn, "ig:AAAAA")?.len(),
+                    conn.query_row(
+                        "SELECT COUNT(*) FROM settings WHERE key LIKE 'lev.history.%'",
+                        [],
+                        |row| row.get::<_, i64>(0),
+                    )?,
+                ))
+            })
+            .await
+            .unwrap();
+        assert_eq!((positions, marks), (2, 0));
+    }
+
+    #[tokio::test]
     async fn reading_twice_writes_the_operations_once_and_the_positions_as_they_are() {
         let server = FauxServeur::standard().await;
         let client = client(&server);
@@ -1140,7 +1234,7 @@ mod tests {
     fn the_history_is_read_from_a_year_back_then_from_a_week_before_the_latest_operation() {
         let day = |text: &str| NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap();
         let today = day("2026-12-19");
-        assert_eq!(history_from(None, today), day("2025-12-19"));
+        assert_eq!(history_from(None, today), day("2016-12-21"));
         // 2026-12-10 08:30 UTC.
         assert_eq!(history_from(Some(1_796_891_400), today), day("2026-12-03"));
     }

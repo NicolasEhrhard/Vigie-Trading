@@ -15,21 +15,88 @@ use crate::error::AppError;
 use crate::ig::models::{amount_of, size_of, Transaction};
 use crate::ig::IgClient;
 
-/// IG's `transactionType` for a closed position.
-const DEAL: &str = "DEAL";
-/// A deposit and a withdrawal of cash.
-const DEPOSIT: &str = "DEPO";
-const WITHDRAWAL: &str = "WITH";
+/// IG's `transactionType` for a closed position: written in the language of the account.
+const CLOSED: [&str; 2] = ["DEAL", "ORDRE"];
+/// A credit and a debit of the account. Not a deposit and a withdrawal by themselves: IG writes
+/// its fees, its interests and the premiums of the options under them too.
+const CREDIT: &str = "DEPO";
+const DEBIT: &str = "WITH";
+/// The dividend adjustments and the charges for a service (charts).
+const DIVIDEND: &str = "DIVIDEND";
+const CHARGE: &str = "CHART";
 
-/// What an operation of IG is for the calculations; `None` for a type this version has not seen
-/// (PLAN-9 § 4, `docs/ig.md`: the types are to confirm on a real account).
-pub fn flow_of(broker_type: &str) -> Option<Flow> {
+/// The start of the line of a premium of a barrier option, before the name of the option.
+const PREMIUMS: [&str; 4] = [
+    "Option premium received ",
+    "Option premium paid ",
+    "Prime option payée ",
+    "Prime option reçue ",
+];
+/// The starts of the names of the money the person moves in or out of IG.
+const CASH: [&str; 10] = [
+    "Paiement par carte",
+    "Card payment",
+    "Apple Pay",
+    "Google Pay",
+    "Paypal",
+    "Retourné sur la carte",
+    "Returned to card",
+    "Virement",
+    "Dépôt de fonds",
+    "Retrait de fonds",
+];
+/// The starts of the names of the money moved between two accounts of the same person.
+const TRANSFERS: [&str; 2] = ["Funds Transfer", "Transfert de fonds"];
+
+/// What a line of the history of IG is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Category {
+    /// A closed position.
+    Closed,
+    /// The premium of a barrier option, paid or received.
+    Premium,
+    Dividend,
+    /// Money put into IG or taken out of it.
+    Cash,
+    /// Money moved between two accounts.
+    Transfer,
+    /// Financing, interests, commissions, taxes, corrections.
+    Fee,
+}
+
+/// The category of a line, from its type and its name; `None` for a type this version has not
+/// seen. The names are those of a real account (`docs/ig.md`).
+pub fn category_of(broker_type: &str, name: &str) -> Option<Category> {
+    let starts = |all: &[&str]| all.iter().any(|start| name.starts_with(start));
     match broker_type {
-        DEAL => Some(Flow::None),
-        DEPOSIT => Some(Flow::Deposit),
-        WITHDRAWAL => Some(Flow::Withdrawal),
+        kind if CLOSED.contains(&kind) => Some(Category::Closed),
+        CREDIT | DEBIT if starts(&PREMIUMS) => Some(Category::Premium),
+        CREDIT | DEBIT if starts(&CASH) => Some(Category::Cash),
+        CREDIT | DEBIT if starts(&TRANSFERS) => Some(Category::Transfer),
+        CREDIT | DEBIT | CHARGE => Some(Category::Fee),
+        DIVIDEND => Some(Category::Dividend),
         _ => None,
     }
+}
+
+/// The name of the option a premium is for, without the words around it.
+pub fn option_of(name: &str) -> &str {
+    let rest = PREMIUMS
+        .iter()
+        .find_map(|start| name.strip_prefix(start))
+        .unwrap_or(name);
+    let rest = rest.split(" Converti ").next().unwrap_or(rest);
+    rest.split(" converted ").next().unwrap_or(rest).trim()
+}
+
+/// What an operation of IG is for the calculations; `None` for a type this version has not seen.
+pub fn flow_of(broker_type: &str, name: &str, amount: f64) -> Option<Flow> {
+    Some(match category_of(broker_type, name)? {
+        Category::Closed => Flow::None,
+        Category::Cash | Category::Transfer if amount < 0.0 => Flow::Withdrawal,
+        Category::Cash | Category::Transfer => Flow::Deposit,
+        Category::Premium | Category::Dividend | Category::Fee => Flow::Other,
+    })
 }
 
 /// The contract of a leveraged connector, over a client.
@@ -171,7 +238,7 @@ fn operation_of(line: &Transaction) -> Result<(LevBrokerOperation, bool), String
         )
     })?;
     let level = |text: &Option<String>| text.as_deref().and_then(|text| text.parse::<f64>().ok());
-    let known = flow_of(&line.transaction_type);
+    let known = flow_of(&line.transaction_type, &line.instrument_name, amount);
     let operation = LevBrokerOperation {
         id: reference.clone(),
         ts,
@@ -375,10 +442,29 @@ mod tests {
     }
 
     #[test]
-    fn the_flow_of_each_type_is_the_one_the_calculations_expect() {
-        assert_eq!(flow_of("DEAL"), Some(Flow::None));
-        assert_eq!(flow_of("DEPO"), Some(Flow::Deposit));
-        assert_eq!(flow_of("WITH"), Some(Flow::Withdrawal));
-        assert_eq!(flow_of("CHRG"), None);
+    fn a_credit_or_a_debit_is_told_by_its_name() {
+        let of = |kind: &str, name: &str| category_of(kind, name).unwrap();
+        assert_eq!(of("ORDRE", "Marché fictif"), Category::Closed);
+        assert_eq!(of("DEPO", "Paiement par carte"), Category::Cash);
+        assert_eq!(of("WITH", "Paypal withdrawal"), Category::Cash);
+        assert_eq!(of("DEPO", "Apple Pay Deposit ****0000"), Category::Cash);
+        assert_eq!(of("WITH", "Funds Transfer from Fictif"), Category::Transfer);
+        assert_eq!(of("WITH", "Daily Admin Fee - Marché fictif"), Category::Fee);
+        assert_eq!(of("WITH", "Fictif COMM DIAAAA"), Category::Fee);
+        assert_eq!(
+            of("DEPO", "Option premium received Fictif"),
+            Category::Premium
+        );
+        assert_eq!(
+            option_of("Prime option payée Fictif Achat à 10 Converti à 0.9"),
+            "Fictif Achat à 10"
+        );
+        assert_eq!(flow_of("WITH", "Long Interest", -1.0), Some(Flow::Other));
+        assert_eq!(
+            flow_of("DEPO", "Paiement par carte", 1.0),
+            Some(Flow::Deposit)
+        );
+        assert_eq!(flow_of("DEAL", "", 1.0), Some(Flow::None));
+        assert_eq!(flow_of("CHRG", "", 1.0), None);
     }
 }

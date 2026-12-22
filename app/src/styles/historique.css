@@ -8,3 +8,4 @@
 .courbe-cumul polyline { fill: none; stroke: var(--laiton); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .courbe-cumul line { stroke: var(--trait); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .historique-levier table .texte { text-align: left; }
+.historique-levier summary { cursor: pointer; margin-bottom: 8px; color: var(--texte-2); font-size: 13px; }

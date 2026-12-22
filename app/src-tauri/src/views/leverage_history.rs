@@ -9,14 +9,12 @@ use chrono::{Datelike, NaiveDateTime};
 use serde::Serialize;
 use tauri::State;
 
+use crate::broker::ig::{category_of, option_of, Category};
 use crate::db::leverage::{self, LevAccount, LevOperation};
 use crate::db::Db;
 use crate::domain::bilan::paris_day;
 use crate::error::AppError;
 use crate::state::AppState;
-
-/// IG's type of a closed position.
-const CLOSED: &str = "DEAL";
 
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -48,11 +46,37 @@ pub struct Sums {
     pub trades: usize,
     pub wins: usize,
     pub losses: usize,
-    /// Fees, adjustments and every other operation, with their sign.
-    pub other: f64,
+    /// The premiums of the barrier options: those received less those paid.
+    pub options: f64,
+    /// Financing, interests, commissions, taxes and corrections, with their sign.
+    pub fees: f64,
+    pub dividends: f64,
     pub deposits: f64,
-    /// Negative: what left the account.
+    /// Negative: what left IG.
     pub withdrawals: f64,
+    /// Moved from the other accounts, less what was moved to them.
+    pub transfers: f64,
+}
+
+/// The premiums of one barrier option.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct OptionLine {
+    pub name: String,
+    /// Positive.
+    pub paid: f64,
+    pub received: f64,
+    /// The last premium.
+    pub ts: i64,
+}
+
+/// A line that is neither a position nor a premium.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Movement {
+    pub ts: i64,
+    pub label: String,
+    /// `FEE`, `DIVIDEND`, `CASH` or `TRANSFER`.
+    pub kind: &'static str,
+    pub amount: f64,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -92,6 +116,10 @@ pub struct HistoryAccount {
     pub markets: Vec<Market>,
     /// The latest close first.
     pub closed: Vec<ClosedPosition>,
+    /// The latest premium first.
+    pub options: Vec<OptionLine>,
+    /// The latest first.
+    pub movements: Vec<Movement>,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -127,18 +155,27 @@ fn month_of(ts: i64) -> String {
     })
 }
 
+fn category(operation: &LevOperation) -> Category {
+    let name = operation.instrument_name.as_deref().unwrap_or_default();
+    // A type never seen is money that moved without being a position: with the fees.
+    category_of(&operation.broker_type, name).unwrap_or(Category::Fee)
+}
+
 fn add(sums: &mut Sums, operation: &LevOperation) {
     let amount = operation.amount;
-    match operation.flow.as_str() {
-        "DEPOSIT" => sums.deposits += amount,
-        "WITHDRAWAL" => sums.withdrawals += amount,
-        _ if operation.broker_type == CLOSED => {
+    match category(operation) {
+        Category::Closed => {
             sums.gain += amount;
             sums.trades += 1;
             sums.wins += usize::from(amount > 0.0);
             sums.losses += usize::from(amount < 0.0);
         }
-        _ => sums.other += amount,
+        Category::Premium => sums.options += amount,
+        Category::Fee => sums.fees += amount,
+        Category::Dividend => sums.dividends += amount,
+        Category::Cash if amount < 0.0 => sums.withdrawals += amount,
+        Category::Cash => sums.deposits += amount,
+        Category::Transfer => sums.transfers += amount,
     }
 }
 
@@ -151,12 +188,44 @@ fn history_of(
     let mut months: BTreeMap<String, Sums> = BTreeMap::new();
     let mut markets: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     let mut closed = Vec::new();
+    let mut options: BTreeMap<String, OptionLine> = BTreeMap::new();
+    let mut movements = Vec::new();
     let (mut won, mut lost) = (0.0, 0.0);
     for operation in operations {
         let month = month_of(operation.ts);
         add(&mut totals, operation);
         add(months.entry(month.clone()).or_default(), operation);
-        if operation.broker_type != CLOSED || operation.flow != "NONE" {
+        let kind = match category(operation) {
+            Category::Closed => None,
+            Category::Premium => {
+                let full = operation.instrument_name.as_deref().unwrap_or_default();
+                let name = option_of(full).to_owned();
+                let line = options.entry(name.clone()).or_insert(OptionLine {
+                    name,
+                    paid: 0.0,
+                    received: 0.0,
+                    ts: operation.ts,
+                });
+                if operation.amount < 0.0 {
+                    line.paid -= operation.amount;
+                } else {
+                    line.received += operation.amount;
+                }
+                line.ts = line.ts.max(operation.ts);
+                continue;
+            }
+            Category::Fee => Some("FEE"),
+            Category::Dividend => Some("DIVIDEND"),
+            Category::Cash => Some("CASH"),
+            Category::Transfer => Some("TRANSFER"),
+        };
+        if let Some(kind) = kind {
+            movements.push(Movement {
+                ts: operation.ts,
+                label: operation.instrument_name.clone().unwrap_or_default(),
+                kind,
+                amount: operation.amount,
+            });
             continue;
         }
         let name = operation
@@ -185,6 +254,9 @@ fn history_of(
         });
     }
     closed.sort_by(|a, b| b.closed_at.cmp(&a.closed_at).then(a.id.cmp(&b.id)));
+    movements.sort_by_key(|movement| std::cmp::Reverse(movement.ts));
+    let mut options: Vec<OptionLine> = options.into_values().collect();
+    options.sort_by_key(|option| std::cmp::Reverse(option.ts));
     let mut markets: Vec<Market> = markets
         .into_iter()
         .map(|(name, (gain, trades))| Market { name, gain, trades })
@@ -202,6 +274,8 @@ fn history_of(
             .collect(),
         markets,
         closed,
+        options,
+        movements,
         totals,
         id: account.id,
         label: account.label,
@@ -272,6 +346,12 @@ mod tests {
         }
     }
 
+    fn named(id: &str, ts: i64, kind: &str, name: &str, amount: f64) -> LevOperation {
+        let mut line = operation(id, ts, kind, "OTHER", amount);
+        line.instrument_name = Some(name.into());
+        line
+    }
+
     fn deal(id: &str, ts: i64, amount: f64) -> LevOperation {
         operation(id, ts, "DEAL", "NONE", amount)
     }
@@ -282,12 +362,20 @@ mod tests {
             account(),
             Some(5),
             &[
-                operation("d", NOVEMBER, "DEPO", "DEPOSIT", 1000.0),
+                named("d", NOVEMBER, "DEPO", "Paiement par carte", 1000.0),
                 deal("a", NOVEMBER, -40.0),
                 deal("b", DECEMBER, 125.5),
                 deal("c", DECEMBER, 0.0),
-                operation("f", DECEMBER, "CHRG", "OTHER", -1.5),
-                operation("w", DECEMBER, "WITH", "WITHDRAWAL", -200.0),
+                operation("f", DECEMBER, "WITH", "WITHDRAWAL", -1.5),
+                named("p", DECEMBER, "WITH", "Prime option payée Fictif", -30.0),
+                named(
+                    "q",
+                    DECEMBER,
+                    "DEPO",
+                    "Option premium received Fictif",
+                    50.0,
+                ),
+                named("w", DECEMBER, "WITH", "Paypal withdrawal", -200.0),
             ],
         );
         assert_eq!(
@@ -297,9 +385,12 @@ mod tests {
                 trades: 3,
                 wins: 1,
                 losses: 1,
-                other: -1.5,
+                options: 20.0,
+                fees: -1.5,
+                dividends: 0.0,
                 deposits: 1000.0,
                 withdrawals: -200.0,
+                transfers: 0.0,
             }
         );
         assert_eq!(
@@ -315,6 +406,12 @@ mod tests {
         assert_eq!(months, [("2026-12", 125.5), ("2026-11", -40.0)]);
         assert_eq!(read.closed.len(), 3);
         assert_eq!(read.closed[2].id, "a");
+        assert_eq!(read.movements.len(), 3);
+        let option = &read.options[0];
+        assert_eq!(
+            (&*option.name, option.paid, option.received),
+            ("Fictif", 30.0, 50.0)
+        );
     }
 
     #[test]

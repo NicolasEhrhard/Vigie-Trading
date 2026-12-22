@@ -112,7 +112,7 @@ const QUOTA_TRIES: u32 = 3;
 const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 /// Transactions per page, and the most pages one read follows.
 const PAGE_SIZE: usize = 100;
-const MAX_PAGES: u32 = 50;
+const MAX_PAGES: u32 = 500;
 /// IG answers for at most this many markets in one call.
 const MARKETS_PER_CALL: usize = 50;
 
