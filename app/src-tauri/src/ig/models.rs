@@ -112,6 +112,9 @@ pub struct Deal {
     pub level: f64,
     pub currency: String,
     pub contract_size: Option<f64>,
+    /// The levels at which IG closes the position by itself, when the person set them.
+    pub stop_level: Option<f64>,
+    pub limit_level: Option<f64>,
     #[serde(rename = "createdDateUTC")]
     pub created_date_utc: Option<String>,
 }
@@ -127,6 +130,8 @@ pub struct PositionMarket {
     /// Price to buy at: the one a sold position closes at.
     pub offer: Option<f64>,
     pub market_status: Option<String>,
+    /// The move of the day, in percent.
+    pub percentage_change: Option<f64>,
 }
 
 /// `GET /history/transactions` (version 2).
@@ -192,8 +197,54 @@ pub struct Snapshot {
     pub bid: Option<f64>,
     pub offer: Option<f64>,
     pub market_status: Option<String>,
+    pub percentage_change: Option<f64>,
     #[serde(rename = "updateTimeUTC")]
     pub update_time_utc: Option<String>,
+}
+
+/// `GET /prices/{epic}` (version 3): the candles of a market.
+#[derive(Debug, Deserialize)]
+pub struct Prices {
+    pub prices: Vec<PricePoint>,
+    pub metadata: Option<PricesMetadata>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PricePoint {
+    /// `2026-12-10T08:30:00`.
+    #[serde(rename = "snapshotTimeUTC")]
+    pub snapshot_time_utc: Option<String>,
+    pub open_price: PriceLevel,
+    pub close_price: PriceLevel,
+    pub high_price: PriceLevel,
+    pub low_price: PriceLevel,
+    pub last_traded_volume: Option<f64>,
+}
+
+/// One price of a candle: what it could be sold and bought at.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceLevel {
+    pub bid: Option<f64>,
+    pub ask: Option<f64>,
+    pub last_traded: Option<f64>,
+}
+
+impl PriceLevel {
+    /// The middle of the two prices, else the one there is, else the last traded.
+    pub fn middle(&self) -> Option<f64> {
+        match (self.bid, self.ask) {
+            (Some(bid), Some(ask)) => Some((bid + ask) / 2.0),
+            (one, other) => one.or(other).or(self.last_traded),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PricesMetadata {
+    pub page_data: Option<PageData>,
 }
 
 /// The amount of a text such as `"E1,000.00"`, `"E-200.00"`, `"-£12.30"` or `"$7"`: the sign

@@ -4,6 +4,7 @@
 //! Nothing here talks to IG but through `IgClient`, and nothing writes a secret but the `Vault`
 //! it is given: the tests give it a vault in memory, the application the Credential Manager.
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -36,6 +37,8 @@ pub trait Vault: Send + Sync {
 /// What runs while the connection is connected.
 struct Running {
     task: JoinHandle<()>,
+    /// The client of the session, for what a screen asks to read (the candles).
+    client: Arc<IgClient>,
     requests: mpsc::UnboundedSender<()>,
     now: NowGate,
 }
@@ -61,6 +64,7 @@ pub struct IgLink {
     state: Arc<Mutex<ConnectionState>>,
     credentials_saved: AtomicBool,
     running: Mutex<Option<Running>>,
+    reading_candles: Mutex<HashSet<String>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -110,6 +114,7 @@ impl IgLink {
             state: Arc::new(Mutex::new(ConnectionState::LoggedOut)),
             credentials_saved: AtomicBool::new(false),
             running: Mutex::new(None),
+            reading_candles: Mutex::new(HashSet::new()),
         })
     }
 
@@ -124,6 +129,25 @@ impl IgLink {
     /// Whether a synchronisation runs.
     pub fn is_alive(&self) -> bool {
         lock(&self.running).is_some()
+    }
+
+    /// The client of the session while it is open; nothing is asked of IG otherwise.
+    pub fn client(&self) -> Option<Arc<IgClient>> {
+        if *lock(&self.state) != ConnectionState::Connected {
+            return None;
+        }
+        lock(&self.running)
+            .as_ref()
+            .map(|running| Arc::clone(&running.client))
+    }
+
+    /// Books the read of one series of candles: `false` when it is already being read.
+    pub fn begin_candles(&self, series: &str) -> bool {
+        lock(&self.reading_candles).insert(series.to_owned())
+    }
+
+    pub fn end_candles(&self, series: &str) {
+        lock(&self.reading_candles).remove(series);
     }
 
     /// Asks to read again now, unless that is already asked. `false` when nothing runs.
@@ -260,6 +284,7 @@ impl IgLink {
                 emit(Event::ConnectionsChanged);
             }
         };
+        let asking = Arc::clone(&client);
         let source = Reading {
             db: self.db.clone(),
             connection: IG_CONNECTION.to_owned(),
@@ -282,6 +307,7 @@ impl IgLink {
         let mut running = lock(&self.running);
         if let Some(old) = running.replace(Running {
             task,
+            client: asking,
             requests,
             now,
         }) {

@@ -36,6 +36,17 @@ pub struct LeveragePosition {
     pub currency: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<i64>,
+    /// Where the broker closes the position by itself, when set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stop_level: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit_level: Option<f64>,
+    /// The move of the day of the market, in percent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub day_change: Option<f64>,
+    /// The market is not traded at the moment.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -126,7 +137,7 @@ fn account_view(stored: Stored) -> LeverageAccount {
     let rows = positions
         .iter()
         .zip(&holdings)
-        .map(|((position, name, _), held)| LeveragePosition {
+        .map(|((position, name, price), held)| LeveragePosition {
             deal_id: position.deal_id.clone(),
             name: name.clone().unwrap_or_else(|| position.epic.clone()),
             epic: position.epic.clone(),
@@ -137,6 +148,13 @@ fn account_view(stored: Stored) -> LeverageAccount {
             gain: held.as_ref().and_then(Holding::running_gain),
             currency: position.currency.clone(),
             opened_at: position.opened_at,
+            stop_level: position.stop_level,
+            limit_level: position.limit_level,
+            day_change: price.as_ref().and_then(|price| price.day_change),
+            closed: price
+                .as_ref()
+                .and_then(|price| price.status.as_deref())
+                .is_some_and(|status| status != "TRADEABLE"),
         })
         .collect();
     LeverageAccount {
@@ -233,6 +251,8 @@ mod tests {
             currency: currency.into(),
             contract_size: 1.0,
             opened_at: Some(900),
+            stop_level: None,
+            limit_level: None,
         }
     }
 
@@ -260,6 +280,7 @@ mod tests {
                         offer: Some(offer),
                         status: None,
                         as_of: 1,
+                        day_change: None,
                     },
                 )?;
             }
@@ -480,10 +501,16 @@ mod tests {
             gain: None,
             currency: "EUR".into(),
             opened_at: None,
+            stop_level: Some(3.0),
+            limit_level: None,
+            day_change: None,
+            closed: false,
         })
         .unwrap();
         assert_eq!(line["dealId"], "D1");
         assert_eq!(line["openLevel"], 2.0);
+        assert_eq!(line["stopLevel"], 3.0);
+        assert!(line.get("limitLevel").is_none() && line.get("closed").is_none());
         assert!(line.get("price").is_none() && line.get("gain").is_none());
     }
 }

@@ -215,6 +215,8 @@ pub struct LevQuote {
     pub bid: Option<f64>,
     pub offer: Option<f64>,
     pub status: Option<String>,
+    /// The move of the day, in percent, when the broker says it.
+    pub day_change: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -233,6 +235,9 @@ pub struct LevBrokerPosition {
     /// Unix seconds UTC.
     pub opened_at: Option<i64>,
     /// The price of its market in the same answer.
+    /// Where the broker closes the position by itself, when set.
+    pub stop_level: Option<f64>,
+    pub limit_level: Option<f64>,
     pub quote: LevQuote,
 }
 

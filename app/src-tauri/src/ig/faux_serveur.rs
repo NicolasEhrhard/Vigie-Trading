@@ -132,6 +132,13 @@ impl FauxServeur {
             vec![Reply::sample(200, "transactions.json")],
         );
         server.route("GET", "/markets", vec![Reply::sample(200, "markets.json")]);
+        for epic in ["XX.D.FICTIF.A.IP", "XX.D.FICTIF.B.CASH"] {
+            server.route(
+                "GET",
+                &format!("/prices/{epic}"),
+                vec![Reply::sample(200, "prices.json")],
+            );
+        }
         server
     }
 

@@ -2,6 +2,16 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.15.0
+
+**Vigie ne passe jamais d'ordre chez IG** : elle ne fait que lire.
+
+- **IG, page Positions** : le même écran que les autres courtiers. À gauche tes positions, au milieu le graphique du marché choisi (les bougies d'IG, de 1 minute au mois, avec les indicateurs et le dessin), à droite ce que vaut chaque compte et ce qu'il a gagné cette semaine et ce mois-ci.
+- **Sur le graphique** : le niveau d'ouverture de la position, son stop et sa limite.
+- **IG limite l'historique des cours** : Vigie garde les bougies déjà lues et le dit quand il n'en reste plus à lire.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.14.3
 
 - **« Fermé » quand la place ne cote pas** : le mot remplace la courbe du jour, dans la liste et en plein écran, et la variation, celle de la dernière séance, passe en gris. Elle n'est plus dite « aujourd'hui ». Chez XTB, il remplace aussi la date affichée sous la variation.

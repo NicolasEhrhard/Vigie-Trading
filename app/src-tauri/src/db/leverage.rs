@@ -7,6 +7,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::AppError;
+use crate::market::candles::Candle;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LevAccount {
@@ -53,6 +54,8 @@ pub struct LevPosition {
     pub currency: String,
     pub contract_size: f64,
     pub opened_at: Option<i64>,
+    pub stop_level: Option<f64>,
+    pub limit_level: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +65,8 @@ pub struct LevPrice {
     pub offer: Option<f64>,
     pub status: Option<String>,
     pub as_of: i64,
+    /// The move of the day, in percent.
+    pub day_change: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,7 +200,8 @@ pub fn replace_positions(
     )?;
     let mut insert = conn.prepare(
         "INSERT INTO lev_positions(account_id, deal_id, epic, direction, size, open_level, currency,
-           contract_size, opened_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+           contract_size, opened_at, stop_level, limit_level)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )?;
     for position in positions {
         insert.execute(params![
@@ -207,7 +213,9 @@ pub fn replace_positions(
             position.open_level,
             position.currency,
             position.contract_size,
-            position.opened_at
+            position.opened_at,
+            position.stop_level,
+            position.limit_level
         ])?;
     }
     Ok(())
@@ -216,7 +224,8 @@ pub fn replace_positions(
 /// The open positions of an account, in the order they were opened.
 pub fn positions_of(conn: &Connection, account_id: &str) -> Result<Vec<LevPosition>, AppError> {
     let mut statement = conn.prepare(
-        "SELECT account_id, deal_id, epic, direction, size, open_level, currency, contract_size, opened_at
+        "SELECT account_id, deal_id, epic, direction, size, open_level, currency, contract_size, opened_at,
+           stop_level, limit_level
          FROM lev_positions WHERE account_id = ?1 ORDER BY opened_at IS NULL, opened_at, deal_id",
     )?;
     let rows = statement
@@ -231,6 +240,8 @@ pub fn positions_of(conn: &Connection, account_id: &str) -> Result<Vec<LevPositi
                 currency: row.get(6)?,
                 contract_size: row.get(7)?,
                 opened_at: row.get(8)?,
+                stop_level: row.get(9)?,
+                limit_level: row.get(10)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -240,14 +251,17 @@ pub fn positions_of(conn: &Connection, account_id: &str) -> Result<Vec<LevPositi
 /// Keeps the last price read of a market.
 pub fn upsert_price(conn: &Connection, price: &LevPrice) -> Result<(), AppError> {
     conn.execute(
-        "INSERT INTO lev_prices(epic, bid, offer, status, as_of) VALUES(?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT(epic) DO UPDATE SET bid = ?2, offer = ?3, status = ?4, as_of = ?5",
+        "INSERT INTO lev_prices(epic, bid, offer, status, as_of, day_change)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(epic) DO UPDATE SET bid = ?2, offer = ?3, status = ?4, as_of = ?5,
+           day_change = ?6",
         params![
             price.epic,
             price.bid,
             price.offer,
             price.status,
-            price.as_of
+            price.as_of,
+            price.day_change
         ],
     )?;
     Ok(())
@@ -328,7 +342,7 @@ pub fn instrument_of(conn: &Connection, epic: &str) -> Result<Option<LevInstrume
 pub fn price_of(conn: &Connection, epic: &str) -> Result<Option<LevPrice>, AppError> {
     Ok(conn
         .query_row(
-            "SELECT epic, bid, offer, status, as_of FROM lev_prices WHERE epic = ?1",
+            "SELECT epic, bid, offer, status, as_of, day_change FROM lev_prices WHERE epic = ?1",
             [epic],
             |row| {
                 Ok(LevPrice {
@@ -337,6 +351,7 @@ pub fn price_of(conn: &Connection, epic: &str) -> Result<Option<LevPrice>, AppEr
                     offer: row.get(2)?,
                     status: row.get(3)?,
                     as_of: row.get(4)?,
+                    day_change: row.get(5)?,
                 })
             },
         )
@@ -440,6 +455,55 @@ pub fn forget_connection(conn: &Connection, connection_id: &str) -> Result<(), A
     Ok(())
 }
 
+/// The candles kept of a market in one unit of the chart, the oldest first.
+pub fn candles_of(conn: &Connection, epic: &str, unit: &str) -> Result<Vec<Candle>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT t, o, h, l, c, v FROM lev_candles WHERE epic = ?1 AND unit = ?2 ORDER BY t",
+    )?;
+    let rows = statement
+        .query_map([epic, unit], |row| {
+            Ok(Candle {
+                t: row.get(0)?,
+                o: row.get(1)?,
+                h: row.get(2)?,
+                l: row.get(3)?,
+                c: row.get(4)?,
+                v: row.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Completes a series with what was just read: what was kept from the first candle read on is
+/// replaced, so that the candle that was still forming is not kept twice. `whole` forgets the
+/// series first, when what is read does not reach back to it.
+pub fn write_candles(
+    conn: &Connection,
+    epic: &str,
+    unit: &str,
+    candles: &[Candle],
+    whole: bool,
+) -> Result<(), AppError> {
+    let Some(first) = candles.first() else {
+        return Ok(());
+    };
+    conn.execute(
+        "DELETE FROM lev_candles WHERE epic = ?1 AND unit = ?2 AND (?3 OR t >= ?4)",
+        params![epic, unit, whole, first.t],
+    )?;
+    let mut insert = conn.prepare(
+        "INSERT OR REPLACE INTO lev_candles(epic, unit, t, o, h, l, c, v)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+    )?;
+    for candle in candles {
+        insert.execute(params![
+            epic, unit, candle.t, candle.o, candle.h, candle.l, candle.c, candle.v
+        ])?;
+    }
+    Ok(())
+}
+
 impl LevBalance {
     /// What the account is worth: its funds plus the gains and losses in progress (PLAN-9 D5).
     /// Never the exposure of its positions.
@@ -486,6 +550,8 @@ mod tests {
             currency: "EUR".into(),
             contract_size: 1.0,
             opened_at: Some(900),
+            stop_level: None,
+            limit_level: None,
         }
     }
 
@@ -603,6 +669,7 @@ mod tests {
                         offer: Some(bid + 1.0),
                         status: Some("TRADEABLE".into()),
                         as_of,
+                        day_change: None,
                     },
                 )?;
             }
@@ -796,5 +863,32 @@ mod tests {
         };
         // The margin held is not a part of what is added.
         assert_eq!(balance.capital(), 9_819.75);
+    }
+    #[tokio::test]
+    async fn a_series_of_candles_is_completed_without_a_double() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|conn| {
+            let candle = |t, c| Candle {
+                t,
+                o: 1.0,
+                h: 2.0,
+                l: 0.5,
+                c,
+                v: 0.0,
+            };
+            write_candles(conn, EPIC, "1d", &[candle(10, 1.0), candle(20, 1.1)], true).unwrap();
+            write_candles(conn, EPIC, "1d", &[candle(20, 1.2), candle(30, 1.3)], false).unwrap();
+            let kept = candles_of(conn, EPIC, "1d").unwrap();
+            assert_eq!(kept, [candle(10, 1.0), candle(20, 1.2), candle(30, 1.3)]);
+            // Nothing read changes nothing; a series read whole replaces the old one.
+            write_candles(conn, EPIC, "1d", &[], true).unwrap();
+            assert_eq!(candles_of(conn, EPIC, "1d").unwrap().len(), 3);
+            write_candles(conn, EPIC, "1d", &[candle(90, 2.0)], true).unwrap();
+            assert_eq!(candles_of(conn, EPIC, "1d").unwrap(), [candle(90, 2.0)]);
+            assert!(candles_of(conn, EPIC, "1h").unwrap().is_empty());
+            Ok(())
+        })
+        .await
+        .unwrap();
     }
 }

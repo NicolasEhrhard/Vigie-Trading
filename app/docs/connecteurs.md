@@ -226,6 +226,7 @@ Colonnes : méthode, chemin, version (en-tête `Version`), accès (`lecture` ou 
 | GET | `/positions` | 2 | lecture | les positions ouvertes du compte lu |
 | GET | `/history/transactions` | 2 | lecture | l'historique du compte lu, page par page |
 | GET | `/markets` | 2 | lecture | les cours de plusieurs marchés en un appel (cinquante au plus) |
+| GET | `/prices/{epic}` | 3 | lecture | les bougies du marché affiché, pour son graphique (PLAN-12 D11) |
 <!-- liste-autorisee-ig:fin -->
 
 Le rythme : au plus dix appels par minute sur toute la connexion (PLAN-9 D10). Sur un refus pour quota, Vigie attend (30 s, puis 60 s), essaie trois fois, puis renonce sans insister.

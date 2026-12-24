@@ -26,6 +26,7 @@
           "size": 2.0
         },
         {
+          "closed": true,
           "currency": "EUR",
           "dealId": "DIAAAAAAAAAAAA2",
           "epic": "XX.D.FICTIF.B.CASH",
@@ -35,7 +36,8 @@
           "openedAt": 1796994300,
           "price": 49.2,
           "side": "SELL",
-          "size": 10.0
+          "size": 10.0,
+          "stopLevel": 55.0
         }
       ],
       "runningGain": 248.0

@@ -1,0 +1,25 @@
+/* A broker of leveraged accounts on the screen of Marchés: its own list and its own figures, in
+   the columns of the cash brokers, around the same chart. */
+/* Above the rules of the elements it hides, which name them by their identifier. */
+body:not(.courtier-levier) .levier-seul { display: none !important; }
+.courtier-levier .liste > :not(.levier-seul),
+.courtier-levier .perf > :not(.levier-seul) { display: none !important; }
+.courtier-levier .centre :is(.place, [data-action="fiche"], [data-action="simuler"]),
+.courtier-levier .ruban .tic,
+.courtier-levier .cote { display: none; }
+.courtier-levier .app.focus { grid-template-areas: "ruban" "centre"; grid-template-columns: 1fr; }
+.courtier-levier .perf > h2.levier-seul { display: flex; align-items: center; justify-content: space-between; }
+
+#listeLevier .aucune-position { padding: 8px 14px; }
+#perfLevier { padding-bottom: 14px; }
+#perfLevier .comptes { margin-bottom: 8px; }
+#perfLevier .periodes.comptes li { grid-template-columns: 1fr auto; }
+#perfLevier .compte-nom { padding: 8px 16px 4px; font-size: 13px; font-weight: 600; }
+#perfLevier .note-levier, #perfLevier .alerte-levier { margin: 0 16px 8px; font-size: 12px; }
+#perfLevier .jauge-marge { height: 6px; margin: 0 16px 8px; border-radius: 3px; background: var(--panneau-2); overflow: hidden; }
+#perfLevier .jauge-marge i { display: block; height: 100%; background: var(--laiton); }
+#positionsLevier { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; font-size: 13px; }
+#positionsLevier th { text-align: left; font-weight: 500; color: var(--texte-3); font-size: 12px; }
+#positionsLevier th:last-child, #positionsLevier td:last-child { text-align: right; white-space: nowrap; }
+#positionsLevier td { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+#positionsLevier .qte { display: block; color: var(--texte-3); font-size: 11px; }

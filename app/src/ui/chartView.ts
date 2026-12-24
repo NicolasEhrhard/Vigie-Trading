@@ -38,7 +38,7 @@ import {
   type PriceUpdate,
   type Unit,
 } from "../api";
-import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
+import { css, dateFr, decimalesNiveau, eur, niveau, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { delayedPrices, listCanChange, NEEDS_CONNECTION, priceSource, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
@@ -153,7 +153,17 @@ interface Drawn {
   priceLine: IPriceLine | null;
   /** The comparison line, once its prices are there. */
   compare: ISeriesApi<"Line"> | null;
+  /** The levels of a leveraged position. */
+  levels: IPriceLine[];
 }
+
+/** Where the chart takes what it shows: the instruments of a cash broker, or the markets of a
+ * leveraged one. */
+export interface ChartFeed {
+  instrument(id: string): Promise<Instrument>;
+  data(id: string, unit: Unit, indicators: IndicatorSpec[]): Promise<ChartData>;
+}
+const CASH: ChartFeed = { instrument: instrumentGet, data: chartData };
 
 /** Data on screen, aligned: one time per candle kept. */
 interface Shown {
@@ -321,6 +331,15 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   let instrument: Instrument | null = null;
   let wanted: string | null = null;
+  let feed = CASH;
+  /** What the instrument on screen was asked with: its candles are asked the same way. */
+  let onScreen: { id: string; feed: ChartFeed } | null = null;
+  /** What keeps the candles of a market from being complete. */
+  let note_: string | undefined;
+  /** The chart was emptied on purpose: there is nothing to compare. */
+  let bare = false;
+  /** A price as written for what is on screen: money, or the level of a market. */
+  const price = (value: number) => (instrument?.market ? niveau(value) : nombre(value));
   let drawn: Drawn | null = null;
   let drawnKey = "";
   let shown: Shown | null = null;
@@ -397,7 +416,9 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   /** The prices of the chosen comparison in the chosen unit, once read. */
   const comparison = () =>
-    compared?.target === state.compare.target && compared.unit === state.unit ? compared : null;
+    !instrument?.market && compared?.target === state.compare.target && compared.unit === state.unit
+      ? compared
+      : null;
 
   /** A chart is not compared with itself. */
   function itself(data: CompareData): boolean {
@@ -488,7 +509,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     const { target } = state.compare;
     const unit = state.unit;
     const ticket = ++compareRequest;
-    if (!target) return;
+    if (!target || instrument?.market) return;
     let data: CompareData | null = null;
     try {
       data = await compareData(target, unit);
@@ -542,8 +563,9 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     return chosen ? { ...chosen, label: chosen.symbol, rank: 0 } : instrument.sources[0];
   }
 
-  function showQuote(price?: number, change?: number, session?: string | null): void {
-    priceLine.textContent = price === undefined ? "" : eur(price);
+  function showQuote(value?: number, change?: number, session?: string | null): void {
+    priceLine.textContent =
+      value === undefined ? "" : instrument?.market ? niveau(value) : eur(value);
     // Nothing quoted today: the move is that of the last session, and is not said as today's.
     changeLine.textContent = change === undefined ? "" : `${pct(change)} ${session ? "· Fermé" : "aujourd'hui"}`;
     changeLine.className = change === undefined ? "num" : `num ${session ? "tres-discret" : sens(change)}`;
@@ -552,14 +574,16 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
   function renderHeader(): void {
     const current = instrument;
     title.textContent = current?.name ?? "";
-    isinLine.textContent = !current ? "" : current.kind === "CRYPTO" ? "Crypto-monnaie" : current.isin;
+    const market = current?.market;
+    isinLine.textContent = !current ? "" : market ? market.detail : current.kind === "CRYPTO" ? "Crypto-monnaie" : current.isin;
     badges.replaceChildren();
+    if (market?.gain) badges.append(node("span", `badge num ${market.tone ?? ""}`, market.gain));
     if (current?.peaEligible) badges.append(node("span", "badge pea", "Éligible PEA"), " ");
     if (current?.heldIn) {
       badges.append(node("span", "badge", `Dans mon ${nomCompte(current.heldIn)}`));
     }
     showQuote(current?.price, current?.dayChangePct, current?.session);
-    follow.hidden = !current;
+    follow.hidden = !current || !!market;
     follow.textContent = current?.watched ? "★ Ne plus suivre" : "☆ Suivre";
     // The list belongs to the source of the market: without it, nothing can be changed.
     follow.disabled = !listCanChange();
@@ -576,9 +600,11 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     }
     if (current) options.push(new Option("Rechercher à nouveau les bourses", REFRESH_SOURCES));
     places.replaceChildren(...options);
-    sourceLine.textContent = selected
-      ? `Graphique : cours ${selected.label}. Gains : ${priceSource()}.`
-      : "";
+    sourceLine.textContent = market
+      ? `Graphique : cours d’IG, entre l’achat et la vente. Gains : cours IG.${note_ ? ` ${note_}` : ""}`
+      : selected
+        ? `Graphique : cours ${selected.label}. Gains : ${priceSource()}.`
+        : "";
   }
 
   function renderTools(): void {
@@ -681,7 +707,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
       compareMenu.close();
       candleEditor.toggle(styleButton);
     });
-    pills.replaceChildren(...list, add, compare, style);
+    // A market is not compared: what it would be compared with belongs to another broker.
+    pills.replaceChildren(...list, add, ...(instrument?.market || bare ? [] : [compare]), style);
     showComparison();
   }
 
@@ -852,7 +879,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     });
     const markers = createSeriesMarkers(candles, []);
     drawings.attach(chart, candles);
-    return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null, compare: null };
+    return { chart, candles, priceType, markers, volume, lines, legend, priceLine: null, compare: null, levels: [] };
   }
 
   function showTip(time: Time | undefined, point: { x: number; y: number } | undefined): void {
@@ -881,12 +908,12 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
       heading += ` ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
     }
     const close = document.createElement("span");
-    close.append(node("b", "", nombre(candle.c)), " ", node("span", sens(change), pct(change)));
+    close.append(node("b", "", price(candle.c)), " ", node("span", sens(change), pct(change)));
     tip.replaceChildren(
       node("div", "titre", heading),
-      line("Ouverture", nombre(candle.o)),
-      line("Plus haut", nombre(candle.h)),
-      line("Plus bas", nombre(candle.l)),
+      line("Ouverture", price(candle.o)),
+      line("Plus haut", price(candle.h)),
+      line("Plus bas", price(candle.l)),
       line("Clôture", close),
     );
     const otherClose = closes[index];
@@ -910,7 +937,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
         const bought = trade.side === "BUY";
         const row = line(
           node("span", bought ? "hausse" : "baisse", bought ? "Mon achat" : "Ma vente"),
-          `${qte(trade.qty)} à ${nombre(trade.amount / trade.qty)}`,
+          `${qte(trade.qty)} à ${price(trade.amount / trade.qty)}`,
         );
         row.style.marginTop = "4px";
         tip.appendChild(row);
@@ -1005,6 +1032,21 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
             title: data.pruConverted ? "Mon prix de revient (converti)" : "Mon prix de revient",
           })
         : null;
+    for (const line of current.levels) current.candles.removePriceLine(line);
+    current.levels = (data.levels ?? []).map((level) =>
+      current.candles.createPriceLine({
+        price: level.price,
+        color: css(level.colour),
+        lineStyle: LineStyle.Dashed,
+        lineWidth: 1,
+        title: level.title,
+      }),
+    );
+    const last = aligned.candles[aligned.candles.length - 1];
+    if (instrument?.market && last) {
+      const precision = decimalesNiveau(last.c);
+      current.candles.applyOptions({ priceFormat: { type: "price", precision, minMove: 10 ** -precision } });
+    }
     // At once, so that its times never differ from those of the candles.
     drawComparison();
   }
@@ -1037,6 +1079,16 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     emptyOther.hidden = true;
     switchPlace.hidden = true;
     retry.hidden = false;
+    showEmpty(true);
+  }
+
+  /** A sentence in place of the chart, with nothing to do about it. */
+  function say(text: string): void {
+    emptyKey = "";
+    emptyText.textContent = text;
+    emptyOther.hidden = true;
+    switchPlace.hidden = true;
+    retry.hidden = true;
     showEmpty(true);
   }
 
@@ -1081,7 +1133,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
   /** `reset` goes back to the last candles; otherwise the zoom is kept. */
   async function load(reset: boolean): Promise<void> {
     const current = instrument;
-    if (!current) return;
+    const asked = onScreen;
+    if (!current || !asked) return;
     const ticket = ++request;
     const unit = state.unit;
     const specs: IndicatorSpec[] = visible().filter(isComputed).map(specOf);
@@ -1092,8 +1145,12 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     const keptLater = shown?.later.length ?? 0;
     // Another chart is asked for: what was said of the previous one goes.
     if (reset) showEmpty(false);
-    const data = await chartData(current.isin, unit, specs);
+    const data = await asked.feed.data(asked.id, unit, specs);
     if (ticket !== request) return;
+    if (note_ !== data.note) {
+      note_ = data.note;
+      renderHeader();
+    }
     if (!selectedSource()) {
       destroy();
       showNoSource();
@@ -1102,7 +1159,13 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     if (!data.candles.length) {
       destroy();
       currency = undefined;
-      await showNoCandles(unit, data.loadFailed, ticket);
+      if (current.market) {
+        say(
+          data.loadFailed
+            ? "Les bougies n'ont pas pu être lues chez IG. Vigie réessaie dans une minute."
+            : `Pas de cours ${IN_UNIT[unit]} pour ce marché chez IG.`,
+        );
+      } else await showNoCandles(unit, data.loadFailed, ticket);
       return;
     }
     showEmpty(false);
@@ -1126,15 +1189,21 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     void loadComparison();
   }
 
-  async function open(isin: string): Promise<void> {
-    wanted = isin;
-    const found = await instrumentGet(isin);
-    if (wanted !== isin) return;
-    const changed = instrument?.isin !== isin;
+  async function open(id: string, from: ChartFeed = CASH): Promise<void> {
+    bare = false;
+    wanted = id;
+    feed = from;
+    const found = await from.instrument(id);
+    if (wanted !== id) return;
+    const changed = instrument?.isin !== found.isin;
+    // Another position of the same market keeps the candles on screen.
+    const reload = changed || onScreen?.id !== id;
     instrument = found;
+    onScreen = { id, feed: from };
     if (changed) {
       destroy();
-      void drawings.open(isin).catch(console.error);
+      note_ = undefined;
+      void drawings.open(found.isin).catch(console.error);
       events = null;
       // The pill of results and dividends depends on the kind of instrument.
       editor.close();
@@ -1144,7 +1213,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     }
     renderHeader();
     void loadEvents().catch(console.error);
-    await load(changed);
+    await load(reload);
   }
 
   async function refreshSources(): Promise<void> {
@@ -1211,6 +1280,19 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   return {
     open,
+    /** Nothing to show: `text` says why. */
+    clear(text: string): void {
+      wanted = null;
+      onScreen = null;
+      instrument = null;
+      note_ = undefined;
+      bare = true;
+      request++;
+      destroy();
+      renderHeader();
+      renderTools();
+      say(text);
+    },
     /** Escape, Delete, Ctrl+Z and the Alt shortcuts of the drawing tools. */
     drawingKey: drawings.key,
     /** Keeps the same candles on screen while the chart changes size. */
@@ -1234,7 +1316,7 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     },
     /** Reads the instrument and its chart again, keeping the zoom. */
     async refresh(): Promise<void> {
-      if (wanted) await open(wanted);
+      if (wanted) await open(wanted, feed);
     },
     eventsUpdated(isin: string): void {
       if (instrument?.isin === isin) void loadEvents().catch(console.error);

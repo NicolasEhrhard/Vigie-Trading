@@ -14,6 +14,7 @@ use crate::domain::classify::Flow;
 use crate::error::AppError;
 use crate::ig::models::{amount_of, size_of, Transaction};
 use crate::ig::IgClient;
+use crate::market::candles::Candle;
 
 /// IG's `transactionType` for a closed position: written in the language of the account.
 const CLOSED: [&str; 2] = ["DEAL", "ORDRE"];
@@ -168,11 +169,14 @@ impl Ig<'_> {
                 open_level: deal.level,
                 currency: deal.currency,
                 contract_size: deal.contract_size.unwrap_or(1.0),
+                stop_level: deal.stop_level,
+                limit_level: deal.limit_level,
                 quote: LevQuote {
                     epic: market.epic.clone(),
                     bid: market.bid,
                     offer: market.offer,
                     status: market.market_status,
+                    day_change: market.percentage_change,
                 },
                 epic: market.epic,
                 name: market.instrument_name,
@@ -205,6 +209,36 @@ impl Ig<'_> {
         Ok(read)
     }
 
+    /// The last `points` candles of a market at one of IG's resolutions, the oldest first. A
+    /// price of a candle is the middle of what it could be sold and bought at. A point without
+    /// a time or a price is left out: nothing is made up.
+    pub async fn candles(
+        &self,
+        epic: &str,
+        resolution: &str,
+        points: u32,
+    ) -> Result<Vec<Candle>, AppError> {
+        let mut candles: Vec<Candle> = self
+            .client
+            .history(epic, resolution, points)
+            .await?
+            .iter()
+            .filter_map(|point| {
+                Some(Candle {
+                    t: point.snapshot_time_utc.as_deref().and_then(utc_seconds)?,
+                    o: point.open_price.middle()?,
+                    h: point.high_price.middle()?,
+                    l: point.low_price.middle()?,
+                    c: point.close_price.middle()?,
+                    v: point.last_traded_volume.unwrap_or(0.0),
+                })
+            })
+            .collect();
+        candles.sort_by_key(|candle| candle.t);
+        candles.dedup_by_key(|candle| candle.t);
+        Ok(candles)
+    }
+
     /// The prices of some markets.
     pub async fn prices(&self, epics: &[String]) -> Result<Vec<LevQuote>, AppError> {
         Ok(self
@@ -217,6 +251,7 @@ impl Ig<'_> {
                 bid: market.snapshot.bid,
                 offer: market.snapshot.offer,
                 status: market.snapshot.market_status,
+                day_change: market.snapshot.percentage_change,
             })
             .collect())
     }
@@ -474,5 +509,53 @@ mod tests {
         );
         assert_eq!(flow_of("DEAL", "", 1.0), Some(Flow::None));
         assert_eq!(flow_of("CHRG", "", 1.0), None);
+    }
+    #[tokio::test]
+    async fn the_candles_are_the_middle_of_the_two_prices() {
+        let server = FauxServeur::standard().await;
+        let client = client(&server);
+        let candles = Ig { client: &client }
+            .candles("XX.D.FICTIF.A.IP", "DAY", 3)
+            .await
+            .unwrap();
+        assert_eq!(candles.len(), 3);
+        let last = &candles[2];
+        assert_eq!(
+            (last.o, last.h, last.l, last.c, last.v),
+            (7560.0, 7620.0, 7540.0, 7600.0, 900.0)
+        );
+        let asked = server.seen().into_iter().next_back().unwrap();
+        assert_eq!(asked.method, "GET");
+        assert_eq!(asked.path, "/prices/XX.D.FICTIF.A.IP");
+        assert_eq!(asked.header("version"), Some("3"));
+        assert_eq!(asked.query, "resolution=DAY&max=3&pageSize=3&pageNumber=1");
+    }
+
+    #[tokio::test]
+    async fn a_spent_quota_of_history_is_said_at_once_and_a_strange_code_is_refused() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "GET",
+            "/prices/XX.D.FICTIF.A.IP",
+            vec![Reply::json(
+                403,
+                r#"{"errorCode":"error.public-api.exceeded-account-historical-data-allowance"}"#,
+            )],
+        );
+        let client = client(&server);
+        let ig = Ig { client: &client };
+        let refused = ig.candles("XX.D.FICTIF.A.IP", "DAY", 3).await.unwrap_err();
+        assert!(refused.to_string().contains(crate::ig::HISTORY_SPENT));
+        let prices = |server: &FauxServeur| {
+            server
+                .seen()
+                .iter()
+                .filter(|seen| seen.path.starts_with("/prices"))
+                .count()
+        };
+        // Asked once: waiting would give nothing more.
+        assert_eq!(prices(&server), 1);
+        assert!(ig.candles("../accounts", "DAY", 3).await.is_err());
+        assert_eq!(prices(&server), 1);
     }
 }

@@ -24,6 +24,16 @@ const minus = (text: string) => text.replace("-", "−");
 export const nombre = (value: number, decimals: 0 | 2 = 2) =>
   minus((decimals ? TWO : NONE).format(value));
 export const quantite = (value: number) => minus(QUANTITY.format(value));
+
+/** The decimals a level of a market is written with: a currency pair needs more than an index. */
+export const decimalesNiveau = (value: number) => (Math.abs(value) < 10 ? 5 : Math.abs(value) < 50 ? 3 : 2);
+/** « 8 164,50 », « 1,17420 »: a level of a market, which is not an amount of money. */
+export const niveau = (value: number) => {
+  const decimals = decimalesNiveau(value);
+  return minus(
+    value.toLocaleString("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+  );
+};
 export const eur = (value: number, decimals: 0 | 2 = 2) => `${nombre(value, decimals)} €`;
 export const signe = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "");
 export const eurSigne = (value: number, decimals: 0 | 2 = 2) =>

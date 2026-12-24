@@ -17,8 +17,9 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
 /** The pages of a broker, from what its connection can do. */
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
   if (card === null) return ["courtier"];
-  // A broker of leveraged accounts has its positions and what it closed, nothing of the others.
-  if (!isCash(card)) return ["courtier", "historique"];
+  // A broker of leveraged accounts has its positions, on the screen of Marchés, and what it
+  // closed; nothing of the others.
+  if (!isCash(card)) return ["marches", "historique"];
   const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites"];
   // XTB has no projection.
   if (card.broker !== "XTB") views.push("projection");

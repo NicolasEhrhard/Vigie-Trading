@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{NaiveDate, Utc};
+use chrono::{Datelike, Days, NaiveDate, Utc};
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
@@ -101,11 +101,7 @@ fn leveraged_day(
         if account.currency != "EUR" || !read_today {
             return Ok(None);
         }
-        let flows: Vec<(i64, f64)> = leverage::operations_of(conn, &account.id)?
-            .into_iter()
-            .filter(|operation| operation.flow == "DEPOSIT" || operation.flow == "WITHDRAWAL")
-            .map(|operation| (operation.ts, operation.amount))
-            .collect();
+        let flows = flows_of(conn, &account.id)?;
         days.extend(day_of(&balances, &flows, last_night, now));
     }
     if days.is_empty() {
@@ -198,6 +194,91 @@ pub(crate) async fn brokers_day_at(
         .collect())
 }
 
+/// What an account gained over a period that begins after a given night.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct PeriodOfAccount {
+    pub gain: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pct: Option<f64>,
+}
+
+/// The gains of one leveraged account since the start of the week and of the month (PLAN-12
+/// D17). A period that Vigie did not read from its start is absent: its figure would be the one
+/// of a shorter time, under the name of a longer one.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LeveragePeriods {
+    pub account_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub week: Option<PeriodOfAccount>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub month: Option<PeriodOfAccount>,
+}
+
+/// How long before the start of a period its first reading may date: a week-end and a holiday.
+const START_REACH: i64 = 4 * 86_400;
+
+fn period_of(balances: &[LevBalance], flows: &[(i64, f64)], since: i64) -> Option<PeriodOfAccount> {
+    let start = balances.first()?;
+    if start.as_of > since || start.as_of < since - START_REACH {
+        return None;
+    }
+    let now = balances.last()?.as_of;
+    let day = day_of(balances, flows, since, now)?;
+    Some(PeriodOfAccount {
+        gain: day.gain,
+        pct: (day.base > 1e-9).then(|| day.gain / day.base * 100.0),
+    })
+}
+
+pub(crate) async fn leverage_periods_at(
+    db: &Db,
+    connection: &str,
+    today: NaiveDate,
+) -> Result<Vec<LeveragePeriods>, AppError> {
+    let monday = today
+        .checked_sub_days(Days::new(today.weekday().num_days_from_monday().into()))
+        .unwrap_or(today);
+    let first = today.with_day(1).unwrap_or(today);
+    let night_before = |day: NaiveDate| perf::end_of_day(day.pred_opt().unwrap_or(day));
+    let (week, month) = (night_before(monday), night_before(first));
+    let connection = connection.to_owned();
+    db.call(move |conn| {
+        let mut found = Vec::new();
+        for account in leverage::accounts_of(conn, &connection)? {
+            let flows = flows_of(conn, &account.id)?;
+            let since = |night| -> Result<_, AppError> {
+                let balances = leverage::balances_for_day(conn, &account.id, night)?;
+                Ok(period_of(&balances, &flows, night))
+            };
+            found.push(LeveragePeriods {
+                week: since(week)?,
+                month: since(month)?,
+                account_id: account.id.clone(),
+            });
+        }
+        Ok(found)
+    })
+    .await
+}
+
+/// The deposits and withdrawals of an account, with their time.
+fn flows_of(conn: &Connection, account: &str) -> Result<Vec<(i64, f64)>, AppError> {
+    Ok(leverage::operations_of(conn, account)?
+        .into_iter()
+        .filter(|operation| operation.flow == "DEPOSIT" || operation.flow == "WITHDRAWAL")
+        .map(|operation| (operation.ts, operation.amount))
+        .collect())
+}
+
+#[tauri::command]
+pub async fn leverage_periods(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<Vec<LeveragePeriods>, AppError> {
+    leverage_periods_at(&state.db, &connection, today()).await
+}
+
 #[tauri::command]
 pub async fn brokers_day(state: State<'_, AppState>) -> Result<Vec<BrokerDay>, AppError> {
     brokers_day_at(&state.db, &state.prices, today(), Utc::now().timestamp()).await
@@ -277,5 +358,28 @@ mod tests {
         let sum = add_curves(&[&[(10, 1.0), (30, 3.0)], &[(20, 10.0), (30, 20.0)]]);
         assert_eq!(sum, [(10, 1.0), (20, 11.0), (30, 23.0)]);
         assert!(add_curves(&[]).is_empty());
+    }
+    #[test]
+    fn a_period_needs_a_reading_from_its_start_and_leaves_the_deposits_out() {
+        let reading = |as_of, balance| LevBalance {
+            account_id: "ig:A".into(),
+            as_of,
+            balance,
+            deposit: 0.0,
+            profit_loss: 0.0,
+            available: balance,
+        };
+        let since = 1_000_000;
+        let read = [reading(since - 100, 1000.0), reading(since + 500, 1600.0)];
+        let period = period_of(&read, &[(since + 100, 500.0)], since).unwrap();
+        assert_eq!(period.gain, 100.0);
+        assert!((period.pct.unwrap() - 100.0 / 1500.0 * 100.0).abs() < 1e-9);
+        // Read only since the middle of the period, or not for weeks before it: no figure.
+        assert_eq!(period_of(&read[1..], &[], since), None);
+        let old = [
+            reading(since - START_REACH - 1, 1000.0),
+            reading(since + 500, 1600.0),
+        ];
+        assert_eq!(period_of(&old, &[], since), None);
     }
 }

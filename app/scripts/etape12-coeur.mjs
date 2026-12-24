@@ -192,7 +192,7 @@ function carte(id) {
 function compteLevier(n) {
   const c = chiffres("ig");
   return { id: `ig:${n}`, label: `Compte ${n}`, kind: n === 1 ? "SPREADBET" : "CFD", currency: n === 1 ? "EUR" : "USD", asOf: NOW - 60, capital: c.total, runningGain: c.gain, margin: c.marge, available: c.dispo, exposure: c.expo, leverage: c.levier, gainsAgree: true,
-    positions: lignes("ig").map((t, i) => ({ dealId: `D${i}`, name: t.nom, epic: t.isin, side: t.q > 0 ? "BUY" : "SELL", size: Math.abs(t.q), openLevel: t.pru, price: t.cours, gain: t.q * (t.cours - t.pru), currency: "EUR", openedAt: NOW - 5 * JOUR })) };
+    positions: lignes("ig").map((t, i) => ({ dealId: `D${i}`, name: t.nom, epic: t.isin, side: t.q > 0 ? "BUY" : "SELL", size: Math.abs(t.q), openLevel: t.pru, price: t.cours, gain: t.q * (t.cours - t.pru), currency: "EUR", openedAt: NOW - 5 * JOUR, stopLevel: t.stop, limitLevel: t.limite, dayChange: change(t), closed: t.isin === "IG.EURUSD" ? true : undefined })) };
 }
 const attend = (id) => ["DISCONNECTED", "ACTION_NEEDED"].includes(essai.etats[id]?.status);
 function repondre(nom, a) {
@@ -203,6 +203,8 @@ function repondre(nom, a) {
       case "connections_list": return { connections: essai.liste.map(carte), marketLive: essai.liste.includes("tr") && !attend("tr"), toReview: 0, serviceFailing: essai.panne };
       case "brokers_day": return essai.liste.map((id) => { const c = chiffres(id), lev = COURTIERS[id].types[0] === "levier"; return { connection: id, gain: attend(id) ? undefined : c.jour, pct: attend(id) ? undefined : (c.jour / (c.total - c.jour)) * 100, curve: lev && !attend(id) ? courbeJour(id) : [] }; });
       case "leverage_view": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => compteLevier(i + 1)) };
+      case "leverage_periods": return Array.from({ length: essai.comptesIg }, (_, i) => ({ accountId: `ig:${i + 1}`, week: { gain: 214.6, pct: 2.1 }, month: { gain: -86.4, pct: -0.8 } }));
+      case "leverage_chart_data": { const x = parIsin[a.epic]; return { candles: bougies(x, a.unit), indicators: a.indicators.map((s) => ({ id: s.id, lines: calculer(s, bougies(x, a.unit)) })), trades: [], currency: "EUR", loadFailed: false }; }
       case "connection_logout": essai.etats[a.id] = { status: "DISCONNECTED", date: NOW - 3 * JOUR }; return null;
       // Une lecture demandée réussit après une seconde et demie ; une reconnexion demande le téléphone.
       case "connection_sync": setTimeout(() => { essai.etats[a.id] = { date: NOW, wholeAt: Math.floor(Date.now() / 1000) }; globalThis.relire(); }, 1500); return null;

@@ -477,6 +477,7 @@ async fn mesures_etape9() {
                 offer: Some(7_601.0),
                 status: None,
                 as_of: now,
+                day_change: None,
             },
         )?;
         leverage::replace_positions(
@@ -492,6 +493,8 @@ async fn mesures_etape9() {
                 currency: "EUR".into(),
                 contract_size: 1.0,
                 opened_at: Some(now - 86_400),
+                stop_level: None,
+                limit_level: None,
             }],
         )?;
         // A reading a minute through the day: what a day of refreshes leaves.

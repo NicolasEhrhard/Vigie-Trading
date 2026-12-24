@@ -25,7 +25,8 @@ const MIGRATION_V8: &str = include_str!("migrate_v8.sql");
 const MIGRATION_V9: &str = include_str!("migrate_v9.sql");
 const MIGRATION_V10: &str = include_str!("migrate_v10.sql");
 const MIGRATION_V11: &str = include_str!("migrate_v11.sql");
-const SCHEMA_VERSION: i64 = 11;
+const MIGRATION_V12: &str = include_str!("migrate_v12.sql");
+const SCHEMA_VERSION: i64 = 12;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -83,6 +84,9 @@ impl Db {
             }
             if version < 11 {
                 tx.execute_batch(MIGRATION_V11)?;
+            }
+            if version < 12 {
+                tx.execute_batch(MIGRATION_V12)?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
@@ -142,7 +146,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 11);
+                assert_eq!(version, 12);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -222,7 +226,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 11);
+            assert_eq!(version, 12);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -300,6 +304,7 @@ mod tests {
                 "instruments",
                 "lev_accounts",
                 "lev_balances",
+                "lev_candles",
                 "lev_instruments",
                 "lev_operations",
                 "lev_positions",
@@ -321,7 +326,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
     }
 
     #[tokio::test]
@@ -352,7 +357,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(
             alerts,
             [
@@ -432,11 +437,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 46);
+        assert_eq!(tables, 47);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -474,7 +479,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 11, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 12, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -641,9 +646,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_12_base() {
+    fn refuses_a_version_13_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 12).unwrap();
+        conn.pragma_update(None, "user_version", 13).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -764,6 +769,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn version_12_keeps_the_positions_and_adds_empty_columns() {
+        let conn = version_10();
+        conn.execute_batch(
+            "INSERT INTO lev_accounts VALUES('ig:A', 'ig', 'A', 'CFD', 'x', 'EUR');
+             INSERT INTO lev_instruments VALUES('E', 'M', NULL, 'EUR', 1);
+             INSERT INTO lev_positions VALUES('ig:A', 'D1', 'E', 'BUY', 2, 100, 'EUR', 1, 5);
+             INSERT INTO lev_prices VALUES('E', 101, 102, 'TRADEABLE', 6);",
+        )
+        .unwrap();
+        let db = Db::init(conn).unwrap();
+        let conn = db.0.lock().unwrap();
+        assert_eq!(count(&conn, "PRAGMA user_version"), 12);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT count(*) FROM lev_positions
+                 WHERE size = 2 AND stop_level IS NULL AND limit_level IS NULL"
+            ),
+            1
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT count(*) FROM lev_prices WHERE day_change IS NULL"
+            ),
+            1
+        );
+        assert_eq!(count(&conn, "SELECT count(*) FROM lev_candles"), 0);
+    }
+
     /// A base as version 10 leaves it.
     fn version_10() -> Connection {
         let mut conn = frozen_v8();
@@ -791,7 +827,8 @@ mod tests {
         for (name, kept) in &before {
             if name == "allocation_targets" {
                 assert_eq!(after[name].1, targets);
-            } else if name == "ai_analyses" {
+            } else if ["ai_analyses", "lev_positions", "lev_prices"].contains(&name.as_str()) {
+                // Version 12 adds columns to the last two.
                 assert_eq!(after[name].1, kept.1);
             } else {
                 assert_eq!(after.get(name), Some(kept), "{name} changed");
@@ -803,7 +840,12 @@ mod tests {
             .collect();
         assert_eq!(
             added,
-            ["file_imports", "local_watchlist", "market_daily_close"]
+            [
+                "file_imports",
+                "lev_candles",
+                "local_watchlist",
+                "market_daily_close"
+            ]
         );
         // The targets are those of Trade Republic, as they were.
         let saved = choices::target_get(&conn, "tr", "PEA", "kind")

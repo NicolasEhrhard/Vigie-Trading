@@ -1746,3 +1746,20 @@ Pas essayé : la vraie fenêtre de Vigie avec ton vrai export.
 - **Ce qui part sur internet** : symboles et noms vers TradingView aussi. Ni quantité, ni montant, ni compte.
 - **Limite** : ce n'est pas une interface publiée par TradingView ; elle peut changer ou refuser sans prévenir.
 - **Recherche (Ctrl K) d'un courtier sans catalogue** (XTB) : elle porte sur les actions et ETF de toutes les places, chez TradingView, et non plus sur ceux de Trade Republic. Ce qui est tapé part vers TradingView. Un titre trouvé peut être ouvert et suivi ; son cours en haut n'apparaît qu'une fois suivi.
+
+## IG : la page Positions avec son graphique (24 décembre 2026)
+
+Lots 120 et 121 de PLAN-12 : IG reprend l'écran « Marchés » (liste, graphique, colonne de droite).
+
+Choix faits seul, à confirmer :
+
+1. Une ligne par **position** : deux positions sur le même marché ne sont pas réunies, et deux comptes ne sont jamais additionnés.
+2. La colonne de droite n'a pas de courbe du capital, et la liste n'a pas de petite courbe du jour : la seconde coûterait du quota d'historique d'IG.
+3. Les bougies sont au **milieu** entre le cours d'achat et le cours de vente. Elles sont relues au plus une fois par minute à 1 minute, une fois par jour à partir du jour, et pas du tout quand le marché est fermé depuis moins d'une heure.
+4. La base gagne, en plus de ce que le plan prévoyait, la variation du jour d'un marché (`lev_prices.day_change`).
+5. Les dessins du graphique sont gardés par marché, pas par position.
+6. La section `## 0.15.0` de `NOUVEAUTES.md` est écrite, le numéro de version n'est pas changé.
+
+Pas faits : les pages Marge, Frais de nuit et Actualités d'IG (lots 122 et 123).
+
+Vérifié : tests du cœur ; banc `scripts/etape12.html` (IG, `#deux`, plein écran, mode discret, fenêtre étroite, aller et retour entre les courtiers) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie, et le vrai IG (points 16 et 17 de `ig.md`).

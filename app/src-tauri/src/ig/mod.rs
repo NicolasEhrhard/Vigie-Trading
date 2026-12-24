@@ -113,6 +113,11 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 /// Transactions per page, and the most pages one read follows.
 const PAGE_SIZE: usize = 100;
 const MAX_PAGES: u32 = 500;
+/// The most pages of candles one read follows.
+const PRICE_PAGES: u32 = 10;
+/// What is said when IG grants no more history for the week.
+pub const HISTORY_SPENT: &str =
+    "IG n'accorde plus d'historique cette semaine : le quota de ta clé est atteint.";
 /// IG answers for at most this many markets in one call.
 const MARKETS_PER_CALL: usize = 50;
 
@@ -131,10 +136,12 @@ pub enum Call {
     Positions,
     Transactions,
     Markets,
+    /// The candles of one market.
+    Prices,
 }
 
 impl Call {
-    pub const ALL: [Call; 7] = [
+    pub const ALL: [Call; 8] = [
         Call::Login,
         Call::LoginOauth,
         Call::ChooseAccount,
@@ -142,13 +149,18 @@ impl Call {
         Call::Positions,
         Call::Transactions,
         Call::Markets,
+        Call::Prices,
     ];
 
     pub fn method(self) -> Method {
         match self {
             Call::Login | Call::LoginOauth => Method::POST,
             Call::ChooseAccount => Method::PUT,
-            Call::Accounts | Call::Positions | Call::Transactions | Call::Markets => Method::GET,
+            Call::Accounts
+            | Call::Positions
+            | Call::Transactions
+            | Call::Markets
+            | Call::Prices => Method::GET,
         }
     }
 
@@ -159,6 +171,7 @@ impl Call {
             Call::Positions => "/positions",
             Call::Transactions => "/history/transactions",
             Call::Markets => "/markets",
+            Call::Prices => "/prices/{epic}",
         }
     }
 
@@ -166,7 +179,7 @@ impl Call {
     pub fn version(self) -> &'static str {
         match self {
             Call::Login | Call::Positions | Call::Transactions | Call::Markets => "2",
-            Call::LoginOauth => "3",
+            Call::LoginOauth | Call::Prices => "3",
             Call::ChooseAccount | Call::Accounts => "1",
         }
     }
@@ -266,6 +279,8 @@ enum Failure {
     /// The tokens are no longer good: log in again. Holds what IG said, for the sentence.
     Unauthorized(String),
     Quota,
+    /// The points of history IG grants for the week are spent: waiting would not give more.
+    HistorySpent,
     /// IG refuses the account the session opened on (a share dealing one): the sentence says so.
     DefaultAccount(AppError),
     Other(AppError),
@@ -367,6 +382,45 @@ impl IgClient {
                 .as_ref()
                 .map_or(1, |metadata| metadata.page_data.total_pages);
             found.extend(read_page.transactions);
+            if page >= pages {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    /// The last `points` candles of a market. `resolution` is one of IG's (`MINUTE`, `DAY`…).
+    pub async fn history(
+        &self,
+        epic: &str,
+        resolution: &str,
+        points: u32,
+    ) -> Result<Vec<models::PricePoint>, AppError> {
+        // It goes in the path: nothing but the letters of a code of market.
+        if epic.is_empty()
+            || !epic
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        {
+            return Err(AppError::Invalid(format!("marché IG inconnu : {epic}")));
+        }
+        let _turn = self.turn.lock().await;
+        let mut found = Vec::new();
+        for page in 1..=PRICE_PAGES {
+            let query = [
+                ("epic", epic.to_owned()),
+                ("resolution", resolution.to_owned()),
+                ("max", points.to_string()),
+                ("pageSize", points.to_string()),
+                ("pageNumber", page.to_string()),
+            ];
+            let read_page: models::Prices = read(self.read(Call::Prices, &query, None).await?)?;
+            let pages = read_page
+                .metadata
+                .as_ref()
+                .and_then(|metadata| metadata.page_data.as_ref())
+                .map_or(1, |data| data.total_pages);
+            found.extend(read_page.prices);
             if page >= pages {
                 break;
             }
@@ -557,6 +611,7 @@ impl IgClient {
             Failure::Quota => {
                 refused("IG limite le nombre de requêtes : Vigie réessaiera plus tard.")
             }
+            Failure::HistorySpent => refused(HISTORY_SPENT),
             Failure::Other(error) => error,
         }
     }
@@ -575,7 +630,18 @@ impl IgClient {
             if !pause.is_zero() {
                 tokio::time::sleep(pause).await;
             }
-            let url = format!("{}{}{}", self.base, call.path(), query_string(query));
+            // A name of the path in braces takes its value from the query.
+            let mut path = call.path().to_owned();
+            let mut asked = Vec::with_capacity(query.len());
+            for (name, value) in query {
+                let place = format!("{{{name}}}");
+                if path.contains(&place) {
+                    path = path.replace(&place, &urlencoding::encode(value));
+                } else {
+                    asked.push((*name, value.clone()));
+                }
+            }
+            let url = format!("{}{}{}", self.base, path, query_string(&asked));
             let mut request = self
                 .http
                 .request(call.method(), url)
@@ -644,6 +710,9 @@ impl IgClient {
                 .ok()
                 .and_then(|body| body.error_code)
                 .unwrap_or_default();
+            if code.contains("historical-data-allowance") {
+                return Err(Failure::HistorySpent);
+            }
             if code.contains("exceeded") {
                 if attempt + 1 < QUOTA_TRIES {
                     tokio::time::sleep(wait).await;

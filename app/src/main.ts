@@ -19,6 +19,7 @@ import "./styles/etape8.css";
 import "./styles/courtiers.css";
 import "./styles/screener.css";
 import "./styles/onglets.css";
+import "./styles/levier.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   onAlertTriggered,
@@ -37,6 +38,7 @@ import {
   portfolioSummary,
   watchlistGet,
   brokerNow,
+  leveragePeriods,
   leverageView,
   setBroker,
 } from "./api";
@@ -64,6 +66,7 @@ import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
 import { isCash } from "./ui/courtiers/choix";
 import { clearHeader, showBrokerKind, showLeverage } from "./ui/entete";
+import { createLeverageMarkets } from "./ui/levier/marches";
 import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
 import { createPalette } from "./ui/palette";
@@ -115,6 +118,12 @@ async function start(): Promise<void> {
     const card = courtiers.current();
     return card !== null && isCash(card);
   };
+  /** Whether the broker open has leveraged accounts: the screen of Marchés then shows its
+   * positions. */
+  const onLeverage = () => {
+    const card = courtiers.current();
+    return card !== null && !isCash(card);
+  };
   // Full screen hides the tabs, where each broker says its state.
   createStatus(() => {
     if (state.mode === "focus") toggleMode();
@@ -138,6 +147,7 @@ async function start(): Promise<void> {
     fiche.results(periodEnd);
   };
   const chart = createChartView(openResults);
+  const markets = createLeverageMarkets((key) => openMarket(key));
   const watchlist = createWatchlist(open);
   const gains = createGainsPanel(open, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
@@ -199,6 +209,7 @@ async function start(): Promise<void> {
     },
   });
   function simulateCurrent() {
+    if (!onCash()) return;
     const isin = state.view === "fiche" ? state.ficheIsin : state.view === "marches" ? state.isin : null;
     if (isin) simulation.open(isin);
   }
@@ -240,7 +251,7 @@ async function start(): Promise<void> {
   function keepPlace(): void {
     const card = courtiers.current();
     if (!card) return;
-    const isin = onCash() ? (state.isin ?? undefined) : undefined;
+    const isin = onCash() ? (state.isin ?? undefined) : (markets.selected() ?? undefined);
     remember("placeCourtiers", { ...state.placeCourtiers, [card.id]: { page: views.place(), isin } });
   }
 
@@ -262,6 +273,9 @@ async function start(): Promise<void> {
     document.body.classList.remove("courtier-arrive");
   }
 
+  /** Whether the broker the screen shows has leveraged accounts. */
+  let shownLeverage = false;
+
   /** Another broker is open: its row, its pages, and nothing of the previous one. */
   function followBroker(): void {
     const card = courtiers.current();
@@ -273,7 +287,10 @@ async function start(): Promise<void> {
     const pages = next !== brokerNow();
     if (!first && !pages && shown === (card?.id ?? null)) return;
     shown = card?.id ?? null;
-    const place = first || !card ? undefined : state.placeCourtiers[card.id];
+    const leveraged = onLeverage();
+    const back = shownLeverage && !leveraged;
+    shownLeverage = leveraged;
+    const place = !card || (first && !leveraged) ? undefined : state.placeCourtiers[card.id];
     document.body.classList.toggle("courtier-levier", !onCash());
     clearHeader();
     dayPanel.enable(onCash());
@@ -291,14 +308,27 @@ async function start(): Promise<void> {
         ribbon.show([]);
         arriving = true;
         hideCentre();
-        if (place?.isin) open(place.isin);
-        else {
-          chart.refresh().catch(report);
-          focus.refresh().catch(report);
-        }
+        const isin = place?.isin ?? state.isin;
+        if (!leveraged && isin) open(isin);
         showList().catch(report);
         alertes.refresh().catch(report);
         void showDaySparks();
+      }
+    }
+    if (leveraged) {
+      markets.reset(place?.isin);
+      chart.clear("Lecture des positions…");
+      showCentre();
+    } else if (back) {
+      const isin = place?.isin ?? state.isin;
+      if (!isin) chart.clear("");
+      // The pages of the cash broker were kept: only the chart and the list come back.
+      if (!pages) {
+        if (isin) {
+          hideCentre();
+          open(isin);
+        }
+        showList().catch(report);
       }
     }
     views.forBroker(viewsOf(card), place?.page);
@@ -326,7 +356,15 @@ async function start(): Promise<void> {
     if (state.view === "fiche" && state.ficheIsin) fiche.updated(state.ficheIsin);
   }
 
+  /** The chart of one position of the leveraged broker. */
+  function openMarket(key: string): void {
+    markets.select(key);
+    chart.open(key, markets.feed).catch(report);
+  }
+
   function open(isin: string): void {
+    // The chart is that of the leveraged broker: a list read meanwhile does not take it.
+    if (onLeverage()) return;
     remember("isin", isin);
     watchlist.select(isin);
     ribbon.select(isin);
@@ -481,7 +519,7 @@ async function start(): Promise<void> {
         event.preventDefault();
         toggleGains();
       }
-      if (key === "i" && plain && state.view === "marches" && state.isin) {
+      if (key === "i" && plain && state.view === "marches" && state.isin && onCash()) {
         event.preventDefault();
         views.openSheet(state.isin);
       }
@@ -500,11 +538,16 @@ async function start(): Promise<void> {
   async function showGains(): Promise<void> {
     const card = courtiers.current();
     if (card && !isCash(card)) {
-      const view = await leverageView(card.id);
+      const [view, periods] = await Promise.all([leverageView(card.id), leveragePeriods(card.id)]);
       if (courtiers.current()?.id !== card.id) return;
       const day = courtiers.dayOf(card.id);
       showLeverage(view, day);
       courtiers.showGain(card.id, day?.gain);
+      const before = markets.selected();
+      const key = markets.show(card.id, view, periods);
+      if (key === null) chart.clear("Aucune position ouverte chez IG.");
+      else if (key !== before || !markets.opened()) openMarket(key);
+      else if (!document.hidden && state.view === "marches") chart.refresh().catch(report);
       return;
     }
     const scope = state.scope;
@@ -615,7 +658,9 @@ async function start(): Promise<void> {
     ribbon.prices(updates);
     palette.prices(updates);
     fiche.prices(updates);
-    gainsAfterPrices();
+    // Live prices are those of a cash broker: the positions of the other one are read again
+    // with its day, not at each of them.
+    if (!onLeverage()) gainsAfterPrices();
     if (state.view === "bilan") bilanAfterPrices();
     if (state.view === "fiscalite") fiscaliteAfterPrices();
     if (state.mode === "focus" && updates.some((update) => update.isin === state.isin)) {

@@ -13,6 +13,7 @@ export function showBrokerKind(card: ConnectionCard | null): void {
   find("#typeCourtier").textContent = card?.capabilities.families.map((one) => FAMILY[one]).join(" · ") ?? "";
   const leveraged = card !== null && !card.capabilities.families.includes("CASH");
   for (const id of ["#enteteLevier", "#enteteMarge"]) find(id).hidden = !leveraged;
+  find('.vues [data-vue="marches"]').textContent = leveraged ? "Positions" : "Marchés";
   const root = document.documentElement;
   if (card?.accounts.length) root.dataset.comptes = card.accounts.join(" ");
   else delete root.dataset.comptes;

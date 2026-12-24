@@ -1,0 +1,93 @@
+{
+  "prices": [
+    {
+      "snapshotTime": "2026/12/16 00:00:00",
+      "snapshotTimeUTC": "2026-12-16T00:00:00",
+      "openPrice": {
+        "bid": 7479.5,
+        "ask": 7480.5,
+        "lastTraded": null
+      },
+      "closePrice": {
+        "bid": 7509.5,
+        "ask": 7510.5,
+        "lastTraded": null
+      },
+      "highPrice": {
+        "bid": 7519.5,
+        "ask": 7520.5,
+        "lastTraded": null
+      },
+      "lowPrice": {
+        "bid": 7459.5,
+        "ask": 7460.5,
+        "lastTraded": null
+      },
+      "lastTradedVolume": 1200
+    },
+    {
+      "snapshotTime": "2026/12/17 00:00:00",
+      "snapshotTimeUTC": "2026-12-17T00:00:00",
+      "openPrice": {
+        "bid": 7509.5,
+        "ask": 7510.5,
+        "lastTraded": null
+      },
+      "closePrice": {
+        "bid": 7559.5,
+        "ask": 7560.5,
+        "lastTraded": null
+      },
+      "highPrice": {
+        "bid": 7579.5,
+        "ask": 7580.5,
+        "lastTraded": null
+      },
+      "lowPrice": {
+        "bid": 7499.5,
+        "ask": 7500.5,
+        "lastTraded": null
+      },
+      "lastTradedVolume": 1500
+    },
+    {
+      "snapshotTime": "2026/12/18 00:00:00",
+      "snapshotTimeUTC": "2026-12-18T00:00:00",
+      "openPrice": {
+        "bid": 7559.5,
+        "ask": 7560.5,
+        "lastTraded": null
+      },
+      "closePrice": {
+        "bid": 7599.5,
+        "ask": 7600.5,
+        "lastTraded": null
+      },
+      "highPrice": {
+        "bid": 7619.5,
+        "ask": 7620.5,
+        "lastTraded": null
+      },
+      "lowPrice": {
+        "bid": 7539.5,
+        "ask": 7540.5,
+        "lastTraded": null
+      },
+      "lastTradedVolume": 900
+    }
+  ],
+  "instrumentType": "INDICES",
+  "metadata": {
+    "allowance": {
+      "remainingAllowance": 9997,
+      "totalAllowance": 10000,
+      "allowanceExpiry": 604800
+    },
+    "size": 3,
+    "pageData": {
+      "pageSize": 3,
+      "pageNumber": 1,
+      "totalPages": 1
+    }
+  }
+}

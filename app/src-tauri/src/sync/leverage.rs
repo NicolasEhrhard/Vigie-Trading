@@ -225,6 +225,7 @@ fn write_account(
                 offer: position.quote.offer,
                 status: position.quote.status.clone(),
                 as_of: now,
+                day_change: position.quote.day_change,
             },
         )?;
     }
@@ -242,6 +243,8 @@ fn write_account(
             currency: position.currency.clone(),
             contract_size: position.contract_size,
             opened_at: position.opened_at,
+            stop_level: position.stop_level,
+            limit_level: position.limit_level,
         })
         .collect();
     leverage::replace_positions(conn, &id, &positions)?;
@@ -481,6 +484,7 @@ pub async fn refresh_prices(reading: &Reading, ig: Ig<'_>, now: i64) -> Refresh 
                         offer: quote.offer,
                         status: quote.status.clone(),
                         as_of: now,
+                        day_change: quote.day_change,
                     },
                 )?;
             }

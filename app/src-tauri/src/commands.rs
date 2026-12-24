@@ -73,18 +73,18 @@ pub struct ChartTrade {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartData {
-    candles: Vec<Candle>,
-    indicators: Vec<IndicatorSeries>,
-    trades: Vec<ChartTrade>,
+    pub(crate) candles: Vec<Candle>,
+    pub(crate) indicators: Vec<IndicatorSeries>,
+    pub(crate) trades: Vec<ChartTrade>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pru: Option<f64>,
+    pub(crate) pru: Option<f64>,
     /// The cost was brought to the currency of the chart (it is in euros otherwise).
-    pru_converted: bool,
+    pub(crate) pru_converted: bool,
     /// Currency of the prices, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
-    currency: Option<String>,
+    pub(crate) currency: Option<String>,
     /// There are no candles because they could not be read, not because there are none.
-    load_failed: bool,
+    pub(crate) load_failed: bool,
 }
 
 #[derive(Serialize)]
@@ -322,7 +322,7 @@ fn settings(spec: &IndicatorSpec, definition: &Definition) -> Result<Vec<f64>, A
     Ok(values)
 }
 
-fn compute(spec: &IndicatorSpec, bars: &Bars) -> Result<IndicatorSeries, AppError> {
+pub(crate) fn compute(spec: &IndicatorSpec, bars: &Bars) -> Result<IndicatorSeries, AppError> {
     let definition = catalog::find(&spec.kind)
         .ok_or_else(|| AppError::Invalid(format!("unknown indicator: {}", spec.kind)))?;
     let lines = (definition.compute)(bars, &settings(spec, definition)?);
@@ -340,7 +340,7 @@ fn compute(spec: &IndicatorSpec, bars: &Bars) -> Result<IndicatorSeries, AppErro
     })
 }
 
-fn bars_of(candles: &[Candle]) -> Bars {
+pub(crate) fn bars_of(candles: &[Candle]) -> Bars {
     let list = |value: fn(&Candle) -> f64| candles.iter().map(value).collect();
     Bars {
         t: candles.iter().map(|candle| candle.t).collect(),

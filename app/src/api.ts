@@ -160,6 +160,9 @@ export interface Instrument {
   chosen?: ChartSource;
   /** Its sheet was read at least once. */
   sheetRead: boolean;
+  /** Set for a market of a leveraged broker: no ISIN, no sheet, no other source of prices.
+   * `detail` says the position, `gain` what it gains, already written. */
+  market?: { detail: string; gain?: string; tone?: string };
 }
 
 export interface IndicatorSpec {
@@ -231,6 +234,10 @@ export interface ChartData {
   currency?: string;
   /** There are no candles because they could not be read, not because there are none. */
   loadFailed: boolean;
+  /** What keeps the candles from being complete. */
+  note?: string;
+  /** Levels drawn across the chart: those of a leveraged position. */
+  levels?: { price: number; title: string; colour: string }[];
 }
 
 /** The series the main chart is compared with. */
@@ -975,6 +982,13 @@ export interface LeveragePosition {
   gain?: number;
   currency: string;
   openedAt?: number;
+  /** Where the broker closes the position by itself, when set. */
+  stopLevel?: number;
+  limitLevel?: number;
+  /** The move of the day of the market, in percent. */
+  dayChange?: number;
+  /** The market is not traded at the moment. */
+  closed?: boolean;
 }
 
 export interface LeverageAccount {
@@ -1003,6 +1017,25 @@ export interface LeverageView {
 /** The accounts of a leveraged connection, worked out from what was last read. */
 export const leverageView = (connection: string) =>
   invoke<LeverageView>("leverage_view", { connection });
+
+/** What a leveraged account gained since the start of the week and of the month; a period that
+ * was not read from its start is absent. */
+export interface LeveragePeriods {
+  accountId: string;
+  week?: Gain;
+  month?: Gain;
+}
+
+export const leveragePeriods = (connection: string) =>
+  invoke<LeveragePeriods[]>("leverage_periods", { connection });
+
+/** The candles of a market of a leveraged broker, as it gives them. */
+export const leverageChartData = (
+  connection: string,
+  epic: string,
+  unit: Unit,
+  indicators: IndicatorSpec[],
+) => invoke<ChartData>("leverage_chart_data", { connection, epic, unit, indicators });
 
 export interface ClosedPosition {
   id: string;

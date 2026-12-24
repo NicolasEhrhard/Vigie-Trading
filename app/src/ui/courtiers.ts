@@ -66,10 +66,7 @@ export function createCourtiers(on: { leave: () => void; shown: () => void; days
     tabs.readSoon();
   });
   // The amounts shown here are masked by the screen, not by the core.
-  onDiscret(() => {
-    tabs.render();
-    space.render();
-  });
+  onDiscret(() => tabs.render());
   // What hangs under the two rows, and the line of freshness, follows their height.
   const frame = document.querySelector<HTMLElement>(".cadre")!;
   new ResizeObserver(() => {
