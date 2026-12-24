@@ -174,7 +174,7 @@ async fn each_broker_is_valued_with_its_own_prices() {
         (&other["total"], &other["today"]["gain"]),
         (&193.0.into(), &6.0.into())
     );
-    let list = watchlist_items(&db, &Whose::of("xtb"), &prices)
+    let list = watchlist_items(&db, &Whose::of("xtb"), &prices, crate::commands::today())
         .await
         .unwrap();
     let list = serde_json::to_value(list).unwrap();
@@ -322,7 +322,7 @@ async fn the_real_services_price_every_kind_of_place() {
 }
 
 #[test]
-fn a_move_of_an_earlier_day_says_its_day_to_a_broker_without_prices() {
+fn a_move_of_an_earlier_day_says_its_day() {
     let board = PriceBoard::default();
     let yesterday = LivePrice {
         price: 0.62,
@@ -333,6 +333,9 @@ fn a_move_of_an_earlier_day_says_its_day_to_a_broker_without_prices() {
     let past = |connection, today| board.past_session(Some(connection), "T1", day(today));
     assert_eq!(past("xtb", "2026-12-22"), Some(day("2026-12-21")));
     assert_eq!(past("xtb", "2026-12-21"), None);
-    // Trade Republic has its own prices: nothing changes for it.
+    // Trade Republic has its own prices: this one of the market is not its.
     assert_eq!(past("tr", "2026-12-22"), None);
+    board.update("T1", yesterday);
+    assert_eq!(past("tr", "2026-12-22"), Some(day("2026-12-21")));
+    assert_eq!(past("tr", "2026-12-21"), None);
 }

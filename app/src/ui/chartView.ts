@@ -38,7 +38,7 @@ import {
   type PriceUpdate,
   type Unit,
 } from "../api";
-import { css, dateFr, eur, jourCourt, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
+import { css, dateFr, eur, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { delayedPrices, listCanChange, NEEDS_CONNECTION, priceSource, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
@@ -544,8 +544,9 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   function showQuote(price?: number, change?: number, session?: string | null): void {
     priceLine.textContent = price === undefined ? "" : eur(price);
-    changeLine.textContent = change === undefined ? "" : `${pct(change)} ${session ? `séance du ${jourCourt(session)}` : "aujourd'hui"}`;
-    changeLine.className = change === undefined ? "num" : `num ${sens(change)}`;
+    // Nothing quoted today: the move is that of the last session, and is not said as today's.
+    changeLine.textContent = change === undefined ? "" : `${pct(change)} ${session ? "· Fermé" : "aujourd'hui"}`;
+    changeLine.className = change === undefined ? "num" : `num ${session ? "tres-discret" : sens(change)}`;
   }
 
   function renderHeader(): void {

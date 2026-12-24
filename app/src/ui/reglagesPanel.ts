@@ -1,6 +1,8 @@
 // The settings: the panel of the cog of the top bar. The theme and the discreet mode are here; the
 // brokers have their tabs, and the alerts keep their own panel, the bell next to it.
-import { estDiscret, onDiscret } from "../format";
+import type { ConnectionsView } from "../api";
+import { estDiscret, onDiscret, parisParts } from "../format";
+import { connectionsNow, onConnectionsView } from "../marche";
 import { onThemeChange, setTheme, themeChoice, THEME_LABELS, type ThemeChoice } from "../theme";
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -67,6 +69,33 @@ function discretSection(toggle: () => void): HTMLElement {
   return section;
 }
 
+/** « Services » : what the dot of the cog is about. Hidden while every service answers. */
+function servicesSection(): HTMLElement {
+  const section = node("section", "reglage-services");
+  const list = node("ul");
+  const show = (view: ConnectionsView | null) => {
+    const failed = view?.services ?? [];
+    section.hidden = failed.length === 0;
+    list.replaceChildren(
+      ...failed.map((service) => {
+        const { hour, minute } = parisParts(service.at);
+        const item = node("li");
+        const when = `${hour} h ${String(minute).padStart(2, "0")}`;
+        item.append(
+          node("strong", "", `${service.name} : une demande a échoué à ${when}`),
+          node("small", "", `Peut ne pas être à jour : ${service.affects}.`),
+        );
+        return item;
+      }),
+    );
+  };
+  onConnectionsView(show);
+  show(connectionsNow());
+  const after = "Vigie réessaie tout seul. Le point rouge s'éteint 10 minutes après la dernière erreur.";
+  section.append(node("h2", "", "Services"), list, node("p", "", after));
+  return section;
+}
+
 /** The panel of the cog. `toggleDiscret` turns the discreet mode on or off. */
 export function createReglagesPanel(toggleDiscret: () => void) {
   const cog = document.querySelector<HTMLButtonElement>("#reglagesApp")!;
@@ -75,7 +104,7 @@ export function createReglagesPanel(toggleDiscret: () => void) {
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Réglages");
-  panel.append(themeSection(), discretSection(toggleDiscret));
+  panel.append(servicesSection(), themeSection(), discretSection(toggleDiscret));
   document.body.appendChild(panel);
 
   function open(): void {

@@ -74,6 +74,9 @@ body.jour-ouvert .tip-jour { display: none !important; }
 .ligne-titre .n { font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .ligne-titre .p { font-size: 12px; color: var(--texte-3); }
 .ligne-titre canvas { width: 54px; height: 22px; }
+.ligne-titre .ferme, .tic .ferme { display: none; font-size: 12px; text-align: center; color: var(--texte-3); }
+.ligne-titre.fermee canvas, .tic.fermee canvas { display: none; }
+.ligne-titre.fermee .ferme { display: block; }
 .ligne-titre .droite { text-align: right; font-size: 13px; }
 
 .perf { grid-area: perf; border-left: 1px solid var(--trait); background: var(--panneau); min-height: 0; overflow: auto; }
@@ -103,6 +106,7 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panneau-2); }
 .tic { display: grid; grid-template-columns: auto 60px; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 8px 16px; border-right: 1px solid var(--trait); text-align: left; white-space: nowrap; }
 .tic canvas { grid-row: 1 / 3; grid-column: 2; width: 60px; height: 26px; }
 .tic .n { font-weight: 500; }
+.tic.fermee .ferme { display: block; grid-row: 1 / 3; grid-column: 2; width: 60px; }
 .tic .v { font-size: 13px; }
 .tic[aria-current="true"] { background: var(--panneau-2); box-shadow: inset 0 -2px 0 var(--laiton); }
 .tic:hover { background: var(--panneau-2); }

@@ -116,6 +116,8 @@ export interface ConnectionsView {
   toReview: number;
   /** A service that is not a connection failed in the last ten minutes. */
   serviceFailing: boolean;
+  /** Which ones, the latest first; absent when none. */
+  services?: { name: string; affects: string; at: number }[];
 }
 
 export interface CatalogueEntry {

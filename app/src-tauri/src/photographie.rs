@@ -418,7 +418,7 @@ async fn photographier(db: Db, path: PathBuf) {
     );
     shots.json(
         "marches-liste-de-suivi",
-        watchlist_items(&db, &Whose::of("tr"), &prices).await,
+        watchlist_items(&db, &Whose::of("tr"), &prices, today).await,
     );
 
     // Bilan

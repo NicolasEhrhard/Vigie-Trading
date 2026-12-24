@@ -616,8 +616,12 @@ impl TrSession {
             }
         };
         if status >= 400 {
-            let message = format!("HTTP {status}: {}", redact(&body, secrets_sent));
-            self.record(topic, &message).await;
+            if is_expired_session(topic, status) {
+                tracing::info!(status, "the saved session is over");
+            } else {
+                let message = format!("HTTP {status}: {}", redact(&body, secrets_sent));
+                self.record(topic, &message).await;
+            }
             return Err(CallError::Refused {
                 status,
                 code: error_code(&body),
@@ -707,6 +711,13 @@ impl TrSession {
     }
 }
 
+/// A saved session that the broker no longer takes is not a failure: Vigie signs in again by
+/// itself, and the state of the connection says the rest. Written in the journal, it would still
+/// ask to reconnect once that is done, until everything has been read again.
+fn is_expired_session(topic: &str, status: u16) -> bool {
+    topic == "session" && matches!(status, 401 | 403)
+}
+
 fn authenticate(inner: &mut Inner) {
     inner.phase = Phase::Authenticated;
     inner.link_up = true;
@@ -786,6 +797,15 @@ mod tests {
         }
         assert_eq!(trial_state(true, Some("autre")), None);
         assert_eq!(trial_state(true, None), None);
+    }
+
+    #[test]
+    fn an_expired_session_is_not_a_failure() {
+        assert!(is_expired_session("session", 401));
+        assert!(is_expired_session("session", 403));
+        assert!(!is_expired_session("session", 500));
+        // Refused identifiers are one.
+        assert!(!is_expired_session("login", 401));
     }
 
     #[test]

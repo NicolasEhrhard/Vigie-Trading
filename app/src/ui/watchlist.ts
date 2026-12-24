@@ -1,6 +1,6 @@
 import { simulationMenu } from "./simulationMenu";
 import type { PriceUpdate, WatchItem } from "../api";
-import { css, jourCourt, nombre, pct, sens } from "../format";
+import { css, nombre, pct, sens } from "../format";
 import { remember, state } from "../state";
 import { sortBy } from "./tri";
 
@@ -62,10 +62,10 @@ function showQuote(row: Element, price?: number, change?: number, session?: stri
   const [priceLine, changeLine] = row.querySelectorAll(".droite > div");
   priceLine.textContent = price === undefined ? "" : nombre(price);
   changeLine.textContent = change === undefined ? "" : pct(change);
-  // Not today's move: its day is said under it.
-  row.querySelector(".droite > .seance")?.remove();
-  if (change !== undefined && session) priceLine.parentElement?.append(element("div", "seance p", jourCourt(session)));
-  changeLine.className = change === undefined ? "" : sens(change);
+  // Nothing quoted today: « Fermé » takes the place of the curve, and the move, that of the last
+  // session, loses its colour.
+  row.classList.toggle("fermee", Boolean(session));
+  changeLine.className = change === undefined ? "" : session ? "tres-discret" : sens(change);
 }
 
 export function createWatchlist(onSelect: (isin: string) => void) {
@@ -87,7 +87,7 @@ export function createWatchlist(onSelect: (isin: string) => void) {
     names.append(element("div", "n", item.name), element("div", "p", item.exchangeLabel ?? ""));
     const quote = element("span", "droite num");
     quote.append(document.createElement("div"), document.createElement("div"));
-    button.append(names, document.createElement("canvas"), quote);
+    button.append(names, document.createElement("canvas"), element("span", "ferme", "Fermé"), quote);
     showQuote(button, item.price, item.dayChangePct, item.session);
     button.addEventListener("click", () => onSelect(item.isin));
     const line = document.createElement("li");

@@ -9,11 +9,12 @@ function span(className: string, text = ""): HTMLSpanElement {
   return created;
 }
 
-function showQuote(block: Element, price?: number, change?: number): void {
+function showQuote(block: Element, price?: number, change?: number, session?: string | null): void {
   const [priceText, changeText] = block.querySelectorAll(".v > span");
   priceText.textContent = price === undefined ? "" : nombre(price);
   changeText.textContent = change === undefined ? "" : pct(change);
-  changeText.className = change === undefined ? "" : sens(change);
+  block.classList.toggle("fermee", Boolean(session));
+  changeText.className = change === undefined ? "" : session ? "tres-discret" : sens(change);
 }
 
 /** One block per instrument of the list, shown in full screen. */
@@ -37,8 +38,8 @@ export function createRibbon(onSelect: (isin: string) => void) {
       const canvas = document.createElement("canvas");
       const quote = span("v num");
       quote.append(span(""), " ", span(""));
-      block.append(span("n", item.name), canvas, quote);
-      showQuote(block, item.price, item.dayChangePct);
+      block.append(span("n", item.name), canvas, span("ferme", "Fermé"), quote);
+      showQuote(block, item.price, item.dayChangePct, item.session);
       block.addEventListener("click", () => onSelect(item.isin));
       ribbon.appendChild(block);
       drawSpark(canvas, days[item.isin], item.price);
@@ -74,9 +75,10 @@ export function createRibbon(onSelect: (isin: string) => void) {
         if (!item) continue;
         item.price = update.price;
         item.dayChangePct = update.dayChangePct;
+        item.session = update.session ?? undefined;
         const block = ribbon.querySelector(`.tic[data-isin="${CSS.escape(update.isin)}"]`);
         if (!block) continue;
-        showQuote(block, update.price, update.dayChangePct);
+        showQuote(block, update.price, update.dayChangePct, update.session);
         drawSpark(block.querySelector("canvas")!, days[update.isin], update.price);
       }
     },

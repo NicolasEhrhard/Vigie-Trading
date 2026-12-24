@@ -7,6 +7,8 @@
 }
 #liste .sim-more { right: 83px; }
 [data-simulate]:is(:hover, :focus-within) .sim-more { opacity: 1; pointer-events: auto; }
+/* The button takes the middle of the line, where « Fermé » is. */
+#liste [data-simulate]:is(:hover, :focus-within) .ferme { visibility: hidden; }
 .sim-menu, .sim-panel { background: var(--panneau); box-shadow: 0 8px 36px var(--ombre); }
 .sim-menu:not([hidden]) {
   position: fixed; z-index: 26; display: grid; padding: 5px; width: min(226px, 100vw);

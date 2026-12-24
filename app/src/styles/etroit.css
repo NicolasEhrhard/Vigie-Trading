@@ -82,7 +82,7 @@
 
 @media (max-width: 1100px) {
   .ligne-titre { grid-template-columns: 1fr auto; }
-  .ligne-titre canvas { display: none; }
+  .ligne-titre canvas, .ligne-titre.fermee .ferme { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

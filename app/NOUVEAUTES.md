@@ -2,6 +2,12 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.3
+
+- **« Fermé » quand la place ne cote pas** : le mot remplace la courbe du jour, dans la liste et en plein écran, et la variation, celle de la dernière séance, passe en gris. Elle n'est plus dite « aujourd'hui ». Chez XTB, il remplace aussi la date affichée sous la variation.
+- **Point rouge sur la roue** : les réglages disent maintenant quel service n'a pas répondu, à quelle heure, et ce qui peut ne pas être à jour.
+- **Trade Republic n'est plus dit en échec après une session expirée** : Vigie se reconnecte sans continuer d'afficher « reconnecte-toi ».
+
 ## 0.14.2
 
 - **Trade Republic n'est plus dit en panne à tort** : des titres présents seulement chez XTB suffisaient à afficher « Ne répond plus » et retardaient les cours en direct au démarrage.

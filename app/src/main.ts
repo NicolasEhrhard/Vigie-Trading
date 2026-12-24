@@ -41,6 +41,7 @@ import {
   setBroker,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
+import { parisDay } from "./format";
 import { loadState, remember, state, type Mode } from "./state";
 import { createActualitesView } from "./ui/actualitesView";
 import { createAlertesPanel } from "./ui/alertesPanel";
@@ -677,6 +678,15 @@ async function start(): Promise<void> {
   // On a clock: with the market closed, no price change would ask for the curves.
   void showDaySparks();
   setInterval(() => void showDaySparks(), DAY_CURVE_RETRY_MS);
+  // Past midnight no price comes to say that the list is that of the day before: read again.
+  const todayInParis = () => parisDay(Math.floor(Date.now() / 1000));
+  let listDay = todayInParis();
+  setInterval(() => {
+    if (todayInParis() === listDay) return;
+    listDay = todayInParis();
+    showList().catch(report);
+    chart.refresh().catch(report);
+  }, DAY_CURVE_MS);
   // The curves wait for a source of the market: they are asked as soon as one answers.
   onMarketChange((live) => {
     if (!live) return;

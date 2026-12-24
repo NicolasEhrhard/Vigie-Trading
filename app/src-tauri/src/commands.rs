@@ -1444,13 +1444,14 @@ pub async fn watchlist_get(
     connection: String,
 ) -> Result<Vec<WatchItem>, AppError> {
     let whose = Whose::Of(connection);
-    watchlist_items(&state.db, &whose, &state.prices).await
+    watchlist_items(&state.db, &whose, &state.prices, today()).await
 }
 
 pub(crate) async fn watchlist_items(
     db: &Db,
     whose: &Whose,
     prices: &PriceBoard,
+    today: NaiveDate,
 ) -> Result<Vec<WatchItem>, AppError> {
     let (whose, shown) = (whose.clone(), whose.clone());
     let mut items = db
@@ -1484,7 +1485,7 @@ pub(crate) async fn watchlist_items(
         if let Some(live) = prices.shown(shown.connection(), &item.isin) {
             item.price = Some(live.price);
             item.day_change_pct = live.day_change_pct();
-            item.session = prices.past_session(shown.connection(), &item.isin, today());
+            item.session = prices.past_session(shown.connection(), &item.isin, today);
         }
     }
     Ok(items)

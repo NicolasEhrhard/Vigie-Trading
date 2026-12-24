@@ -139,6 +139,16 @@ pub struct ConnectionView {
     pub running_gain: Option<f64>,
 }
 
+/// A service that is not a broker and failed lately.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceFailure {
+    pub name: &'static str,
+    pub affects: &'static str,
+    /// Unix seconds, of its latest failure.
+    pub at: i64,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionsView {
@@ -150,6 +160,9 @@ pub struct ConnectionsView {
     pub to_review: usize,
     /// A service that is not a connection failed in the last ten minutes.
     pub service_failing: bool,
+    /// Which ones, the latest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<ServiceFailure>,
 }
 
 #[derive(Debug, Serialize)]
@@ -367,14 +380,28 @@ pub(crate) async fn connections_at(
         });
     }
     let to_review = views.iter().filter(|view| view.status.to_review()).count();
-    let service_failing = read.failures.iter().any(|error| {
-        !catalogue::is_broker_source(&error.source) && service_failed(&error.source, &error.topic)
-    });
+    let mut services: Vec<ServiceFailure> = Vec::new();
+    for error in &read.failures {
+        if catalogue::is_broker_source(&error.source)
+            || !service_failed(&error.source, &error.topic)
+        {
+            continue;
+        }
+        let (name, affects) = panne::service(&error.source);
+        if services.iter().all(|seen| seen.name != name) {
+            services.push(ServiceFailure {
+                name,
+                affects,
+                at: error.ts,
+            });
+        }
+    }
     Ok(ConnectionsView {
         connections: views,
         market_live,
         to_review,
-        service_failing,
+        service_failing: !services.is_empty(),
+        services,
     })
 }
 
@@ -605,6 +632,8 @@ mod tests {
         let seen = view(&db, &connected).await;
         assert_eq!(seen.connections[0].status, ConnectionStatus::UpToDate);
         assert!(seen.service_failing, "Yahoo is a service that failed");
+        let named: Vec<&str> = seen.services.iter().map(|service| service.name).collect();
+        assert_eq!(named, ["Yahoo"]);
         // An old failure of its own source does not either; a recent one does.
         insert_error(&db, NOW - 601, "TRADE_REPUBLIC", "export").await;
         assert_eq!(

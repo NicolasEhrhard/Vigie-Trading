@@ -139,8 +139,15 @@
 /* Their second column is a text, which may take several lines. */
 #vueFiscalite .declaration th:nth-child(2), #vueFiscalite .declaration td:nth-child(2) { text-align: left; white-space: normal; }
 
-/* L'état des courtiers vit dans le panneau des réglages : la roue dit qu'un courtier est à revoir. */
+/* La roue dit qu'un service ne répond plus ; son panneau dit lequel. */
 .barre .reglages.a-revoir::before { content: ""; position: absolute; bottom: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--baisse); }
+.panneau-reglages .reglage-services { padding: 0 14px 10px; border-bottom: 1px solid var(--trait); }
+.panneau-reglages .reglage-services[hidden] { display: none; }
+.panneau-reglages .reglage-services h2 { padding: 10px 0 6px; }
+.panneau-reglages .reglage-services ul { margin: 0; padding: 0; list-style: none; }
+.panneau-reglages .reglage-services li { margin-bottom: 8px; font-size: 13px; }
+.panneau-reglages .reglage-services li strong { display: block; font-weight: 600; }
+.panneau-reglages .reglage-services small, .panneau-reglages .reglage-services p { display: block; margin: 0; font-size: 12px; color: var(--texte-3); }
 .panneau-reglages .reglage-theme { padding: 0 14px 6px; border-bottom: 1px solid var(--trait); }
 .panneau-reglages .reglage-theme h2 { padding: 10px 0 6px; }
 .panneau-reglages .reglage-discret { padding: 0 14px 10px; border-bottom: 1px solid var(--trait); }

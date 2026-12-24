@@ -66,6 +66,21 @@ fn detail(message: &str) -> Option<String> {
     (!raw).then(|| said.chars().take(DETAIL_MAX_CHARS).collect())
 }
 
+/// The name of a service that is not a broker, and what may be out of date without it.
+pub fn service(source: &str) -> (&'static str, &'static str) {
+    match source {
+        "YAHOO" => ("Yahoo", "cours, graphiques, dates de résultats, fonds"),
+        "BINANCE" => ("Binance", "cours des cryptomonnaies"),
+        "OPENFIGI" => ("OpenFIGI", "identification des titres"),
+        "ANTHROPIC" => ("Claude", "analyses et assistant"),
+        "GOOGLE_NEWS" => ("Google Actualités", "actualités"),
+        "TREASURY" => ("Le Trésor américain", "taux"),
+        "ECB" => ("La Banque centrale européenne", "taux de change"),
+        "TRADINGVIEW" => ("TradingView", "screener et recherche de titres"),
+        _ => ("Vigie", "une lecture interne"),
+    }
+}
+
 pub fn explain(broker: &str, error: &AppErrorRow) -> Failure {
     let what = subject(&error.topic);
     let message = error.message.as_str();
