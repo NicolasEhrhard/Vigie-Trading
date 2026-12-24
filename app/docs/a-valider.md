@@ -1758,7 +1758,7 @@ Choix faits seul, à confirmer :
 3. Les bougies sont au **milieu** entre le cours d'achat et le cours de vente. Elles sont relues au plus une fois par minute à 1 minute, une fois par jour à partir du jour, et pas du tout quand le marché est fermé depuis moins d'une heure.
 4. La base gagne, en plus de ce que le plan prévoyait, la variation du jour d'un marché (`lev_prices.day_change`).
 5. Les dessins du graphique sont gardés par marché, pas par position.
-6. La section `## 0.15.0` de `NOUVEAUTES.md` est écrite, le numéro de version n'est pas changé.
+6. Publié en 0.14.4 (le numéro choisi par toi), avec la section correspondante de `NOUVEAUTES.md`.
 
 Pas faits : les pages Marge, Frais de nuit et Actualités d'IG (lots 122 et 123).
 
