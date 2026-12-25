@@ -7,6 +7,7 @@ pub mod domain;
 pub mod error;
 pub mod events;
 pub mod ig;
+pub mod linxea;
 pub mod market;
 pub mod print;
 pub mod secrets;
@@ -17,6 +18,7 @@ pub mod tr;
 pub mod tray;
 pub mod update;
 pub mod views;
+pub mod workbook;
 pub mod xtb;
 
 #[cfg(test)]

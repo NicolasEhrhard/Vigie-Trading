@@ -17,9 +17,9 @@ use crate::broker::{account_id, Family};
 use crate::db::{connections, imports, repo};
 use crate::domain::classify::{Flow, Kind};
 use crate::error::AppError;
+use crate::workbook::invalid;
 
 use super::matching::{self, Choice, Match, Title};
-use super::workbook::invalid;
 use super::{read, Statement};
 
 /// The positions of a file are those of the moment it was made. A period that stops earlier would

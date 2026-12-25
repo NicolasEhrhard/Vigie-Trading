@@ -9,7 +9,7 @@ use crate::broker::model::{
 use crate::domain::classify::{Flow, Kind};
 use crate::error::AppError;
 
-use super::workbook::{invalid, sheets, Line, Sheet};
+use crate::workbook::{invalid, sheets, Line, Sheet};
 
 const CASH: &str = "Cash Operations";
 const OPEN: &str = "Open Positions";
@@ -48,7 +48,7 @@ pub struct SetAside {
 
 /// Reads an export, or refuses it whole with a sentence for the user.
 pub fn read(bytes: &[u8]) -> Result<Statement, AppError> {
-    let sheets = sheets(bytes, &[CASH, OPEN])?;
+    let sheets = sheets("XTB", bytes, &[CASH, OPEN])?;
     let (cash, open) = (&sheets[0], &sheets[1]);
     let account = account_of(cash)?;
     if account_of(open)? != account {

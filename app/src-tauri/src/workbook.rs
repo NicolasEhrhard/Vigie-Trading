@@ -39,6 +39,8 @@ type Row = BTreeMap<u32, Value>;
 
 /// The rows of a sheet, with their number in Excel (from 1).
 pub struct Sheet {
+    /// Whose export it is, to name it in a message.
+    broker: &'static str,
     name: String,
     rows: Vec<(u32, Row)>,
 }
@@ -47,15 +49,15 @@ pub fn invalid(message: impl Into<String>) -> AppError {
     AppError::Invalid(message.into())
 }
 
-/// The sheets of `wanted`, in that order. Cells are read one by one: a single cell written very
+/// The sheets of `wanted`, in that order, of an export of `broker`. Cells are read one by one: a single cell written very
 /// far away must not allocate the whole grid.
-pub fn sheets(bytes: &[u8], wanted: &[&str]) -> Result<Vec<Sheet>, AppError> {
+pub fn sheets(broker: &'static str, bytes: &[u8], wanted: &[&str]) -> Result<Vec<Sheet>, AppError> {
     if bytes.len() > MAX_BYTES {
-        return Err(invalid(
-            "Ce fichier est trop gros pour un export de XTB (20 Mo au plus).",
-        ));
+        return Err(invalid(format!(
+            "Ce fichier est trop gros pour un export de {broker} (20 Mo au plus)."
+        )));
     }
-    let foreign = || invalid("Ce fichier n'est pas un export Excel de XTB.");
+    let foreign = || invalid(format!("Ce fichier n'est pas un export Excel de {broker}."));
     let damaged = |_| invalid("Ce fichier Excel est abîmé ou incomplet. Exporte-le à nouveau.");
     let mut book: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).map_err(|_| foreign())?;
     let names = book.sheet_names();
@@ -89,6 +91,7 @@ pub fn sheets(bytes: &[u8], wanted: &[&str]) -> Result<Vec<Sheet>, AppError> {
             rows.entry(row + 1).or_default().insert(column, value);
         }
         sheets.push(Sheet {
+            broker,
             name: (*name).to_owned(),
             rows: rows.into_iter().collect(),
         });
@@ -123,9 +126,10 @@ impl Sheet {
             .unwrap_or_else(|| (0, missing(&Row::new())));
         if !absent.is_empty() {
             return Err(invalid(format!(
-                "Colonne absente de la feuille « {} » : {}. XTB a peut-être changé son export.",
+                "Colonne absente de la feuille « {} » : {}. {} a peut-être changé son export.",
                 self.name,
-                absent.join(", ")
+                absent.join(", "),
+                self.broker
             )));
         }
         let headers = self.rows[index]

@@ -17,8 +17,8 @@ use crate::domain::classify::Kind;
 use crate::error::AppError;
 use crate::market::openfigi::{Listing, Mapping, BATCH_SIZE};
 
-use super::workbook::invalid;
 use super::Statement;
+use crate::workbook::invalid;
 
 /// Exchanges of OpenFIGI by suffix of XTB. Germany has two: the funds are only listed under `GR`.
 const EXCHANGES: [(&str, &[&str]); 13] = [
