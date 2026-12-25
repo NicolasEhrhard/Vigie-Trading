@@ -46,9 +46,7 @@ impl Db {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         // A later version of Vigie may have changed what these tables mean.
         if version > SCHEMA_VERSION {
-            return Err(AppError::Invalid(format!(
-                "La base de données vient d'une version plus récente de Vigie (version {version})."
-            )));
+            return Err(AppError::NewerDatabase(version));
         }
         if version < SCHEMA_VERSION {
             let tx = conn.transaction()?;

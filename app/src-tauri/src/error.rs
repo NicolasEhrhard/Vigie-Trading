@@ -27,6 +27,8 @@ pub enum AppError {
     NotConnected,
     #[error("{0}")]
     Invalid(String),
+    #[error("La base de données vient d'une version plus récente de Vigie (version {0}).")]
+    NewerDatabase(i64),
 }
 
 impl From<reqwest::Error> for AppError {

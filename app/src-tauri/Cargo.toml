@@ -46,6 +46,7 @@ quick-xml = "0.42"
 gethostname = "1.1"
 getrandom = "0.3"
 calamine = { version = "0.40.0", default-features = false }
+rfd = "0.18.0"
 
 # The store of secrets of each system; without one, the codes would not be kept.
 [target.'cfg(windows)'.dependencies]

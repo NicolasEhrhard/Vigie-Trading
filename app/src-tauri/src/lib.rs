@@ -10,6 +10,7 @@ pub mod ig;
 pub mod market;
 pub mod print;
 pub mod secrets;
+pub mod startup;
 pub mod state;
 pub mod sync;
 pub mod tr;
@@ -28,7 +29,7 @@ use std::time::Duration;
 
 use chrono::{NaiveDate, Timelike, Utc};
 use chrono_tz::Europe::Paris;
-use tauri::{AppHandle, Manager};
+use tauri::{App, AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{interval_at, Instant};
@@ -37,6 +38,7 @@ use tracing_subscriber::EnvFilter;
 use crate::state::AppState;
 
 const CLOCK_TURN: Duration = Duration::from_secs(60);
+const LOG_DIR: &str = "logs";
 
 pub fn run() {
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -52,28 +54,15 @@ pub fn run() {
             // Development builds only: try a version on a copy, never on the real database.
             #[cfg(debug_assertions)]
             let data_dir = std::env::var_os("VIGIE_DATA_DIR").map_or(data_dir, Into::into);
-            std::fs::create_dir_all(&data_dir)?;
-            init_logging(&data_dir.join("logs"))?;
-            let for_errors = app.handle().clone();
-            let for_sync = app.handle().clone();
-            let app_state = AppState::new(
-                &data_dir,
-                move || events::errors_changed(&for_errors),
-                Arc::new(move |event| events::synchronisation(&for_sync, event)),
-            )?;
-            app.manage(app_state);
-            tray::start(app.handle());
-            // Registered before the first notification, which would otherwise report nothing.
-            let for_clicks = app.handle().clone();
-            app.notification()
-                .on_action(move |performed| events::notification_clicked(&for_clicks, performed))?;
-            // Before the connection, whose first candles must be heard.
-            start_alert_checks(app.handle().clone());
-            start_connection(app.handle().clone());
-            start_leveraged_connections(app.handle().clone());
-            start_market_quotes(app.handle());
-            start_chart_updates(app.handle().clone());
-            tracing::info!("application started");
+            if let Err(error) = start(app, &data_dir) {
+                // The window is already there, empty: it would stay behind the box.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+                startup::report(error.as_ref(), Some(&data_dir.join(LOG_DIR)));
+                // An error returned from here only panics, which shows nothing.
+                std::process::exit(1);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -178,7 +167,36 @@ pub fn run() {
             views::claude::assistant_reset,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .unwrap_or_else(|error| {
+            startup::report(&error, None);
+            std::process::exit(1);
+        });
+}
+
+fn start(app: &mut App, data_dir: &Path) -> Result<(), Box<dyn Error>> {
+    std::fs::create_dir_all(data_dir)?;
+    init_logging(&data_dir.join(LOG_DIR))?;
+    let for_errors = app.handle().clone();
+    let for_sync = app.handle().clone();
+    let app_state = AppState::new(
+        data_dir,
+        move || events::errors_changed(&for_errors),
+        Arc::new(move |event| events::synchronisation(&for_sync, event)),
+    )?;
+    app.manage(app_state);
+    tray::start(app.handle());
+    // Registered before the first notification, which would otherwise report nothing.
+    let for_clicks = app.handle().clone();
+    app.notification()
+        .on_action(move |performed| events::notification_clicked(&for_clicks, performed))?;
+    // Before the connection, whose first candles must be heard.
+    start_alert_checks(app.handle().clone());
+    start_connection(app.handle().clone());
+    start_leveraged_connections(app.handle().clone());
+    start_market_quotes(app.handle());
+    start_chart_updates(app.handle().clone());
+    tracing::info!("application started");
+    Ok(())
 }
 
 /// Connects in the background so that the screen shows at once.
