@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 14 : l'assurance vie (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page et le vrai `main.ts` avec le cœur simulé de l'étape 12 et un contrat inventé.
+  `npx vite --port 1420`, puis `http://localhost:1420/scripts/etape14.html`, avec au besoin :
+  `#sans` (Linxea pas encore ajouté : le « + » mène au formulaire), `#seul` (Linxea sans autre courtier),
+  `#premier` (un seul relevé, aucun cours, pas de date d'ouverture), `#deux` (deux contrats),
+  `#vieux` (relevé de plus de trois mois). `?neuf` oublie les réglages gardés.
+  `window.fichier("refus.xlsx")` donne un fichier au formulaire : `refus` est refusé, `jour` porte
+  la date d'un relevé déjà lu, `avant` est plus ancien ; tout autre nom est accepté.
+-->
+<script type="module">
+import { emit } from "@tauri-apps/api/event";
+if (location.search === "?neuf") sessionStorage.removeItem("etape12");
+const { NOW, essai, installer } = await import("./etape12-coeur.mjs");
+const Vraie = Date, decalage = NOW * 1000 - Vraie.now();
+globalThis.Date = class extends Vraie {
+  constructor(...a) { if (a.length) super(...a); else super(Vraie.now() + decalage); }
+  static now() { return Vraie.now() + decalage; }
+};
+const cas = location.hash.slice(1), JOUR = 86400;
+if (cas === "seul") essai.liste = [];
+const iso = (t) => new Vraie(t * 1000).toISOString().slice(0, 10);
+const jour = (texte) => Vraie.parse(`${texte}T12:00:00Z`) / 1000;
+const premier = cas === "premier", releve = cas === "vieux" ? "2026-09-12" : "2026-12-18";
+const JOURS = premier ? [releve] : [...["2026-03-31", "2026-06-30", "2026-09-10"].filter((d) => d < releve), releve];
+let ouvert = premier ? undefined : "2021-05-14", ajoute = cas !== "sans";
+
+/** Des clôtures inventées, toujours les mêmes, qui finissent à `fin`. */
+function clotures(graine, fin) {
+  const tire = () => (graine = (graine * 16807) % 2147483647) / 2147483647, points = [];
+  let cours = 1;
+  for (let t = jour("2025-04-01"); t <= jour("2026-12-18"); t += JOUR) {
+    if ([0, 6].includes(new Vraie(t * 1000).getUTCDay())) continue;
+    cours *= 1 + (tire() - 0.47) * 0.016;
+    points.push({ day: iso(t), value: cours });
+  }
+  return points.map((p) => ({ day: p.day, value: (p.value * fin) / cours }));
+}
+const passes = (valeurs) => JOURS.map((day, i) => ({ day, value: valeurs[valeurs.length - JOURS.length + i] }));
+function support(name, isin, kind, units, cost, releves, cours, graine) {
+  const suivi = cours !== undefined && !premier, price = units === undefined ? undefined : suivi ? cours : releves.at(-1);
+  const value = units === undefined ? releves.at(-1) : units * price;
+  const gain = cost === undefined ? undefined : { amount: units * (price - cost), pct: (price / cost - 1) * 100 };
+  return { name, isin, kind, units, price, priceDay: suivi ? "2026-12-18" : releve, fromMarket: suivi, cost, value, gain,
+    history: suivi ? clotures(graine, cours) : passes(releves), historyFromMarket: suivi };
+}
+function contrat(id, number, supports, valeurs) {
+  const value = supports.reduce((a, s) => a + s.value, 0), avec = supports.filter((s) => s.gain);
+  const amount = avec.reduce((a, s) => a + s.gain.amount, 0), paye = avec.reduce((a, s) => a + s.units * s.cost, 0);
+  return { id, product: "Linxea Spirit 2", number, day: releve, openedOn: ouvert, eightYears: ouvert && `${Number(ouvert.slice(0, 4)) + 8}${ouvert.slice(4)}`,
+    value, gain: avec.length ? { amount, pct: (amount / paye) * 100 } : undefined, supports, statements: passes(valeurs) };
+}
+function contrats() {
+  const tous = [contrat(1, "•••0002", [
+    support("iShares Core MSCI World UCITS ETF USD (Acc)", "IE00B4L5Y983", "FUND", 62.41837, 96.2, [101.2, 104.6, 106.9, 109.85], 110.8, 7),
+    support("Carmignac Investissement", "FR0010148981", "FUND", 1.2431, 2612.4, [2690.1, 2801.4, 2890.2, 2994.1], 3008.48, 21),
+    support("SCPI Exemple Pierre", undefined, "REAL_ESTATE", 24.50216, 201.1, [203, 203, 198, 198]),
+    support("Fonds Euro Nouvelle Génération", undefined, "EURO", undefined, undefined, [5480.2, 5710.4, 6010.1, 6214.3]),
+  ], [18420, 19310, 20490, 21643.8])];
+  if (cas === "deux") tous.push(contrat(2, "•••0019", [
+    support("Fonds Euro Nouvelle Génération", undefined, "EURO", undefined, undefined, [900, 950, 980, 1010.4]),
+    support("Fonds Exemple Obligations", "LU0000000001", "FUND", 40.5, 25.1, [24.8, 24.5, 24.1, 23.9]),
+  ], [1904.4, 1942.3, 1956.1, 1978.35]));
+  return tous;
+}
+function vue() {
+  const contracts = contrats(), value = contracts.reduce((a, c) => a + c.value, 0), amount = contracts.reduce((a, c) => a + (c.gain?.amount ?? 0), 0);
+  const paye = contracts.flatMap((c) => c.supports).filter((s) => s.gain).reduce((a, s) => a + s.units * s.cost, 0);
+  return { value, gain: { amount, pct: (amount / paye) * 100 }, contracts };
+}
+const LINXEA = { code: "LINXEA", name: "Linxea", country: "FR", colour: "#1f8a80", available: true,
+  capabilities: { access: "FILE_IMPORT", families: ["INSURANCE"], livePrices: false, taxDocument: false, watchlist: false } };
+let discret = false;
+const carte = () => ({ id: "linxea", broker: "LINXEA", brokerName: "Linxea", country: "FR", label: "Linxea", environment: "LIVE", colour: LINXEA.colour, capabilities: LINXEA.capabilities,
+  lastSyncAt: NOW, dataAsOf: jour(releve), status: "UP_TO_DATE", accounts: ["Assurance vie"], value: discret ? undefined : vue().value, valueIsClose: false, hasData: true });
+let fichier = "";
+function apercu() {
+  if (fichier.startsWith("refus")) throw "La colonne « ISIN » est absente de ce fichier. Rien n'est ajouté.";
+  const c = contrats()[0], avant = fichier.startsWith("avant");
+  return [{ product: c.product, number: c.number, day: avant ? "2026-03-31" : fichier.startsWith("jour") ? releve : "2026-12-20", replaces: fichier.startsWith("jour"), later: avant ? releve : null,
+    openedOn: ajoute ? (ouvert ?? null) : null, total: c.value, lines: c.supports.map((s) => ({ name: s.name, isin: s.isin ?? null, units: s.units ?? null, price: s.price ?? null, amount: s.value })) }];
+}
+essai.avant = (nom, a, suite) => {
+  if (nom === "settings_set" && a.key === "ui.discret") discret = a.value === "1";
+  switch (nom) {
+    case "connections_list": { const liste = suite(nom, a); if (ajoute) liste.connections.push(carte()); return liste; }
+    case "catalogue_list": return [...suite(nom, a), { ...LINXEA, available: !ajoute }];
+    case "insurance_view": return vue();
+    case "insurance_opened_on": if (a.day > iso(NOW)) return Promise.reject("La date d'ouverture du contrat doit être passée."); ouvert = a.day ?? undefined; return null;
+    case "insurance_preview": try { return apercu(); } catch (refus) { return Promise.reject(refus); }
+    case "insurance_commit": ajoute = true; ouvert = a.openings[0] ?? ouvert; setTimeout(window.relire, 100); return null;
+    case "import_remove": if (a.connection === "linxea") { ajoute = false; return null; }
+  }
+  if (a?.connection === "linxea") return nom === "brokers_day" ? [] : null;
+  return suite(nom, a);
+};
+window.essai = essai;
+window.relire = () => emit("connections-changed");
+window.fichier = (nom = "releve.xlsx") => {
+  fichier = nom;
+  const champ = document.querySelector(".import-releve input[type=file]"), dons = new DataTransfer();
+  dons.items.add(new File(["x"], nom));
+  champ.files = dons.files;
+  champ.dispatchEvent(new Event("change"));
+};
+installer();
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

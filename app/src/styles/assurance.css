@@ -1,0 +1,56 @@
+/* The pages of a life insurance: its supports around their curve, then the Bilan of the contract. */
+.courtier-assurance #totalJour .jour-courbe { display: none; }
+#vuePositions { height: 100%; }
+.positions-assurance { display: grid; grid-template-columns: 280px minmax(0, 1fr) 320px; min-height: 100%; }
+.positions-assurance .colonne { min-width: 0; background: var(--panneau); }
+.positions-assurance .colonne h2 { padding: 14px 16px 4px; font-size: 14px; font-weight: 600; }
+.colonne-supports { border-right: 1px solid var(--trait); }
+.colonne-supports ul { list-style: none; }
+.colonne-supports h3 { font-weight: 400; }
+.colonne-supports h3.contrat { padding: 10px 14px 0; font-size: 13px; font-weight: 600; color: var(--texte-2); }
+.colonne-supports .ligne-titre { grid-template-columns: minmax(0, 1fr) auto; }
+.colonne-gains { border-left: 1px solid var(--trait); }
+.colonne-gains table { width: calc(100% - 32px); margin: 0 16px 16px; border-collapse: collapse; font-size: 13px; }
+.colonne-gains th { font-size: 12px; font-weight: 500; text-align: left; color: var(--texte-3); }
+.colonne-gains td { padding: 6px 0; border-bottom: 1px solid var(--trait); vertical-align: top; }
+.colonne-gains :is(th, td).num { padding-left: 10px; text-align: right; white-space: nowrap; }
+.colonne-gains .sous { display: block; font-size: 11px; color: var(--texte-3); }
+.centre-support { display: flex; flex-direction: column; min-width: 0; }
+.centre-support .entete { align-items: flex-start; }
+.centre-support .source { padding-top: 6px; }
+.centre-support .courbe-assurance { flex: 1; display: flex; flex-direction: column; margin: 0 18px 10px; }
+/* Its size is that of the page, never that of the chart drawn in it. */
+.centre-support .zone { flex: 1; min-height: 260px; contain: size; }
+.centre-support > .attente { padding: 14px 18px; }
+.courbe-assurance .attente, .centre-support > .attente { color: var(--texte-2); }
+
+.bilan-assurance { display: grid; gap: 28px; max-width: 1360px; margin: 0 auto; padding: 18px; }
+.bilan-assurance h1 { margin-bottom: 10px; font-size: 18px; font-weight: 600; }
+.bilan-assurance .chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.bilan-assurance :is(.chiffre, .bloc) { padding: 14px 16px; border: 1px solid var(--trait); border-radius: 12px; background: var(--panneau); }
+.bilan-assurance .chiffre small { display: block; font-size: 13px; color: var(--texte-2); }
+.bilan-assurance .chiffre span { font-size: 22px; font-weight: 600; }
+.bilan-assurance .deux { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+.bilan-assurance .pile { display: grid; gap: 12px; }
+.bilan-assurance h2 { margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+.bilan-assurance .zone { height: 320px; }
+.barre-parts { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--panneau-2); }
+.barre-parts i { display: block; }
+.bilan-assurance .parts { margin-top: 12px; list-style: none; }
+.bilan-assurance .parts li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; padding: 4px 0; }
+.bilan-assurance .parts i { width: 10px; height: 10px; border-radius: 3px; }
+.bilan-assurance .parts .sous { text-align: right; color: var(--texte-2); }
+.bilan-assurance .huit { margin-bottom: 10px; font-size: 22px; font-weight: 600; }
+.bilan-assurance .bloc .infos { margin-top: 10px; font-size: 13px; color: var(--texte-2); }
+.bilan-assurance .lien { color: var(--laiton); font-size: 13px; }
+.saisie-ouverture { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.saisie-ouverture label { font-size: 13px; color: var(--texte-2); }
+.saisie-ouverture input { display: block; margin-top: 4px; padding: 6px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+.saisie-ouverture .principal { padding: 6px 14px; border: 1px solid var(--laiton); border-radius: 999px; color: var(--laiton); font-weight: 600; }
+.saisie-ouverture .principal:hover { background: var(--laiton); color: var(--fond); }
+.saisie-ouverture .erreur { flex-basis: 100%; }
+.saisie-ouverture .erreur:empty { display: none; }
+
+@media (max-width: 1300px) {
+  .positions-assurance { grid-template-columns: 230px minmax(0, 1fr) 270px; }
+}

@@ -1,6 +1,6 @@
 import type { ConnectionCard } from "../api";
 import { remember, showForNow, state, type View } from "../state";
-import { isCash } from "./courtiers/choix";
+import { isCash, isInsurance } from "./courtiers/choix";
 import { createTabs } from "./topbar";
 
 const PAGES: Record<Exclude<View, "marches">, string> = {
@@ -12,11 +12,18 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   screener: "#vueScreener",
   courtier: "#vueCourtier",
   historique: "#vueHistorique",
+  positions: "#vuePositions",
+  contrat: "#vueContrat",
 };
+
+/** The pages of the other kinds of brokers: Vigie does not open on them for a cash one. */
+const ELSEWHERE: readonly View[] = ["courtier", "historique", "positions", "contrat"];
 
 /** The pages of a broker, from what its connection can do. */
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
   if (card === null) return ["courtier"];
+  // A life insurance has what it holds and its Bilan, on pages of its own (PLAN-14 D9).
+  if (isInsurance(card)) return ["positions", "contrat"];
   // A broker of leveraged accounts has its positions, on the screen of Marchés, and what it
   // closed; nothing of the others.
   if (!isCash(card)) return ["marches", "historique"];
@@ -74,7 +81,7 @@ export function createViews(onShown: (view: View) => void) {
       tabs.offer(views);
       const target = page && page !== "fiche" && views.includes(page) ? page : views.includes(state.view) ? state.view : views[0];
       // The page of a cash broker is the one Vigie opens on; the space of another is not kept.
-      if (target === "courtier" || target === "historique") showForNow(target);
+      if (ELSEWHERE.includes(target)) showForNow(target);
       else if (target !== state.view) remember("view", target);
       if (target !== "fiche") before = target;
       render();

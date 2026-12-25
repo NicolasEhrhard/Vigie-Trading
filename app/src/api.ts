@@ -1211,6 +1211,58 @@ export const insurancePreview = (content: string) =>
 export const insuranceCommit = (content: string, replace: boolean, openings: (string | null)[]) =>
   invoke<void>("insurance_commit", { content, replace, openings });
 
+/** A figure of a day, `YYYY-MM-DD`. */
+export interface InsurancePoint {
+  day: string;
+  value: number;
+}
+export interface InsuranceGain {
+  amount: number;
+  pct?: number;
+}
+export interface InsuranceSupport {
+  name: string;
+  isin?: string;
+  kind: "FUND" | "REAL_ESTATE" | "EURO";
+  units?: number;
+  price?: number;
+  priceDay: string;
+  /** The price is one of the market, not that of the statement. */
+  fromMarket: boolean;
+  /** What was paid for one unit. */
+  cost?: number;
+  value: number;
+  gain?: InsuranceGain;
+  /** The price of one unit, or the amount of a support without units. */
+  history: InsurancePoint[];
+  historyFromMarket: boolean;
+}
+export interface InsuranceContract {
+  id: number;
+  product: string;
+  /** Its last figures only. */
+  number: string;
+  /** The day of the last statement. */
+  day: string;
+  openedOn?: string;
+  eightYears?: string;
+  value: number;
+  /** That of what it holds now and whose price paid is known; not since it was opened. */
+  gain?: InsuranceGain;
+  supports: InsuranceSupport[];
+  /** What it was worth at each statement. */
+  statements: InsurancePoint[];
+}
+export interface InsuranceView {
+  value: number;
+  gain?: InsuranceGain;
+  contracts: InsuranceContract[];
+}
+export const insuranceView = (connection: string) =>
+  invoke<InsuranceView | null>("insurance_view", { connection });
+export const insuranceOpenedOn = (contract: number, day: string | null) =>
+  invoke<void>("insurance_opened_on", { contract, day });
+
 export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });
 export const watchlistRemove = (isin: string) => askFor<void>("watchlist_remove", { isin });

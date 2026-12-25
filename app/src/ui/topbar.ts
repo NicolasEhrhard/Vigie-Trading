@@ -2,15 +2,20 @@ import type { PortfolioSummary } from "../api";
 import { closeNote, montant, montantSigne, parisParts, pctPerso, sensPerso, UNPRICED_WHY } from "../format";
 import type { View } from "../state";
 
-/** The total and the gain of the day of the broker open; « — » for what is not known. */
-export function showFigures(value: number | undefined, day: { gain: number; pct?: number } | undefined): void {
+/** The total and the gain of the day of the broker open; « — » for what is not known. `says` when
+ * the gain is not that of the day. */
+export function showFigures(
+  value: number | undefined,
+  day: { gain: number; pct?: number } | undefined,
+  says = "aujourd'hui",
+): void {
   const today = document.querySelector<HTMLElement>("#totalJour")!;
   document.querySelector("#total")!.textContent = value === undefined ? "—" : montant(value, 0);
   today.className = `jour ${day ? sensPerso(day.gain) : "inconnu"}`;
   today.querySelector("#jourIcone")!.innerHTML = !day ? "" : day.gain >= 0 ? ARROW_UP : ARROW_DOWN;
   today.querySelector("#jourMontant")!.textContent = day ? montantSigne(day.gain) : "—";
   today.querySelector("#jourPct")!.textContent =
-    day?.pct === undefined ? "aujourd'hui" : `${pctPerso(day.pct)} aujourd'hui`;
+    day?.pct === undefined ? says : `${pctPerso(day.pct)} ${says}`;
   todayGain = day?.gain ?? 0;
 }
 

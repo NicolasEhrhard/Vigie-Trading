@@ -1,8 +1,9 @@
 // The row of the broker open: its kind, and for a leveraged one its leverage, its margin, its
 // capital and its gain of the day. The figures of the cash brokers come from their portfolio.
-import type { ConnectionCard, LeverageView } from "../api";
+import type { ConnectionCard, InsuranceView, LeverageView } from "../api";
 import { nombre } from "../format";
 import { clearTotals, showDayCurve, showFigures } from "./topbar";
+import { isInsurance } from "./courtiers/choix";
 import { FAMILY } from "./courtiers/commun";
 import type { DayOfBroker } from "./courtiers/onglets";
 
@@ -11,9 +12,10 @@ const find = (id: string) => document.querySelector<HTMLElement>(id)!;
 /** The kind of the broker and the filters of its accounts: those that exist, and no other. */
 export function showBrokerKind(card: ConnectionCard | null): void {
   find("#typeCourtier").textContent = card?.capabilities.families.map((one) => FAMILY[one]).join(" · ") ?? "";
-  const leveraged = card !== null && !card.capabilities.families.includes("CASH");
+  const leveraged = card !== null && card.capabilities.families.includes("LEVERAGED");
   for (const id of ["#enteteLevier", "#enteteMarge"]) find(id).hidden = !leveraged;
   find('.vues [data-vue="marches"]').textContent = leveraged ? "Positions" : "Marchés";
+  document.body.classList.toggle("courtier-assurance", card !== null && isInsurance(card));
   const root = document.documentElement;
   if (card?.accounts.length) root.dataset.comptes = card.accounts.join(" ");
   else delete root.dataset.comptes;
@@ -40,6 +42,13 @@ export function showLeverage(view: LeverageView, day: DayOfBroker | undefined): 
   const euros = view.accounts.every((account) => account.currency === "EUR") ? capital : undefined;
   showFigures(euros, day?.gain === undefined ? undefined : { gain: day.gain, pct: day.pct });
   showDayCurve(day?.curve ?? []);
+}
+
+/** A life insurance has no gain of the day: the bar says that of what it holds. */
+export function showInsurance({ value, gain }: InsuranceView): void {
+  showFigures(value, gain && { gain: gain.amount, pct: gain.pct }, "sur mes supports");
+  find("#totalJour").title =
+    "Gain des supports que tu détiens et dont le prix de revient est connu, hors fonds en euros. Ce n'est pas le gain depuis l'ouverture du contrat.";
 }
 
 /** Nothing of the broker that was open stays while the figures of the next one are read. */

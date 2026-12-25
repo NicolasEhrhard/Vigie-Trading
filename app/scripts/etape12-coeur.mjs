@@ -252,7 +252,7 @@ export function installer() {
   mockWindows("main");
   mockIPC((nom, a) => {
     essai.appels.push({ nom, connection: a?.connection });
-    const reponse = repondre(nom, a), delai = essai.lent[a?.connection];
+    const reponse = essai.avant ? essai.avant(nom, a, repondre) : repondre(nom, a), delai = essai.lent[a?.connection];
     return delai ? new Promise((fini) => setTimeout(() => fini(reponse), delai)) : reponse;
   }, { shouldMockEvents: true });
 }

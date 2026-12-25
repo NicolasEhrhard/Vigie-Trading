@@ -500,3 +500,48 @@ async fn the_real_services_price_a_contract() {
     let market = Market::new(db.clone(), ErrorLog::new(db, || {})).unwrap();
     println!("{:?}", market.yahoo_symbols("IE00B4L5Y983").await);
 }
+
+/// A real export, from the file to the prices, in memory only. Says nothing of what it holds.
+#[tokio::test]
+#[ignore = "needs an export (VIGIE_LINXEA_REEL), and asks the real services"]
+async fn a_real_export_is_added_and_priced() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let bytes = std::fs::read(std::env::var("VIGIE_LINXEA_REEL").unwrap()).unwrap();
+    let db = Db::open_in_memory().unwrap();
+    let today = crate::commands::today();
+    let total = db
+        .call(move |conn| {
+            use crate::linxea::import;
+            let found = import::preview(conn, &bytes, today)?;
+            import::commit(conn, &bytes, false, &[], 1, today)?;
+            assert!(import::preview(conn, &bytes, today)?[0].replaces);
+            Ok(found.iter().map(|contract| contract.total).sum::<f64>())
+        })
+        .await
+        .unwrap();
+    let errors = ErrorLog::new(db.clone(), || {});
+    let quotes = Quotes {
+        market: Arc::new(Market::new(db.clone(), errors.clone()).unwrap()),
+        db: db.clone(),
+        errors,
+        prices: PriceBoard::default(),
+        emit: crate::sync::silent(),
+        wake: Arc::default(),
+    };
+    quotes.turn(&mut HashMap::new()).await.unwrap();
+    let view = db
+        .call(|conn| crate::views::insurance::insurance_of(conn, "linxea"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!((view.value / total - 1.0).abs() < 0.2);
+    for support in view.contracts.iter().flat_map(|one| &one.supports) {
+        println!(
+            "{}: priced by the market {}, {} points, gain known {}",
+            support.kind,
+            support.from_market,
+            support.history.len(),
+            support.gain.is_some()
+        );
+    }
+}

@@ -20,6 +20,7 @@ import "./styles/courtiers.css";
 import "./styles/screener.css";
 import "./styles/onglets.css";
 import "./styles/levier.css";
+import "./styles/assurance.css";
 import { createSimulation } from "./ui/simulationPanel";
 import {
   onAlertTriggered,
@@ -64,8 +65,9 @@ import { createGainsPanel } from "./ui/gainsPanel";
 import { delayedPrices, onConnectionsView, onMarketChange, pricesCome, startMarket } from "./marche";
 import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
-import { isCash } from "./ui/courtiers/choix";
-import { clearHeader, showBrokerKind, showLeverage } from "./ui/entete";
+import { createInsurancePages } from "./ui/assurance/pages";
+import { isCash, isInsurance } from "./ui/courtiers/choix";
+import { clearHeader, showBrokerKind, showInsurance, showLeverage } from "./ui/entete";
 import { createLeverageMarkets } from "./ui/levier/marches";
 import { createProjectionView } from "./ui/projectionView";
 import { createMiseAJour } from "./ui/miseAJour";
@@ -122,8 +124,15 @@ async function start(): Promise<void> {
    * positions. */
   const onLeverage = () => {
     const card = courtiers.current();
-    return card !== null && !isCash(card);
+    return card !== null && card.capabilities.families.includes("LEVERAGED");
   };
+  /** Whether the broker open is a life insurance: it has pages of its own. */
+  const onInsurance = () => {
+    const card = courtiers.current();
+    return card !== null && isInsurance(card);
+  };
+  /** Whether the pages of the cash broker are left for those of another kind. */
+  const away = () => courtiers.current() !== null && !onCash();
   // Full screen hides the tabs, where each broker says its state.
   createStatus(() => {
     if (state.mode === "focus") toggleMode();
@@ -148,6 +157,7 @@ async function start(): Promise<void> {
   };
   const chart = createChartView(openResults);
   const markets = createLeverageMarkets((key) => openMarket(key));
+  const insurance = createInsurancePages(showInsurance);
   const watchlist = createWatchlist(open);
   const gains = createGainsPanel(open, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
@@ -241,6 +251,7 @@ async function start(): Promise<void> {
     }
     if (view === "fiche") fiche.show().catch(report);
     if (view === "historique") historique.refresh().catch(report);
+    if (view === "positions" || view === "contrat") insurance.opened();
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
@@ -251,7 +262,7 @@ async function start(): Promise<void> {
   function keepPlace(): void {
     const card = courtiers.current();
     if (!card) return;
-    const isin = onCash() ? (state.isin ?? undefined) : (markets.selected() ?? undefined);
+    const isin = (onCash() ? state.isin : onInsurance() ? insurance.selected() : markets.selected()) ?? undefined;
     remember("placeCourtiers", { ...state.placeCourtiers, [card.id]: { page: views.place(), isin } });
   }
 
@@ -273,8 +284,8 @@ async function start(): Promise<void> {
     document.body.classList.remove("courtier-arrive");
   }
 
-  /** Whether the broker the screen shows has leveraged accounts. */
-  let shownLeverage = false;
+  /** Whether the screen shows a broker of another kind than the cash ones. */
+  let shownAway = false;
 
   /** Another broker is open: its row, its pages, and nothing of the previous one. */
   function followBroker(): void {
@@ -288,9 +299,9 @@ async function start(): Promise<void> {
     if (!first && !pages && shown === (card?.id ?? null)) return;
     shown = card?.id ?? null;
     const leveraged = onLeverage();
-    const back = shownLeverage && !leveraged;
-    shownLeverage = leveraged;
-    const place = !card || (first && !leveraged) ? undefined : state.placeCourtiers[card.id];
+    const back = shownAway && !away();
+    shownAway = away();
+    const place = !card || (first && !away()) ? undefined : state.placeCourtiers[card.id];
     document.body.classList.toggle("courtier-levier", !onCash());
     clearHeader();
     dayPanel.enable(onCash());
@@ -309,7 +320,7 @@ async function start(): Promise<void> {
         arriving = true;
         hideCentre();
         const isin = place?.isin ?? state.isin;
-        if (!leveraged && isin) open(isin);
+        if (!away() && isin) open(isin);
         showList().catch(report);
         alertes.refresh().catch(report);
         void showDaySparks();
@@ -318,6 +329,8 @@ async function start(): Promise<void> {
     if (leveraged) {
       markets.reset(place?.isin);
       chart.clear("Lecture des positions…");
+      showCentre();
+    } else if (onInsurance()) {
       showCentre();
     } else if (back) {
       const isin = place?.isin ?? state.isin;
@@ -331,6 +344,7 @@ async function start(): Promise<void> {
         showList().catch(report);
       }
     }
+    insurance.open(card && onInsurance() ? card.id : "", place?.isin);
     views.forBroker(viewsOf(card), place?.page);
     if (!first) showGains().catch(report);
   }
@@ -340,11 +354,13 @@ async function start(): Promise<void> {
     chart.retheme();
     bilan.retheme();
     fiche.retheme();
+    insurance.render();
     listAfterSync();
   });
 
   /** Draws again everything that shows amounts, after a change of the discreet mode. */
   function refreshAll(): void {
+    insurance.render();
     showGains().catch(report);
     showList().catch(report);
     chart.refresh().catch(report);
@@ -364,7 +380,7 @@ async function start(): Promise<void> {
 
   function open(isin: string): void {
     // The chart is that of the leveraged broker: a list read meanwhile does not take it.
-    if (onLeverage()) return;
+    if (away()) return;
     remember("isin", isin);
     watchlist.select(isin);
     ribbon.select(isin);
@@ -537,6 +553,7 @@ async function start(): Promise<void> {
 
   async function showGains(): Promise<void> {
     const card = courtiers.current();
+    if (onInsurance()) return insurance.refresh();
     if (card && !isCash(card)) {
       const [view, periods] = await Promise.all([leverageView(card.id), leveragePeriods(card.id)]);
       if (courtiers.current()?.id !== card.id) return;
@@ -658,9 +675,9 @@ async function start(): Promise<void> {
     ribbon.prices(updates);
     palette.prices(updates);
     fiche.prices(updates);
-    // Live prices are those of a cash broker: the positions of the other one are read again
-    // with its day, not at each of them.
-    if (!onLeverage()) gainsAfterPrices();
+    // Live prices are those of a cash broker: the figures of the others are read again with their
+    // connection, not at each of them.
+    if (!away()) gainsAfterPrices();
     if (state.view === "bilan") bilanAfterPrices();
     if (state.view === "fiscalite") fiscaliteAfterPrices();
     if (state.mode === "focus" && updates.some((update) => update.isin === state.isin)) {

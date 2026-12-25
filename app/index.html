@@ -20,7 +20,7 @@
   <header class="barre rangee-courtier">
     <span class="type-c" id="typeCourtier"></span>
     <nav class="vues" aria-label="Vues">
-      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="screener">Screener</button><button type="button" data-vue="courtier" hidden>Positions</button><button type="button" data-vue="historique" hidden>Historique</button>
+      <button type="button" data-vue="marches" aria-current="page">Marchés</button><button type="button" data-vue="bilan">Bilan</button><button type="button" data-vue="fiscalite">Fiscalité</button><button type="button" data-vue="actualites">Actualités</button><button type="button" data-vue="projection">Projection</button><button type="button" data-vue="screener">Screener</button><button type="button" data-vue="courtier" hidden>Positions</button><button type="button" data-vue="historique" hidden>Historique</button><button type="button" data-vue="positions" hidden>Positions</button><button type="button" data-vue="contrat" hidden>Bilan</button>
     </nav>
     <div class="total" id="enteteLevier" hidden><div class="num"></div><small>levier</small></div>
     <div class="total" id="enteteMarge" hidden><div class="num"></div><small>marge utilisée</small></div>
@@ -103,6 +103,12 @@
     </section>
     <section id="vueHistorique" hidden>
       <div class="page historique-levier" id="historiqueLevier"></div>
+    </section>
+    <section id="vuePositions" hidden>
+      <div class="positions-assurance" id="positionsAssurance"></div>
+    </section>
+    <section id="vueContrat" hidden>
+      <div class="bilan-assurance" id="bilanAssurance"></div>
     </section>
     <section id="vueBilan" hidden>
       <div class="tb-mode">

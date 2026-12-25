@@ -8,7 +8,6 @@ import {
   type LeverageHistoryAccount,
 } from "../api";
 import { dateFr, estDiscret, nombre, onDiscret, parisDay, qte, sensPerso } from "../format";
-import { isCash } from "./courtiers/choix";
 import { createCourbe } from "./courbeLevier";
 import { grid } from "./grille";
 import { figure, KIND, moment, money, node } from "./connexions/levier";
@@ -295,7 +294,7 @@ export function createHistorique(current: () => ConnectionCard | null) {
 
   async function refresh(): Promise<void> {
     const card = current();
-    if (!card || isCash(card)) return;
+    if (!card?.capabilities.families.includes("LEVERAGED")) return;
     if (asked !== card.id) {
       asked = card.id;
       connection = card.id;

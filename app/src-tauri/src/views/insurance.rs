@@ -65,6 +65,8 @@ pub struct Support {
     /// The price of one unit through time, or the amount of a line without units: the closes of
     /// the market when they agree with the statement, else the statements.
     pub history: Vec<Point>,
+    /// The history is made of closes of the market, not of statements.
+    pub history_from_market: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -115,20 +117,22 @@ fn same(a: &Line, b: &Line) -> bool {
     }
 }
 
-fn history(line: &Line, statements: &[Statement], closes: &Closes) -> Vec<Point> {
+/// The points, and whether they are those of the market.
+fn history(line: &Line, statements: &[Statement], closes: &Closes) -> (Vec<Point>, bool) {
     if line
         .units
         .is_some_and(|units| figures::agrees(&units, closes))
     {
-        return closes
+        let points = closes
             .iter()
             .map(|(day, value)| Point {
                 day: *day,
                 value: *value,
             })
             .collect();
+        return (points, true);
     }
-    statements
+    let points = statements
         .iter()
         .filter_map(|statement| {
             let mut lines = statement.lines.iter().filter(|one| same(one, line));
@@ -141,7 +145,8 @@ fn history(line: &Line, statements: &[Statement], closes: &Closes) -> Vec<Point>
                 value,
             })
         })
-        .collect()
+        .collect();
+    (points, false)
 }
 
 fn contract_view(
@@ -161,6 +166,7 @@ fn contract_view(
             .unwrap_or(&none);
         let worth = figures::worth(line, closes);
         worths.push(worth);
+        let (history, history_from_market) = history(line, statements, closes);
         supports.push(Support {
             name: line.name.clone(),
             isin: line.isin.clone(),
@@ -172,7 +178,8 @@ fn contract_view(
             cost: line.cost,
             value: worth.value,
             gain: worth.gain.map(Gain::of),
-            history: history(line, statements, closes),
+            history,
+            history_from_market,
         });
     }
     let view = ContractView {
@@ -374,6 +381,8 @@ mod tests {
         assert_eq!(contract.eight_years, Some(day("2029-05-14")));
         assert_eq!(contract.supports[0].price_day, day("2026-12-23"));
         assert_eq!(contract.supports[0].history.len(), 3);
+        assert!(contract.supports[0].history_from_market);
+        assert!(!contract.supports[1].history_from_market);
         assert_eq!(contract.supports[1].value, 500.0);
         // The curve of the contract is that of its statements (D8).
         assert_eq!(contract.statements.last().unwrap().value, 1500.0);
