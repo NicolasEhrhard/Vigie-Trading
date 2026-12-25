@@ -3,11 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use chrono::{Months, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::broker::catalogue::{TRADE_REPUBLIC_CONNECTION, XTB};
-use crate::db::repo;
+use crate::db::{connections, insurance, repo};
+use crate::domain::insurance::Units;
 use crate::error::AppError;
 
 /// Whether the prices of a connection come from the public market, for want of its own.
@@ -27,19 +28,92 @@ pub struct Wanted {
     pub trades: Vec<(i64, f64)>,
     /// The symbols the broker gives it.
     pub codes: Vec<String>,
+    /// Held in a contract of insurance and nowhere else among these brokers.
+    pub insured: Option<Insured>,
 }
 
-/// What is held, traded or watched at the brokers without prices, held first. Empty without such
-/// an account.
+/// What the statements of insurance say of an instrument (PLAN-14 D6).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Insured {
+    /// The price of one unit in the last statement, and its day.
+    pub units: Units,
+    /// Its closes are read from here, for its curve.
+    pub since: NaiveDate,
+}
+
+/// The curve of a fund starts this long before the first statement that holds it.
+const BEFORE_FIRST: Months = Months::new(12);
+
+/// What is held, traded or watched at the brokers without prices, held first, then what the
+/// contracts of insurance hold. Empty without such an account or contract.
 pub fn wanted(conn: &Connection) -> Result<Vec<Wanted>, AppError> {
     let any: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM accounts WHERE family = 'CASH' AND connection_id <> ?1)",
         [TRADE_REPUBLIC_CONNECTION],
         |row| row.get(0),
     )?;
-    if !any {
-        return Ok(Vec::new());
+    let mut found = if any {
+        wanted_by_accounts(conn)?
+    } else {
+        BTreeMap::new()
+    };
+    for (isin, insured) in insured(conn)? {
+        found
+            .entry(isin)
+            // The place of the other brokers stays the one chosen for them.
+            .and_modify(|line| line.followed = true)
+            .or_insert(Wanted {
+                held: true,
+                followed: true,
+                insured: Some(insured),
+                ..Wanted::default()
+            });
     }
+    let mut codes = conn.prepare(
+        "SELECT code FROM instrument_aliases WHERE broker = ?1 AND isin = ?2 ORDER BY code",
+    )?;
+    let mut all = Vec::new();
+    for (isin, mut line) in found {
+        line.codes = codes
+            .query_map([XTB, &isin], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        line.isin = isin;
+        all.push(line);
+    }
+    all.sort_by_key(|line| (!line.held, !line.followed));
+    Ok(all)
+}
+
+/// What the last statement of each contract holds.
+fn insured(conn: &Connection) -> Result<BTreeMap<String, Insured>, AppError> {
+    let mut found = BTreeMap::new();
+    for row in connections::list(conn)? {
+        for contract in insurance::contracts_of(conn, &row.id)? {
+            let statements = insurance::statements_of(conn, contract.id)?;
+            let held = statements.last().map_or(&[][..], |last| &last.lines[..]);
+            for line in held {
+                let (Some(isin), Some(units)) = (&line.isin, line.units) else {
+                    continue;
+                };
+                let first = statements
+                    .iter()
+                    .find(|one| one.lines.iter().any(|held| held.isin == line.isin))
+                    .map_or(units.day, |statement| statement.day.min(units.day));
+                let since = first.checked_sub_months(BEFORE_FIRST).unwrap_or(first);
+                let entry = found
+                    .entry(isin.clone())
+                    .or_insert(Insured { units, since });
+                entry.since = entry.since.min(since);
+                if units.day > entry.units.day {
+                    entry.units = units;
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn wanted_by_accounts(conn: &Connection) -> Result<BTreeMap<String, Wanted>, AppError> {
     let mut found: BTreeMap<String, Wanted> = BTreeMap::new();
     let mut held = conn.prepare(
         "SELECT p.isin FROM broker_positions p JOIN accounts a ON a.id = p.account_id
@@ -70,19 +144,7 @@ pub fn wanted(conn: &Connection) -> Result<Vec<Wanted>, AppError> {
     for isin in watched.into_iter().chain(repo::alert_isins(conn)?) {
         found.entry(isin).or_default().followed = true;
     }
-    let mut codes = conn.prepare(
-        "SELECT code FROM instrument_aliases WHERE broker = ?1 AND isin = ?2 ORDER BY code",
-    )?;
-    let mut all = Vec::new();
-    for (isin, mut line) in found {
-        line.codes = codes
-            .query_map([XTB, &isin], |row| row.get(0))?
-            .collect::<Result<_, _>>()?;
-        line.isin = isin;
-        all.push(line);
-    }
-    all.sort_by_key(|line| (!line.held, !line.followed));
-    Ok(all)
+    Ok(found)
 }
 
 /// The closes kept for an instrument: the place they were read at, `symbol|currency`, and their

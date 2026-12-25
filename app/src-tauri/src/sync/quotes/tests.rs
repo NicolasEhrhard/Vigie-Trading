@@ -259,6 +259,7 @@ async fn without_yahoo_the_closes_kept_stay_and_the_search_is_not_put_off() {
         followed: true,
         trades: vec![(noon("2020-06-01"), 40.0)],
         codes: vec!["BOTH.FR".into()],
+        insured: None,
     };
     let mut tried = HashMap::new();
     assert!(!quotes.follow(&line, 1, &mut tried).await.unwrap());
@@ -296,6 +297,7 @@ async fn the_real_services_price_every_kind_of_place() {
             followed: true,
             trades: vec![(ts, paid)],
             codes: vec![code.into()],
+            insured: None,
         };
         let mut tried = HashMap::new();
         quotes
@@ -338,4 +340,163 @@ fn a_move_of_an_earlier_day_says_its_day() {
     board.update("T1", yesterday);
     assert_eq!(past("tr", "2026-12-22"), Some(day("2026-12-21")));
     assert_eq!(past("tr", "2026-12-21"), None);
+}
+
+/// Two statements of a contract that hold `isin`, and only the last one another fund.
+fn insure(conn: &rusqlite::Connection, isin: &str, on: &str, price: f64) -> Result<(), AppError> {
+    use crate::db::insurance::{contract_save, statement_save, Statement};
+    use crate::domain::insurance::{Kind, Line, Units};
+    conn.execute(
+        "INSERT INTO connections(id, broker, label, environment)
+         VALUES('linxea', 'LINXEA', 'Linxea', 'LIVE')",
+        [],
+    )?;
+    let line = |isin: &str, on: &str| Line {
+        name: isin.into(),
+        isin: Some(isin.into()),
+        kind: Kind::Fund,
+        units: Some(Units {
+            count: 10.0,
+            price,
+            day: day(on),
+        }),
+        amount: 10.0 * price,
+        cost: Some(price),
+    };
+    let contract = contract_save(conn, "linxea", "10000002", "Contrat inventé")?;
+    let first = Statement {
+        day: day("2026-09-18"),
+        lines: vec![line(isin, "2026-09-18"), line("SOLD", "2026-09-18")],
+    };
+    let last = Statement {
+        day: day(on),
+        lines: vec![line(isin, on)],
+    };
+    statement_save(conn, contract, &first, 1)?;
+    statement_save(conn, contract, &last, 1)
+}
+
+#[tokio::test]
+async fn a_contract_alone_brings_what_it_holds_and_nothing_else() {
+    let db = Db::open_in_memory().unwrap();
+    let list = db
+        .call(|conn| {
+            // An alert of Trade Republic does not start to follow the market because of it.
+            conn.execute_batch(
+                "INSERT INTO local_watchlist(connection_id, isin, position) VALUES('xtb', 'SEEN', 1);",
+            )?;
+            insure(conn, "FUND", "2026-12-18", 20.0)?;
+            quotes::wanted(conn)
+        })
+        .await
+        .unwrap();
+    let names: Vec<&str> = list.iter().map(|line| line.isin.as_str()).collect();
+    assert_eq!(names, ["FUND"]);
+    let insured = list[0].insured.unwrap();
+    assert_eq!(insured.units.day, day("2026-12-18"));
+    assert_eq!(insured.since, day("2025-09-18"));
+}
+
+#[tokio::test]
+async fn a_fund_another_broker_holds_keeps_the_place_of_that_broker() {
+    let db = base().await;
+    let (before, after) = db
+        .call(|conn| {
+            let before = quotes::wanted(conn)?;
+            insure(conn, "BOTH", "2026-12-18", 48.0)?;
+            Ok((before, quotes::wanted(conn)?))
+        })
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+}
+
+#[tokio::test]
+async fn without_yahoo_a_contract_keeps_the_value_of_its_statement() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let db = Db::open_in_memory().unwrap();
+    db.call(|conn| insure(conn, "FUND", "2026-12-18", 20.0))
+        .await
+        .unwrap();
+    let errors = ErrorLog::new(db.clone(), || {});
+    let quotes = Quotes {
+        market: Arc::new(Market::unreachable(db.clone(), errors.clone())),
+        db: db.clone(),
+        errors,
+        prices: PriceBoard::default(),
+        emit: crate::sync::silent(),
+        wake: Arc::default(),
+    };
+    let mut tried = HashMap::new();
+    quotes.turn(&mut tried).await.unwrap();
+    // Asked again at the next turn.
+    assert!(tried.is_empty());
+    let view = db
+        .call(|conn| crate::views::insurance::insurance_of(conn, "linxea"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(view.value, 200.0);
+}
+
+/// A public fund with the price it had one day, then with a price that is not its own.
+#[tokio::test]
+#[ignore = "asks OpenFIGI, Yahoo and the European Central Bank"]
+async fn the_real_services_price_a_contract() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    for (price, expected) in [(110.0, true), (11.0, false)] {
+        let db = Db::open_in_memory().unwrap();
+        // The price of the statement is that of Yahoo, when it should agree.
+        db.call(move |conn| {
+            crate::db::repo::instrument_seed(conn, "IE00B4L5Y983", "iShares MSCI World", "ETF")?;
+            insure(conn, "IE00B4L5Y983", "2026-12-17", price)
+        })
+        .await
+        .unwrap();
+        let errors = ErrorLog::new(db.clone(), || {});
+        let quotes = Quotes {
+            market: Arc::new(Market::new(db.clone(), errors.clone()).unwrap()),
+            db: db.clone(),
+            errors,
+            prices: PriceBoard::default(),
+            emit: crate::sync::silent(),
+            wake: Arc::default(),
+        };
+        if expected {
+            // What it was worth that day.
+            let read = quotes.read("EUNL.DE", day("2026-12-10")).await.unwrap();
+            let close = read
+                .closes
+                .iter()
+                .find(|(on, _)| *on == day("2026-12-17"))
+                .unwrap()
+                .1;
+            db.call(move |conn| {
+                conn.execute(
+                    "UPDATE ins_lines SET price = ?1, amount = 10 * ?1 WHERE price_day = '2026-12-17'",
+                    [close],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        }
+        quotes.turn(&mut HashMap::new()).await.unwrap();
+        let view = db
+            .call(|conn| crate::views::insurance::insurance_of(conn, "linxea"))
+            .await
+            .unwrap()
+            .unwrap();
+        let support = &view.contracts[0].supports[0];
+        println!(
+            "from_market {}, {} points, {:?}",
+            support.from_market,
+            support.history.len(),
+            support.price_day
+        );
+        assert_eq!(support.from_market, expected);
+    }
+    let db = Db::open_in_memory().unwrap();
+    let market = Market::new(db.clone(), ErrorLog::new(db, || {})).unwrap();
+    println!("{:?}", market.yahoo_symbols("IE00B4L5Y983").await);
 }

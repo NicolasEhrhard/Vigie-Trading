@@ -11,8 +11,9 @@ use tokio::sync::Notify;
 use tokio::time::{sleep, Instant};
 
 use super::{check_alerts, paris_day, Done, Emit, Event, LivePrice, PriceBoard, PriceUpdate};
-use crate::db::quotes::{self, Kept, Wanted};
+use crate::db::quotes::{self, Insured, Kept, Wanted};
 use crate::db::{repo, Db};
+use crate::domain::insurance as figures;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Interval;
 use crate::market::yahoo::Failure;
@@ -164,6 +165,9 @@ fn agrees(trades: &[(i64, f64)], closes: &[(NaiveDate, f64)]) -> Option<bool> {
 /// The days the closes are needed for.
 fn period(wanted: &Wanted, today: NaiveDate) -> (NaiveDate, NaiveDate) {
     let days = chrono::Duration::days;
+    if let Some(insured) = &wanted.insured {
+        return (insured.since, today);
+    }
     let first = wanted.trades.first().and_then(|(ts, _)| paris_day(*ts));
     let last = wanted.trades.last().and_then(|(ts, _)| paris_day(*ts));
     (
@@ -211,11 +215,24 @@ impl Quotes {
 
         // What is followed first: it is what the screens show.
         let mut news = false;
-        for line in wanted.iter().filter(|line| line.followed) {
+        for line in wanted
+            .iter()
+            .filter(|line| line.followed && line.insured.is_none())
+        {
             news |= self.follow(line, now, tried).await?;
         }
         if news {
             (self.emit)(Event::Done(Done::Closes));
+        }
+        let mut news = false;
+        for line in &wanted {
+            if let Some(insured) = &line.insured {
+                news |= self.follow_insured(line, insured, now, tried).await?;
+            }
+        }
+        if news {
+            // What the contracts are worth is a figure of their connection.
+            (self.emit)(Event::ConnectionsChanged);
         }
         let mut news = false;
         for line in wanted.iter().filter(|line| !line.followed) {
@@ -276,11 +293,7 @@ impl Quotes {
                 }
             }
         }
-        let isin = line.isin.clone();
-        let closes = self
-            .db
-            .call(move |conn| quotes::closes(conn, &isin))
-            .await?;
+        let closes = self.closes(&line.isin).await?;
         match latest(&closes).filter(|_| answered) {
             Some(live) => {
                 if self.prices.update_market(&line.isin, live) {
@@ -303,13 +316,62 @@ impl Quotes {
         Ok(changed)
     }
 
+    /// Reads the closes of what a contract of insurance holds. It has no price of the day, no
+    /// alert and no sheet: its last close is enough. Returns whether that close changed.
+    async fn follow_insured(
+        &self,
+        line: &Wanted,
+        insured: &Insured,
+        now: i64,
+        tried: &mut HashMap<(String, &'static str), i64>,
+    ) -> Result<bool, AppError> {
+        let before = self.closes(&line.isin).await?;
+        let mut kept = self.kept(&line.isin).await?;
+        if let Some(known) = &kept {
+            let symbol = known.place.split('|').next().unwrap_or_default();
+            let from = known.last - chrono::Duration::days(OVERLAP_DAYS);
+            if let Ok(read) = self.read(symbol, from).await {
+                self.save(&line.isin, symbol, read).await?;
+                kept = self.kept(&line.isin).await?;
+            }
+        }
+        // A place that no longer says what the statement says is not the right one.
+        let good = self.complete(line, &kept)
+            && figures::agrees(&insured.units, &self.closes(&line.isin).await?);
+        if !good
+            && due(tried, &line.isin, "place", now)
+            && self.choose(line).await? == Choice::Later
+        {
+            forget(tried, &line.isin, "place");
+        }
+        let after = self.closes(&line.isin).await?;
+        Ok(before.len() != after.len() || before.last_key_value() != after.last_key_value())
+    }
+
+    async fn closes(&self, isin: &str) -> Result<BTreeMap<NaiveDate, f64>, AppError> {
+        let isin = isin.to_owned();
+        self.db.call(move |conn| quotes::closes(conn, &isin)).await
+    }
+
     /// Finds the place that quotes an instrument over the days wanted, and keeps its closes.
     async fn choose(&self, line: &Wanted) -> Result<Choice, AppError> {
         let isin = line.isin.clone();
         let sources = self.db.call(move |conn| repo::sources(conn, &isin)).await?;
         let period = period(line, crate::commands::today());
         let mut second: Option<(String, Read)> = None;
-        for place in places(&line.codes, &sources) {
+        let mut places = places(&line.codes, &sources);
+        if line.insured.is_some() && sources.is_empty() {
+            // A fund that no exchange lists has no other way to be found.
+            match self.market.yahoo_symbols(&line.isin).await {
+                Ok(symbols) => places.extend(symbols.into_iter().map(|symbol| Place {
+                    symbol,
+                    checked: false,
+                })),
+                Err(Failure::Refused(_)) => {}
+                Err(Failure::Unavailable(_)) => return Ok(Choice::Later),
+            }
+        }
+        for place in places {
             let read = match self.read(&place.symbol, period.0).await {
                 Ok(read) => read,
                 Err(Failure::Refused(_)) => continue,
@@ -320,7 +382,14 @@ impl Quotes {
             else {
                 continue;
             };
-            let same = agrees(&line.trades, &read.closes);
+            let same = match &line.insured {
+                // Without a close on the day of the statement, nothing says it is the fund.
+                Some(insured) => {
+                    let closes = read.closes.iter().copied().collect();
+                    Some(figures::agrees(&insured.units, &closes))
+                }
+                None => agrees(&line.trades, &read.closes),
+            };
             if same == Some(false) || (same.is_none() && !place.checked) {
                 tracing::info!("a place quotes another price than the one paid: left out");
                 continue;
@@ -395,7 +464,10 @@ impl Quotes {
         now: i64,
         tried: &mut HashMap<(String, &'static str), i64>,
     ) -> Result<(), AppError> {
-        for line in wanted.iter().filter(|line| line.followed) {
+        for line in wanted
+            .iter()
+            .filter(|line| line.followed && line.insured.is_none())
+        {
             if !due(tried, &line.isin, "sheet", now) {
                 continue;
             }

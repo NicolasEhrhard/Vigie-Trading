@@ -19,6 +19,8 @@ const CRUMB: &str = "https://query1.finance.yahoo.com/v1/test/getcrumb";
 const SUMMARY: &str = "https://query2.finance.yahoo.com/v10/finance/quoteSummary";
 /// The search by criteria: the figures of 250 companies in one answer.
 const SCREENER: &str = "https://query2.finance.yahoo.com/v1/finance/screener";
+/// The search by name, symbol or ISIN: it knows funds that no exchange lists.
+const SEARCH: &str = "https://query1.finance.yahoo.com/v1/finance/search";
 const SERIES: &str =
     "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries";
 const SERIES_TYPES: &str = "quarterlyDilutedEPS,quarterlyTotalRevenue";
@@ -28,6 +30,17 @@ const PAUSE: Duration = Duration::from_millis(300);
 const DAY: i64 = 86_400;
 /// One minute candles are only served a week at a time.
 const MINUTE_SLICE: i64 = 7 * DAY;
+
+#[derive(Deserialize)]
+struct SearchAnswer {
+    #[serde(default)]
+    quotes: Vec<SearchQuote>,
+}
+
+#[derive(Deserialize)]
+struct SearchQuote {
+    symbol: Option<String>,
+}
 
 #[derive(Deserialize)]
 struct Answer {
@@ -249,6 +262,33 @@ impl Market {
         history.candles.sort_by_key(|candle| candle.t);
         history.candles.dedup_by_key(|candle| candle.t);
         Ok(history)
+    }
+
+    /// The symbols Yahoo gives for an ISIN. They are not checked: their prices must be.
+    pub async fn yahoo_symbols(&self, isin: &str) -> Result<Vec<String>, Failure> {
+        self.yahoo_pace().await;
+        let url = format!(
+            "{SEARCH}?q={}&quotesCount=6&newsCount=0",
+            urlencoding::encode(isin)
+        );
+        let request = self
+            .http
+            .get(url)
+            .header(reqwest::header::USER_AGENT, USER_AGENT);
+        let response = self
+            .send(YAHOO, "search", request)
+            .await
+            .map_err(|error| Failure::Unavailable(error.to_string()))?;
+        if response.status == 429 || response.status >= 500 {
+            return Err(Failure::Unavailable(format!("HTTP {}", response.status)));
+        }
+        let answer: SearchAnswer = serde_json::from_str(&response.body)
+            .map_err(|_| Failure::Refused(format!("HTTP {}", response.status)))?;
+        Ok(answer
+            .quotes
+            .into_iter()
+            .filter_map(|quote| quote.symbol)
+            .collect())
     }
 
     /// Daily candles between two unix times, with the splits.
