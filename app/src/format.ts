@@ -23,6 +23,8 @@ const minus = (text: string) => text.replace("-", "−");
 
 export const nombre = (value: number, decimals: 0 | 2 = 2) =>
   minus((decimals ? TWO : NONE).format(value));
+/** The units of a fund, as the insurers round them. */
+export const parts = (value: number) => minus(value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 5 }));
 export const quantite = (value: number) => minus(QUANTITY.format(value));
 
 /** The decimals a level of a market is written with: a currency pair needs more than an index. */

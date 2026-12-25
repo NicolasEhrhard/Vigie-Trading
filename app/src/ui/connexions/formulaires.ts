@@ -1,4 +1,5 @@
 import { createIgForm } from "./ig";
+import { createLinxeaForm } from "./linxea";
 import { createTradeRepublicForm } from "./tradeRepublic";
 import { createXtbForm } from "./xtb";
 
@@ -32,6 +33,7 @@ const FORMS: Record<string, (hooks: FormHooks) => ConnectionForm> = {
   TRADE_REPUBLIC: createTradeRepublicForm,
   IG: createIgForm,
   XTB: createXtbForm,
+  LINXEA: createLinxeaForm,
 };
 
 /** Whether the catalogue code has a form of connection. */

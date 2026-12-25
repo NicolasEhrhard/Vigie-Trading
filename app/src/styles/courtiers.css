@@ -55,45 +55,56 @@
 .chiffre-levier .discret:last-child { font-size: 11px; }
 .alerte-levier { margin: 0; padding: 8px 12px; border: 1px solid var(--laiton); border-radius: 8px; color: var(--laiton); font-size: 13px; }
 
-/* L'import de XTB : le fichier, puis ce qu'il ajouterait. */
-.dialogue-courtiers:has(.import-xtb .fichier) { width: min(640px, calc(100% - 32px)); }
-.import-xtb p { margin: 0 0 12px; color: var(--texte-2); }
-.import-xtb h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
-.import-xtb .marche { margin: 0 0 16px; padding-left: 22px; color: var(--texte-2); }
-.import-xtb .marche li { padding: 2px 0 2px 4px; }
-.import-xtb .marche strong { color: var(--texte); font-weight: 600; }
-.import-xtb .titre { display: block; font-weight: 600; }
-.import-xtb .sous { display: block; font-size: 13px; color: var(--texte-2); }
-.import-xtb .depot { display: block; width: 100%; padding: 30px 16px; border: 1.5px dashed var(--texte-3); border-radius: 12px; background: var(--panneau-2); text-align: center; overflow-wrap: anywhere; }
-.import-xtb .depot:hover:not(:disabled), .import-xtb .depot.survol { border-color: var(--laiton); }
-.import-xtb .depot svg { display: block; margin: 0 auto 8px; color: var(--laiton); }
-.import-xtb .depot.refus { border-color: var(--baisse); }
-.import-xtb p.erreur { margin: 10px 0 0; color: var(--baisse); overflow-wrap: anywhere; }
-.import-xtb p.note { margin: 10px 0 0; font-size: 13px; }
-.import-xtb .avis { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--cto); border-radius: 8px; color: var(--texte); font-size: 13px; }
-.import-xtb .avis p { margin: 4px 0; }
-.import-xtb .avis ul { margin: 4px 0 0; padding-left: 18px; }
-.import-xtb .fichier { display: flex; align-items: center; gap: 12px; padding: 10px 13px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau-2); }
-.import-xtb .fichier .texte { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.import-xtb .lien { padding: 2px 0; border: 0; background: none; color: var(--laiton); font-size: 13px; }
-.import-xtb .lien:hover { text-decoration: underline; }
-.import-xtb .comptes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.import-xtb .comptes button { padding: 9px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte-2); }
-.import-xtb .comptes button[aria-pressed="true"] { border-color: var(--laiton); color: var(--texte); font-weight: 600; }
-.import-xtb .compte-lignes { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; list-style: none; color: var(--texte-2); }
-.import-xtb .cadre-titres { max-height: 300px; overflow: auto; border: 1px solid var(--trait); border-radius: 10px; margin-top: 8px; }
-.import-xtb table { width: 100%; margin: 0; border-collapse: collapse; }
-.import-xtb td { padding: 7px 10px; text-align: left; border-top: 1px solid var(--trait); vertical-align: top; }
-.import-xtb tr:first-child td { border-top: 0; }
-.import-xtb .associations .code { width: 104px; color: var(--texte-2); }
-.import-xtb .etat-titre { width: 96px; text-align: right; color: var(--texte-2); font-size: 13px; white-space: nowrap; }
-.import-xtb .etat-titre .lien { display: block; margin-left: auto; }
-.import-xtb .doute .etat-titre { color: var(--cto); }
-.import-xtb select, .import-xtb .saisie-isin input { font: inherit; color: inherit; width: 100%; min-width: 0; margin-top: 4px; padding: 6px 9px; border: 1px solid var(--cto); border-radius: 8px; background: var(--panneau-2); }
-.import-xtb .saisie-isin { display: flex; align-items: center; gap: 10px; }
-.import-xtb .actions-titre { display: flex; gap: 16px; }
-.import-xtb .nouvelles .num { text-align: right; white-space: nowrap; }
-.import-xtb .nouvelles td:first-child { width: 74px; color: var(--texte-2); white-space: nowrap; }
-.import-xtb p.accord { margin: 12px 0 0; color: var(--hausse); }
-.import-xtb .actions-dialogue { align-items: center; margin-top: 18px; }
-.import-xtb .reste { color: var(--texte-2); font-size: 13px; }
+/* L'import d'un fichier (XTB, Linxea) : le fichier, puis ce qu'il ajouterait. */
+.dialogue-courtiers:has(.import-fichier .fichier) { width: min(640px, calc(100% - 32px)); }
+.import-fichier p { margin: 0 0 12px; color: var(--texte-2); }
+.import-fichier h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+.import-fichier .marche { margin: 0 0 16px; padding-left: 22px; color: var(--texte-2); }
+.import-fichier .marche li { padding: 2px 0 2px 4px; }
+.import-fichier .marche strong { color: var(--texte); font-weight: 600; }
+.import-fichier .titre { display: block; font-weight: 600; }
+.import-fichier .sous { display: block; font-size: 13px; color: var(--texte-2); }
+.import-fichier .depot { display: block; width: 100%; padding: 30px 16px; border: 1.5px dashed var(--texte-3); border-radius: 12px; background: var(--panneau-2); text-align: center; overflow-wrap: anywhere; }
+.import-fichier .depot:hover:not(:disabled), .import-fichier .depot.survol { border-color: var(--laiton); }
+.import-fichier .depot svg { display: block; margin: 0 auto 8px; color: var(--laiton); }
+.import-fichier .depot.refus { border-color: var(--baisse); }
+.import-fichier p.erreur { margin: 10px 0 0; color: var(--baisse); overflow-wrap: anywhere; }
+.import-fichier p.note { margin: 10px 0 0; font-size: 13px; }
+.import-fichier .avis { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--cto); border-radius: 8px; color: var(--texte); font-size: 13px; }
+.import-fichier .avis p { margin: 4px 0; }
+.import-fichier .avis ul { margin: 4px 0 0; padding-left: 18px; }
+.import-fichier .fichier { display: flex; align-items: center; gap: 12px; padding: 10px 13px; border: 1px solid var(--trait); border-radius: 10px; background: var(--panneau-2); }
+.import-fichier .fichier .texte { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.import-fichier .lien { padding: 2px 0; border: 0; background: none; color: var(--laiton); font-size: 13px; }
+.import-fichier .lien:hover { text-decoration: underline; }
+.import-fichier .comptes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.import-fichier .comptes button { padding: 9px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte-2); }
+.import-fichier .comptes button[aria-pressed="true"] { border-color: var(--laiton); color: var(--texte); font-weight: 600; }
+.import-fichier .compte-lignes { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 0; list-style: none; color: var(--texte-2); }
+.import-fichier .cadre-titres { max-height: 300px; overflow: auto; border: 1px solid var(--trait); border-radius: 10px; margin-top: 8px; }
+.import-fichier table { width: 100%; margin: 0; border-collapse: collapse; }
+.import-fichier td { padding: 7px 10px; text-align: left; border-top: 1px solid var(--trait); vertical-align: top; }
+.import-fichier tr:first-child td { border-top: 0; }
+.import-fichier .associations .code { width: 104px; color: var(--texte-2); }
+.import-fichier .etat-titre { width: 96px; text-align: right; color: var(--texte-2); font-size: 13px; white-space: nowrap; }
+.import-fichier .etat-titre .lien { display: block; margin-left: auto; }
+.import-fichier .doute .etat-titre { color: var(--cto); }
+.import-fichier select, .import-fichier .saisie-isin input { font: inherit; color: inherit; width: 100%; min-width: 0; margin-top: 4px; padding: 6px 9px; border: 1px solid var(--cto); border-radius: 8px; background: var(--panneau-2); }
+.import-fichier .saisie-isin { display: flex; align-items: center; gap: 10px; }
+.import-fichier .actions-titre { display: flex; gap: 16px; }
+.import-fichier .nouvelles .num { text-align: right; white-space: nowrap; }
+.import-fichier .nouvelles td:first-child { width: 74px; color: var(--texte-2); white-space: nowrap; }
+.import-fichier p.accord { margin: 12px 0 0; color: var(--hausse); }
+.import-fichier .actions-dialogue { align-items: center; margin-top: 18px; }
+.import-fichier .reste { color: var(--texte-2); font-size: 13px; }
+
+/* Le relevé d'une assurance vie. */
+.dialogue-courtiers:has(.import-releve .supports) { width: min(640px, calc(100% - 32px)); }
+.import-releve p.note, .import-releve p.avis { margin: 12px 0 0; }
+.import-releve .supports th { padding: 7px 10px; font-size: 13px; font-weight: 400; text-align: left; color: var(--texte-2); }
+.import-releve .supports .num { text-align: right; white-space: nowrap; }
+.import-releve .supports tbody tr:first-child td { border-top: 1px solid var(--trait); }
+.import-releve .supports tfoot td { border-top: 1px solid var(--trait); font-weight: 600; }
+.import-releve .champ-date { display: block; margin: 16px 0 0; color: var(--texte-2); font-size: 14px; }
+.import-releve .champ-date input { display: block; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+.import-releve .actions-dialogue { justify-content: space-between; }

@@ -8,6 +8,8 @@ import {
   type ImportTitle,
 } from "../../api";
 import { dateFr, montantSigne, parisDay } from "../../format";
+import { button, node } from "../courtiers/commun";
+import { alertLine, contentOf, createDepot, reasonOf } from "./fichier";
 import type { ConnectionForm, FormHooks } from "./formulaires";
 
 /** What the person sees of a title: an ISIN found or accepted, a question, or nothing yet. */
@@ -25,38 +27,11 @@ type Row = {
   error: string;
 };
 
-const MAX_BYTES = 20 * 1024 * 1024;
-const SHEET =
-  '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5"/></svg>';
-
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") {
-  const created = document.createElement(tag);
-  created.className = className;
-  created.textContent = text;
-  return created;
-}
-
-function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
-  const created = node("button", className, label);
-  created.type = "button";
-  created.addEventListener("click", onClick);
-  return created;
-}
-
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString("fr-FR")} ${count > 1 ? many : one}`;
 const quantity = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
 /** « 21 déc. », for lines whose year is said above. */
 const shortDay = (ts: number) => dateFr(parisDay(ts)).replace(/ \d{4}$/, "");
-
-function toBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Ce fichier n'a pas pu être lu."));
-    reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ""));
-    reader.readAsDataURL(file);
-  });
-}
 
 /** What a new operation is, in words. */
 function lineText(line: ImportPreview["newLines"][number]): string {
@@ -85,12 +60,7 @@ const goesOut = (line: ImportPreview["newLines"][number]) =>
  * file is kept in memory until the import is done or the form is opened again, and nowhere else.
  */
 export function createXtbForm(hooks: FormHooks): ConnectionForm {
-  const element = node("div", "form-connexion import-xtb");
-  const picker = node("input");
-  picker.type = "file";
-  picker.accept = ".xlsx";
-  picker.hidden = true;
-
+  const element = node("div", "form-connexion import-fichier");
   let step: "file" | "check" = "file";
   let busy = "";
   let error = "";
@@ -103,6 +73,7 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
   let partial = false;
   /** Raised each time a file is chosen or the form reset: a late answer for another is dropped. */
   let turn = 0;
+  const depot = createDepot(element, () => busy === "" && step === "file", (file) => void readFile(file));
 
   function reset(): void {
     turn += 1;
@@ -116,21 +87,17 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
     rows = [];
     searching = false;
     partial = false;
-    picker.value = "";
+    depot.picker.value = "";
   }
 
   async function readFile(file: File): Promise<void> {
     reset();
     const mine = turn;
     fileName = file.name;
-    if (file.size > MAX_BYTES) {
-      error = "Ce fichier est trop gros pour un export de XTB (20 Mo au plus).";
-      return render();
-    }
     busy = "Lecture du fichier…";
     render();
     try {
-      const read = await toBase64(file);
+      const read = await contentOf(file, "XTB");
       const view = await importPreview(read);
       if (mine !== turn) return;
       content = read;
@@ -143,7 +110,7 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
     } catch (reason) {
       if (mine !== turn) return;
       busy = "";
-      error = reason instanceof Error ? reason.message : String(reason);
+      error = reasonOf(reason);
       render();
     }
   }
@@ -239,17 +206,6 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
 
   // ---- What is drawn ----
 
-  function dropZone(): HTMLButtonElement {
-    const zone = button("", `depot${error ? " refus" : ""}`, () => picker.click());
-    zone.disabled = busy !== "";
-    zone.innerHTML = SHEET;
-    zone.append(
-      node("span", "titre", busy || "Dépose le fichier ici"),
-      node("span", "sous", busy ? fileName : "ou clique pour le choisir"),
-    );
-    return zone;
-  }
-
   function fileStep(): HTMLElement[] {
     const steps = node("ol", "marche");
     steps.innerHTML =
@@ -263,17 +219,11 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
         "XTB n'offre pas de connexion directe. Vigie lit le fichier Excel que tu télécharges chez XTB : aucun mot de passe à donner.",
       ),
       steps,
-      dropZone(),
+      depot.zone(busy, fileName, error !== ""),
     ];
     if (error) parts.push(alertLine(fileName ? `« ${fileName} » : ${error}` : error));
     parts.push(node("p", "note", "Le fichier est lu sur cet ordinateur et n'est envoyé nulle part. Seuls le symbole et le nom des titres servent à chercher leur ISIN chez TradingView, OpenFIGI et Trade Republic s'il est connecté."));
     return parts;
-  }
-
-  function alertLine(text: string): HTMLElement {
-    const line = node("p", "erreur", text);
-    line.setAttribute("role", "alert");
-    return line;
   }
 
   function titleRow(row: Row): HTMLTableRowElement {
@@ -527,7 +477,7 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
     const active = document.activeElement;
     const focused = active instanceof HTMLInputElement ? active.dataset.code : undefined;
     const top = element.querySelector(".cadre-titres")?.scrollTop ?? 0;
-    element.replaceChildren(picker, ...(step === "check" && preview ? checkStep(preview) : fileStep()));
+    element.replaceChildren(depot.picker, ...(step === "check" && preview ? checkStep(preview) : fileStep()));
     for (const field of element.querySelectorAll<HTMLInputElement>("input[data-code]")) {
       field.value = typed.get(field.dataset.code) ?? "";
       if (field.dataset.code === focused) field.focus();
@@ -535,18 +485,6 @@ export function createXtbForm(hooks: FormHooks): ConnectionForm {
     element.querySelector(".cadre-titres")?.scrollTo(0, top);
     hooks.onChange();
   }
-
-  picker.addEventListener("change", () => {
-    const file = picker.files?.[0];
-    if (file) void readFile(file);
-  });
-  element.addEventListener("dragover", () => element.querySelector(".depot")?.classList.add("survol"));
-  element.addEventListener("dragleave", () => element.querySelector(".depot")?.classList.remove("survol"));
-  element.addEventListener("drop", (event) => {
-    event.preventDefault();
-    const file = event.dataTransfer?.files[0];
-    if (file && busy === "" && step === "file") void readFile(file);
-  });
 
   element.hidden = true;
   return {

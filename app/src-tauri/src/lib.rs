@@ -133,6 +133,8 @@ pub fn run() {
             views::imports::import_check,
             views::imports::import_commit,
             views::imports::import_remove,
+            views::imports::insurance_preview,
+            views::imports::insurance_commit,
             views::connexions::connection_sync,
             views::connexions::connection_reconnect,
             views::insurance::insurance_view,

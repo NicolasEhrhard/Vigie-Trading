@@ -113,7 +113,7 @@ await import("../src/main.ts");
 window.__prices = (updates) => emit("prices", updates);
 /** Gives an invented file to the form, as the person would. */
 window.__file = (name = "EUR_10000001_2025-01-15_2025-07-10.xlsx") => {
-  const picker = document.querySelector(".import-xtb input[type=file]");
+  const picker = document.querySelector(".import-fichier input[type=file]");
   const files = new DataTransfer();
   files.items.add(new File(["x"], name));
   picker.files = files.files;

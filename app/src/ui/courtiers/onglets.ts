@@ -1,11 +1,11 @@
 // The first row of the window: one tab per broker, its menu, and the « + ». The order is the
 // person's. A tab says the gain of the day of its own accounts, or what its connection waits for.
 import { brokersDay, type ConnectionCard } from "../../api";
-import { MASQUE, estDiscret, montantSigne, sensPerso } from "../../format";
+import { MASQUE, estDiscret, montant, montantSigne, sensPerso } from "../../format";
 import { connectionsNow } from "../../marche";
 import { remember } from "../../state";
-import { cards, chosen } from "./choix";
-import { button, dot, freshness, fromFile, isOld, node, removeConnection, removeName, removeText, report } from "./commun";
+import { cards, chosen, isInsurance } from "./choix";
+import { button, dot, freshness, fromFile, isOld, moreName, node, removeConnection, removeName, removeText, report } from "./commun";
 import { readingOf, reconnect, syncNow } from "./relance";
 
 const EVERY_MS = 60_000;
@@ -27,7 +27,7 @@ function waiting(card: ConnectionCard): { text: string; tone: string } | null {
   }
   if (card.status === "FAILING") return { text: "Synchro en échec", tone: "panne" };
   if (card.status === "DISCONNECTED") return { text: "Déconnecté", tone: "eteint" };
-  if (fromFile(card) && isOld(card)) return { text: "Fichier ancien", tone: "attend" };
+  if (fromFile(card) && isOld(card)) return { text: isInsurance(card) ? "Relevé ancien" : "Fichier ancien", tone: "attend" };
   return null;
 }
 
@@ -54,10 +54,14 @@ export function createOnglets(
 
   const tabOf = (id: string) => row.querySelector<HTMLElement>(`[data-onglet="${CSS.escape(id)}"]`);
 
-  /** The second line of a tab: what it waits for, else its gain of the day, never an invented 0 €. */
+  /** The second line of a tab: what it waits for, else its gain of the day, never an invented 0 €. A contract of
+   * insurance has no day: it says what it is worth. */
   function secondLine(card: ConnectionCard): HTMLElement {
     const wait = waiting(card);
     if (wait) return node("small", wait.tone, wait.text);
+    if (isInsurance(card)) {
+      return node("small", "num", estDiscret() ? `${MASQUE} €` : card.value === undefined ? "—" : montant(card.value, 0));
+    }
     const gain = shown?.id === card.id ? shown.gain : days.get(card.id)?.gain;
     if (gain === undefined) return node("small", "eteint", "—");
     return node("small", `num ${sensPerso(gain)}`, estDiscret() ? `${MASQUE} €` : montantSigne(gain));
@@ -191,7 +195,7 @@ export function createOnglets(
   /** What there is to do about the connection now, the most useful first. */
   function mainActions(card: ConnectionCard): HTMLElement[] {
     const form = () => dialog.openForm(card.broker);
-    if (fromFile(card)) return [item("Importer la suite", form)];
+    if (fromFile(card)) return [item(moreName(card), form)];
     if (card.status === "DISCONNECTED") return [item("Se connecter", form)];
     const again = item("Se reconnecter", () => void reconnect(card, dialog.openForm));
     if (card.status === "ACTION_NEEDED") {

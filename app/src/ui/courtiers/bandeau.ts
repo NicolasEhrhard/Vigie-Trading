@@ -1,8 +1,8 @@
 // The line under the row of a broker: how old its figures are and what to do about it.
 import type { ConnectionCard } from "../../api";
 import { dateFr, parisDay } from "../../format";
-import { chosen, isCash } from "./choix";
-import { button, fromFile, isOld, node } from "./commun";
+import { chosen, isCash, isInsurance } from "./choix";
+import { button, fromFile, isOld, moreName, node } from "./commun";
 import { readingOf, reconnect, syncNow } from "./relance";
 
 /** A connection opened again within this time is not worth a line. */
@@ -38,7 +38,12 @@ function notice(card: ConnectionCard): Notice | null {
   const day = asOf === undefined ? null : dateFr(parisDay(asOf));
   if (fromFile(card)) {
     if (day === null) return null;
-    const actions = [{ label: "Importer la suite", run: "form" as const }];
+    const actions = [{ label: moreName(card), run: "form" as const }];
+    if (isInsurance(card)) {
+      return isOld(card)
+        ? { tone: "attente", strong: `Relevé du ${day}.`, text: " Tes parts ont pu changer depuis.", actions }
+        : { tone: "", strong: `Relevé du ${day}`, text: `, lu dans ton fichier ${card.label}`, actions };
+    }
     return isOld(card)
       ? {
           tone: "attente",

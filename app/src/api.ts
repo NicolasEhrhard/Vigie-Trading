@@ -67,7 +67,7 @@ export interface WatchItem {
 /** What a connection can do: the screens read this, never the name of the broker. */
 export interface Capabilities {
   access: "OFFICIAL_API" | "UNOFFICIAL" | "FILE_IMPORT" | "MANUAL";
-  families: ("CASH" | "LEVERAGED")[];
+  families: ("CASH" | "LEVERAGED" | "INSURANCE")[];
   livePrices: boolean;
   taxDocument: boolean;
   watchlist: boolean;
@@ -1188,8 +1188,28 @@ export const importCommit = (
   kind: string | null,
   choices: { code: string; isin: string; name: string }[],
 ) => invoke<number>("import_commit", { content, kind, choices });
-/** Erases what the files of XTB gave; the ISINs confirmed stay. */
-export const importRemove = () => invoke<void>("import_remove");
+/** Erases what the files of a connection gave; the ISINs confirmed stay. */
+export const importRemove = (connection: string) => invoke<void>("import_remove", { connection });
+
+/** What a file of Linxea says of one contract; nothing is written yet. Days are `YYYY-MM-DD`. */
+export interface InsurancePreview {
+  product: string;
+  /** Its last figures only. */
+  number: string;
+  day: string;
+  /** Vigie already has a statement of that day. */
+  replaces: boolean;
+  /** The latest statement Vigie has, when it is later than this one. */
+  later: string | null;
+  openedOn: string | null;
+  lines: { name: string; isin: string | null; units: number | null; price: number | null; amount: number }[];
+  total: number;
+}
+export const insurancePreview = (content: string) =>
+  invoke<InsurancePreview[]>("insurance_preview", { content });
+/** `openings`: the day each contract was opened, in the order of the preview. */
+export const insuranceCommit = (content: string, replace: boolean, openings: (string | null)[]) =>
+  invoke<void>("insurance_commit", { content, replace, openings });
 
 export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });
