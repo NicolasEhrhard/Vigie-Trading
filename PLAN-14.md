@@ -46,7 +46,7 @@ Contrôles faits sur ce fichier :
 
 ## 3. Ce que disent les conditions du contrat
 
-[Conditions générales CG4445 du 1er juillet 2025](https://www.linxea.com/assets/uploads/2020/08/SPK_LINXEA_CG4445_20250701_VDEF.pdf.pdf). Une version plus récente existe peut-être : à contrôler au lot 138.
+[Conditions générales CG4445 du 1er septembre 2026](https://www.linxea.com/assets/uploads/2020/08/SPK_LINXEA_CG4445_20260901_VDEF-1.pdf). L'étude partait de celles du 1er juillet 2025 ; les frais, leur prise en parts et l'arrondi à 5 décimales y sont toujours (relu au lot 138).
 
 | Règle | Conséquence pour Vigie |
 |---|---|

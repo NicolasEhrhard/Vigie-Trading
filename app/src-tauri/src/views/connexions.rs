@@ -19,6 +19,7 @@ use crate::domain::leverage as figures;
 use crate::error::AppError;
 use crate::state::{AppState, ConnectionState};
 use crate::sync::PriceBoard;
+use crate::views::insurance;
 use crate::views::panne::{self, Failure};
 
 /// A failure this recent makes a connection fail (PLAN-8 D3): ten minutes.
@@ -219,6 +220,8 @@ struct Read {
     accounts: Vec<(String, String)>,
     /// The accounts of the leveraged brokers, with their latest figures (PLAN-9).
     leveraged: Vec<(LevAccount, Option<LevBalance>)>,
+    /// What the contracts of insurance of a connection are worth (PLAN-14).
+    insured: HashMap<String, f64>,
     /// Newest first.
     failures: Vec<repo::AppErrorRow>,
     /// When each connection was last read whole.
@@ -232,6 +235,7 @@ fn account_label(kind: &str) -> String {
         "PEA" | "CTO" => kind.to_owned(),
         "CRYPTO" => "Crypto".to_owned(),
         "SPREADBET" => "Spread betting".to_owned(),
+        "INSURANCE" => "Assurance vie".to_owned(),
         other => other.to_owned(),
     }
 }
@@ -265,6 +269,12 @@ pub(crate) async fn connections_at(
                     leveraged.push((account, latest));
                 }
             }
+            let mut insured = HashMap::new();
+            for row in &rows {
+                if let Some(view) = insurance::insurance_of(conn, &row.id)? {
+                    insured.insert(row.id.clone(), view.value);
+                }
+            }
             let mut whole = HashMap::new();
             for row in &rows {
                 if let Some(at) = connections::whole_at(conn, &row.id)? {
@@ -275,6 +285,7 @@ pub(crate) async fn connections_at(
                 rows,
                 whole,
                 leveraged,
+                insured,
                 entries: read_entries(conn, &repo::Whose::Every)?,
                 accounts: repo::account_kinds_by_connection(conn)?,
                 failures: repo::app_errors_since(conn, now - RECENT_SECS)?,
@@ -315,7 +326,11 @@ pub(crate) async fn connections_at(
             })
             .filter(|_| session.is_some_and(|facts| facts.credentials))
             .map(|error| panne::explain(entry.name, error));
-        let has_data = mine.is_some() || !leveraged.is_empty() || row.last_sync_at.is_some();
+        let insured = read.insured.get(&row.id).copied();
+        let has_data = mine.is_some()
+            || !leveraged.is_empty()
+            || insured.is_some()
+            || row.last_sync_at.is_some();
         // A file has no session: what was read from it is there, and says its date.
         let from_file = connector.capabilities().access == AccessKind::FileImport;
         let status = if from_file && has_data {
@@ -328,6 +343,7 @@ pub(crate) async fn connections_at(
         }
         let mut labels: Vec<&str> = mine.cloned().unwrap_or_default();
         labels.extend(leveraged.iter().map(|(account, _)| account.kind.as_str()));
+        labels.extend(insured.map(|_| "INSURANCE"));
         labels.sort_by_key(|kind| account_rank(kind));
         let mut accounts: Vec<String> = Vec::new();
         for kind in labels {
@@ -347,6 +363,8 @@ pub(crate) async fn connections_at(
         };
         let value = if !leveraged.is_empty() {
             capital
+        } else if insured.is_some() {
+            insured.filter(|_| !read.discreet)
         } else {
             (mine.is_some() && !read.discreet)
                 .then(|| held.iter().map(|held| held.value(prices)).sum::<f64>())

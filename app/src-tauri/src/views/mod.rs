@@ -15,6 +15,7 @@ pub mod fiche;
 pub mod fiscalite;
 pub mod frais;
 pub mod imports;
+pub mod insurance;
 pub mod leverage;
 pub mod leverage_chart;
 pub mod leverage_history;

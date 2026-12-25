@@ -4,6 +4,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::broker::model::BrokerOperation;
+use crate::db::insurance;
 use crate::error::AppError;
 
 /// Two figures of the file closer than this are the same.
@@ -124,6 +125,7 @@ pub fn record(conn: &Connection, file: &FileImport) -> Result<(), AppError> {
 /// targets and the ISINs confirmed stay, for the day it comes back (D10).
 pub fn remove(conn: &mut Connection, connection: &str) -> Result<(), AppError> {
     let tx = conn.transaction()?;
+    insurance::forget(&tx, connection)?;
     let accounts: Vec<String> = tx
         .prepare("SELECT id FROM accounts WHERE connection_id = ?1")?
         .query_map([connection], |row| row.get(0))?

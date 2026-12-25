@@ -3,6 +3,7 @@ pub mod connections;
 pub mod expectations;
 pub mod funds;
 pub mod imports;
+pub mod insurance;
 pub mod leverage;
 pub mod quotes;
 pub mod repo;
@@ -26,7 +27,8 @@ const MIGRATION_V9: &str = include_str!("migrate_v9.sql");
 const MIGRATION_V10: &str = include_str!("migrate_v10.sql");
 const MIGRATION_V11: &str = include_str!("migrate_v11.sql");
 const MIGRATION_V12: &str = include_str!("migrate_v12.sql");
-const SCHEMA_VERSION: i64 = 12;
+const MIGRATION_V13: &str = include_str!("migrate_v13.sql");
+const SCHEMA_VERSION: i64 = 13;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -86,6 +88,9 @@ impl Db {
             if version < 12 {
                 tx.execute_batch(MIGRATION_V12)?;
             }
+            if version < 13 {
+                tx.execute_batch(MIGRATION_V13)?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -144,7 +149,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 12);
+                assert_eq!(version, 13);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -224,7 +229,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 12);
+            assert_eq!(version, 13);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -297,6 +302,9 @@ mod tests {
                 "fund_equivalents_user",
                 "fund_snapshots",
                 "guidance_observations",
+                "ins_contracts",
+                "ins_lines",
+                "ins_statements",
                 "instrument_aliases",
                 "instrument_tags",
                 "instruments",
@@ -324,7 +332,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
     }
 
     #[tokio::test]
@@ -355,7 +363,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
         assert_eq!(
             alerts,
             [
@@ -435,11 +443,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 47);
+        assert_eq!(tables, 50);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -477,7 +485,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 12, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 13, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -644,9 +652,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_13_base() {
+    fn refuses_a_version_14_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 13).unwrap();
+        conn.pragma_update(None, "user_version", 14).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -779,7 +787,7 @@ mod tests {
         .unwrap();
         let db = Db::init(conn).unwrap();
         let conn = db.0.lock().unwrap();
-        assert_eq!(count(&conn, "PRAGMA user_version"), 12);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 13);
         assert_eq!(
             count(
                 &conn,
@@ -840,6 +848,9 @@ mod tests {
             added,
             [
                 "file_imports",
+                "ins_contracts",
+                "ins_lines",
+                "ins_statements",
                 "lev_candles",
                 "local_watchlist",
                 "market_daily_close"
@@ -968,6 +979,33 @@ mod tests {
         drop(tx);
         assert_eq!(count(&conn, "PRAGMA user_version"), 10);
         assert_eq!(snapshot(&conn), before);
+    }
+
+    #[test]
+    fn version_13_only_adds_the_tables_of_the_insurance() {
+        let mut conn = version_10();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATION_V11).unwrap();
+        tx.execute_batch(MIGRATION_V12).unwrap();
+        tx.commit().unwrap();
+        let before = snapshot(&conn);
+        let tx = conn.transaction().unwrap();
+        // A migration that fails leaves the base as it was.
+        assert!(tx
+            .execute_batch(&format!("{MIGRATION_V13}\nCREATE TABLE accounts(id TEXT);"))
+            .is_err());
+        drop(tx);
+        assert_eq!(snapshot(&conn), before);
+        conn.execute_batch(MIGRATION_V13).unwrap();
+        let after = snapshot(&conn);
+        for (name, kept) in &before {
+            assert_eq!(after.get(name), Some(kept), "{name} changed");
+        }
+        let added: Vec<&String> = after
+            .keys()
+            .filter(|name| !before.contains_key(*name))
+            .collect();
+        assert_eq!(added, ["ins_contracts", "ins_lines", "ins_statements"]);
     }
 
     /// The types of the samples of the repository and of the table of correspondences.

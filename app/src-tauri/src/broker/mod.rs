@@ -45,14 +45,17 @@ pub enum Family {
     Cash,
     /// Leveraged accounts: the exposure is larger than the capital.
     Leveraged,
+    /// Contracts of life insurance, known by dated statements (PLAN-14).
+    Insurance,
 }
 
 impl Family {
-    /// Value of the `accounts.family` column.
+    /// Value of the `accounts.family` column; the contracts of insurance have tables of their own.
     pub fn as_str(self) -> &'static str {
         match self {
             Family::Cash => "CASH",
             Family::Leveraged => "LEVERAGED",
+            Family::Insurance => "INSURANCE",
         }
     }
 }
@@ -79,6 +82,8 @@ pub enum Connector {
     Ig,
     /// Read from a file the user gives (`xtb`), not through `Access`.
     Xtb,
+    /// Statements of life insurance, read from a file the user gives (`linxea`).
+    Linxea,
     /// A broker that exists only in the tests: the proof that a connector is added here and in
     /// `broker/`, and nowhere else.
     #[cfg(test)]
@@ -92,6 +97,7 @@ impl Connector {
             catalogue::TRADE_REPUBLIC => Some(Connector::TradeRepublic),
             catalogue::IG => Some(Connector::Ig),
             catalogue::XTB => Some(Connector::Xtb),
+            catalogue::LINXEA => Some(Connector::Linxea),
             #[cfg(test)]
             fictif::FICTIF => Some(Connector::Fictif),
             _ => None,
@@ -104,6 +110,7 @@ impl Connector {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC,
             Connector::Ig => catalogue::IG,
             Connector::Xtb => catalogue::XTB,
+            Connector::Linxea => catalogue::LINXEA,
             #[cfg(test)]
             Connector::Fictif => fictif::FICTIF,
         }
@@ -114,6 +121,7 @@ impl Connector {
             Connector::TradeRepublic => catalogue::TRADE_REPUBLIC_CAPABILITIES,
             Connector::Ig => catalogue::IG_CAPABILITIES,
             Connector::Xtb => catalogue::XTB_CAPABILITIES,
+            Connector::Linxea => catalogue::LINXEA_CAPABILITIES,
             #[cfg(test)]
             Connector::Fictif => fictif::CAPABILITIES,
         }
@@ -151,7 +159,7 @@ impl Connector {
                     session: links.session,
                 }))
             }
-            Connector::Ig | Connector::Xtb => None,
+            Connector::Ig | Connector::Xtb | Connector::Linxea => None,
             #[cfg(test)]
             Connector::Fictif => Some(Access::Fictif(fictif::Fictif)),
         }

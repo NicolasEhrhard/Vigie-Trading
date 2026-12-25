@@ -133,6 +133,8 @@ pub fn run() {
             views::imports::import_remove,
             views::connexions::connection_sync,
             views::connexions::connection_reconnect,
+            views::insurance::insurance_view,
+            views::insurance::insurance_opened_on,
             views::leverage::leverage_view,
             views::leverage_chart::leverage_chart_data,
             views::brokers_day::leverage_periods,

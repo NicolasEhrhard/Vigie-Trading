@@ -10,6 +10,7 @@ pub mod earnings;
 pub mod equivalents;
 pub mod expectations;
 pub mod indicators;
+pub mod insurance;
 pub mod leverage;
 pub mod lookthrough;
 pub mod outlook;

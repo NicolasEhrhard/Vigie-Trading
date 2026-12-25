@@ -42,6 +42,19 @@ pub const XTB_CAPABILITIES: Capabilities = Capabilities {
     watchlist: true,
 };
 
+pub const LINXEA: &str = "LINXEA";
+/// The identifier of the connection of Linxea.
+pub const LINXEA_CONNECTION: &str = "linxea";
+
+/// Linxea: the file its clients export, a picture of their contracts (PLAN-14).
+pub const LINXEA_CAPABILITIES: Capabilities = Capabilities {
+    access: AccessKind::FileImport,
+    families: &[Family::Insurance],
+    live_prices: false,
+    tax_document: false,
+    watchlist: false,
+};
+
 /// A broker Vigie knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -85,6 +98,15 @@ pub const CATALOGUE: &[Entry] = &[
         families: XTB_CAPABILITIES.families,
         error_source: crate::xtb::SOURCE,
         colour: "#a3122b",
+    },
+    Entry {
+        code: LINXEA,
+        name: "Linxea",
+        country: "FR",
+        access: LINXEA_CAPABILITIES.access,
+        families: LINXEA_CAPABILITIES.families,
+        error_source: LINXEA,
+        colour: "#1f8a80",
     },
     #[cfg(test)]
     super::fictif::ENTRY,
