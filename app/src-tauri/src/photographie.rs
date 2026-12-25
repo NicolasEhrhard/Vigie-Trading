@@ -23,8 +23,10 @@ use crate::ai::tools::{self, Env};
 use crate::commands::{
     day_points, portfolio_summary_at, position_detail_at, read_entries, watchlist_items, DayPrices,
 };
+use crate::db::insurance as contracts;
 use crate::db::repo::{self, Whose};
 use crate::db::Db;
+use crate::domain::insurance;
 use crate::error::{AppError, ErrorLog};
 use crate::market::candles::Candle;
 use crate::market::Market;
@@ -32,6 +34,7 @@ use crate::sync::{quantity_gaps, LivePrice, PriceBoard};
 use crate::views::bilan::{benchmark_at, bilan_at, stress_positions_at};
 use crate::views::dollar::{american, dollar_from};
 use crate::views::fiche::{history_lines, read_stored, sheet_position};
+use crate::views::insurance::insurance_of;
 use crate::views::projection::{past_rates_at, projection_at};
 use crate::views::repartition::target_at;
 use crate::views::stress::exposure_view;
@@ -386,6 +389,51 @@ async fn photographie_des_ecrans_avec_un_second_courtier() {
             .unwrap()
             > 0.0
     );
+    photographier(db, path).await;
+}
+
+/// Un support d'assurance vie coté `price` le `day`, payé 8 € la part.
+fn insured_line(isin: &str, count: f64, price: f64, day: NaiveDate) -> insurance::Line {
+    insurance::Line {
+        name: format!("Support {isin}"),
+        isin: Some(isin.into()),
+        kind: insurance::Kind::Fund,
+        units: Some(insurance::Units { count, price, day }),
+        amount: count * price,
+        cost: Some(8.0),
+    }
+}
+
+/// Les pages de Trade Republic ne changent pas d'un octet quand une assurance vie détient les
+/// mêmes titres, avec leurs clôtures (PLAN-14 D1).
+#[tokio::test]
+async fn photographie_des_ecrans_avec_une_assurance_vie() {
+    if std::env::var(RECORD).is_ok() {
+        return;
+    }
+    let (db, path) = open_frozen();
+    let value = db
+        .call(|conn| {
+            crate::db::connections::ensure(conn, "linxea", "LINXEA", "Linxea", "LIVE", NOW)?;
+            let contract = contracts::contract_save(conn, "linxea", "10000002", "Contrat inventé")?;
+            let day = NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
+            let lines = [ALPHA, BETA, GAMMA, ZETA].map(|isin| insured_line(isin, 40.0, 10.0, day));
+            let statement = contracts::Statement {
+                day,
+                lines: lines.to_vec(),
+            };
+            contracts::statement_save(conn, contract, &statement, NOW)?;
+            contracts::stamp(conn, "linxea", NOW)?;
+            for isin in [ALPHA, BETA, GAMMA, ZETA] {
+                let closes = [(day, 10.0), (day.succ_opt().unwrap(), 11.0)];
+                crate::db::quotes::save(conn, isin, "ESSAI", &closes)?;
+            }
+            Ok(insurance_of(conn, "linxea")?.map(|view| view.value))
+        })
+        .await
+        .unwrap();
+    // Le contrat a bien ses chiffres à lui.
+    assert_eq!(value, Some(4.0 * 40.0 * 11.0));
     photographier(db, path).await;
 }
 
@@ -1093,6 +1141,105 @@ async fn photographie_de_xtb() {
 
 fn folder_xtb() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/photographie/attendu-xtb")
+}
+
+// ---- La photographie de Linxea (PLAN-14 lot 145) --------------------------------------------
+
+/// Les échantillons inventés d'une assurance vie : deux relevés, sans cours puis avec, et deux
+/// contrats.
+#[tokio::test]
+async fn photographie_de_linxea() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut shots = Shots::in_folder(folder.join("tests/photographie/attendu-linxea"));
+    let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+    let now = NOW + 10 * 86_400;
+    let sample = |name: &str| {
+        std::fs::read(folder.join("../docs/linxea-samples").join(name)).expect("échantillon")
+    };
+
+    let db = Db::open_in_memory().unwrap();
+    let (before, last) = (sample("avant.xlsx"), sample("complet.xlsx"));
+    let (seen, plain, priced) = db
+        .call(move |conn| {
+            use crate::linxea::import;
+            let opened = NaiveDate::from_ymd_opt(2021, 5, 14);
+            import::commit(conn, &before, false, &[opened], now, today)?;
+            let seen = import::preview(conn, &last, today)?;
+            import::commit(conn, &last, false, &[], now, today)?;
+            let plain = insurance_of(conn, "linxea")?;
+            // Le cours du jour du relevé, un peu à côté, puis deux autres jours.
+            let closes = [(1, 107.2), (18, 109.9), (22, 110.4), (23, 110.8)]
+                .map(|(day, close)| (NaiveDate::from_ymd_opt(2026, 12, day).unwrap(), close));
+            crate::db::quotes::save(conn, WORLD, "ESSAI", &closes)?;
+            Ok((seen, plain, insurance_of(conn, "linxea")?))
+        })
+        .await
+        .unwrap();
+    shots.json("apercu", Ok(seen));
+    shots.json("contrat-sans-cours", Ok(plain));
+    shots.json("contrat", Ok(priced));
+
+    let db = Db::open_in_memory().unwrap();
+    let two = sample("deux-contrats.xlsx");
+    let view = db
+        .call(move |conn| {
+            crate::linxea::import::commit(conn, &two, false, &[], now, today)?;
+            insurance_of(conn, "linxea")
+        })
+        .await;
+    shots.json("deux-contrats", view);
+    shots.finish();
+}
+
+/// `cargo test --release mesures_linxea -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "mesure"]
+async fn mesures_linxea() {
+    let db = Db::open_in_memory().unwrap();
+    db.call(|conn| {
+        crate::db::connections::ensure(conn, "linxea", "LINXEA", "Linxea", "LIVE", NOW)?;
+        let contract = contracts::contract_save(conn, "linxea", "10000002", "Contrat inventé")?;
+        let isins: Vec<String> = (0..12).map(|i| format!("XX{i:010}")).collect();
+        let days = |step: usize| {
+            NaiveDate::from_ymd_opt(2022, 1, 3)
+                .unwrap()
+                .iter_days()
+                .take_while(|day| *day < today())
+                .step_by(step)
+        };
+        for day in days(30) {
+            let lines = isins.iter().map(|isin| insured_line(isin, 40.0, 10.0, day));
+            let statement = contracts::Statement {
+                day,
+                lines: lines.collect(),
+            };
+            contracts::statement_save(conn, contract, &statement, NOW)?;
+        }
+        let closes: Vec<(NaiveDate, f64)> = days(1).map(|day| (day, 10.0)).collect();
+        for isin in &isins {
+            crate::db::quotes::save(conn, isin, "ESSAI", &closes)?;
+        }
+        println!(
+            "{} relevés, 12 supports, {} clôtures chacun",
+            days(30).count(),
+            closes.len()
+        );
+        let mut spent: Vec<f64> = (0..40)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                assert!(insurance_of(conn, "linxea").unwrap().is_some());
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        spent.sort_by(f64::total_cmp);
+        println!(
+            "insurance_view : médiane {:.1} ms, 95e centile {:.1} ms",
+            spent[20], spent[37]
+        );
+        Ok(())
+    })
+    .await
+    .unwrap();
 }
 
 // ---- Base de démonstration (PLAN-8 lot 89) ------------------------------------------------

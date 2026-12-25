@@ -1,0 +1,92 @@
+{
+  "contracts": [
+    {
+      "day": "2026-12-18",
+      "gain": {"amount":1250.5453244999994,"pct":8.81938569381797},
+      "id": 1,
+      "number": "•••0002",
+      "product": "Linxea Spirit 2",
+      "statements": [{"day":"2026-12-18","value":21644.36}],
+      "supports": [
+        {
+          "cost": 96.2,
+          "fromMarket": false,
+          "gain": {"amount":852.0107504999995,"pct":14.18918918918918},
+          "history": [{"day":"2026-12-18","value":109.85}],
+          "historyFromMarket": false,
+          "isin": "IE00B4L5Y983",
+          "kind": "FUND",
+          "name": "iShares Core MSCI World",
+          "price": 109.85,
+          "priceDay": "2026-12-18",
+          "units": 62.41837,
+          "value": 6856.66
+        },
+        {
+          "cost": 2612.4,
+          "fromMarket": false,
+          "gain": {"amount":474.4912699999998,"pct":14.61108559179298},
+          "history": [{"day":"2026-12-18","value":2994.1}],
+          "historyFromMarket": false,
+          "isin": "FR0010148981",
+          "kind": "FUND",
+          "name": "Carmignac Investissement",
+          "price": 2994.1,
+          "priceDay": "2026-12-17",
+          "units": 1.2431,
+          "value": 3721.97
+        },
+        {
+          "cost": 201.1,
+          "fromMarket": false,
+          "gain": {"amount":-75.95669599999987,"pct":-1.541521631029336},
+          "history": [{"day":"2026-12-18","value":198.0}],
+          "historyFromMarket": false,
+          "kind": "REAL_ESTATE",
+          "name": "SCPI Exemple Pierre",
+          "price": 198.0,
+          "priceDay": "2026-09-30",
+          "units": 24.50216,
+          "value": 4851.43
+        },
+        {
+          "fromMarket": false,
+          "history": [{"day":"2026-12-18","value":6214.3}],
+          "historyFromMarket": false,
+          "kind": "EURO",
+          "name": "Fonds Euro Exemple",
+          "priceDay": "2026-12-18",
+          "value": 6214.3
+        }
+      ],
+      "value": 21644.36
+    },
+    {
+      "day": "2026-12-16",
+      "gain": {"amount":98.49999999999994,"pct":9.849999999999994},
+      "id": 2,
+      "number": "•••0003",
+      "product": "Linxea Exemple",
+      "statements": [{"day":"2026-12-16","value":1098.5}],
+      "supports": [
+        {
+          "cost": 100.0,
+          "fromMarket": false,
+          "gain": {"amount":98.49999999999994,"pct":9.849999999999994},
+          "history": [{"day":"2026-12-16","value":109.85}],
+          "historyFromMarket": false,
+          "isin": "IE00B4L5Y983",
+          "kind": "FUND",
+          "name": "iShares Core MSCI World",
+          "price": 109.85,
+          "priceDay": "2026-12-16",
+          "units": 10.0,
+          "value": 1098.5
+        }
+      ],
+      "value": 1098.5
+    }
+  ],
+  "gain": {"amount":1349.0453244999994,"pct":8.887280808817305},
+  "value": 22742.86
+}

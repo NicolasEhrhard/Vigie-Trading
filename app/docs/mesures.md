@@ -360,3 +360,13 @@ Changement d'onglet, dans un navigateur avec un cœur simulé qui répond aussit
 | Même fichier importé à nouveau | 125 ms | 131 ms |
 
 Non mesuré : l'association des titres et la lecture des clôtures, qui dépendent du réseau.
+
+## Étape 14, lot 145 (assurance vie)
+
+2026-12-25, contrat inventé de 61 relevés et 12 supports, 1 807 clôtures chacun, base en mémoire, version compilée, 40 passes. `cargo test --release mesures_linxea -- --ignored --nocapture`.
+
+| Mesure | Médiane | 95e centile |
+|---|---|---|
+| `insurance_view` | 4,9 ms | 5,4 ms |
+
+Non mesuré : la recherche des cours, qui dépend du réseau.

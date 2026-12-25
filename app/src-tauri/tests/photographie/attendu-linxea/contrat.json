@@ -1,0 +1,74 @@
+{
+  "contracts": [
+    {
+      "day": "2026-12-18",
+      "eightYears": "2029-05-14",
+      "gain": {"amount":1309.8427759999995,"pct":9.237576930227624},
+      "id": 1,
+      "number": "•••0002",
+      "openedOn": "2021-05-14",
+      "product": "Linxea Spirit 2",
+      "statements": [{"day":"2026-09-18","value":16617.93},{"day":"2026-12-18","value":21644.36}],
+      "supports": [
+        {
+          "cost": 96.2,
+          "fromMarket": true,
+          "gain": {"amount":911.3082019999997,"pct":15.176715176715172},
+          "history": [
+            {"day":"2026-12-01","value":107.2},
+            {"day":"2026-12-18","value":109.9},
+            {"day":"2026-12-22","value":110.4},
+            {"day":"2026-12-23","value":110.8}
+          ],
+          "historyFromMarket": true,
+          "isin": "IE00B4L5Y983",
+          "kind": "FUND",
+          "name": "iShares Core MSCI World",
+          "price": 110.8,
+          "priceDay": "2026-12-23",
+          "units": 62.41837,
+          "value": 6915.955396
+        },
+        {
+          "cost": 2612.4,
+          "fromMarket": false,
+          "gain": {"amount":474.4912699999998,"pct":14.61108559179298},
+          "history": [{"day":"2026-12-18","value":2994.1}],
+          "historyFromMarket": false,
+          "isin": "FR0010148981",
+          "kind": "FUND",
+          "name": "Carmignac Investissement",
+          "price": 2994.1,
+          "priceDay": "2026-12-17",
+          "units": 1.2431,
+          "value": 3721.97
+        },
+        {
+          "cost": 201.1,
+          "fromMarket": false,
+          "gain": {"amount":-75.95669599999987,"pct":-1.541521631029336},
+          "history": [{"day":"2026-09-18","value":198.0},{"day":"2026-12-18","value":198.0}],
+          "historyFromMarket": false,
+          "kind": "REAL_ESTATE",
+          "name": "SCPI Exemple Pierre",
+          "price": 198.0,
+          "priceDay": "2026-09-30",
+          "units": 24.50216,
+          "value": 4851.43
+        },
+        {
+          "fromMarket": false,
+          "history": [{"day":"2026-09-18","value":6010.1},{"day":"2026-12-18","value":6214.3}],
+          "historyFromMarket": false,
+          "kind": "EURO",
+          "name": "Fonds Euro Exemple",
+          "priceDay": "2026-12-18",
+          "value": 6214.3
+        }
+      ],
+      "value": 21703.655396000002
+    }
+  ],
+  "gain": {"amount":1309.8427759999995,"pct":9.237576930227624},
+  "value": 21703.655396000002
+}

@@ -43,6 +43,7 @@ Chaque courtier a une ligne dans `broker/catalogue.rs` : code (jamais modifié, 
 | `TRADE_REPUBLIC` | Trade Republic | `UNOFFICIAL` | `CASH` | oui | non | oui |
 | `IG` | IG | `OFFICIAL_API` | `LEVERAGED` | non (cours à la minute) | non | non |
 | `XTB` | XTB | `FILE_IMPORT` | `CASH` | non (cours différés) | non | oui, gardée par Vigie |
+| `LINXEA` | Linxea | `FILE_IMPORT` | `INSURANCE` | non (clôtures) | non | non |
 
 Les types normalisés rendus par un connecteur sont dans `broker/model.rs` : `BrokerAccount`, `InstrumentRef`, `BrokerPosition`, `BrokerOperation` (avec son `Kind` et son `Flow`). Les fonctions du contrat n'écrivent jamais en base : c'est la synchronisation qui écrit, dans une transaction par connexion.
 
@@ -236,7 +237,7 @@ Le rythme : au plus dix appels par minute sur toute la connexion (PLAN-9 D10). S
 Remplace la barre décrite au lot 101 : il n'y a plus de total ni de gain réunis en haut de l'écran.
 
 - **L'onglet** (`ui/courtiers/onglets.ts`) : une carte de `connections_list`, dans l'ordre choisi (`ui.ordreCourtiers`), avec le gain du jour rendu par `brokers_day` pour ce seul courtier. Pas de gain quand il n'est pas connu (compte hors euro, rien de lu aujourd'hui), jamais zéro à la place.
-- **La rangée du courtier** (`ui/entete.ts`) : ses pages dépendent de ce que la connexion *peut faire* (`viewsOf` dans `ui/views.ts`), jamais de son nom. `livePrices` donne le Screener ; la famille `LEVERAGED` donne la page « Positions », le levier et la marge.
+- **La rangée du courtier** (`ui/entete.ts`) : ses pages dépendent de ce que la connexion *peut faire* (`viewsOf` dans `ui/views.ts`), jamais de son nom. `livePrices` donne le Screener ; la famille `LEVERAGED` donne la page « Positions », le levier et la marge ; la famille `INSURANCE`, ses pages « Positions » et « Bilan ».
 - **La place** : page et titre ouverts, gardés par courtier (`ui.placeCourtiers`).
 - **Ajouter un courtier** ne demande rien de plus ici : son onglet, sa couleur et ses pages viennent du catalogue et de ses capacités.
 
@@ -250,3 +251,16 @@ XTB n'a pas d'interface ouverte à ses clients : Vigie lit **le fichier Excel** 
 - **Les cours** (`sync/quotes.rs`) : clôtures Yahoo en euros, ou converties au taux de la BCE, dans `market_daily_close` ; relues toutes les 5 minutes. Un titre sans cours affiche « — ».
 - **Retirer XTB** efface ses comptes et ses opérations, rien d'un autre courtier. Le fichier de la personne n'est ni copié ni touché.
 - **Les tests de photographie** : `photographie_de_xtb` importe `complet.xlsx` sur la base figée et compare les pages à `tests/photographie/attendu-xtb/`.
+
+## L'assurance vie de Linxea (étape 14)
+
+Linxea n'a pas d'interface ouverte à ses clients : Vigie lit **l'export Excel** que la personne donne, et ne fait **aucun appel réseau à Linxea**. Le fichier est décrit dans [linxea.md](linxea.md), les échantillons inventés sont dans `linxea-samples/`.
+
+- **Une photo, pas des opérations.** L'export dit ce que le contrat détient un jour donné. La famille `INSURANCE` a donc ses propres tables, `ins_contracts`, `ins_statements` et `ins_lines` (format 13), et rien n'entre dans `accounts`, `transactions` ni `broker_positions`.
+- **La lecture** (`linxea/statement.rs`) : colonnes cherchées par nom ; parts × valeur de part doit redonner le montant. Au moindre doute, le fichier entier est refusé. Le tableur est ouvert par `workbook.rs`, commun avec XTB.
+- **L'ajout** (`linxea/import.rs`) : `preview` n'écrit rien ; `commit` écrit tout ou rien. Un relevé du même jour n'est remplacé que sur accord. Un relevé plus ancien n'ajoute qu'un point aux courbes.
+- **Le gain** (`domain/insurance.rs`) : parts × (cours − prix de revient), sur les supports détenus dont le prix de revient est connu. Ce n'est pas le gain depuis l'ouverture : le fichier ne donne ni versements ni rachats.
+- **Les cours** (`sync/quotes.rs`, `follow_insured`) : clôtures par ISIN, sur la place d'OpenFIGI, sinon celle que la recherche de Yahoo donne pour un fonds non coté. Une place n'est gardée que si sa clôture du jour du relevé est à 1 % près de la valeur de part. Sinon la valeur du relevé reste, jamais 0 €. Un titre qu'un autre courtier suit déjà garde la place choisie pour lui.
+- **Les écrans** (`views/insurance.rs`, `ui/assurance/`) : Positions et Bilan, des pages à part. Le numéro du contrat ne sort de la base que masqué.
+- **Retirer Linxea** (`import_remove`) efface ses relevés, rien d'un autre courtier. Cette commande refuse une connexion qui ne vient pas d'un fichier.
+- **La photographie** : `photographie_de_linxea` compare les réponses à `attendu-linxea/` ; `photographie_des_ecrans_avec_une_assurance_vie` prouve que les pages de Trade Republic ne changent pas d'un octet.

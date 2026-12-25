@@ -1763,3 +1763,30 @@ Choix faits seul, à confirmer :
 Pas faits : les pages Marge, Frais de nuit et Actualités d'IG (lots 122 et 123).
 
 Vérifié : tests du cœur ; banc `scripts/etape12.html` (IG, `#deux`, plein écran, mode discret, fenêtre étroite, aller et retour entre les courtiers) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie, et le vrai IG (points 16 et 17 de `ig.md`).
+
+## Étape 14 — Lots 138 à 145 : l'assurance vie Linxea (25 décembre 2026)
+
+Plan : `PLAN-14.md`. Rien n'a été envoyé, étiqueté ni publié, et le numéro de version n'a pas changé. La section « À venir » de `NOUVEAUTES.md` est à renommer au moment de publier.
+
+À faire par toi, en premier :
+
+1. **Essayer sur une copie de ta base** (`VIGIE_DATA_DIR`) : la base passe au format 13, et la Vigie installée (0.14.4) ne pourrait plus ouvrir la vraie.
+2. Déposer ton export, puis comparer la valeur et le gain à ton espace Linxea.
+
+Choix faits seul, à confirmer :
+
+1. La couleur de l'onglet (`#1f8a80`) et ses initiales (LX) : Linxea n'a pas de logo dans Vigie.
+2. Un cours n'est retenu que s'il est à **1 %** près de la valeur de part, **le même jour**. Si Yahoo n'a pas de clôture ce jour-là (cela arrive), Vigie essaie une autre place, sinon elle garde la valeur du relevé.
+3. L'historique d'un support remonte à un an avant le premier relevé qui le contient.
+4. Un relevé est dit ancien après 92 jours.
+5. Avec un seul relevé, la courbe du contrat est remplacée par « Un seul relevé : la courbe commencera au prochain. »
+6. Avec plusieurs contrats, la barre du haut les additionne ; Positions et Bilan les séparent.
+7. Une quantité qui change d'un relevé à l'autre (D7) : Vigie montre celle du dernier relevé, sans afficher l'écart avec le précédent.
+8. Le format 13 est pris par ce plan ; celui d'IBKR (PLAN-13) prendra le suivant.
+
+Limites :
+
+- Un fonds en euros, une SCPI ou deux contrats n'ont jamais été vus dans un vrai export : leurs échantillons sont inventés. Si la forme diffère, le fichier est refusé.
+- Aucun fonds non coté n'a été suivi pour de vrai : la recherche de Yahoo a répondu pour des ETF, et rien pour le seul fonds essayé.
+
+Vérifié : tests, photographies des autres courtiers identiques sans réenregistrement ; ton vrai export lu, ajouté et coté en mémoire, sans rien en garder ; banc `scripts/etape14.html` (ajout, refus, remplacement, relevé ancien, retrait, deux contrats, mode discret, clair et sombre, 1 200 px) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie.

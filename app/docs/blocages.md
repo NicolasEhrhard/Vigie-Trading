@@ -112,3 +112,8 @@
 
 - Constat : PLAN-9 § 3 et D4 disent « pas de migration ». Or `accounts.kind` a un `CHECK (kind IN ('PEA','CTO','CRYPTO'))` que `ALTER TABLE` ne peut pas changer (reconstruire `accounts` est exclu par la migration v9 : il casserait `transactions` et `broker_positions`). Un compte IG (CFD, spread betting) ne peut donc pas être écrit. De plus `broker_positions` ne garde qu'une quantité : ni sens (achat ou vente), ni niveau d'ouverture, ni marge, ni solde de compte, que le calcul d'un compte à levier demande (D5, D6). Enfin `instruments.isin` est la clé primaire : l'`epic` d'IG n'y a pas sa place sans détour.
 - Choix : rien n'est codé. Proposition à valider par l'utilisateur : une migration v10 **purement additive** (nouvelles tables pour les comptes, positions, soldes et opérations à levier ; aucune table existante modifiée), ce qui garde les calculs au comptant et la photographie identiques par construction. PLAN-9 § 3, D4 et le lot 97 sont à réviser en ce sens.
+
+### 2026-12-25 — Étape 14, lot 143 : une clôture peut manquer le jour du relevé
+
+- Constat : le contrôle de D6 compare la valeur de part à la clôture du même jour. Yahoo n'avait pas de clôture le 18 décembre 2026 pour un ETF coté à Xetra, alors que les jours voisins y sont.
+- Choix : ne pas comparer à un jour voisin, qui accepterait un autre titre au cours proche. Vigie essaie la place suivante, puis garde la valeur du relevé.
