@@ -162,6 +162,12 @@ mod tests {
         commit(conn, &sample(name), replace, &[], NOW, today())
     }
 
+    /// By its name: the order of the list follows the clock.
+    fn linxea(conn: &Connection) -> connections::ConnectionRow {
+        let mut rows = connections::list(conn).unwrap().into_iter();
+        rows.find(|row| row.id == LINXEA_CONNECTION).unwrap()
+    }
+
     fn value(conn: &Connection) -> f64 {
         let view = insurance_of(conn, LINXEA_CONNECTION).unwrap().unwrap();
         (view.value * 100.0).round() / 100.0
@@ -184,7 +190,7 @@ mod tests {
             let opened = [Some(day("2021-05-14"))];
             commit(conn, &bytes, false, &opened, NOW, today())?;
             assert!((value(conn) - found[0].total).abs() < 0.005);
-            let row = connections::list(conn)?.pop().unwrap();
+            let row = linxea(conn);
             assert_eq!((row.id.as_str(), row.last_sync_at), ("linxea", Some(NOW)));
             // 18 December 2026 at noon.
             assert_eq!(row.data_as_of, Some(1_797_595_200));
@@ -237,10 +243,7 @@ mod tests {
             let view = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
             assert_eq!(view.contracts[0].statements.len(), 2);
             assert_eq!(view.contracts[0].day, day("2026-12-18"));
-            assert_eq!(
-                connections::list(conn)?.pop().unwrap().data_as_of,
-                Some(1_797_595_200)
-            );
+            assert_eq!(linxea(conn).data_as_of, Some(1_797_595_200));
             Ok(())
         })
         .await

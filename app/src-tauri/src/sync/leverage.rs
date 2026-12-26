@@ -915,6 +915,17 @@ mod tests {
         assert_eq!(balance.as_of, FIRST);
     }
 
+    /// Waits for what a busy machine may take longer to do.
+    async fn until_calls(server: &FauxServeur, path: &str, wanted: usize) {
+        for _ in 0..500 {
+            if calls(server, path) >= wanted {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{path}: {} calls, {wanted} wanted", calls(server, path));
+    }
+
     #[tokio::test]
     async fn the_connection_refreshes_every_minute_and_reads_whole_when_the_funds_move() {
         let server = FauxServeur::standard().await;
@@ -936,14 +947,12 @@ mod tests {
             false,
             pace,
         ));
-        tokio::time::sleep(Duration::from_millis(200)).await;
         // The first read, then refreshes: no more whole read while nothing moves.
+        until_calls(&server, "/markets", 2).await;
         assert_eq!(calls(&server, "/history/transactions"), 2);
-        let refreshed = calls(&server, "/markets");
-        assert!(refreshed >= 2, "{refreshed}");
         // The funds move: a whole read follows, once the gap is over.
         server.route("GET", "/accounts", vec![accounts_with(10_300.0, 0.0)]);
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        until_calls(&server, "/history/transactions", 4).await;
         assert_eq!(calls(&server, "/history/transactions"), 4);
         task.abort();
     }
