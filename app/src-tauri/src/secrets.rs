@@ -201,30 +201,34 @@ fn delete_cookies() -> Result<(), AppError> {
     Ok(())
 }
 
-/// Development builds only: with `VIGIE_DATA_DIR`, the secrets are those of the trials. The
-/// published version ignores that variable, and keeps the real vault.
-fn service() -> &'static str {
+/// Development builds only: with `VIGIE_DATA_DIR`, the secrets are those of the trials, or those
+/// of one trial alone when `VIGIE_ESSAI_COFFRE` names it: a new name is an empty vault. The
+/// published version ignores both, and keeps the real vault.
+fn service() -> String {
     #[cfg(debug_assertions)]
     {
-        service_for(std::env::var_os("VIGIE_DATA_DIR").is_some())
+        service_for(
+            std::env::var_os("VIGIE_DATA_DIR").is_some(),
+            std::env::var("VIGIE_ESSAI_COFFRE").ok().as_deref(),
+        )
     }
     #[cfg(not(debug_assertions))]
     {
-        SERVICE
+        SERVICE.to_owned()
     }
 }
 
 #[cfg(any(debug_assertions, test))]
-fn service_for(trial: bool) -> &'static str {
-    if trial {
-        TRIAL_SERVICE
-    } else {
-        SERVICE
+fn service_for(trial: bool, name: Option<&str>) -> String {
+    match name {
+        _ if !trial => SERVICE.to_owned(),
+        Some(name) if !name.is_empty() => format!("{TRIAL_SERVICE}-{name}"),
+        _ => TRIAL_SERVICE.to_owned(),
     }
 }
 
 fn entry(name: &str) -> Result<Entry, AppError> {
-    Entry::new(service(), name).map_err(secret_error)
+    Entry::new(&service(), name).map_err(secret_error)
 }
 
 fn read_item(name: &str) -> Result<Option<String>, AppError> {
@@ -310,8 +314,12 @@ mod tests {
     #[test]
     fn a_copy_of_the_data_has_its_own_vault() {
         // Neither reads nor writes any vault.
-        assert_eq!(service_for(true), "mon-suivi-essai");
-        assert_eq!(service_for(false), "mon-suivi");
+        assert_eq!(service_for(true, None), "mon-suivi-essai");
+        assert_eq!(service_for(false, None), "mon-suivi");
+        // A trial with a name shares nothing with the others; the real data keeps the real vault.
+        assert_eq!(service_for(true, Some("neuf")), "mon-suivi-essai-neuf");
+        assert_eq!(service_for(true, Some("")), "mon-suivi-essai");
+        assert_eq!(service_for(false, Some("neuf")), "mon-suivi");
         assert_ne!(TRIAL_SERVICE, SERVICE);
     }
 
