@@ -1766,7 +1766,7 @@ Vérifié : tests du cœur ; banc `scripts/etape12.html` (IG, `#deux`, plein éc
 
 ## Étape 14 — Lots 138 à 145 : l'assurance vie Linxea (25 décembre 2026)
 
-Plan : `PLAN-14.md`. Rien n'a été envoyé, étiqueté ni publié, et le numéro de version n'a pas changé. La section « À venir » de `NOUVEAUTES.md` est à renommer au moment de publier.
+Plan : `PLAN-14.md`. Publié en 0.14.5, à la demande de l'utilisateur.
 
 À faire par toi, en premier :
 

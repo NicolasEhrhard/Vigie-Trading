@@ -2,9 +2,11 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
-## À venir
+## 0.14.5
 
-- **Linxea, l'assurance vie** : dépose l'export Excel de ton espace Linxea, Vigie te montre son contenu avant de l'ajouter. Aucun identifiant à donner ; ton nom et le fichier ne sont pas gardés.
+**Nouveau : ton assurance vie Linxea dans Vigie**, à côté de tes courtiers.
+
+- **Pour l'ajouter** : clique sur le « + » en haut, choisis Linxea, puis dépose l'export Excel de ton espace Linxea. Vigie te montre son contenu avant de l'ajouter. Aucun identifiant à donner ; ton nom et le fichier ne sont pas gardés.
 - **Page Positions** : tes supports, leur cours, leur prix de revient et leur gain. Entre deux relevés, un ETF ou un fonds suit son cours quand Vigie en trouve un qui correspond au relevé. Sinon elle garde la valeur du relevé.
 - **Page Bilan** : la valeur du contrat à chaque relevé, la répartition et la date des 8 ans.
 - **Le gain est celui de tes supports actuels**, hors fonds en euros. Ce n'est pas le gain depuis l'ouverture : l'export ne donne ni tes versements ni tes rachats.
