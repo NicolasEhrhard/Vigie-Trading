@@ -101,6 +101,37 @@ pub fn totals(account_currency: &str, holdings: &[Holding<'_>]) -> Totals {
     }
 }
 
+/// The moves against every position that the margin page shows, in percent (PLAN-12 D14).
+pub const MOVES: [f64; 3] = [1.0, 2.0, 5.0];
+
+/// What a move against every market at once would cost.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shock {
+    pub percent: f64,
+    pub loss: f64,
+    /// The capital after the loss, when the capital is known; it can go below zero.
+    pub remaining: Option<f64>,
+}
+
+/// Each market moving against its position by the same percentage: purchases fall and sales
+/// rise, so they never offset each other. A plain product of the exposure: no stop is counted.
+pub fn shocks(exposure: f64, capital: Option<f64>) -> [Shock; 3] {
+    MOVES.map(|percent| {
+        let loss = exposure * percent / 100.0;
+        Shock {
+            percent,
+            loss,
+            remaining: capital.map(|capital| capital - loss),
+        }
+    })
+}
+
+/// The part of the capital held as a margin, in percent. `None` over a capital that is not
+/// positive.
+pub fn margin_share(margin: f64, capital: f64) -> Option<f64> {
+    (capital > 0.0).then(|| margin / capital * 100.0)
+}
+
 /// Whether the sum of the gains computed by Vigie falls on the one the broker gives for the
 /// account (PLAN-9 D6). The two are read a few seconds apart and rounded in their own way, so a
 /// small gap is normal: half a unit, plus one percent of the larger figure.
@@ -237,6 +268,23 @@ mod tests {
         assert!(!gains_agree(2_080.0, 208.0));
         assert!(!gains_agree(208.0, -208.0));
         assert!(!gains_agree(0.0, 5.0));
+    }
+
+    #[test]
+    fn a_move_against_every_market_costs_that_share_of_the_exposure() {
+        let [one, two, five] = shocks(30_000.0, Some(1_000.0));
+        assert_eq!((one.loss, one.remaining), (300.0, Some(700.0)));
+        assert_eq!((two.loss, two.remaining), (600.0, Some(400.0)));
+        // More than the capital: said as it is, not stopped at zero.
+        assert_eq!((five.loss, five.remaining), (1_500.0, Some(-500.0)));
+        assert_eq!(shocks(30_000.0, None)[0].remaining, None);
+        assert_eq!(shocks(0.0, Some(1_000.0))[2].loss, 0.0);
+    }
+
+    #[test]
+    fn the_margin_share_is_over_the_capital() {
+        assert_eq!(margin_share(250.0, 1_000.0), Some(25.0));
+        assert_eq!(margin_share(250.0, 0.0), None);
     }
 
     #[test]

@@ -33,6 +33,9 @@ pub struct LeveragePosition {
     /// The gain or loss in progress, in the currency of the position.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gain: Option<f64>,
+    /// What the position is worth at the market; for the margin page only.
+    #[serde(skip)]
+    pub exposure: Option<f64>,
     pub currency: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<i64>,
@@ -146,6 +149,7 @@ fn account_view(stored: Stored) -> LeverageAccount {
             open_level: position.open_level,
             price: held.as_ref().and_then(Holding::closing_level),
             gain: held.as_ref().and_then(Holding::running_gain),
+            exposure: held.as_ref().and_then(Holding::exposure),
             currency: position.currency.clone(),
             opened_at: position.opened_at,
             stop_level: position.stop_level,
@@ -491,6 +495,7 @@ mod tests {
     #[test]
     fn the_screen_reads_the_names_it_expects() {
         let line = serde_json::to_value(LeveragePosition {
+            exposure: None,
             deal_id: "D1".into(),
             name: "M".into(),
             epic: "E".into(),

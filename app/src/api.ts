@@ -1018,6 +1018,27 @@ export interface LeverageView {
 export const leverageView = (connection: string) =>
   invoke<LeverageView>("leverage_view", { connection });
 
+export interface MarginAccount {
+  id: string;
+  label: string;
+  kind: "CFD" | "SPREADBET";
+  currency: string;
+  asOf?: number;
+  capital?: number;
+  margin?: number;
+  /** The margin over the capital, in percent. */
+  marginShare?: number;
+  available?: number;
+  exposure?: number;
+  /** A move against every market at once; empty without a position or a known exposure. */
+  shocks: { percent: number; loss: number; remaining?: number }[];
+  markets: { name: string; exposure: number }[];
+}
+
+/** The margin page of a leveraged connection, from what was last read. */
+export const leverageMargin = (connection: string) =>
+  invoke<{ accounts: MarginAccount[] }>("leverage_margin", { connection });
+
 /** What a leveraged account gained since the start of the week and of the month; a period that
  * was not read from its start is absent. */
 export interface LeveragePeriods {

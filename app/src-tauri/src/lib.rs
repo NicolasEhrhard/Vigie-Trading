@@ -144,6 +144,7 @@ pub fn run() {
             views::brokers_day::leverage_periods,
             views::leverage_history::leverage_history,
             views::leverage_history::leverage_curve,
+            views::leverage_margin::leverage_margin,
             views::brokers_day::brokers_day,
             views::connexions::connections_sync_all,
             views::projection::projection_run,

@@ -19,6 +19,7 @@ pub mod insurance;
 pub mod leverage;
 pub mod leverage_chart;
 pub mod leverage_history;
+pub mod leverage_margin;
 pub mod outlook;
 pub mod panne;
 pub mod projection;

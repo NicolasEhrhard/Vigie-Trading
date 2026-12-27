@@ -11,22 +11,23 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   projection: "#vueProjection",
   screener: "#vueScreener",
   courtier: "#vueCourtier",
+  marge: "#vueMarge",
   historique: "#vueHistorique",
   positions: "#vuePositions",
   contrat: "#vueContrat",
 };
 
 /** The pages of the other kinds of brokers: Vigie does not open on them for a cash one. */
-const ELSEWHERE: readonly View[] = ["courtier", "historique", "positions", "contrat"];
+const ELSEWHERE: readonly View[] = ["courtier", "marge", "historique", "positions", "contrat"];
 
 /** The pages of a broker, from what its connection can do. */
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
   if (card === null) return ["courtier"];
   // A life insurance has what it holds and its Bilan, on pages of its own (PLAN-14 D9).
   if (isInsurance(card)) return ["positions", "contrat"];
-  // A broker of leveraged accounts has its positions, on the screen of Marchés, and what it
-  // closed; nothing of the others.
-  if (!isCash(card)) return ["marches", "historique"];
+  // A broker of leveraged accounts has its positions, on the screen of Marchés, its margin and
+  // what it closed; nothing of the others.
+  if (!isCash(card)) return ["marches", "marge", "historique"];
   const views: View[] = ["marches", "bilan", "fiche", "fiscalite", "actualites"];
   // XTB has no projection.
   if (card.broker !== "XTB") views.push("projection");

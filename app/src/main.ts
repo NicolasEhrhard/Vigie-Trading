@@ -52,6 +52,8 @@ import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createHistorique } from "./ui/historiqueView";
 import "./styles/historique.css";
+import { createMarge } from "./ui/margeView";
+import "./styles/marge.css";
 import { createChartView } from "./ui/chartView";
 import { createClaudeDialogs } from "./ui/claudeDialogs";
 import { createBilanModes, createDashboardView } from "./ui/dashboardView";
@@ -174,6 +176,7 @@ async function start(): Promise<void> {
   );
   // The long page and the dashboards, one at a time.
   const historique = createHistorique(() => courtiers.current());
+  const marge = createMarge(() => courtiers.current());
   const bilan = createBilanModes(
     createBilanView((isin) => views.openSheet(isin), dialogs, openResults),
     createDashboardView((isin) => views.openSheet(isin), dialogs, (view) => views.show(view)),
@@ -250,6 +253,7 @@ async function start(): Promise<void> {
       bilan.loadBrief().catch(report);
     }
     if (view === "fiche") fiche.show().catch(report);
+    if (view === "marge") marge.refresh().catch(report);
     if (view === "historique") historique.refresh().catch(report);
     if (view === "positions" || view === "contrat") insurance.opened();
     if (view === "fiscalite") fiscalite.refresh().catch(report);
@@ -698,6 +702,7 @@ async function start(): Promise<void> {
   // tell it only by the state of the connections: the figures of the bar follow it.
   onConnectionsView(() => {
     gainsAfterSync();
+    if (state.view === "marge") marge.refresh().catch(report);
     if (state.view === "historique") historique.refresh().catch(report);
   });
   await onNewsUpdated(({ key }) => {

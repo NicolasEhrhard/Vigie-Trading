@@ -1,0 +1,11 @@
+/* La page Marge d'un courtier à levier. */
+.marge-levier h2 { margin-bottom: 8px; }
+.marge-levier section { min-width: 0; }
+.marge-levier > .segments { justify-self: start; }
+.marge-levier table { max-width: 640px; }
+.marge-levier table .num { text-align: right; white-space: nowrap; }
+.marge-levier table th:first-child, .marge-levier table td:first-child { text-align: left; }
+.marge-levier .expositions { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr) max-content; align-items: center; gap: 10px 14px; max-width: 800px; font-size: 13px; }
+.marge-levier .expositions .num { text-align: right; white-space: nowrap; }
+.marge-levier .expositions .piste i { display: block; height: 8px; min-width: 2px; border-radius: 4px; background: var(--texte-2); }
+body.discret .marge-levier .expositions .piste i { min-width: 0; }

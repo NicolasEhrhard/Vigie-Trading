@@ -1790,3 +1790,17 @@ Limites :
 - Aucun fonds non coté n'a été suivi pour de vrai : la recherche de Yahoo a répondu pour des ETF, et rien pour le seul fonds essayé.
 
 Vérifié : tests, photographies des autres courtiers identiques sans réenregistrement ; ton vrai export lu, ajouté et coté en mémoire, sans rien en garder ; banc `scripts/etape14.html` (ajout, refus, remplacement, relevé ancien, retrait, deux contrats, mode discret, clair et sombre, 1 200 px) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie.
+
+## IG : la page Marge (27 décembre 2026)
+
+Fin du lot 122 de PLAN-12 (D14). Entre Positions et Historique : capital, marge utilisée et sa part du capital, disponible, exposition, perte si tous les marchés vont contre toi de 1, 2 et 5 %, exposition par marché. Un compte à la fois.
+
+Choix faits seul, à confirmer :
+
+1. La perte porte sur toute l'exposition : un achat et une vente ne se compensent pas. Les stops ne comptent pas, et la page le dit.
+2. L'exposition est ajoutée en quatrième chiffre (la maquette en montre trois).
+3. Deux positions d'un même marché font une seule barre.
+4. Un marché sans cours ou une autre devise que celle du compte : pas de perte ni de barres, avec la raison écrite.
+5. Ni numéro de version ni `NOUVEAUTES.md` : à faire à la publication.
+
+Vérifié : tests du cœur (dont la photographie, inchangée), `tsc`, banc `scripts/etape12.html` (un et deux comptes, mode discret, 800 px) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie, le vrai IG, le thème clair.
