@@ -1,13 +1,15 @@
-// The two pages of a connection of life insurance, and the figures they share.
+// The three pages of a connection of life insurance, and the figures they share.
 import { insuranceView, type InsuranceView } from "../../api";
 import { node } from "../courtiers/commun";
 import { createContractBilan } from "./bilan";
+import { createOperations } from "./operations";
 import { createPositions } from "./positions";
 
 export function createInsurancePages(onRead: (view: InsuranceView) => void) {
   const find = (id: string) => document.querySelector<HTMLElement>(id)!;
   const positions = createPositions(find("#positionsAssurance"));
-  const bilan = createContractBilan(find("#bilanAssurance"), () => refresh());
+  const bilan = createContractBilan(find("#bilanAssurance"));
+  const operations = createOperations(find("#operationsAssurance"));
   let connection = "";
   /** What is on the pages, to leave them alone when nothing changed. */
   let drawn = "";
@@ -23,11 +25,13 @@ export function createInsurancePages(onRead: (view: InsuranceView) => void) {
     drawn = now;
     positions.show(view);
     bilan.show(view);
+    operations.show(view);
   }
 
   function render(): void {
     positions.render();
     bilan.render();
+    operations.render();
   }
 
   return {
@@ -35,9 +39,8 @@ export function createInsurancePages(onRead: (view: InsuranceView) => void) {
     refresh,
     /** Draws again what is on screen: another page, the theme, the discreet mode. */
     render,
-    /** One of the two pages has just opened. */
+    /** One of the pages has just opened. */
     opened(): void {
-      bilan.leave();
       render();
     },
     /** Another connection opens, or none: nothing of the last one stays. */
@@ -46,6 +49,7 @@ export function createInsurancePages(onRead: (view: InsuranceView) => void) {
       drawn = "";
       positions.show(null);
       bilan.show(null);
+      operations.show(null);
       positions.choose(key ?? null);
       if (id) find("#positionsAssurance .centre-support").append(node("p", "attente", "Lecture du contrat…"));
     },

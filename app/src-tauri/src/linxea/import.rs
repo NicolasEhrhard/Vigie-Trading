@@ -1,5 +1,5 @@
-//! The import of an export of Linxea in two steps, as for XTB: `preview` says what would be added
-//! and writes nothing, `commit` writes it in one transaction. The file is read again at each
+//! The import of a statement of situation of Linxea in two steps: `preview` says what would be
+//! added and writes nothing, `commit` writes it in one transaction. The file is read again at each
 //! step: nothing of it is kept in between, nor its name afterwards.
 
 use chrono::NaiveDate;
@@ -9,11 +9,12 @@ use serde::Serialize;
 use crate::broker::catalogue::{LINXEA, LINXEA_CONNECTION};
 use crate::db::insurance::{self, Contract};
 use crate::db::{connections, repo};
+use crate::domain::insurance::{self as figures, Operation};
 use crate::error::AppError;
-use crate::views::insurance::{masked, opening};
+use crate::views::insurance::masked;
 use crate::workbook::invalid;
 
-use super::read;
+use super::{read, Read};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LinePreview {
@@ -24,18 +25,20 @@ pub struct LinePreview {
     pub amount: f64,
 }
 
-/// What the file says of one contract.
+/// What the file says of its contract.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContractPreview {
     pub product: String,
     pub number: String,
     pub day: NaiveDate,
-    /// Vigie already has a statement of that day: it would be replaced.
-    pub replaces: bool,
+    pub opened_on: NaiveDate,
+    /// How many operations it lists.
+    pub operations: usize,
+    pub paid: f64,
+    pub fees: f64,
     /// The latest statement Vigie has, when it is later than this one.
     pub later: Option<NaiveDate>,
-    pub opened_on: Option<NaiveDate>,
     pub lines: Vec<LinePreview>,
     pub total: f64,
 }
@@ -46,88 +49,101 @@ fn known(conn: &Connection, number: &str) -> Result<Option<Contract>, AppError> 
         .find(|contract| contract.number == number))
 }
 
+/// A statement lists every operation since the start: one that lacks some of those Vigie has is
+/// an older one, or not the same contract (D4).
+fn check_nothing_is_lost(conn: &Connection, read: &Read) -> Result<(), AppError> {
+    let Some(contract) = known(conn, &read.number)? else {
+        return Ok(());
+    };
+    let same = |a: &Operation, b: &Operation| {
+        a.day == b.day && a.label == b.label && (a.gross - b.gross).abs() < 0.005
+    };
+    let mut left: Vec<&Operation> = read.operations.iter().collect();
+    for kept in insurance::operations_of(conn, contract.id)? {
+        let Some(at) = left.iter().position(|one| same(one, &kept)) else {
+            return Err(invalid(
+                "Ce relevé ne contient pas toutes les opérations que Vigie connaît : il est sans doute plus ancien. Rien n'est ajouté.",
+            ));
+        };
+        left.remove(at);
+    }
+    Ok(())
+}
+
 pub fn preview(
     conn: &Connection,
     bytes: &[u8],
     today: NaiveDate,
-) -> Result<Vec<ContractPreview>, AppError> {
-    read(bytes, today)?
-        .into_iter()
-        .map(|read| {
-            let day = read.statement.day;
-            let known = known(conn, &read.number)?;
-            let (replaces, last) = match &known {
-                Some(contract) => (
-                    insurance::has_statement(conn, contract.id, day)?,
-                    insurance::statements_of(conn, contract.id)?
-                        .last()
-                        .map(|statement| statement.day),
-                ),
-                None => (false, None),
-            };
-            Ok(ContractPreview {
-                product: read.product,
-                number: masked(&read.number),
-                day,
-                replaces,
-                later: last.filter(|last| *last > day),
-                opened_on: known.and_then(|contract| contract.opened_on),
-                total: read.statement.total(),
-                lines: read
-                    .statement
-                    .lines
-                    .into_iter()
-                    .map(|line| LinePreview {
-                        name: line.name,
-                        isin: line.isin,
-                        units: line.units.map(|units| units.count),
-                        price: line.units.map(|units| units.price),
-                        amount: line.amount,
-                    })
-                    .collect(),
+) -> Result<ContractPreview, AppError> {
+    let read = read(bytes, today)?;
+    check_nothing_is_lost(conn, &read)?;
+    let later = match known(conn, &read.number)? {
+        Some(contract) => insurance::statements_of(conn, contract.id)?
+            .last()
+            .map(|statement| statement.day)
+            .filter(|last| *last > read.statement.day),
+        None => None,
+    };
+    Ok(ContractPreview {
+        number: masked(&read.number),
+        product: read.product,
+        day: read.statement.day,
+        opened_on: read.opened_on,
+        operations: read.operations.len(),
+        paid: figures::paid(&read.operations),
+        fees: figures::fees(&read.operations)
+            .iter()
+            .map(|(_, amount)| amount)
+            .sum(),
+        later,
+        total: read.statement.total(),
+        lines: read
+            .statement
+            .lines
+            .into_iter()
+            .map(|line| LinePreview {
+                name: line.name,
+                isin: line.isin,
+                units: line.units.map(|units| units.count),
+                price: line.units.map(|units| units.price),
+                amount: line.amount,
             })
-        })
-        .collect()
+            .collect(),
+    })
 }
 
-/// Adds the statements of the file, all of them or none. `replace` agrees to lose the one of the
-/// same day. `openings` holds the day each contract was opened, in the order of the preview.
+/// The search of a price needs the instrument; the one Vigie knows is left as it is.
+fn seed(conn: &Connection, isin: &str, name: &str) -> Result<(), AppError> {
+    if repo::instrument_get(conn, isin)?.is_none() {
+        let etf = name.split_whitespace().any(|word| word == "ETF");
+        repo::instrument_seed(conn, isin, name, if etf { "ETF" } else { "OTHER" })?;
+    }
+    Ok(())
+}
+
+/// Adds the statement of the file and its operations, all or nothing.
 pub fn commit(
     conn: &mut Connection,
     bytes: &[u8],
-    replace: bool,
-    openings: &[Option<NaiveDate>],
     now: i64,
     today: NaiveDate,
 ) -> Result<(), AppError> {
-    let contracts = read(bytes, today)?;
+    let read = read(bytes, today)?;
     let tx = conn.transaction()?;
+    check_nothing_is_lost(&tx, &read)?;
     connections::ensure(&tx, LINXEA_CONNECTION, LINXEA, "Linxea", "LIVE", now)?;
-    for (at, contract) in contracts.iter().enumerate() {
-        let id =
-            insurance::contract_save(&tx, LINXEA_CONNECTION, &contract.number, &contract.product)?;
-        if !replace && insurance::has_statement(&tx, id, contract.statement.day)? {
-            return Err(invalid(
-                "Un relevé du même jour est déjà dans Vigie. Rien n'est ajouté.",
-            ));
+    let id = insurance::contract_save(&tx, LINXEA_CONNECTION, &read.number, &read.product)?;
+    insurance::statement_save(&tx, id, &read.statement, now)?;
+    insurance::operations_replace(&tx, id, &read.operations)?;
+    insurance::set_opened_on(&tx, id, Some(read.opened_on))?;
+    for line in &read.statement.lines {
+        if let Some(isin) = &line.isin {
+            seed(&tx, isin, &line.name)?;
         }
-        insurance::statement_save(&tx, id, &contract.statement, now)?;
-        if let Some(day) = openings.get(at).copied().flatten() {
-            insurance::set_opened_on(&tx, id, Some(opening(day, today)?))?;
-        }
-        // The search of a price needs the instrument; the one Vigie knows is left as it is.
-        for line in &contract.statement.lines {
-            if let Some(isin) = &line.isin {
-                if repo::instrument_get(&tx, isin)?.is_none() {
-                    let etf = line.name.split_whitespace().any(|word| word == "ETF");
-                    repo::instrument_seed(
-                        &tx,
-                        isin,
-                        &line.name,
-                        if etf { "ETF" } else { "OTHER" },
-                    )?;
-                }
-            }
+    }
+    for movement in read.operations.iter().flat_map(|one| &one.movements) {
+        if let Some(isin) = &movement.isin {
+            seed(&tx, isin, &movement.name)?;
         }
     }
     insurance::stamp(&tx, LINXEA_CONNECTION, now)?;
@@ -158,8 +174,8 @@ mod tests {
         day("2026-12-25")
     }
 
-    fn add(conn: &mut Connection, name: &str, replace: bool) -> Result<(), AppError> {
-        commit(conn, &sample(name), replace, &[], NOW, today())
+    fn add(conn: &mut Connection, name: &str) -> Result<(), AppError> {
+        commit(conn, &sample(name), NOW, today())
     }
 
     /// By its name: the order of the list follows the clock.
@@ -168,36 +184,36 @@ mod tests {
         rows.find(|row| row.id == LINXEA_CONNECTION).unwrap()
     }
 
-    fn value(conn: &Connection) -> f64 {
-        let view = insurance_of(conn, LINXEA_CONNECTION).unwrap().unwrap();
-        (view.value * 100.0).round() / 100.0
+    fn cents(value: f64) -> f64 {
+        (value * 100.0).round() / 100.0
     }
 
     #[tokio::test]
     async fn a_statement_is_previewed_then_added() {
         let db = Db::open_in_memory().unwrap();
         db.call(|conn| {
-            let bytes = sample("complet.xlsx");
+            let bytes = sample("releve.pdf");
             let found = preview(conn, &bytes, today())?;
-            assert_eq!(found.len(), 1);
-            assert_eq!(found[0].number, "•••0002");
-            assert_eq!(found[0].lines.len(), 4);
-            assert!(!found[0].replaces && found[0].later.is_none());
+            assert_eq!(found.number, "•••0002");
+            assert_eq!((found.operations, found.lines.len()), (8, 1));
+            assert_eq!(found.opened_on, day("2026-03-03"));
+            assert_eq!((cents(found.paid), cents(found.fees)), (1400.0, 5.32));
             // Nothing was written.
             assert!(insurance_of(conn, LINXEA_CONNECTION)?.is_none());
             assert_eq!(connections::list(conn)?.len(), 1);
 
-            let opened = [Some(day("2021-05-14"))];
-            commit(conn, &bytes, false, &opened, NOW, today())?;
-            assert!((value(conn) - found[0].total).abs() < 0.005);
+            commit(conn, &bytes, NOW, today())?;
+            let view = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
+            assert_eq!(cents(view.value), 1564.76);
+            let contract = &view.contracts[0];
+            assert_eq!(contract.opened_on, Some(day("2026-03-03")));
+            assert_eq!(contract.eight_years, Some(day("2034-03-03")));
+            let account = contract.account.as_ref().unwrap();
+            assert_eq!((account.paid, account.withdrawn), (1400.0, 0.0));
+            assert_eq!(cents(account.gain.amount), 164.76);
+            assert_eq!(cents(view.account.as_ref().unwrap().amount), 164.76);
             let row = linxea(conn);
             assert_eq!((row.id.as_str(), row.last_sync_at), ("linxea", Some(NOW)));
-            // 18 December 2026 at noon.
-            assert_eq!(row.data_as_of, Some(1_797_595_200));
-            assert_eq!(
-                preview(conn, &bytes, today())?[0].opened_on,
-                Some(day("2021-05-14"))
-            );
             // Nothing entered the tables of the other brokers.
             for table in ["accounts", "transactions", "broker_positions"] {
                 let count: i64 =
@@ -206,6 +222,10 @@ mod tests {
                     })?;
                 assert_eq!(count, 0, "{table}");
             }
+            // The same file again changes nothing.
+            add(conn, "releve.pdf")?;
+            let again = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
+            assert_eq!(again.contracts, view.contracts);
             Ok(())
         })
         .await
@@ -213,37 +233,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_same_day_is_only_replaced_when_agreed() {
+    async fn an_older_statement_is_refused_and_a_later_one_taken() {
         let db = Db::open_in_memory().unwrap();
         db.call(|conn| {
-            add(conn, "complet.xlsx", false)?;
-            let before = value(conn);
-            assert!(preview(conn, &sample("meme-jour.xlsx"), today())?[0].replaces);
-            assert!(add(conn, "meme-jour.xlsx", false).is_err());
-            assert_eq!(value(conn), before);
-            add(conn, "meme-jour.xlsx", true)?;
-            // 70 units instead of 62.41837.
-            assert!((value(conn) - before - (7689.5 - 6856.66)).abs() < 0.005);
-            Ok(())
-        })
-        .await
-        .unwrap();
-    }
-
-    #[tokio::test]
-    async fn an_older_statement_adds_a_point_and_changes_nothing_else() {
-        let db = Db::open_in_memory().unwrap();
-        db.call(|conn| {
-            add(conn, "complet.xlsx", false)?;
-            let before = value(conn);
-            let found = preview(conn, &sample("avant.xlsx"), today())?;
-            assert_eq!(found[0].later, Some(day("2026-12-18")));
-            add(conn, "avant.xlsx", false)?;
-            assert_eq!(value(conn), before);
-            let view = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
-            assert_eq!(view.contracts[0].statements.len(), 2);
-            assert_eq!(view.contracts[0].day, day("2026-12-18"));
-            assert_eq!(linxea(conn).data_as_of, Some(1_797_595_200));
+            add(conn, "avant.pdf")?;
+            add(conn, "releve.pdf")?;
+            let kept = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
+            assert_eq!(kept.contracts[0].statements.len(), 2);
+            assert!(preview(conn, &sample("avant.pdf"), today()).is_err());
+            assert!(add(conn, "avant.pdf").is_err());
+            assert_eq!(insurance_of(conn, LINXEA_CONNECTION)?.unwrap(), kept);
             Ok(())
         })
         .await
@@ -254,18 +253,7 @@ mod tests {
     async fn a_refused_file_and_a_removal_leave_the_rest_alone() {
         let db = Db::open_in_memory().unwrap();
         db.call(|conn| {
-            assert!(add(conn, "montant-faux.xlsx", false).is_err());
-            // A wrong day of opening refuses everything.
-            let tomorrow = [Some(day("2026-12-26"))];
-            assert!(commit(
-                conn,
-                &sample("complet.xlsx"),
-                false,
-                &tomorrow,
-                NOW,
-                today()
-            )
-            .is_err());
+            assert!(add(conn, "rachat.pdf").is_err());
             assert_eq!(connections::list(conn)?.len(), 1);
 
             conn.execute_batch(
@@ -273,21 +261,24 @@ mod tests {
                  INSERT INTO broker_positions(account_id, isin, qty, synced_at)
                  VALUES('ACC', 'IE00B4L5Y983', 3, 1);",
             )?;
-            add(conn, "deux-contrats.xlsx", false)?;
-            assert_eq!(
-                insurance_of(conn, LINXEA_CONNECTION)?
-                    .unwrap()
-                    .contracts
-                    .len(),
-                2
-            );
+            add(conn, "releve.pdf")?;
+            add(conn, "autre-contrat.pdf")?;
+            let view = insurance_of(conn, LINXEA_CONNECTION)?.unwrap();
+            assert_eq!(view.contracts.len(), 2);
             imports::remove(conn, LINXEA_CONNECTION)?;
             assert!(insurance_of(conn, LINXEA_CONNECTION)?.is_none());
             assert_eq!(connections::list(conn)?.len(), 1);
-            let kept: i64 = conn.query_row("SELECT count(*) FROM broker_positions", [], |row| {
-                row.get(0)
-            })?;
-            assert_eq!(kept, 1);
+            for (table, rows) in [
+                ("broker_positions", 1),
+                ("ins_operations", 0),
+                ("ins_movements", 0),
+            ] {
+                let count: i64 =
+                    conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                        row.get(0)
+                    })?;
+                assert_eq!(count, rows, "{table}");
+            }
             Ok(())
         })
         .await

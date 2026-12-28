@@ -46,7 +46,7 @@ pub const LINXEA: &str = "LINXEA";
 /// The identifier of the connection of Linxea.
 pub const LINXEA_CONNECTION: &str = "linxea";
 
-/// Linxea: the file its clients export, a picture of their contracts (PLAN-14).
+/// Linxea: the statement of situation its clients download (PLAN-15).
 pub const LINXEA_CAPABILITIES: Capabilities = Capabilities {
     access: AccessKind::FileImport,
     families: &[Family::Insurance],

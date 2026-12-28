@@ -252,15 +252,16 @@ XTB n'a pas d'interface ouverte à ses clients : Vigie lit **le fichier Excel** 
 - **Retirer XTB** efface ses comptes et ses opérations, rien d'un autre courtier. Le fichier de la personne n'est ni copié ni touché.
 - **Les tests de photographie** : `photographie_de_xtb` importe `complet.xlsx` sur la base figée et compare les pages à `tests/photographie/attendu-xtb/`.
 
-## L'assurance vie de Linxea (étape 14)
+## L'assurance vie de Linxea (étapes 14 et 15)
 
-Linxea n'a pas d'interface ouverte à ses clients : Vigie lit **l'export Excel** que la personne donne, et ne fait **aucun appel réseau à Linxea**. Le fichier est décrit dans [linxea.md](linxea.md), les échantillons inventés sont dans `linxea-samples/`.
+Linxea n'a pas d'interface ouverte à ses clients : Vigie lit **le Relevé de Situation PDF** que la personne donne, et ne fait **aucun appel réseau à Linxea**. Le fichier est décrit dans [linxea.md](linxea.md), les échantillons inventés sont dans `linxea-samples/`.
 
-- **Une photo, pas des opérations.** L'export dit ce que le contrat détient un jour donné. La famille `INSURANCE` a donc ses propres tables, `ins_contracts`, `ins_statements` et `ins_lines` (format 13), et rien n'entre dans `accounts`, `transactions` ni `broker_positions`.
-- **La lecture** (`linxea/statement.rs`) : colonnes cherchées par nom ; parts × valeur de part doit redonner le montant. Au moindre doute, le fichier entier est refusé. Le tableur est ouvert par `workbook.rs`, commun avec XTB.
-- **L'ajout** (`linxea/import.rs`) : `preview` n'écrit rien ; `commit` écrit tout ou rien. Un relevé du même jour n'est remplacé que sur accord. Un relevé plus ancien n'ajoute qu'un point aux courbes.
-- **Le gain** (`domain/insurance.rs`) : parts × (cours − prix de revient), sur les supports détenus dont le prix de revient est connu. Ce n'est pas le gain depuis l'ouverture : le fichier ne donne ni versements ni rachats.
-- **Les cours** (`sync/quotes.rs`, `follow_insured`) : clôtures par ISIN, sur la place d'OpenFIGI, sinon celle que la recherche de Yahoo donne pour un fonds non coté. Une place n'est gardée que si sa clôture du jour du relevé est à 1 % près de la valeur de part. Sinon la valeur du relevé reste, jamais 0 €. Un titre qu'un autre courtier suit déjà garde la place choisie pour lui.
-- **Les écrans** (`views/insurance.rs`, `ui/assurance/`) : Positions et Bilan, des pages à part. Le numéro du contrat ne sort de la base que masqué.
-- **Retirer Linxea** (`import_remove`) efface ses relevés, rien d'un autre courtier. Cette commande refuse une connexion qui ne vient pas d'un fichier.
+- **Ses propres tables.** La famille `INSURANCE` a `ins_contracts`, `ins_statements`, `ins_lines` (format 13), `ins_operations` et `ins_movements` (format 14). Rien n'entre dans `accounts`, `transactions` ni `broker_positions`.
+- **La lecture** (`linxea/pdf.rs` puis `linxea/statement.rs`) : au moindre doute, le fichier entier est refusé. La bibliothèque `lopdf` n'ouvre que le texte.
+- **L'ajout** (`linxea/import.rs`) : `preview` n'écrit rien ; `commit` écrit tout ou rien. Chaque relevé remplace les opérations du contrat ; un relevé qui en contient moins que Vigie est refusé.
+- **Deux gains** (`domain/insurance.rs`, `views/insurance.rs`) : par support, parts × (cours − prix de revient) ; pour le contrat, valeur − versé, frais et supports vendus compris. Un contrat ajouté depuis l'ancien export Excel n'a que le premier jusqu'à son premier relevé.
+- **La courbe** : chaque jour, les parts détenues × clôture, plus le fonds en euros. Sans clôture qui s'accorde avec les opérations, le dernier prix donné par l'assureur.
+- **Les cours** (`sync/quotes.rs`, `follow_insured`) : clôtures par ISIN, supports vendus compris. Une place n'est gardée que si sa clôture est à 1 % près de la valeur de part le même jour.
+- **Les écrans** (`ui/assurance/`) : Positions, Bilan et Opérations. Le numéro du contrat ne sort de la base que masqué.
+- **Retirer Linxea** (`import_remove`) efface ses relevés et ses opérations, rien d'un autre courtier.
 - **La photographie** : `photographie_de_linxea` compare les réponses à `attendu-linxea/` ; `photographie_des_ecrans_avec_une_assurance_vie` prouve que les pages de Trade Republic ne changent pas d'un octet.

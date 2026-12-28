@@ -101,10 +101,8 @@
 /* Le relevé d'une assurance vie. */
 .dialogue-courtiers:has(.import-releve .supports) { width: min(640px, calc(100% - 32px)); }
 .import-releve p.note, .import-releve p.avis { margin: 12px 0 0; }
-.import-releve .supports th { padding: 7px 10px; font-size: 13px; font-weight: 400; text-align: left; color: var(--texte-2); }
 .import-releve .supports .num { text-align: right; white-space: nowrap; }
 .import-releve .supports tbody tr:first-child td { border-top: 1px solid var(--trait); }
+.import-releve .supports .sous { display: block; font-size: 13px; color: var(--texte-2); }
 .import-releve .supports tfoot td { border-top: 1px solid var(--trait); font-weight: 600; }
-.import-releve .champ-date { display: block; margin: 16px 0 0; color: var(--texte-2); font-size: 14px; }
-.import-releve .champ-date input { display: block; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau-2); color: var(--texte); font: inherit; }
 .import-releve .actions-dialogue { justify-content: space-between; }

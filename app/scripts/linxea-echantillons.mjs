@@ -1,82 +1,166 @@
-// Fabrique les échantillons de `docs/linxea-samples/` : la forme de l'export Excel de Linxea (docs/linxea.md),
-// avec un contrat, des parts et des montants INVENTÉS. Lancer : node scripts/linxea-echantillons.mjs
+// Fabrique les échantillons de `docs/linxea-samples/` : la forme du « Relevé de Situation » PDF de
+// Linxea (docs/linxea.md), avec un contrat, des parts et des montants INVENTÉS. Lancer :
+// node scripts/linxea-echantillons.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { X, zip } from './zip.mjs';
+import { deflateSync } from 'node:zlib';
 
 const DOSSIER = new URL('../docs/linxea-samples/', import.meta.url);
-const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const PAQUET = 'http://schemas.openxmlformats.org/package/2006';
-const lettre = (i) => String.fromCharCode(65 + i);
 
-/** Comme Linxea : préfixe `x:`, textes dans les cellules, aucun texte partagé, `dimension` faux. */
-function classeur(nom, lignes) {
-  const cellule = (v, ref) => typeof v === 'number'
-    ? `<x:c r="${ref}" s="2"><x:v>${v}</x:v></x:c>`
-    : `<x:c r="${ref}" t="str">${v === '' ? '<x:v />' : `<x:v>${X(v)}</x:v>`}</x:c>`;
-  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
-  const tete = '<?xml version="1.0" encoding="utf-8"?>';
-  return zip([
-    ['xl/workbook.xml', `${tete}<x:workbook xmlns:x="${NS}"><x:sheets><x:sheet name="${X(nom)}" sheetId="1" r:id="R1" xmlns:r="${REL}" /></x:sheets></x:workbook>`],
-    ['xl/styles.xml', `${tete}<x:styleSheet xmlns:x="${NS}"><x:fonts><x:font /><x:font><x:b /></x:font></x:fonts><x:fills><x:fill /></x:fills><x:borders><x:border /></x:borders><x:cellXfs><x:xf /><x:xf fontId="1" /><x:xf numFmtId="4" applyNumberFormat="1" /></x:cellXfs></x:styleSheet>`],
-    ['xl/worksheets/sheet1.xml', `${tete}<x:worksheet xmlns:x="${NS}"><x:dimension ref="A1" /><x:sheetData>${lignes.map((l, i) => `<x:row r="${i + 1}">${l.map((v, c) => cellule(v, lettre(c) + (i + 1))).join('')}</x:row>`).join('')}</x:sheetData></x:worksheet>`],
-    ['_rels/.rels', `${tete}<Relationships xmlns="${PAQUET}/relationships"><Relationship Type="${REL}/officeDocument" Target="/xl/workbook.xml" Id="R0" /></Relationships>`],
-    ['xl/_rels/workbook.xml.rels', `${tete}<Relationships xmlns="${PAQUET}/relationships"><Relationship Type="${REL}/worksheet" Target="/xl/worksheets/sheet1.xml" Id="R1" /><Relationship Type="${REL}/styles" Target="/xl/styles.xml" Id="R2" /></Relationships>`],
-    ['[Content_Types].xml', `${tete}<Types xmlns="${PAQUET}/content-types"><Default Extension="xml" ContentType="${type}sheet.main+xml" /><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" /><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${type}worksheet+xml" /><Override PartName="/xl/styles.xml" ContentType="${type}styles+xml" /></Types>`],
-  ]);
+/** Les octets WinAnsi d'un texte, échappés pour une chaîne de PDF. */
+const chaine = (texte) => [...texte].map((c) => {
+  const code = c === '€' ? 0x80 : c === '’' ? 0x92 : c.charCodeAt(0);
+  if (code > 255) throw new Error(`hors de WinAnsi : ${c}`);
+  if (c === '(' || c === ')' || c === '\\') return `\\${c}`;
+  return code < 127 && code >= 32 ? c : `\\${code.toString(8).padStart(3, '0')}`;
+}).join('');
+
+/** `pages` : pour chacune, des lignes `[y depuis le haut, [x, texte], ...]`. */
+function pdf(pages) {
+  const objets = [];
+  const ajoute = (corps) => objets.push(corps);
+  ajoute('<< /Type /Catalog /Pages 2 0 R >>');
+  ajoute(null); // les pages, une fois connues
+  ajoute('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>');
+  const enfants = [];
+  for (const lignes of pages) {
+    const contenu = lignes.flatMap(([y, ...cellules]) => cellules.map(([x, texte]) =>
+      `BT 1 0 0 1 ${x} ${(842 - y).toFixed(1)} Tm /F1 8 Tf (${chaine(texte)}) Tj ET`)).join('\n');
+    const comprime = deflateSync(Buffer.from(contenu, 'latin1'));
+    ajoute(Buffer.concat([Buffer.from(`<< /Length ${comprime.length} /Filter /FlateDecode >>\nstream\n`), comprime, Buffer.from('\nendstream')]));
+    ajoute(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objets.length} 0 R >>`);
+    enfants.push(`${objets.length} 0 R`);
+  }
+  objets[1] = `<< /Type /Pages /Kids [${enfants.join(' ')}] /Count ${enfants.length} >>`;
+  const morceaux = [Buffer.from('%PDF-1.4\n')];
+  const places = [];
+  let taille = morceaux[0].length;
+  objets.forEach((corps, i) => {
+    places.push(taille);
+    const objet = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.from(corps), Buffer.from('\nendobj\n')]);
+    morceaux.push(objet);
+    taille += objet.length;
+  });
+  const table = places.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('');
+  morceaux.push(Buffer.from(`xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${table}trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${taille}\n%%EOF\n`));
+  return Buffer.concat(morceaux);
 }
 
-const FEUILLE = 'Tous les comptes';
-const ENTETES = ['Placement', 'N° Contrat', 'Titulaire 1', 'Titulaire 2', 'Produit', 'Catégorie', 'Sous-catégorie', 'Nom du support', 'ISIN', 'Nbre de parts', 'Dernière cotation', 'Date', 'Somme en Compte', 'Plus ou Moins Value', 'Prix de Revient Moyen',
-  'Perf.% Deb. année', 'Perf.% 1 sem.', 'Perf.% 1 mois', 'Perf.% 6 mois', 'Perf.% 3 ans', 'Perf.% 5 ans', 'Perf.% 10 ans'];
-const COL = Object.fromEntries(ENTETES.map((t, i) => [t, i]));
-const r2 = (x) => Math.round(x * 100) / 100;
+const fr = (x, d = 2) => x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f/g, ' ');
+const eur = (x) => `${fr(x)} €`;
 
-const MONDE = ['Fonds Actions', 'Actions Internationales', 'iShares Core MSCI World', 'IE00B4L5Y983'];
-const CARMIGNAC = ['Fonds Actions', 'Actions Internationales', 'Carmignac Investissement', 'FR0010148981'];
-const PIERRE = ['Immobilier', 'SCPI', 'SCPI Exemple Pierre', ''];
-const EUROS = ['Fonds en euros', '', 'Fonds Euro Exemple', ''];
+const MONDE = 'iShares Core MSCI World (IE00B4L5Y983)';
+const EMERGENTS = 'iShares Core MSCI EM IMI (IE00BKM4GZ66)';
+const EUROS = 'Fonds Euro Exemple';
+/** Un mouvement : support, montant net, valeur de part et parts (absentes d'un fonds en euros). */
+const m = (support, montant, part, parts) => ({ support, montant, part, parts });
+const op = (nom, jour, brut, ...mouvements) => ({ nom, jour, brut, mouvements });
 
-/** Une ligne de l'export : les montants suivent des parts, de la cotation et du prix de revient. */
-function ligne([categorie, sous, nom, isin], parts, cote, date, pru, contrat = '10000002', produit = 'Linxea Spirit 2') {
-  return ['Assurance vie', contrat, 'TITULAIRE INVENTÉ', '', produit, categorie, sous, nom, isin,
-    parts.toFixed(6), cote, date, r2(parts * cote), r2(parts * (cote - pru)), pru, '', '1,250000 %', '-0,500000 %', '', '', '', ''];
-}
-/** Un fonds en euros sans parts : forme SUPPOSÉE, jamais vue dans un vrai export. */
-const sansParts = ([categorie, sous, nom, isin], somme) =>
-  ['Assurance vie', '10000002', 'TITULAIRE INVENTÉ', '', 'Linxea Spirit 2', categorie, sous, nom, isin, '', '', '', somme, '', '', '', '', '', '', '', '', ''];
-
-const COMPLET = [
-  ligne(MONDE, 62.41837, 109.85, '18/12/2026', 96.2),
-  ligne(CARMIGNAC, 1.2431, 2994.1, '17/12/2026', 2612.4),
-  ligne(PIERRE, 24.50216, 198, '30/09/2026', 201.1),
-  sansParts(EUROS, 6214.3),
+const OPERATIONS = [
+  op('Versement initial', '03/03/2026', 1000, m(EUROS, 1000)),
+  op('Arbitrage de fin de délai de renonciation', '02/04/2026', 1000, m(EUROS, -1000), m(MONDE, 600, 96, 6.25), m(EMERGENTS, 400, 32, 12.5)),
+  op('Arbitrage ponctuel', '14/05/2026', 390, m(EMERGENTS, -390, 31.2, -12.5), m(MONDE, 390, 97.5, 4)),
+  op('Versement libre programmé', '15/06/2026', 200, m(MONDE, 200, 100, 2)),
+  op('Frais de gestion sur UC', '18/06/2026', -1.55, m(MONDE, -1.55, 101.2, -0.01531)),
+  op('Versement libre programmé', '15/09/2026', 200, m(MONDE, 200, 104, 1.92308)),
+  op('Frais de gestion sur UC', '17/09/2026', -1.85, m(MONDE, -1.85, 104.5, -0.0177)),
+  op('Frais de gestion sur UC', '16/12/2026', -1.92, m(MONDE, -1.92, 108.4, -0.01768)),
 ];
-/** `lignes` avec une cellule changée. */
-const change = (lignes, rang, colonne, valeur) => lignes.map((l, i) => (i === rang ? l.map((v, c) => (c === COL[colonne] ? valeur : v)) : l));
-const export_ = (lignes, entetes = ENTETES) => classeur(FEUILLE, [entetes, ...lignes]);
+
+const PIED = [
+  [728, [39.5, 'Page 1 / 1']],
+  [749.5, [33, "Ce document n'a pas de valeur contractuelle."]],
+];
+const entete = (numero) => [
+  [155, [332, 'MADAME PERSONNE INVENTÉE']],
+  [195.8, [33, 'Votre contrat LINXEA Spirit 2']],
+  [207.3, [33, `Votre numéro de contrat : ${numero}`]],
+  [218.8, [33, "Date d'effet : 3 mars 2026"]],
+  [251.3, [33, 'PARIS, le 24 décembre 2026']],
+  [274.1, [33, 'Objet : Relevé de Situation']],
+];
+
+/** La situation : `{ nom, part, jour, parts, valeur, pru }` ; sans `part`, un fonds en euros. */
+function premiere(numero, arrete, supports, total) {
+  const lignes = [...entete(numero), [406, [213, `SITUATION AU ${arrete}`]], [440, [30, 'Gestion libre']], [459, [124, 'Support'], [535.5, '%']]];
+  let y = 481;
+  for (const s of supports) {
+    const [nom, code] = s.nom.includes(' (') ? [s.nom.slice(0, s.nom.lastIndexOf(' (')), s.nom.slice(s.nom.lastIndexOf(' (') + 1)] : [s.nom, ''];
+    const chiffres = s.part === undefined
+      ? [[482, eur(s.valeur)], [544, '100 %']]
+      : [[292, eur(s.part)], [322, s.jour], [400, fr(s.parts, 5)], [482, eur(s.valeur)], [544, '100 %']];
+    // Un nom long tient sur deux lignes, autour de celle des chiffres, comme dans le vrai.
+    if (code) lignes.push([y - 4.6, [30, nom]], [y, ...chiffres], [y + 4.6, [30, code]]);
+    else lignes.push([y, [30, nom], ...chiffres]);
+    y += 20;
+  }
+  lignes.push([y, [30, `Montant de la valeur atteinte au ${arrete}`], [475, eur(total)]]);
+  return [...lignes, ...PIED];
+}
+
+function revient(supports) {
+  const lignes = [[83, [238, 'Contrat n° inventé']], [117, [176, 'PRIX DE REVIENT MOYEN AU 24 DÉCEMBRE 2026']], [174, [139, 'Support']]];
+  let y = 196;
+  for (const s of supports.filter((x) => x.pru)) {
+    lignes.push([y, [30, s.nom], [350, eur(s.pru)], [446, eur(s.parts * (s.part - s.pru))], [542, '2,48 %']]);
+    y += 13;
+  }
+  lignes.push([y + 4, [33, '* Le PRM représente le prix d’achat moyen d’un support, frais de gestion déduits.']]);
+  lignes.push([303, [38, 'Valeur de rachat*'], [522, eur(supports.reduce((t, s) => t + s.valeur, 0))]]);
+  return lignes;
+}
+
+/** Les opérations, sur autant de pages qu'il faut : une opération peut passer d'une page à l'autre. */
+function detail(pages, operations) {
+  let lignes = pages[pages.length - 1];
+  lignes.push([379, [233, 'DÉTAIL DES OPÉRATIONS']], [391, [33, "Liste des opérations réalisées depuis l'origine de votre contrat."]]);
+  let y = 421;
+  const place = (haut, ...cellules) => {
+    if (y + haut > 700) {
+      lignes.push(...PIED);
+      lignes = [[83, [238, 'Contrat n° inventé']]];
+      pages.push(lignes);
+      y = 114;
+    }
+    lignes.push([y, ...cellules]);
+    y += haut;
+  };
+  for (const o of operations) {
+    place(17, [33, o.nom], [250, `Date de valeur : ${o.jour}`], [480, `Montant brut : ${eur(o.brut)}`]);
+    place(18, [30, 'Gestion libre']);
+    place(18, [139, 'Support'], [282, 'Montant net en euros'], [449, 'Nombre de parts']);
+    for (const x of o.mouvements) {
+      place(13, [30, x.support], [329, eur(x.montant)],
+        ...(x.part === undefined ? [] : [[412, eur(x.part)], [486, fr(x.parts, 5)]]), [524, o.jour]);
+    }
+    y += 19;
+  }
+  lignes.push(...PIED);
+  lignes = [[83, [238, 'Contrat n° inventé']], [125, [53, "Toujours attentifs au suivi de votre dossier, nous restons à votre disposition."]]];
+  pages.push(lignes);
+}
+
+function releve({ numero = '10000002', arrete = '24 DÉCEMBRE 2026', supports, total, operations }) {
+  const pages = [premiere(numero, arrete, supports, total ?? supports.reduce((t, s) => t + s.valeur, 0)), revient(supports)];
+  detail(pages, operations);
+  return pdf(pages);
+}
+
+const monde = (parts, part, jour, pru) => ({ nom: MONDE, parts, part, jour, valeur: Math.round(parts * part * 100) / 100, pru });
+const COMPLET = { supports: [monde(14.12239, 110.8, '24/12/2026', 98.07)], operations: OPERATIONS };
+const change = (rang, patch) => OPERATIONS.map((o, i) => (i === rang ? { ...o, ...patch } : o));
 
 mkdirSync(DOSSIER, { recursive: true });
 const ecrire = (nom, octets) => writeFileSync(new URL(nom, DOSSIER), octets);
-ecrire('un-support.xlsx', export_([ligne(MONDE, 62.41837, 109.85, '18/12/2026', 96.2)]));
-ecrire('complet.xlsx', export_(COMPLET));
-// Trois mois plus tôt : moins de parts, pas encore de Carmignac.
-ecrire('avant.xlsx', export_([
-  ligne(MONDE, 55.1, 104.3, '18/09/2026', 95.1),
-  ligne(PIERRE, 24.55, 198, '30/06/2026', 201.1),
-  sansParts(EUROS, 6010.1),
-]));
-// Le même jour que `complet.xlsx`, avec d'autres parts.
-ecrire('meme-jour.xlsx', export_([ligne(MONDE, 70, 109.85, '18/12/2026', 97), ...COMPLET.slice(1)]));
-ecrire('deux-lignes.xlsx', export_([ligne(MONDE, 40, 109.85, '18/12/2026', 96.2), ligne(MONDE, 22.41837, 109.85, '18/12/2026', 99)]));
-ecrire('deux-contrats.xlsx', export_([...COMPLET, ligne(MONDE, 10, 109.85, '16/12/2026', 100, '20000003', 'Linxea Exemple')]));
-// Les colonnes dans l'ordre inverse : elles se cherchent par leur nom.
-const inverse = (l) => [...l].reverse();
-ecrire('autre-ordre.xlsx', export_(COMPLET.map(inverse), inverse(ENTETES)));
-ecrire('colonne-absente.xlsx', export_(COMPLET, ENTETES.map((t) => (t === 'ISIN' ? 'Code' : t))));
-ecrire('montant-faux.xlsx', export_(change(COMPLET, 1, 'Somme en Compte', 3999.99)));
-ecrire('parts-illisibles.xlsx', export_(change(COMPLET, 0, 'Nbre de parts', 'soixante')));
-ecrire('date-illisible.xlsx', export_(change(COMPLET, 0, 'Date', '18 décembre')));
-ecrire('sans-date.xlsx', export_([sansParts(EUROS, 6214.3)]));
-ecrire('vide.xlsx', export_([]));
-ecrire('etranger.xlsx', classeur('Feuil1', [['Date', 'Libellé'], ['01/01/2026', 'Un autre tableau']]));
+
+ecrire('releve.pdf', releve(COMPLET));
+ecrire('avant.pdf', releve({ arrete: '15 SEPTEMBRE 2026', supports: [monde(14.15777, 104, '15/09/2026', 97.9)], operations: OPERATIONS.slice(0, 6) }));
+// Un fonds en euros sans parts, avec ses intérêts : forme SUPPOSÉE, jamais vue dans un vrai relevé.
+ecrire('autre-contrat.pdf', releve({ numero: '20000003', supports: [{ nom: EUROS, valeur: 512.3 }], operations: [op('Versement initial', '05/05/2026', 500, m(EUROS, 500))] }));
+ecrire('rachat.pdf', releve({ ...COMPLET, operations: [...OPERATIONS, op('Rachat partiel', '18/12/2026', -100, m(MONDE, -100, 109.9, -0.90992))] }));
+ecrire('parts-fausses.pdf', releve({ ...COMPLET, supports: [monde(15, 110.8, '24/12/2026', 98.07)] }));
+ecrire('montant-faux.pdf', releve({ ...COMPLET, operations: change(3, { mouvements: [m(MONDE, 250, 100, 2)] }) }));
+ecrire('arbitrage-faux.pdf', releve({ ...COMPLET, operations: change(2, { mouvements: [m(MONDE, 390, 97.5, 4)] }) }));
+ecrire('total-faux.pdf', releve({ ...COMPLET, total: 2000 }));
+ecrire('sans-operation.pdf', releve({ ...COMPLET, operations: [] }));
+ecrire('etranger.pdf', pdf([[[100, [30, 'Une facture inventée']], [120, [30, 'Total'], [400, '12,00 €']]]]));
+console.log('Échantillons écrits dans docs/linxea-samples/');

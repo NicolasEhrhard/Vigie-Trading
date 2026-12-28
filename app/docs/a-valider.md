@@ -1804,3 +1804,23 @@ Choix faits seul, à confirmer :
 5. Ni numéro de version ni `NOUVEAUTES.md` : à faire à la publication.
 
 Vérifié : tests du cœur (dont la photographie, inchangée), `tsc`, banc `scripts/etape12.html` (un et deux comptes, mode discret, 800 px) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie, le vrai IG, le thème clair.
+
+## Étape 15 — Lots 146 à 152 : le relevé de situation de Linxea (28 décembre 2026)
+
+Plan : `PLAN-15.md`, validé avec sa maquette. Aucune version publiée.
+
+À faire par toi, en premier :
+
+1. **Essayer sur une copie de ta base** (`VIGIE_DATA_DIR`) : la base passe au format 14, et la Vigie installée ne pourrait plus ouvrir la vraie.
+2. Déposer ton Relevé de Situation, puis comparer les opérations et la valeur à ton espace Linxea.
+
+Choix faits seul, à confirmer :
+
+1. La répartition du contrat ne s'affiche que s'il y a au moins deux familles de supports.
+2. Un libellé qui commence par « Versement » est un versement, « Arbitrage » un arbitrage, « Frais de gestion » des frais.
+3. La date d'ouverture vient du fichier : la saisie à la main a disparu.
+4. Un contrat ajouté par l'export Excel garde ses relevés, et demande le PDF pour le reste. Il est reconnu par son numéro, supposé écrit pareil dans les deux fichiers : sinon il apparaît deux fois, et « Retirer Linxea » remet à plat.
+
+Limites : voir « Pas encore vu » dans `linxea.md`.
+
+Vérifié : tests du cœur ; photographies des autres courtiers identiques sans réenregistrement ; ton vrai relevé lu, ajouté et coté en mémoire, sans rien en garder ; banc `scripts/etape15.html` (ajout, refus, Positions, Bilan, Opérations, contrat venu de l'Excel) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie.

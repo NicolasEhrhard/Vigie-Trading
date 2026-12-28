@@ -84,7 +84,7 @@ pub fn wanted(conn: &Connection) -> Result<Vec<Wanted>, AppError> {
     Ok(all)
 }
 
-/// What the last statement of each contract holds.
+/// What the last statement of each contract holds, and what its operations held before.
 fn insured(conn: &Connection) -> Result<BTreeMap<String, Insured>, AppError> {
     let mut found = BTreeMap::new();
     for row in connections::list(conn)? {
@@ -100,6 +100,30 @@ fn insured(conn: &Connection) -> Result<BTreeMap<String, Insured>, AppError> {
                     .find(|one| one.lines.iter().any(|held| held.isin == line.isin))
                     .map_or(units.day, |statement| statement.day.min(units.day));
                 let since = first.checked_sub_months(BEFORE_FIRST).unwrap_or(first);
+                let entry = found
+                    .entry(isin.clone())
+                    .or_insert(Insured { units, since });
+                entry.since = entry.since.min(since);
+                if units.day > entry.units.day {
+                    entry.units = units;
+                }
+            }
+            // The curve of the contract needs the closes of what was sold too (PLAN-15 D7).
+            let operations = insurance::operations_of(conn, contract.id)?;
+            let Some(since) = operations.first().map(|one| one.day) else {
+                continue;
+            };
+            for movement in operations.iter().flat_map(|one| &one.movements) {
+                let (Some(isin), Some(count), Some(price)) =
+                    (&movement.isin, movement.units, movement.price)
+                else {
+                    continue;
+                };
+                let units = Units {
+                    count: count.abs(),
+                    price,
+                    day: movement.day,
+                };
                 let entry = found
                     .entry(isin.clone())
                     .or_insert(Insured { units, since });

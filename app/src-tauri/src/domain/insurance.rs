@@ -3,9 +3,9 @@
 //! The statement is the reference. A price of the market takes over only when it agrees with the
 //! statement on the day of the statement; nothing is estimated for the rest.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{Months, NaiveDate};
+use chrono::{Datelike, Months, NaiveDate};
 
 /// How far the close of a place may be from the price of the statement on the same day. The file
 /// rounds to the cent, and another place may close a little apart.
@@ -110,6 +110,187 @@ pub fn gain<'a>(lines: impl IntoIterator<Item = &'a Worth>) -> Option<(f64, f64)
         .reduce(|(gain, paid), (more, cost)| (gain + more, paid + cost))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpKind {
+    /// Money of the person that enters.
+    Deposit,
+    /// From one support to another.
+    Switch,
+    /// Taken by the insurer, in units.
+    Fee,
+}
+
+impl OpKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OpKind::Deposit => "DEPOSIT",
+            OpKind::Switch => "SWITCH",
+            OpKind::Fee => "FEE",
+        }
+    }
+
+    pub fn of(text: &str) -> Option<Self> {
+        [OpKind::Deposit, OpKind::Switch, OpKind::Fee]
+            .into_iter()
+            .find(|kind| kind.as_str() == text)
+    }
+}
+
+/// What an operation moved on one support.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Movement {
+    pub name: String,
+    pub isin: Option<String>,
+    pub amount: f64,
+    /// Of one unit; `None` with `units` for a fund in euros.
+    pub price: Option<f64>,
+    pub units: Option<f64>,
+    pub day: NaiveDate,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Operation {
+    pub day: NaiveDate,
+    pub kind: OpKind,
+    /// As the statement words it.
+    pub label: String,
+    pub gross: f64,
+    pub movements: Vec<Movement>,
+}
+
+/// What the person has paid into a contract.
+pub fn paid(operations: &[Operation]) -> f64 {
+    operations
+        .iter()
+        .filter(|one| one.kind == OpKind::Deposit)
+        .map(|one| one.gross)
+        .sum()
+}
+
+/// What the insurer took each year, the latest first.
+pub fn fees(operations: &[Operation]) -> Vec<(i32, f64)> {
+    let mut found: BTreeMap<i32, f64> = BTreeMap::new();
+    for one in operations.iter().filter(|one| one.kind == OpKind::Fee) {
+        *found.entry(one.day.year()).or_default() -= one.gross;
+    }
+    found.into_iter().rev().collect()
+}
+
+/// What a contract was worth a day, and what had been paid into it by then.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Daily {
+    pub day: NaiveDate,
+    pub value: f64,
+    pub paid: f64,
+}
+
+fn support_key<'a>(name: &'a str, isin: &'a Option<String>) -> &'a str {
+    isin.as_deref().unwrap_or(name)
+}
+
+/// The value of a contract day by day since its first operation (PLAN-15 § 2 and D7): the units
+/// held times the close of the day, plus the funds in euros. Without a close that agrees with the
+/// operations, the last price an operation or a statement gave; no interest is estimated.
+pub fn curve(
+    operations: &[Operation],
+    statements: &[(NaiveDate, &[Line])],
+    closes: &HashMap<String, BTreeMap<NaiveDate, f64>>,
+) -> Vec<Daily> {
+    let Some(first) = operations.first().map(|one| one.day) else {
+        return Vec::new();
+    };
+    // The prices the insurer gave, and the supports whose closes say the same.
+    let mut given: HashMap<&str, BTreeMap<NaiveDate, f64>> = HashMap::new();
+    let mut trusted: BTreeSet<&str> = BTreeSet::new();
+    let mut days: BTreeSet<NaiveDate> = BTreeSet::new();
+    for movement in operations.iter().flat_map(|one| &one.movements) {
+        days.insert(movement.day);
+        let (Some(price), Some(units)) = (movement.price, movement.units) else {
+            continue;
+        };
+        let key = support_key(&movement.name, &movement.isin);
+        given.entry(key).or_default().insert(movement.day, price);
+        let units = Units {
+            count: units,
+            price,
+            day: movement.day,
+        };
+        if closes.get(key).is_some_and(|found| agrees(&units, found)) {
+            trusted.insert(key);
+        }
+    }
+    for (day, lines) in statements {
+        days.insert(*day);
+        for line in *lines {
+            if let Some(units) = line.units {
+                let key = support_key(&line.name, &line.isin);
+                given.entry(key).or_default().insert(units.day, units.price);
+            }
+        }
+    }
+    for key in &trusted {
+        if let Some(found) = closes.get(*key) {
+            days.extend(found.range(first..).map(|(day, _)| *day));
+        }
+    }
+    days.extend(operations.iter().map(|one| one.day));
+
+    let mut units: BTreeMap<&str, f64> = BTreeMap::new();
+    let mut euros: BTreeMap<&str, f64> = BTreeMap::new();
+    let mut spent = 0.0;
+    let mut next = 0;
+    let mut found = Vec::new();
+    for day in days.range(first..) {
+        while let Some(operation) = operations.get(next).filter(|one| one.day <= *day) {
+            if operation.kind == OpKind::Deposit {
+                spent += operation.gross;
+            }
+            for movement in &operation.movements {
+                let key = support_key(&movement.name, &movement.isin);
+                match movement.units {
+                    Some(count) => *units.entry(key).or_default() += count,
+                    None => *euros.entry(key).or_default() += movement.amount,
+                }
+            }
+            next += 1;
+        }
+        // A statement says what a fund in euros holds, its interest included.
+        for (_, lines) in statements.iter().filter(|(on, _)| on == day) {
+            for line in lines.iter().filter(|line| line.units.is_none()) {
+                if let Some(held) = euros.get_mut(support_key(&line.name, &line.isin)) {
+                    *held = line.amount;
+                }
+            }
+        }
+        let held: f64 = units
+            .iter()
+            .filter(|(_, count)| count.abs() > 1e-9)
+            .map(|(key, count)| {
+                let last = |found: &BTreeMap<NaiveDate, f64>| {
+                    found.range(..=*day).next_back().map(|(on, at)| (*on, *at))
+                };
+                let market = closes
+                    .get(*key)
+                    .filter(|_| trusted.contains(key))
+                    .and_then(last);
+                let insurer = given.get(key).and_then(last);
+                let price = match (market, insurer) {
+                    (Some(market), Some(insurer)) if insurer.0 > market.0 => insurer.1,
+                    (Some(market), _) => market.1,
+                    (None, insurer) => insurer.map_or(0.0, |found| found.1),
+                };
+                count * price
+            })
+            .sum();
+        found.push(Daily {
+            day: *day,
+            value: held + euros.values().sum::<f64>(),
+            paid: spent,
+        });
+    }
+    found
+}
+
 /// The day a contract turns eight.
 pub fn eight_years(opened_on: NaiveDate) -> Option<NaiveDate> {
     opened_on.checked_add_months(Months::new(12 * YEARS))
@@ -183,6 +364,82 @@ mod tests {
         assert_eq!(euros.value, 6000.0);
         assert_eq!(gain([&fund, &euros, &unknown]), Some((200.0, 800.0)));
         assert_eq!(gain([&euros]), None);
+    }
+
+    fn operation(on: &str, kind: OpKind, gross: f64, moves: &[(&str, f64, f64)]) -> Operation {
+        let movements = moves
+            .iter()
+            .map(|(name, amount, price)| Movement {
+                name: (*name).into(),
+                isin: None,
+                amount: *amount,
+                price: (*price > 0.0).then_some(*price),
+                units: (*price > 0.0).then(|| amount / price),
+                day: day(on),
+            })
+            .collect();
+        Operation {
+            day: day(on),
+            kind,
+            label: "Opération".into(),
+            gross,
+            movements,
+        }
+    }
+
+    fn life() -> Vec<Operation> {
+        vec![
+            operation(
+                "2025-03-02",
+                OpKind::Deposit,
+                1000.0,
+                &[("euros", 1000.0, 0.0)],
+            ),
+            operation(
+                "2025-04-02",
+                OpKind::Switch,
+                1000.0,
+                &[("euros", -1000.0, 0.0), ("fonds", 1000.0, 100.0)],
+            ),
+            operation(
+                "2026-06-01",
+                OpKind::Deposit,
+                220.0,
+                &[("fonds", 220.0, 110.0)],
+            ),
+            operation("2026-06-18", OpKind::Fee, -12.0, &[("fonds", -12.0, 120.0)]),
+        ]
+    }
+
+    #[test]
+    fn the_payments_and_the_fees_are_counted() {
+        assert_eq!(paid(&life()), 1220.0);
+        assert_eq!(fees(&life()), [(2026, 12.0)]);
+    }
+
+    #[test]
+    fn the_curve_follows_the_units_held_and_the_prices_known() {
+        let none = HashMap::new();
+        let found = curve(&life(), &[], &none);
+        let values: Vec<(f64, f64)> = found.iter().map(|one| (one.value, one.paid)).collect();
+        // Without a close: the price of the last operation.
+        assert_eq!(
+            values,
+            [
+                (1000.0, 1000.0),
+                (1000.0, 1000.0),
+                (1320.0, 1220.0),
+                (11.9 * 120.0, 1220.0)
+            ]
+        );
+        // With closes that agree on a day of an operation, the closes.
+        let closes = BTreeMap::from([(day("2025-04-02"), 100.0), (day("2026-07-01"), 130.0)]);
+        let found = curve(&life(), &[], &HashMap::from([("fonds".into(), closes)]));
+        assert_eq!(found.last().unwrap().value, 11.9 * 130.0);
+        // Those of another share are left out.
+        let closes = BTreeMap::from([(day("2025-04-02"), 50.0), (day("2026-07-01"), 65.0)]);
+        let found = curve(&life(), &[], &HashMap::from([("fonds".into(), closes)]));
+        assert_eq!(found.last().unwrap().value, 11.9 * 120.0);
     }
 
     #[test]

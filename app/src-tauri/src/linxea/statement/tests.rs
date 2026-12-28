@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn sample(name: &str) -> Vec<u8> {
+fn sample(name: &str) -> Vec<u8> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../docs/linxea-samples")
         .join(name);
@@ -11,7 +11,7 @@ fn day(text: &str) -> NaiveDate {
     text.parse().unwrap()
 }
 
-fn read_sample(name: &str) -> Result<Vec<Read>, AppError> {
+fn read_sample(name: &str) -> Result<Read, AppError> {
     read(&sample(name), day("2026-12-25"))
 }
 
@@ -23,100 +23,107 @@ fn refusal(name: &str) -> String {
 }
 
 #[test]
-fn reads_a_single_fund() {
-    let contracts = read_sample("un-support.xlsx").unwrap();
-    assert_eq!(contracts.len(), 1);
-    let contract = &contracts[0];
-    assert_eq!(contract.number, "10000002");
-    assert_eq!(contract.product, "Linxea Spirit 2");
-    assert_eq!(contract.statement.day, day("2026-12-18"));
+fn reads_the_contract_its_situation_and_every_operation() {
+    let read = read_sample("releve.pdf").unwrap();
+    assert_eq!(read.number, "10000002");
+    assert_eq!(read.product, "Linxea Spirit 2");
+    assert_eq!(read.opened_on, day("2026-03-03"));
+    // Dated from its price, not from the day it was asked for.
+    assert_eq!(read.statement.day, day("2026-12-24"));
+    // The name is written on two lines, around that of the figures.
     assert_eq!(
-        contract.statement.lines,
+        read.statement.lines,
         [Line {
             name: "iShares Core MSCI World".into(),
             isin: Some("IE00B4L5Y983".into()),
             kind: Kind::Fund,
             units: Some(Units {
-                count: 62.41837,
-                price: 109.85,
-                day: day("2026-12-18"),
+                count: 14.12239,
+                price: 110.8,
+                day: day("2026-12-24"),
             }),
-            amount: 6856.66,
-            cost: Some(96.2),
+            amount: 1564.76,
+            cost: Some(98.07),
         }]
     );
-}
-
-#[test]
-fn reads_what_has_no_isin_or_no_units() {
-    let contracts = read_sample("complet.xlsx").unwrap();
-    // Dated from its latest price: the others are older.
-    assert_eq!(contracts[0].statement.day, day("2026-12-18"));
-    let lines = &contracts[0].statement.lines;
-    let kinds: Vec<Kind> = lines.iter().map(|line| line.kind).collect();
+    let kinds: Vec<OpKind> = read.operations.iter().map(|one| one.kind).collect();
+    use OpKind::{Deposit, Fee, Switch};
     assert_eq!(
         kinds,
-        [Kind::Fund, Kind::Fund, Kind::RealEstate, Kind::Euro]
+        [Deposit, Switch, Switch, Deposit, Fee, Deposit, Fee, Fee]
     );
-    assert_eq!(lines[2].isin, None);
-    assert_eq!(lines[2].units.unwrap().day, day("2026-09-30"));
+    let switch = &read.operations[1];
+    assert_eq!(switch.label, "Arbitrage de fin de délai de renonciation");
+    assert_eq!((switch.day, switch.gross), (day("2026-04-02"), 1000.0));
+    assert_eq!(switch.movements.len(), 3);
     assert_eq!(
-        (lines[3].units, lines[3].amount, lines[3].cost),
-        (None, 6214.3, None)
+        (switch.movements[0].amount, switch.movements[0].units),
+        (-1000.0, None)
     );
-    // Found by name, wherever the columns are.
-    assert_eq!(read_sample("autre-ordre.xlsx").unwrap(), contracts);
+    assert_eq!(
+        switch.movements[2],
+        Movement {
+            name: "iShares Core MSCI EM IMI".into(),
+            isin: Some("IE00BKM4GZ66".into()),
+            amount: 400.0,
+            price: Some(32.0),
+            units: Some(12.5),
+            day: day("2026-04-02"),
+        }
+    );
 }
 
 #[test]
-fn keeps_two_lines_of_a_fund_and_two_contracts_apart() {
-    let lines = read_sample("deux-lignes.xlsx").unwrap()[0]
-        .statement
-        .lines
-        .clone();
-    assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0].isin, lines[1].isin);
-
-    let contracts = read_sample("deux-contrats.xlsx").unwrap();
-    assert_eq!(contracts.len(), 2);
-    assert_eq!(contracts[1].number, "20000003");
-    assert_eq!(contracts[1].statement.day, day("2026-12-16"));
-    assert_eq!(contracts[1].statement.lines.len(), 1);
+fn reads_a_fund_in_euros_with_its_interest() {
+    let read = read_sample("autre-contrat.pdf").unwrap();
+    assert_eq!(read.number, "20000003");
+    let line = &read.statement.lines[0];
+    assert_eq!(
+        (line.kind, line.units, line.amount),
+        (Kind::Euro, None, 512.3)
+    );
+    // No price gives a day: that of the statement.
+    assert_eq!(read.statement.day, day("2026-12-24"));
 }
 
 #[test]
 fn refuses_the_whole_file_and_says_why() {
     for (name, expected) in [
-        ("colonne-absente.xlsx", "« ISIN »"),
-        ("montant-faux.xlsx", "Ligne 3"),
-        (
-            "parts-illisibles.xlsx",
-            "La ligne 2 est illisible (« Nbre de parts »)",
-        ),
-        ("date-illisible.xlsx", "La ligne 2 est illisible (« Date »)"),
-        ("sans-date.xlsx", "aucune date"),
-        ("vide.xlsx", "aucun support"),
-        ("etranger.xlsx", "n'est pas un export Excel de Linxea"),
+        ("rachat.pdf", "« Rachat partiel », du 18/12/2026"),
+        ("parts-fausses.pdf", "ne redonnent pas les parts"),
+        ("montant-faux.pdf", "ne donnent pas un montant"),
+        ("arbitrage-faux.pdf", "ne tombent pas juste"),
+        ("total-faux.pdf", "ne donnent pas la valeur atteinte"),
+        ("sans-operation.pdf", "ne liste aucune opération"),
+        ("etranger.pdf", "n'est pas un « Relevé de Situation »"),
     ] {
         let message = refusal(name);
         assert!(message.contains(expected), "{name}: {message}");
     }
-    let xtb =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/xtb-samples/complet.xlsx");
-    let xtb = read(&std::fs::read(xtb).unwrap(), day("2026-12-25"));
-    assert!(matches!(xtb, Err(AppError::Invalid(message)) if message.contains("de Linxea")));
+    for bytes in [&b"not a pdf"[..], &sample("releve.pdf")[..200]] {
+        assert!(matches!(
+            read(bytes, day("2026-12-25")),
+            Err(AppError::Invalid(message)) if message.contains("n'a pas pu être lu")
+        ));
+    }
     // A price of tomorrow.
-    assert!(read(&sample("un-support.xlsx"), day("2026-12-17")).is_err());
+    assert!(read(&sample("releve.pdf"), day("2026-12-23")).is_err());
 }
 
-/// The real export stays out of the repository: `VIGIE_LINXEA_REEL=<file> cargo test --lib
-/// linxea -- --ignored`. Says nothing of what it holds.
+/// The real statement stays out of the repository: `VIGIE_LINXEA_REEL=<file> cargo test --lib
+/// linxea -- --ignored --nocapture`. Says only counts and whether the value adds up.
 #[test]
-#[ignore = "needs a real export"]
-fn reads_a_real_export() {
+#[ignore = "needs a real statement"]
+fn reads_a_real_statement() {
     let path = std::env::var("VIGIE_LINXEA_REEL").unwrap();
-    let contracts = read(&std::fs::read(path).unwrap(), crate::commands::today()).unwrap();
-    assert!(contracts
-        .iter()
-        .all(|contract| !contract.statement.lines.is_empty()));
+    let read = read(&std::fs::read(path).unwrap(), crate::commands::today()).unwrap();
+    assert!(!read.statement.lines.is_empty());
+    let paid = crate::domain::insurance::paid(&read.operations);
+    println!(
+        "{} opérations, {} supports, versé {paid:.2}, valeur {:.2}, frais {:?}",
+        read.operations.len(),
+        read.statement.lines.len(),
+        read.statement.total(),
+        crate::domain::insurance::fees(&read.operations)
+    );
 }

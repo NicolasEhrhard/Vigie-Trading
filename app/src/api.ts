@@ -1212,25 +1212,25 @@ export const importCommit = (
 /** Erases what the files of a connection gave; the ISINs confirmed stay. */
 export const importRemove = (connection: string) => invoke<void>("import_remove", { connection });
 
-/** What a file of Linxea says of one contract; nothing is written yet. Days are `YYYY-MM-DD`. */
+/** What a statement of Linxea says of its contract; nothing is written yet. Days are `YYYY-MM-DD`. */
 export interface InsurancePreview {
   product: string;
   /** Its last figures only. */
   number: string;
   day: string;
-  /** Vigie already has a statement of that day. */
-  replaces: boolean;
+  openedOn: string;
+  /** How many operations it lists. */
+  operations: number;
+  paid: number;
+  fees: number;
   /** The latest statement Vigie has, when it is later than this one. */
   later: string | null;
-  openedOn: string | null;
   lines: { name: string; isin: string | null; units: number | null; price: number | null; amount: number }[];
   total: number;
 }
 export const insurancePreview = (content: string) =>
-  invoke<InsurancePreview[]>("insurance_preview", { content });
-/** `openings`: the day each contract was opened, in the order of the preview. */
-export const insuranceCommit = (content: string, replace: boolean, openings: (string | null)[]) =>
-  invoke<void>("insurance_commit", { content, replace, openings });
+  invoke<InsurancePreview>("insurance_preview", { content });
+export const insuranceCommit = (content: string) => invoke<void>("insurance_commit", { content });
 
 /** A figure of a day, `YYYY-MM-DD`. */
 export interface InsurancePoint {
@@ -1273,16 +1273,39 @@ export interface InsuranceContract {
   supports: InsuranceSupport[];
   /** What it was worth at each statement. */
   statements: InsurancePoint[];
+  /** Absent until a statement of situation was given. */
+  account?: InsuranceAccount;
+}
+export interface InsuranceOperation {
+  day: string;
+  label: string;
+  gross: number;
+  movements: { name: string; amount: number; price: number | null; units: number | null }[];
+}
+/** What the operations of a contract say since it was opened. */
+export interface InsuranceAccount {
+  paid: number;
+  withdrawn: number;
+  /** Against what was paid in. */
+  gain: InsuranceGain;
+  /** The latest year first. */
+  fees: { year: number; amount: number }[];
+  /** The latest first. */
+  operations: InsuranceOperation[];
+  /** Day by day since the first operation. */
+  value: InsurancePoint[];
+  payments: InsurancePoint[];
 }
 export interface InsuranceView {
   value: number;
   gain?: InsuranceGain;
+  /** Against what was paid in, only when the operations of every contract are known. */
+  account?: InsuranceGain;
+  paid?: number;
   contracts: InsuranceContract[];
 }
 export const insuranceView = (connection: string) =>
   invoke<InsuranceView | null>("insurance_view", { connection });
-export const insuranceOpenedOn = (contract: number, day: string | null) =>
-  invoke<void>("insurance_opened_on", { contract, day });
 
 export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });

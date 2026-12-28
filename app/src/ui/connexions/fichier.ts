@@ -31,10 +31,15 @@ export function alertLine(text: string): HTMLElement {
  * The file picked or dropped on `element`, given to `read` while `ready` says so. `picker` stays
  * in the form at each drawing; `zone` draws where the file goes.
  */
-export function createDepot(element: HTMLElement, ready: () => boolean, read: (file: File) => void) {
+export function createDepot(
+  element: HTMLElement,
+  ready: () => boolean,
+  read: (file: File) => void,
+  kind = { accept: ".xlsx", says: "Dépose le fichier ici" },
+) {
   const picker = node("input");
   picker.type = "file";
-  picker.accept = ".xlsx";
+  picker.accept = kind.accept;
   picker.hidden = true;
   picker.addEventListener("change", () => {
     const file = picker.files?.[0];
@@ -56,7 +61,7 @@ export function createDepot(element: HTMLElement, ready: () => boolean, read: (f
       zone.disabled = busy !== "";
       zone.innerHTML = SHEET;
       zone.append(
-        node("span", "titre", busy || "Dépose le fichier ici"),
+        node("span", "titre", busy || kind.says),
         node("span", "sous", busy ? fileName : "ou clique pour le choisir"),
       );
       return zone;

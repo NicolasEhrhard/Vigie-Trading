@@ -1,29 +1,20 @@
-[
-  {
-    "day": "2026-12-18",
-    "later": null,
-    "lines": [
-      {
-        "amount": 6856.66,
-        "isin": "IE00B4L5Y983",
-        "name": "iShares Core MSCI World",
-        "price": 109.85,
-        "units": 62.41837
-      },
-      {
-        "amount": 3721.97,
-        "isin": "FR0010148981",
-        "name": "Carmignac Investissement",
-        "price": 2994.1,
-        "units": 1.2431
-      },
-      {"amount":4851.43,"isin":null,"name":"SCPI Exemple Pierre","price":198.0,"units":24.50216},
-      {"amount":6214.3,"isin":null,"name":"Fonds Euro Exemple","price":null,"units":null}
-    ],
-    "number": "•••0002",
-    "openedOn": "2021-05-14",
-    "product": "Linxea Spirit 2",
-    "replaces": false,
-    "total": 21644.36
-  }
-]
+{
+  "day": "2026-12-24",
+  "fees": 5.32,
+  "later": null,
+  "lines": [
+    {
+      "amount": 1564.76,
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World",
+      "price": 110.8,
+      "units": 14.12239
+    }
+  ],
+  "number": "•••0002",
+  "openedOn": "2026-03-03",
+  "operations": 8,
+  "paid": 1400.0,
+  "product": "Linxea Spirit 2",
+  "total": 1564.76
+}

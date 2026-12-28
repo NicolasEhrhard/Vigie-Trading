@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 15 : le relevé de situation (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page et le vrai `main.ts` avec le cœur simulé de l'étape 12, et pour Linxea les
+  réponses du vrai cœur sur les échantillons inventés (`tests/photographie/attendu-linxea/`).
+  `npx vite --port 1420`, puis `http://localhost:1420/scripts/etape15.html`, avec au besoin :
+  `#sans` (Linxea pas encore ajouté), `#deux` (deux contrats), `#excel` (contrat connu par
+  l'ancien export seul). `window.fichier("refus.pdf")` donne un fichier au formulaire.
+-->
+<script type="module">
+import { emit } from "@tauri-apps/api/event";
+if (location.search === "?neuf") sessionStorage.removeItem("etape12");
+const { NOW, essai, installer } = await import("./etape12-coeur.mjs");
+const Vraie = Date, decalage = NOW * 1000 - Vraie.now();
+globalThis.Date = class extends Vraie {
+  constructor(...a) { if (a.length) super(...a); else super(Vraie.now() + decalage); }
+  static now() { return Vraie.now() + decalage; }
+};
+const cas = location.hash.slice(1);
+const lire = async (nom) => (await fetch(`/src-tauri/tests/photographie/attendu-linxea/${nom}.json`)).json();
+const vue = await lire(cas === "deux" ? "deux-contrats" : "contrat");
+const apercu = await lire("apercu");
+if (cas === "excel") {
+  delete vue.account; delete vue.paid;
+  for (const contrat of vue.contracts) { delete contrat.account; delete contrat.openedOn; delete contrat.eightYears; }
+}
+let ajoute = cas !== "sans";
+const LINXEA = { code: "LINXEA", name: "Linxea", country: "FR", colour: "#1f8a80", available: true,
+  capabilities: { access: "FILE_IMPORT", families: ["INSURANCE"], livePrices: false, taxDocument: false, watchlist: false } };
+let discret = false;
+const carte = () => ({ id: "linxea", broker: "LINXEA", brokerName: "Linxea", country: "FR", label: "Linxea", environment: "LIVE", colour: LINXEA.colour, capabilities: LINXEA.capabilities,
+  lastSyncAt: NOW, dataAsOf: NOW, status: "UP_TO_DATE", accounts: ["Assurance vie"], value: discret ? undefined : vue.value, valueIsClose: false, hasData: true });
+let fichier = "";
+essai.avant = (nom, a, suite) => {
+  if (nom === "settings_set" && a.key === "ui.discret") discret = a.value === "1";
+  switch (nom) {
+    case "connections_list": { const liste = suite(nom, a); if (ajoute) liste.connections.push(carte()); return liste; }
+    case "catalogue_list": return [...suite(nom, a), { ...LINXEA, available: !ajoute }];
+    case "insurance_view": return vue;
+    case "insurance_preview": return fichier.startsWith("refus") ? Promise.reject("Opération inconnue : « Rachat partiel », du 18/12/2026. Rien n'est ajouté.") : apercu;
+    case "insurance_commit": ajoute = true; setTimeout(window.relire, 100); return null;
+    case "import_remove": if (a.connection === "linxea") { ajoute = false; return null; }
+  }
+  if (a?.connection === "linxea") return nom === "brokers_day" ? [] : null;
+  return suite(nom, a);
+};
+window.essai = essai;
+window.relire = () => emit("connections-changed");
+window.fichier = (nom = "releve.pdf") => {
+  fichier = nom;
+  const champ = document.querySelector(".import-releve input[type=file]"), dons = new DataTransfer();
+  dons.items.add(new File(["x"], nom));
+  champ.files = dons.files;
+  champ.dispatchEvent(new Event("change"));
+};
+installer();
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

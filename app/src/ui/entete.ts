@@ -1,7 +1,7 @@
 // The row of the broker open: its kind, and for a leveraged one its leverage, its margin, its
 // capital and its gain of the day. The figures of the cash brokers come from their portfolio.
 import type { ConnectionCard, InsuranceView, LeverageView } from "../api";
-import { nombre } from "../format";
+import { montant, nombre } from "../format";
 import { clearTotals, showDayCurve, showFigures } from "./topbar";
 import { isInsurance } from "./courtiers/choix";
 import { FAMILY } from "./courtiers/commun";
@@ -44,11 +44,19 @@ export function showLeverage(view: LeverageView, day: DayOfBroker | undefined): 
   showDayCurve(day?.curve ?? []);
 }
 
-/** A life insurance has no gain of the day: the bar says that of what it holds. */
-export function showInsurance({ value, gain }: InsuranceView): void {
-  showFigures(value, gain && { gain: gain.amount, pct: gain.pct }, "sur mes supports");
-  find("#totalJour").title =
-    "Gain des supports que tu détiens et dont le prix de revient est connu, hors fonds en euros. Ce n'est pas le gain depuis l'ouverture du contrat.";
+/** A life insurance has no gain of the day: the bar says its gain since it was opened, or, before
+ * its statement of situation, that of what it holds. */
+export function showInsurance({ value, gain, account, paid }: InsuranceView): void {
+  const since = account !== undefined && paid !== undefined;
+  const shown = since ? account : gain;
+  showFigures(
+    value,
+    shown && { gain: shown.amount, pct: shown.pct },
+    since ? `sur ${montant(paid, 0)} versés` : "sur mes supports",
+  );
+  find("#totalJour").title = since
+    ? "Valeur du contrat, moins ce que tu y as versé : frais et supports vendus compris."
+    : "Gain des supports que tu détiens et dont le prix de revient est connu, hors fonds en euros. Ce n'est pas le gain depuis l'ouverture du contrat.";
 }
 
 /** Nothing of the broker that was open stays while the figures of the next one are read. */

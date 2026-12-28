@@ -501,10 +501,11 @@ async fn the_real_services_price_a_contract() {
     println!("{:?}", market.yahoo_symbols("IE00B4L5Y983").await);
 }
 
-/// A real export, from the file to the prices, in memory only. Says nothing of what it holds.
+/// A real statement, from the file to the prices, in memory only. Says nothing of what it holds
+/// but counts and whether the figures agree.
 #[tokio::test]
-#[ignore = "needs an export (VIGIE_LINXEA_REEL), and asks the real services"]
-async fn a_real_export_is_added_and_priced() {
+#[ignore = "needs a statement (VIGIE_LINXEA_REEL), and asks the real services"]
+async fn a_real_statement_is_added_and_priced() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let bytes = std::fs::read(std::env::var("VIGIE_LINXEA_REEL").unwrap()).unwrap();
     let db = Db::open_in_memory().unwrap();
@@ -513,9 +514,9 @@ async fn a_real_export_is_added_and_priced() {
         .call(move |conn| {
             use crate::linxea::import;
             let found = import::preview(conn, &bytes, today)?;
-            import::commit(conn, &bytes, false, &[], 1, today)?;
-            assert!(import::preview(conn, &bytes, today)?[0].replaces);
-            Ok(found.iter().map(|contract| contract.total).sum::<f64>())
+            import::commit(conn, &bytes, 1, today)?;
+            import::commit(conn, &bytes, 2, today)?;
+            Ok(found.total)
         })
         .await
         .unwrap();
@@ -535,13 +536,36 @@ async fn a_real_export_is_added_and_priced() {
         .unwrap()
         .unwrap();
     assert!((view.value / total - 1.0).abs() < 0.2);
-    for support in view.contracts.iter().flat_map(|one| &one.supports) {
+    for contract in &view.contracts {
+        for support in &contract.supports {
+            println!(
+                "{}: priced by the market {}, {} points",
+                support.kind,
+                support.from_market,
+                support.history.len()
+            );
+        }
+        let account = contract.account.as_ref().unwrap();
         println!(
-            "{}: priced by the market {}, {} points, gain known {}",
-            support.kind,
-            support.from_market,
-            support.history.len(),
-            support.gain.is_some()
+            "paid {:.2}, value {:.2}, gain {:.2}, {} points from {} to {}",
+            account.paid,
+            contract.value,
+            account.gain.amount,
+            account.value.len(),
+            account.value.first().unwrap().day,
+            account.value.last().unwrap().day
         );
+        let jump = account
+            .value
+            .iter()
+            .zip(&account.payments)
+            .map(|(value, paid)| (value.value / paid.value - 1.0).abs())
+            .fold(0.0, f64::max);
+        println!(
+            "largest distance between value and payments: {:.1} %",
+            jump * 100.0
+        );
+        let last = account.value.last().unwrap().value;
+        println!("curve ends {:.2} from the value", last - contract.value);
     }
 }

@@ -255,7 +255,7 @@ async function start(): Promise<void> {
     if (view === "fiche") fiche.show().catch(report);
     if (view === "marge") marge.refresh().catch(report);
     if (view === "historique") historique.refresh().catch(report);
-    if (view === "positions" || view === "contrat") insurance.opened();
+    if (view === "positions" || view === "contrat" || view === "operations") insurance.opened();
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);

@@ -1,7 +1,7 @@
 //! The import of a file of XTB (PLAN-11 lot 110) and of Linxea (PLAN-14 lot 142). The file comes with each question: nothing of
 //! it is kept between two, nor its name.
 
-use chrono::{NaiveDate, Utc};
+use chrono::Utc;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -135,12 +135,12 @@ fn remove(conn: &mut Connection, connection: &str) -> Result<(), AppError> {
     crate::db::imports::remove(conn, connection)
 }
 
-/// What a file of Linxea says of each contract; writes nothing.
+/// What a statement of Linxea says of its contract; writes nothing.
 #[tauri::command]
 pub async fn insurance_preview(
     state: State<'_, AppState>,
     content: String,
-) -> Result<Vec<ContractPreview>, AppError> {
+) -> Result<ContractPreview, AppError> {
     let bytes = import::decode(&content)?;
     state
         .db
@@ -148,19 +148,14 @@ pub async fn insurance_preview(
         .await
 }
 
-/// Adds the statements of the file. `openings`: the day each contract was opened, if given.
+/// Adds the statement of the file and its operations.
 #[tauri::command]
-pub async fn insurance_commit(
-    state: State<'_, AppState>,
-    content: String,
-    replace: bool,
-    openings: Vec<Option<NaiveDate>>,
-) -> Result<(), AppError> {
+pub async fn insurance_commit(state: State<'_, AppState>, content: String) -> Result<(), AppError> {
     let bytes = import::decode(&content)?;
     let now = Utc::now().timestamp();
     state
         .db
-        .call(move |conn| linxea::commit(conn, &bytes, replace, &openings, now, today()))
+        .call(move |conn| linxea::commit(conn, &bytes, now, today()))
         .await?;
     state.accounts_changed();
     Ok(())

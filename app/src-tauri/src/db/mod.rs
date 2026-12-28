@@ -28,7 +28,8 @@ const MIGRATION_V10: &str = include_str!("migrate_v10.sql");
 const MIGRATION_V11: &str = include_str!("migrate_v11.sql");
 const MIGRATION_V12: &str = include_str!("migrate_v12.sql");
 const MIGRATION_V13: &str = include_str!("migrate_v13.sql");
-const SCHEMA_VERSION: i64 = 13;
+const MIGRATION_V14: &str = include_str!("migrate_v14.sql");
+const SCHEMA_VERSION: i64 = 14;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -91,6 +92,9 @@ impl Db {
             if version < 13 {
                 tx.execute_batch(MIGRATION_V13)?;
             }
+            if version < 14 {
+                tx.execute_batch(MIGRATION_V14)?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -149,7 +153,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 13);
+                assert_eq!(version, 14);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -229,7 +233,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 13);
+            assert_eq!(version, 14);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -304,6 +308,8 @@ mod tests {
                 "guidance_observations",
                 "ins_contracts",
                 "ins_lines",
+                "ins_movements",
+                "ins_operations",
                 "ins_statements",
                 "instrument_aliases",
                 "instrument_tags",
@@ -332,7 +338,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
     }
 
     #[tokio::test]
@@ -363,7 +369,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         assert_eq!(
             alerts,
             [
@@ -443,11 +449,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 50);
+        assert_eq!(tables, 52);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -485,7 +491,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 13, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 14, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -652,9 +658,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_14_base() {
+    fn refuses_a_version_15_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 14).unwrap();
+        conn.pragma_update(None, "user_version", 15).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -787,7 +793,7 @@ mod tests {
         .unwrap();
         let db = Db::init(conn).unwrap();
         let conn = db.0.lock().unwrap();
-        assert_eq!(count(&conn, "PRAGMA user_version"), 13);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 14);
         assert_eq!(
             count(
                 &conn,
@@ -850,6 +856,8 @@ mod tests {
                 "file_imports",
                 "ins_contracts",
                 "ins_lines",
+                "ins_movements",
+                "ins_operations",
                 "ins_statements",
                 "lev_candles",
                 "local_watchlist",

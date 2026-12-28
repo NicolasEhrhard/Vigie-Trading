@@ -1145,8 +1145,8 @@ fn folder_xtb() -> PathBuf {
 
 // ---- La photographie de Linxea (PLAN-14 lot 145) --------------------------------------------
 
-/// Les échantillons inventés d'une assurance vie : deux relevés, sans cours puis avec, et deux
-/// contrats.
+/// Les échantillons inventés d'une assurance vie : deux relevés de situation, sans cours puis
+/// avec, et deux contrats.
 #[tokio::test]
 async fn photographie_de_linxea() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1158,18 +1158,22 @@ async fn photographie_de_linxea() {
     };
 
     let db = Db::open_in_memory().unwrap();
-    let (before, last) = (sample("avant.xlsx"), sample("complet.xlsx"));
+    let (before, last) = (sample("avant.pdf"), sample("releve.pdf"));
     let (seen, plain, priced) = db
         .call(move |conn| {
             use crate::linxea::import;
-            let opened = NaiveDate::from_ymd_opt(2021, 5, 14);
-            import::commit(conn, &before, false, &[opened], now, today)?;
+            import::commit(conn, &before, now, today)?;
             let seen = import::preview(conn, &last, today)?;
-            import::commit(conn, &last, false, &[], now, today)?;
+            import::commit(conn, &last, now, today)?;
             let plain = insurance_of(conn, "linxea")?;
-            // Le cours du jour du relevé, un peu à côté, puis deux autres jours.
-            let closes = [(1, 107.2), (18, 109.9), (22, 110.4), (23, 110.8)]
-                .map(|(day, close)| (NaiveDate::from_ymd_opt(2026, 12, day).unwrap(), close));
+            // Un cours qui s'accorde le jour d'un versement, puis d'autres jours.
+            let closes = [
+                (6, 15, 100.2),
+                (12, 1, 107.2),
+                (12, 24, 110.9),
+                (12, 28, 111.5),
+            ]
+            .map(|(month, day, close)| (NaiveDate::from_ymd_opt(2026, month, day).unwrap(), close));
             crate::db::quotes::save(conn, WORLD, "ESSAI", &closes)?;
             Ok((seen, plain, insurance_of(conn, "linxea")?))
         })
@@ -1180,10 +1184,11 @@ async fn photographie_de_linxea() {
     shots.json("contrat", Ok(priced));
 
     let db = Db::open_in_memory().unwrap();
-    let two = sample("deux-contrats.xlsx");
+    let (first, second) = (sample("releve.pdf"), sample("autre-contrat.pdf"));
     let view = db
         .call(move |conn| {
-            crate::linxea::import::commit(conn, &two, false, &[], now, today)?;
+            crate::linxea::import::commit(conn, &first, now, today)?;
+            crate::linxea::import::commit(conn, &second, now, today)?;
             insurance_of(conn, "linxea")
         })
         .await;

@@ -1,8 +1,10 @@
-//! What the screens show of the contracts of life insurance of a connection (PLAN-14 D6 to D9):
-//! what they are worth now, the gain on what they hold, and their statements.
+//! What the screens show of the contracts of life insurance of a connection (PLAN-14 D6, PLAN-15
+//! § 2): what they are worth now, what was paid into them, and every operation.
 //!
-//! The gain is the one of the lines held now whose price paid is known. It is not the gain of the
-//! contract since it was opened: the file says neither the payments nor what was sold.
+//! Two gains, never mixed. That of a support is against the average price paid for it. That of the
+//! account is what it is worth against what was paid in: the fees and what was sold are in it. A
+//! contract added before PLAN-15, from the Excel file, has only the first until its statement of
+//! situation is given.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -13,7 +15,7 @@ use tauri::State;
 
 use crate::db::insurance::{self, Contract, Statement};
 use crate::db::quotes;
-use crate::domain::insurance::{self as figures, Line, Worth};
+use crate::domain::insurance::{self as figures, Line, Operation, Worth};
 use crate::error::AppError;
 use crate::state::AppState;
 
@@ -70,6 +72,45 @@ pub struct Support {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Fee {
+    pub year: i32,
+    pub amount: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MovementView {
+    pub name: String,
+    pub amount: f64,
+    pub price: Option<f64>,
+    pub units: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OperationView {
+    pub day: NaiveDate,
+    pub label: String,
+    pub gross: f64,
+    pub movements: Vec<MovementView>,
+}
+
+/// What the operations of a contract say since it was opened.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Account {
+    pub paid: f64,
+    /// No withdrawal is read yet: a statement that lists one is refused.
+    pub withdrawn: f64,
+    /// Against what was paid in.
+    pub gain: Gain,
+    /// The latest year first.
+    pub fees: Vec<Fee>,
+    /// The latest first.
+    pub operations: Vec<OperationView>,
+    /// What the contract was worth, and what had been paid into it, day by day.
+    pub value: Vec<Point>,
+    pub payments: Vec<Point>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContractView {
     pub id: i64,
@@ -88,6 +129,8 @@ pub struct ContractView {
     pub supports: Vec<Support>,
     /// What it was worth at each statement.
     pub statements: Vec<Point>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<Account>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -95,6 +138,12 @@ pub struct InsuranceView {
     pub value: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gain: Option<Gain>,
+    /// The gain of all the contracts against what was paid into them, with the sum paid; only
+    /// when the operations of every one are known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<Gain>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid: Option<f64>,
     pub contracts: Vec<ContractView>,
 }
 
@@ -149,9 +198,71 @@ fn history(line: &Line, statements: &[Statement], closes: &Closes) -> (Vec<Point
     (points, false)
 }
 
+fn account(
+    operations: Vec<Operation>,
+    statements: &[Statement],
+    closes: &HashMap<String, Closes>,
+    value: f64,
+) -> Option<Account> {
+    if operations.is_empty() {
+        return None;
+    }
+    let paid = figures::paid(&operations);
+    let dated: Vec<(NaiveDate, &[Line])> = statements
+        .iter()
+        .map(|statement| (statement.day, &statement.lines[..]))
+        .collect();
+    let daily = figures::curve(&operations, &dated, closes);
+    let fees = figures::fees(&operations)
+        .into_iter()
+        .map(|(year, amount)| Fee { year, amount })
+        .collect();
+    let operations = operations
+        .into_iter()
+        .rev()
+        .map(|one| OperationView {
+            day: one.day,
+            label: one.label,
+            gross: one.gross,
+            movements: one
+                .movements
+                .into_iter()
+                .map(|movement| MovementView {
+                    name: movement.name,
+                    amount: movement.amount,
+                    price: movement.price,
+                    units: movement.units,
+                })
+                .collect(),
+        })
+        .collect();
+    Some(Account {
+        paid,
+        withdrawn: 0.0,
+        gain: Gain::of((value - paid, paid)),
+        fees,
+        operations,
+        value: daily
+            .iter()
+            .map(|one| Point {
+                day: one.day,
+                value: one.value,
+            })
+            .collect(),
+        payments: daily
+            .iter()
+            .map(|one| Point {
+                day: one.day,
+                value: one.paid,
+            })
+            .collect(),
+    })
+}
+
 fn contract_view(
     contract: Contract,
     statements: &[Statement],
+    operations: Vec<Operation>,
     closes: &HashMap<String, Closes>,
 ) -> Option<(ContractView, Vec<Worth>)> {
     let last = statements.last()?;
@@ -182,14 +293,16 @@ fn contract_view(
             history_from_market,
         });
     }
+    let value = worths.iter().map(|worth| worth.value).sum();
     let view = ContractView {
+        account: account(operations, statements, closes, value),
         id: contract.id,
         product: contract.product,
         number: masked(&contract.number),
         day: last.day,
         opened_on: contract.opened_on,
         eight_years: contract.opened_on.and_then(figures::eight_years),
-        value: worths.iter().map(|worth| worth.value).sum(),
+        value,
         gain: figures::gain(&worths).map(Gain::of),
         supports,
         statements: statements
@@ -214,20 +327,38 @@ pub(crate) fn insurance_of(
     for contract in insurance::contracts_of(conn, connection)? {
         let statements = insurance::statements_of(conn, contract.id)?;
         let held = statements.last().map_or(&[][..], |last| &last.lines[..]);
-        for isin in held.iter().filter_map(|line| line.isin.as_ref()) {
+        let operations = insurance::operations_of(conn, contract.id)?;
+        let sold = operations
+            .iter()
+            .flat_map(|one| &one.movements)
+            .filter_map(|movement| movement.isin.as_ref());
+        for isin in held
+            .iter()
+            .filter_map(|line| line.isin.as_ref())
+            .chain(sold)
+        {
             if !closes.contains_key(isin) {
                 closes.insert(isin.clone(), quotes::closes(conn, isin)?);
             }
         }
-        if let Some((view, mine)) = contract_view(contract, &statements, &closes) {
+        if let Some((view, mine)) = contract_view(contract, &statements, operations, &closes) {
             contracts.push(view);
             worths.extend(mine);
         }
     }
-    Ok((!contracts.is_empty()).then(|| InsuranceView {
-        value: worths.iter().map(|worth| worth.value).sum(),
-        gain: figures::gain(&worths).map(Gain::of),
-        contracts,
+    Ok((!contracts.is_empty()).then(|| {
+        let value: f64 = worths.iter().map(|worth| worth.value).sum();
+        let paid: Option<f64> = contracts
+            .iter()
+            .map(|one| one.account.as_ref().map(|account| account.paid))
+            .sum();
+        InsuranceView {
+            value,
+            gain: figures::gain(&worths).map(Gain::of),
+            account: paid.map(|paid| Gain::of((value - paid, paid))),
+            paid,
+            contracts,
+        }
     }))
 }
 
@@ -239,32 +370,6 @@ pub async fn insurance_view(
     state
         .db
         .call(move |conn| insurance_of(conn, &connection))
-        .await
-}
-
-/// The day a contract was opened, typed by the person.
-pub(crate) fn opening(day: NaiveDate, today: NaiveDate) -> Result<NaiveDate, AppError> {
-    let first = NaiveDate::from_ymd_opt(1950, 1, 1).unwrap_or(NaiveDate::MIN);
-    if day < first || day > today {
-        return Err(AppError::Invalid(
-            "La date d'ouverture du contrat doit être passée.".into(),
-        ));
-    }
-    Ok(day)
-}
-
-#[tauri::command]
-pub async fn insurance_opened_on(
-    state: State<'_, AppState>,
-    contract: i64,
-    day: Option<NaiveDate>,
-) -> Result<(), AppError> {
-    let day = day
-        .map(|day| opening(day, crate::commands::today()))
-        .transpose()?;
-    state
-        .db
-        .call(move |conn| insurance::set_opened_on(conn, contract, day))
         .await
 }
 
@@ -393,13 +498,5 @@ mod tests {
         assert_eq!(masked("10000002"), "•••0002");
         assert_eq!(masked("12345"), "•••");
         assert_eq!(masked(""), "•••");
-    }
-
-    #[test]
-    fn a_contract_was_opened_in_the_past() {
-        let today = day("2026-12-25");
-        assert!(opening(today, today).is_ok());
-        assert!(opening(day("2026-12-26"), today).is_err());
-        assert!(opening(day("0021-05-14"), today).is_err());
     }
 }

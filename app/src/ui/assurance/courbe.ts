@@ -17,6 +17,8 @@ export interface Curve {
   steps?: boolean;
   /** What was paid for one unit. */
   cost?: number;
+  /** What had been paid in by each day, drawn under the value as a second line. */
+  paid?: InsurancePoint[];
   /** What the curve is, for who does not see it. */
   name: string;
 }
@@ -33,7 +35,7 @@ export function createCurve(ground = "--fond") {
   }
 
   /** Draws a curve; `element` must be on the page, so that it has its width. */
-  function draw({ points, statements, steps, cost, name }: Curve): void {
+  function draw({ points, statements, steps, cost, paid, name }: Curve): void {
     remove();
     if (points.length < 2) {
       const text = statements ? "Un seul relevé : la courbe commencera au prochain." : "Un seul cours connu pour l'instant.";
@@ -70,6 +72,16 @@ export function createCurve(ground = "--fond") {
         return { ...found, priceRange: { minValue: Math.min(minValue, cost), maxValue: Math.max(maxValue, cost) } };
       },
     });
+    if (paid) {
+      const payments = chart.addSeries(LineSeries, {
+        color: css("--laiton"),
+        lineWidth: 2,
+        lineType: LineType.WithSteps,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      payments.setData(paid.map((point) => ({ time: point.day, value: point.value })));
+    }
     const known = new Map(points.map((point) => [point.day, point.value]));
     if (statements) {
       // Every day has its place, so that two statements a year apart do not look like neighbours.

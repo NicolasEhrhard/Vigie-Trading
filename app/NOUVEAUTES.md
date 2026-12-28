@@ -2,6 +2,18 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.6
+
+**Linxea : un vrai suivi de ton assurance vie**, à partir du Relevé de Situation.
+
+- **Ce qu'il faut déposer** : le « Relevé de Situation » PDF de ton espace Linxea. Il remplace l'export Excel. Il reprend tout depuis l'ouverture, donc le dernier suffit.
+- **Ton gain réel** : la valeur, moins ce que tu as versé. Les frais et les supports vendus sont comptés.
+- **Page Bilan** : versé, retiré et gain, la courbe depuis l'ouverture, les frais par an, les 8 ans et la part imposable d'un rachat.
+- **Nouvelle page Opérations** : versements, arbitrages et frais, avec le détail par support.
+- **Une opération que Vigie ne connaît pas encore** (un rachat, par exemple) fait refuser le relevé, en la nommant.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.14.5
 
 **Nouveau : ton assurance vie Linxea dans Vigie**, à côté de tes courtiers.

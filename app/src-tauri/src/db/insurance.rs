@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
-use crate::domain::insurance::{Kind, Line, Units};
+use crate::domain::insurance::{Kind, Line, Movement, OpKind, Operation, Units};
 use crate::error::AppError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -178,6 +178,98 @@ pub fn statements_of(conn: &Connection, contract: i64) -> Result<Vec<Statement>,
         .collect())
 }
 
+/// Writes the operations of a contract in place of those it had.
+pub fn operations_replace(
+    conn: &Connection,
+    contract: i64,
+    operations: &[Operation],
+) -> Result<(), AppError> {
+    conn.execute(
+        "DELETE FROM ins_movements WHERE contract_id = ?1",
+        [contract],
+    )?;
+    conn.execute(
+        "DELETE FROM ins_operations WHERE contract_id = ?1",
+        [contract],
+    )?;
+    for (rank, operation) in operations.iter().enumerate() {
+        conn.execute(
+            "INSERT INTO ins_operations(contract_id, rank, day, kind, label, gross)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                contract,
+                rank as i64,
+                operation.day.to_string(),
+                operation.kind.as_str(),
+                operation.label,
+                operation.gross,
+            ],
+        )?;
+        for (at, movement) in operation.movements.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO ins_movements(contract_id, operation_rank, rank, name, isin, amount,
+                                           price, units, day)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    contract,
+                    rank as i64,
+                    at as i64,
+                    movement.name,
+                    movement.isin,
+                    movement.amount,
+                    movement.price,
+                    movement.units,
+                    movement.day.to_string(),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The operations of a contract, the oldest first; empty before its first statement of situation.
+pub fn operations_of(conn: &Connection, contract: i64) -> Result<Vec<Operation>, AppError> {
+    let mut found: BTreeMap<i64, Operation> = BTreeMap::new();
+    let mut query = conn.prepare(
+        "SELECT rank, day, kind, label, gross FROM ins_operations WHERE contract_id = ?1",
+    )?;
+    let mut rows = query.query([contract])?;
+    while let Some(row) = rows.next()? {
+        let kind: String = row.get(2)?;
+        // The table accepts no other kind.
+        let (Some(day), Some(kind)) = (day_at(row, 1)?, OpKind::of(&kind)) else {
+            continue;
+        };
+        let operation = Operation {
+            day,
+            kind,
+            label: row.get(3)?,
+            gross: row.get(4)?,
+            movements: Vec::new(),
+        };
+        found.insert(row.get(0)?, operation);
+    }
+    let mut query = conn.prepare(
+        "SELECT operation_rank, name, isin, amount, price, units, day FROM ins_movements
+         WHERE contract_id = ?1 ORDER BY operation_rank, rank",
+    )?;
+    let mut rows = query.query([contract])?;
+    while let Some(row) = rows.next()? {
+        let Some(day) = day_at(row, 6)? else { continue };
+        if let Some(operation) = found.get_mut(&row.get(0)?) {
+            operation.movements.push(Movement {
+                name: row.get(1)?,
+                isin: row.get(2)?,
+                amount: row.get(3)?,
+                price: row.get(4)?,
+                units: row.get(5)?,
+                day,
+            });
+        }
+    }
+    Ok(found.into_values().collect())
+}
+
 /// Dates the connection from its contract read the longest ago: a later file may leave one out.
 pub fn stamp(conn: &Connection, connection: &str, now: i64) -> Result<(), AppError> {
     // Noon, so that the day is the same in Paris.
@@ -193,9 +285,13 @@ pub fn stamp(conn: &Connection, connection: &str, now: i64) -> Result<(), AppErr
     Ok(())
 }
 
-/// Erases the contracts of a connection and their statements.
+/// Erases the contracts of a connection, their statements and their operations.
 pub fn forget(conn: &Connection, connection: &str) -> Result<(), AppError> {
     for statement in [
+        "DELETE FROM ins_movements WHERE contract_id IN (
+           SELECT id FROM ins_contracts WHERE connection_id = ?1)",
+        "DELETE FROM ins_operations WHERE contract_id IN (
+           SELECT id FROM ins_contracts WHERE connection_id = ?1)",
         "DELETE FROM ins_lines WHERE statement_id IN (
            SELECT s.id FROM ins_statements s JOIN ins_contracts c ON c.id = s.contract_id
            WHERE c.connection_id = ?1)",

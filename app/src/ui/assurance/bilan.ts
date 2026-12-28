@@ -1,9 +1,10 @@
-// The page Bilan of a connection of life insurance (PLAN-14 D8, D9 and D11): what each contract is
-// worth, statement after statement, how it is spread, and when it turns eight.
-import { insuranceOpenedOn, type InsuranceContract, type InsuranceView } from "../../api";
-import { css, dateFr, estDiscret, montant, montantSigne, nombre, parisDay, sensPerso } from "../../format";
+// The page Bilan of a connection of life insurance (PLAN-15): for each contract what it is worth
+// against what was paid in, day by day, its fees, when it turns eight and what a withdrawal would
+// be taxed on. A contract still known by the Excel file only says its value and its statements.
+import type { InsuranceAccount, InsuranceContract, InsuranceView } from "../../api";
+import { css, dateFr, estDiscret, montant, montantSigne, nombre, parisDay, pctPerso, sensPerso } from "../../format";
 import { dayTime } from "../bilanView";
-import { button, node } from "../courtiers/commun";
+import { node } from "../courtiers/commun";
 import { createCurve } from "./courbe";
 import { contractName, KINDS } from "./positions";
 
@@ -72,111 +73,134 @@ function spread(contract: InsuranceContract): HTMLElement {
   return block("Répartition", drawn, list);
 }
 
-export function createContractBilan(root: HTMLElement, changed: () => Promise<void>) {
+function eightYears(contract: InsuranceContract): HTMLElement | null {
+  const { openedOn, eightYears: on } = contract;
+  if (!openedOn || !on) return null;
+  const today = parisDay(Math.floor(Date.now() / 1000));
+  const way = (dayTime(today) - dayTime(openedOn)) / (dayTime(on) - dayTime(openedOn));
+  const share = Math.max(0, Math.min(1, way));
+  const drawn = bar([{ share, colour: "--laiton" }]);
+  drawn.setAttribute("role", "img");
+  drawn.setAttribute("aria-label", `${nombre(share * 100, 0)} % du chemin`);
+  const left = today >= on ? "Les 8 ans sont passés." : `Dans ${between(today, on)}.`;
+  return block("Les 8 ans du contrat", node("p", "huit num", dateFr(on)), drawn, node("p", "infos", `Ouvert le ${dateFr(openedOn)}. ${left}`));
+}
+
+function fees(account: InsuranceAccount): HTMLElement | null {
+  if (!account.fees.length) return null;
+  const list = node("ul", "lignes");
+  for (const { year, amount } of account.fees) {
+    const item = node("li");
+    item.append(node("span", "", String(year)), node("span", "num", montant(amount)));
+    list.append(item);
+  }
+  return block("Frais de gestion", list, node("p", "infos", "Prélevés en parts, déjà comptés dans le gain."));
+}
+
+export function createContractBilan(root: HTMLElement) {
   let view: InsuranceView | null = null;
   let curves: ReturnType<typeof createCurve>[] = [];
-  /** The contract whose day is being typed: the page is not drawn again under it. */
-  let editing: number | null = null;
+  /** The withdrawal being tried on each contract, kept from one drawing to the next. */
+  const tried = new Map<number, string>();
 
-  function eightYears(contract: InsuranceContract): HTMLElement {
-    const box = block("Les 8 ans du contrat");
-    const { openedOn, eightYears: on } = contract;
-    const edit = () => {
-      editing = contract.id;
-      const form = node("form", "saisie-ouverture");
-      const label = node("label", "", "Contrat ouvert le");
-      const input = node("input");
-      input.type = "date";
-      input.value = openedOn ?? "";
-      label.append(input);
-      const save = node("button", "principal", "Enregistrer");
-      save.type = "submit";
-      const cancel = button("Annuler", "lien", () => {
-        editing = null;
-        render();
-      });
-      const error = node("p", "erreur");
-      error.setAttribute("role", "alert");
-      form.append(label, save, ...(openedOn ? [cancel] : []), error);
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        save.disabled = true;
-        insuranceOpenedOn(contract.id, input.value || null)
-          .then(() => {
-            editing = null;
-            return changed();
-          })
-          .catch((reason: unknown) => {
-            save.disabled = false;
-            error.textContent = String(reason);
-          });
-      });
-      box.replaceChildren(node("h2", "", "Les 8 ans du contrat"), form);
-      return input;
+  /** A withdrawal is taxed on its share of gain only: that of the whole contract. */
+  function withdrawal(contract: InsuranceContract, account: InsuranceAccount): HTMLElement {
+    const field = node("label", "champ-rachat", "Montant en euros");
+    const input = node("input");
+    input.inputMode = "decimal";
+    input.value = tried.get(contract.id) ?? "";
+    input.placeholder = "500";
+    field.append(input);
+    const taxed = node("span", "num");
+    const tell = () => {
+      tried.set(contract.id, input.value);
+      const wanted = Number(input.value.replace(/\s/g, "").replace(",", "."));
+      const possible = input.value !== "" && wanted >= 0 && wanted <= contract.value;
+      taxed.textContent = possible ? montant((wanted * Math.max(0, account.gain.amount)) / contract.value) : "—";
     };
-    if (!openedOn || !on) {
-      edit();
-      // Nothing is typed yet: the page can still be drawn again.
-      editing = null;
-      box.querySelector("input")?.addEventListener("input", () => {
-        editing = contract.id;
-      });
-      return box;
-    }
-    const today = parisDay(Math.floor(Date.now() / 1000));
-    const done = today >= on;
-    const way = (dayTime(today) - dayTime(openedOn)) / (dayTime(on) - dayTime(openedOn));
-    const share = Math.max(0, Math.min(1, way));
-    const drawn = bar([{ share, colour: "--laiton" }]);
-    drawn.setAttribute("role", "img");
-    drawn.setAttribute("aria-label", `${nombre(share * 100, 0)} % du chemin`);
-    const says = node("p", "infos", `Ouvert le ${dateFr(openedOn)}. ${done ? "Les 8 ans sont passés." : `Dans ${between(today, on)}.`} `);
-    says.append(button("Modifier", "lien", () => edit().focus()));
-    box.append(node("p", "huit num", dateFr(on)), drawn, says);
-    return box;
+    input.addEventListener("input", tell);
+    tell();
+    const line = node("ul", "lignes");
+    const item = node("li");
+    item.append(node("span", "", "Part de gain, imposable"), taxed);
+    line.append(item);
+    return block("Si tu rachètes", field, line, node("p", "infos", "Le reste est ton argent versé. L'impôt dépend de ta situation."));
   }
 
   function contractNodes(contract: InsuranceContract, several: boolean): HTMLElement {
     const created = node("article", "contrat");
     if (several) created.append(node("h1", "", contractName(contract)));
-    const figures = node("section", "chiffres");
-    figures.append(tile("Valeur", montant(contract.value, 0)));
-    const gain = contract.gain;
-    figures.append(
-      tile("Gain, hors fonds en euros", gain ? montantSigne(gain.amount, 0) : "—", gain ? sensPerso(gain.amount) : ""),
-    );
+    const { account } = contract;
+    const figures = node("section", account ? "chiffres quatre" : "chiffres");
+    figures.append(tile("Valeur", montant(contract.value)));
+    if (account) {
+      const { amount, pct } = account.gain;
+      const gain = `${montantSigne(amount)}${pct === undefined ? "" : ` · ${pctPerso(pct)}`}`;
+      figures.append(tile("Versé", montant(account.paid)), tile("Retiré", montant(account.withdrawn)), tile("Gain", gain, sensPerso(amount)));
+    } else {
+      const gain = contract.gain;
+      figures.append(
+        tile("Gain, hors fonds en euros", gain ? montantSigne(gain.amount, 0) : "—", gain ? sensPerso(gain.amount) : ""),
+      );
+    }
     const curve = createCurve("--panneau");
     curves.push(curve);
     const pile = node("div", "pile");
-    pile.append(spread(contract), eightYears(contract));
+    const kinds = new Set(contract.supports.map((one) => one.kind));
+    for (const one of [
+      account ? fees(account) : null,
+      // A single group would be a bar of one colour: it says nothing.
+      kinds.size > 1 ? spread(contract) : null,
+      eightYears(contract),
+      account ? withdrawal(contract, account) : null,
+    ]) {
+      if (one) pile.append(one);
+    }
+    if (!account) {
+      pile.append(block("Versements et opérations", node("p", "infos", "Dépose le « Relevé de Situation » PDF de ton espace Linxea pour voir ce que tu as versé, ton gain et tes opérations.")));
+    }
     const two = node("div", "deux");
-    two.append(block("Valeur du contrat", curve.element), pile);
+    let shown: HTMLElement;
+    if (account) {
+      const legend = node("p", "legende");
+      for (const [name, colour] of [["Valeur", "--mm1"], ["Versé", "--laiton"]]) {
+        const item = node("span");
+        const mark = node("i");
+        mark.style.background = css(colour);
+        item.append(mark, name);
+        legend.append(item);
+      }
+      shown = block("Depuis l'ouverture", legend, curve.element);
+    } else {
+      shown = block("Valeur du contrat", curve.element);
+    }
+    two.append(shown, pile);
     created.append(figures, two);
     return created;
   }
 
   function render(): void {
-    if (!view || !root.offsetParent || editing !== null) return;
+    if (!view || !root.offsetParent) return;
     const { contracts } = view;
     for (const curve of curves) curve.remove();
     curves = [];
     root.replaceChildren(...contracts.map((contract) => contractNodes(contract, contracts.length > 1)));
-    contracts.forEach((contract, i) => {
+    contracts.forEach(({ account, statements }, i) => {
       if (estDiscret()) return curves[i].hide();
-      curves[i].draw({ points: contract.statements, statements: true, name: "Valeur du contrat à chaque relevé" });
+      curves[i].draw(
+        account
+          ? { points: account.value, paid: account.payments, statements: false, name: "Valeur du contrat et versements depuis l'ouverture" }
+          : { points: statements, statements: true, name: "Valeur du contrat à chaque relevé" },
+      );
     });
   }
 
   return {
     render,
-    /** Another page or another broker: what was being typed is left. */
-    leave(): void {
-      editing = null;
-    },
     show(next: InsuranceView | null): void {
       view = next;
       if (next) return render();
-      editing = null;
+      tried.clear();
       for (const curve of curves) curve.remove();
       curves = [];
       root.replaceChildren();
