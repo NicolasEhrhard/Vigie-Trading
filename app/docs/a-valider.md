@@ -1807,7 +1807,7 @@ Vérifié : tests du cœur (dont la photographie, inchangée), `tsc`, banc `scri
 
 ## Étape 15 — Lots 146 à 152 : le relevé de situation de Linxea (28 décembre 2026)
 
-Plan : `PLAN-15.md`, validé avec sa maquette. Aucune version publiée.
+Plan : `PLAN-15.md`, validé avec sa maquette. Publié en 0.14.6, à la demande de l'utilisateur.
 
 À faire par toi, en premier :
 
