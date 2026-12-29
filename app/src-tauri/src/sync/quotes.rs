@@ -97,8 +97,22 @@ pub async fn run(quotes: Quotes, visible: impl Fn() -> bool) {
     }
 }
 
-/// The places of an instrument in the order they are tried: in euros first, and among them the
-/// one the broker names.
+/// The American exchange where the broker trades the instrument, when its ISIN confirms it. The
+/// places in euros of an American share trade little: some days, no price comes from them.
+fn american(codes: &[String], sources: &[repo::SourceRow]) -> Option<String> {
+    codes
+        .iter()
+        .filter(|code| code.ends_with(".US"))
+        .filter_map(|code| yahoo_symbol(code))
+        .find(|symbol| {
+            sources
+                .iter()
+                .any(|source| source.source == YAHOO && source.symbol == *symbol)
+        })
+}
+
+/// The places of an instrument in the order they are tried: the American exchange of the broker,
+/// then those in euros, and among them the one the broker names.
 fn places(codes: &[String], sources: &[repo::SourceRow]) -> Vec<Place> {
     let mut all: Vec<Place> = codes
         .iter()
@@ -117,7 +131,13 @@ fn places(codes: &[String], sources: &[repo::SourceRow]) -> Vec<Place> {
         }
     }
     // Stable: the order is kept inside each group.
-    all.sort_by_key(|place| !IN_EUROS.iter().any(|end| place.symbol.ends_with(end)));
+    let american = american(codes, sources);
+    all.sort_by_key(|place| {
+        (
+            american.as_ref() != Some(&place.symbol),
+            !IN_EUROS.iter().any(|end| place.symbol.ends_with(end)),
+        )
+    });
     all
 }
 
@@ -273,8 +293,15 @@ impl Quotes {
         let complete = self.complete(line, &kept);
         let mut changed = false;
         let mut answered = false;
-        // Its history is missing, too short, or no longer goes on: a place is chosen again.
-        if !complete && due(tried, &line.isin, "place", now) {
+        // Its history is missing, too short, no longer goes on, or comes from another place than the
+        // American exchange of the broker: a place is chosen again.
+        let isin = line.isin.clone();
+        let sources = self.db.call(move |conn| repo::sources(conn, &isin)).await?;
+        let elsewhere = american(&line.codes, &sources).is_some_and(|symbol| {
+            kept.as_ref()
+                .is_some_and(|kept| kept.place.split('|').next() != Some(symbol.as_str()))
+        });
+        if (!complete || elsewhere) && due(tried, &line.isin, "place", now) {
             let choice = self.choose(line).await?;
             answered = choice == Choice::Found;
             changed = answered;

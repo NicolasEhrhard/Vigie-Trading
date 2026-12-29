@@ -26,7 +26,7 @@ fn source(symbol: &str) -> SourceRow {
 }
 
 #[test]
-fn a_place_in_euros_comes_first_then_the_one_the_broker_names() {
+fn the_american_exchange_of_the_broker_comes_first_then_the_places_in_euros() {
     let order = |code: &str, sources: &[&str]| -> Vec<(String, bool)> {
         let sources: Vec<SourceRow> = sources.iter().map(|symbol| source(symbol)).collect();
         places(&[code.to_owned()], &sources)
@@ -36,7 +36,21 @@ fn a_place_in_euros_comes_first_then_the_one_the_broker_names() {
     };
     assert_eq!(
         order("MSFT.US", &["MSFT", "MSF.DE"]),
+        [("MSFT".into(), true), ("MSF.DE".into(), true)]
+    );
+    // Bought in euros: the American exchange waits.
+    assert_eq!(
+        order("MSF.DE", &["MSFT", "MSF.DE"]),
         [("MSF.DE".into(), true), ("MSFT".into(), true)]
+    );
+    // A symbol the ISIN does not confirm gets no such place.
+    assert_eq!(
+        order("XYZ1.US", &["XYZ", "ABC.DE"]),
+        [
+            ("ABC.DE".into(), true),
+            ("XYZ1".into(), false),
+            ("XYZ".into(), true)
+        ]
     );
     // The exchange of the broker, not known by the ISIN: tried first, but to be verified.
     assert_eq!(
@@ -321,6 +335,48 @@ async fn the_real_services_price_every_kind_of_place() {
         .await
         .unwrap();
     println!("{} points of the day", series.len());
+}
+
+/// An American share kept until now at a place in euros, with the prices paid at the broker.
+#[tokio::test]
+#[ignore = "asks OpenFIGI, Yahoo and the European Central Bank"]
+async fn the_real_services_bring_an_american_share_back_to_its_exchange() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let db = Db::open_in_memory().unwrap();
+    let errors = ErrorLog::new(db.clone(), || {});
+    let quotes = Quotes {
+        market: Arc::new(Market::new(db.clone(), errors.clone()).unwrap()),
+        db: db.clone(),
+        errors,
+        prices: PriceBoard::default(),
+        emit: crate::sync::silent(),
+        wake: Arc::default(),
+    };
+    let isin = "US5949181045";
+    let today = crate::commands::today();
+    db.call(move |conn| {
+        crate::db::repo::instrument_seed(conn, isin, "Microsoft", "STOCK")?;
+        let closes = [(day("2024-02-26"), 380.0), (today, 400.0)];
+        quotes::save(conn, isin, "1MSFT.MI|EUR", &closes)
+    })
+    .await
+    .unwrap();
+    quotes.market.resolve(&[isin.into()]).await.unwrap();
+    let line = Wanted {
+        isin: isin.into(),
+        held: true,
+        followed: true,
+        trades: vec![(noon("2024-03-01"), 383.0)],
+        codes: vec!["MSFT.US".into()],
+        insured: None,
+    };
+    let now = Utc::now().timestamp();
+    quotes
+        .follow(&line, now, &mut HashMap::new())
+        .await
+        .unwrap();
+    let kept = quotes.kept(isin).await.unwrap().unwrap();
+    assert_eq!(kept.place, "MSFT|USD");
 }
 
 #[test]
