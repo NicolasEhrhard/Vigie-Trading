@@ -2,6 +2,14 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.7
+
+**XTB : une action américaine n'est plus affichée « Fermé » alors que sa bourse est ouverte.**
+
+- **La cause** : Vigie lisait parfois son cours sur une place européenne où elle s'échange peu, et qui n'avait pas de cours du jour.
+- **Maintenant** : son cours vient d'abord de sa bourse américaine, converti en euros. Les titres déjà suivis changent de place tout seuls.
+- **Le matin**, ces actions affichent donc « Fermé » jusqu'à l'ouverture américaine, à 15 h 30 en général.
+
 ## 0.14.6
 
 **Linxea : un vrai suivi de ton assurance vie**, à partir du Relevé de Situation.
