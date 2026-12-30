@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vigie — maquette : calculateur de marge et alertes d'un compte à levier</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Maquette de PLAN-17, à valider. Couleurs de app/src/styles/theme.css. Marchés, niveaux et montants inventés. */
+@font-face { font-family:"Barlow"; font-weight:400; src:local("Barlow"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Barlow"; font-weight:600; src:local("Barlow SemiBold"), url("../app/node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); }
+:root {
+  color-scheme:dark;
+  --fond:#121821; --panneau:#18202b; --panneau-2:#1f2935; --trait:#2b3644;
+  --texte:#e4e8ee; --texte-2:#9aa5b4; --texte-3:#8791a1; --laiton:#d4ae5a;
+  --hausse:#35b97a; --baisse:#e5584f; --ombre:rgba(0,0,0,.35); --m:#c8373c;
+}
+:root[data-theme="light"] {
+  color-scheme:light;
+  --fond:#f3f5f8; --panneau:#fff; --panneau-2:#eaeef3; --trait:#d5dbe3;
+  --texte:#17202b; --texte-2:#4d5969; --texte-3:#616b7b; --laiton:#8a6614;
+  --hausse:#157a47; --baisse:#c2332b; --ombre:rgba(23,32,43,.14);
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--fond); color:var(--texte); font:14px/1.4 "Barlow","Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+button, input, select { font:inherit; color:inherit; }
+button { background:none; border:0; cursor:pointer; }
+:focus-visible { outline:2px solid var(--laiton); outline-offset:2px; }
+[hidden] { display:none !important; }
+.discret { color:var(--texte-2); } .tres-discret { color:var(--texte-3); }
+.baisse { color:var(--baisse); } .laiton { color:var(--laiton); }
+
+.outils { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:8px 16px; background:#0b0f14; color:#9aa5b4; font-size:12px; }
+.outils select { padding:2px 6px; border:1px solid #2b3644; border-radius:5px; background:#18202b; color:#e4e8ee; }
+.outils label { display:flex; gap:6px; align-items:center; }
+
+.barre { display:flex; align-items:center; gap:14px; padding:0 16px; min-height:60px; background:color-mix(in srgb,var(--m) 22%,var(--panneau)); border-bottom:1px solid var(--trait); }
+.type-c { padding:1px 9px; border:1px solid color-mix(in srgb,var(--texte) 35%,transparent); border-radius:10px; font-size:12px; }
+.vues { display:flex; gap:2px; margin-right:auto; }
+.vues button { padding:5px 12px; border-radius:7px; }
+.vues button[aria-current="page"] { background:var(--fond); }
+.cloche { position:relative; width:32px; height:32px; border:1px solid var(--trait); border-radius:7px; display:grid; place-items:center; }
+.cloche[aria-expanded="true"] { border-color:var(--laiton); color:var(--laiton); }
+
+.page { max-width:1100px; margin:0 auto; padding:22px 28px 80px; display:grid; grid-template-columns:minmax(0,1fr); gap:30px; }
+h2 { font-size:15px; font-weight:600; margin-bottom:8px; }
+.aide { color:var(--texte-3); font-size:12px; margin:2px 0 12px; }
+.chiffres { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+.chiffre { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border:1px solid var(--trait); border-radius:8px; background:var(--panneau-2); }
+.chiffre strong { font-size:18px; font-weight:600; } .chiffre small { color:var(--texte-2); font-size:11px; }
+.defile { overflow-x:auto; max-width:640px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { text-align:right; font-weight:500; color:var(--texte-3); font-size:12px; padding:6px 10px; border-bottom:1px solid var(--trait); white-space:nowrap; }
+td { text-align:right; padding:7px 10px; border-bottom:1px solid var(--trait); white-space:nowrap; }
+th:first-child, td:first-child { text-align:left; padding-left:0; }
+td small { display:block; color:var(--texte-3); font-size:11px; }
+tfoot td { border-bottom:0; font-weight:600; }
+section p.discret { margin-top:8px; font-size:13px; }
+
+.verdict { font-size:22px; font-weight:600; line-height:1.3; margin-bottom:4px; }
+.hausse { color:var(--hausse); }
+.limites { display:grid; gap:0; max-width:760px; margin-top:16px; }
+.limite { display:grid; grid-template-columns:minmax(0,1fr) 90px 150px 110px; gap:12px; align-items:center; padding:8px 0; border-top:1px solid var(--trait); font-size:13px; }
+.limite > :nth-child(n+2) { text-align:right; }
+.champ { width:64px; padding:3px 7px; border:1px solid var(--trait); border-radius:6px; background:var(--panneau-2); text-align:right; }
+.reglages { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; font-size:13px; }
+.reglages select { padding:5px 8px; border:1px solid var(--trait); border-radius:7px; background:var(--panneau-2); }
+.reglages label { display:flex; gap:7px; align-items:center; } input[type="checkbox"], input[type="range"] { accent-color:var(--laiton); }
+.courbe { width:100%; height:auto; display:block; margin-top:10px; }
+#mouv { width:100%; display:block; margin:4px 0 10px; }
+.maxi { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin-top:12px; font-size:13px; }
+.lien { padding:3px 10px; border:1px solid var(--trait); border-radius:7px; }
+.onglets { display:flex; gap:4px; border-bottom:1px solid var(--trait); } .onglets button { padding:7px 14px; color:var(--texte-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
+.onglets [aria-selected="true"], .onglets [aria-pressed="true"] { color:var(--texte); border-color:var(--laiton); } .onglets.petit { font-size:13px; margin-top:-16px; }
+.palier { display:grid; grid-template-columns:60px 170px minmax(0,1fr); gap:12px; align-items:center; padding:6px 0; border-top:1px solid var(--trait); max-width:760px; font-size:13px; }
+.palier input { padding:5px 8px; border:1px solid var(--trait); border-radius:7px; background:var(--panneau-2); min-width:0; }
+.etabli { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:36px; align-items:start; } .etabli > div { min-width:0; } #bilan { position:sticky; top:16px; }
+.reglette { display:grid; grid-template-columns:140px minmax(0,1fr) 56px; gap:12px; align-items:center; padding:6px 0; font-size:13px; } .reglette small { display:block; color:var(--texte-3); font-size:11px; } .reglette output { text-align:right; } .reglette input { width:100%; min-width:0; }
+.sous { font-size:14px; font-weight:600; margin:22px 0 8px; } #calc { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } #calc label { display:grid; gap:3px; font-size:12px; color:var(--texte-2); }
+#calc input, #calc select { width:100%; color:var(--texte); font-size:14px; padding:5px 8px; border:1px solid var(--trait); border-radius:7px; background:var(--panneau-2); }
+.retour { max-width:760px; margin-top:14px; padding:12px 14px; border:1px solid var(--trait); border-radius:8px; font-size:13px; } .retour ul { margin:6px 0 0 18px; }
+.panneau { position:fixed; top:102px; right:16px; z-index:5; width:min(440px,94vw); max-height:calc(100vh - 118px); overflow:auto; padding-bottom:8px; border:1px solid var(--trait); border-radius:10px; background:var(--panneau); font-size:13px; box-shadow:0 12px 30px var(--ombre); }
+.panneau h2 { padding:12px 16px 6px; margin:0; }
+.panneau h3 { padding:10px 16px 2px; font-size:13px; font-weight:600; }
+.regle { display:flex; gap:10px; align-items:flex-start; padding:5px 16px; line-height:1.9; }
+.regle input[type="checkbox"] { flex:none; margin-top:7px; accent-color:var(--laiton); }
+.regle .champ { width:62px; margin:0 3px; padding:1px 6px; border:1px solid var(--trait); border-radius:6px; background:var(--panneau-2); text-align:right; }
+.regle.eteinte { color:var(--texte-3); }
+.niveau { display:flex; justify-content:space-between; gap:8px; padding:4px 16px; }
+.niveau small { display:block; color:var(--texte-3); }
+.journal { list-style:none; } .journal li { display:grid; gap:1px; padding:6px 16px; border-top:1px solid var(--trait); }
+
+.positions { display:grid; grid-template-columns:minmax(0,1fr) 320px; min-height:calc(100vh - 98px); }
+.graphe { padding:16px; border-right:1px solid var(--trait); min-width:0; }
+.graphe svg { width:100%; height:auto; }
+.cote { padding:14px 16px; background:var(--panneau); }
+.saisie { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.saisie select, .saisie input[type="text"] { padding:4px 8px; border:1px solid var(--trait); border-radius:7px; background:var(--panneau-2); }
+.saisie .rang { display:flex; gap:8px; } .saisie .rang > * { min-width:0; flex:1 1 0; width:0; }
+.bascule { justify-self:start; padding:4px 12px; border:1px solid var(--trait); border-radius:7px; }
+.cote .niveau { padding:8px 0 4px; font-size:13px; }
+
+.notifs { max-width:420px; margin:0 auto; padding:30px 16px; display:grid; gap:14px; }
+.notif { padding:12px 14px; border:1px solid var(--trait); border-radius:8px; background:var(--panneau); }
+.notif small { color:var(--texte-3); } .notif b { display:block; font-weight:600; }
+@media (max-width:760px) {
+  .barre { flex-wrap:wrap; padding:8px 12px; } .page { padding:18px 14px 60px; }
+  .etabli { grid-template-columns:minmax(0,1fr); } #bilan { position:static; } .palier { grid-template-columns:50px minmax(0,1fr); } .palier input { grid-column:1/-1; } .limite { grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; }
+  .positions { grid-template-columns:1fr; } .graphe { border-right:0; }
+}
+</style>
+</head>
+<body>
+<div class="outils">
+  <span>Maquette · chiffres inventés</span>
+  <label>Cas <select id="cas">
+    <option value="mixte">Une position sans stop</option>
+    <option value="tous">Toutes ont un stop</option>
+    <option value="aucun">Aucun stop</option>
+    <option value="tendu">Compte trop chargé</option>
+    <option value="ecart">Calcul qui ne retombe pas sur IG</option>
+    <option value="vide">Aucune position</option>
+  </select></label>
+  <label><input type="checkbox" id="discret"> Mode discret</label>
+  <label><input type="checkbox" id="clair"> Thème clair</label>
+</div>
+<header class="barre">
+  <b>IG</b><span class="type-c">Levier</span>
+  <nav class="vues" aria-label="Vues"><button data-v="positions">Positions</button><button data-v="marge">Marge</button><button data-v="notifs" title="Vue de la maquette seulement">(Notifications)</button></nav>
+  <button class="cloche" id="cloche" aria-label="Alertes" aria-expanded="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+</header>
+<main id="vue"></main>
+<div class="panneau" id="panneau" role="dialog" aria-label="Alertes" hidden></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const FONDS = 9000, SEUIL = 50; // SEUIL : règle de clôture déclarée par le courtier, en % de la marge
+// taux : part de l'exposition retenue en marge, inventée.
+const BASE = [
+  { nom: "Indice fictif A", type: "indice", sens: "BUY", taille: 2, ouv: 7500, cours: 7600, stop: 7480, dec: 1, taux: 0.05 },
+  { nom: "Devise fictive B", type: "devise", sens: "SELL", taille: 10000, ouv: 1.1, cours: 1.095, stop: 1.105, dec: 4, taux: 0.0333 },
+  { nom: "Action fictive C", type: "action", sens: "BUY", taille: 40, ouv: 120, cours: 116.2, stop: 115.7, dec: 2, taux: 0.2 },
+  { nom: "Matière fictive D", type: "matiere", sens: "BUY", taille: 50, ouv: 82, cours: 80, stop: 78.4, dec: 2, taux: 0.1 },
+];
+const AUTRES = [
+  { nom: "Indice fictif E", type: "indice", cours: 18200, dec: 1, taux: 0.05 },
+  { nom: "Action fictive F", type: "action", cours: 48.5, dec: 2, taux: 0.2 },
+];
+// Les limites sont celles de la personne ; ces valeurs sont des exemples.
+const limites = { totalStops: "10", unStop: "3", mouvement: "10" };
+const sim = { x: 5, cible: "", stops: false, hausse: false };
+// L'atelier : part gardée de chaque position (1 = telle quelle), et une position en plus.
+const essai = { parts: {}, ajout: null };
+let onglet = "maintenant", surEssai = false;
+const plan = [["75", "Couper la moitié de l'Indice fictif A"], ["90", "Fermer tout sauf la Devise fictive B"], ["100", ""]];
+// Mouvements de chaque type de marché. Ordres de grandeur de vraies séances, arrondis (PLAN-17, D25).
+const CRISES = [
+  ["Krach des bourses", "comme le 12 mars 2020", { indice: -12, action: -15, matiere: -8, devise: -1 }],
+  ["Effondrement du pétrole", "comme le 9 mars 2020", { indice: -8, action: -9, matiere: -25, devise: 1 }],
+  ["Choc sur une devise", "comme le franc suisse le 15 janvier 2015", { indice: -4, action: -5, matiere: 0, devise: 15 }],
+  ["Rebond violent", "le krach à l'envers", { indice: 9, action: 11, matiere: 10, devise: 1 }],
+];
+const neuf = { nom: "Indice fictif E", type: "indice", sens: "BUY", taille: "1", stop: "18 000" };
+const regles = { stop: [true, "0,5"], marge: [true, "50"], jour: [false, "200"] };
+let niveaux = [{ marche: "Indice fictif A", sens: "au-dessus de", valeur: "7 700" }];
+let vue = "marge", ouvert = false;
+
+const discret = () => $("#discret").checked;
+const n = (v, d = 2) => v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const eur = (v) => (discret() ? "•••" : `${n(v)} €`);
+const signe = (p) => (p.sens === "BUY" ? 1 : -1);
+
+const num = (s) => { const v = parseFloat(String(s).replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+const pc = (v, d = 1) => (discret() ? "•••" : v === null ? "—" : `${n(v, d)} %`);
+const rouge = () => (discret() ? "" : "baisse");
+
+function complete(p) {
+  p.expo = p.cours * p.taille; p.marge = p.expo * p.taux;
+  if (p.stop !== null) { p.perte = signe(p) * (p.cours - p.stop) * p.taille; p.dist = (Math.abs(p.cours - p.stop) / p.cours) * 100; }
+  return p;
+}
+function compte() {
+  const cas = $("#cas").value;
+  const tous = cas === "vide" ? [] : BASE.map((p, i) => complete({ ...p, stop: cas === "aucun" || (cas === "mixte" && i === 3) ? null : p.stop }));
+  const gain = tous.reduce((s, p) => s + signe(p) * (p.cours - p.ouv) * p.taille, 0);
+  return { cas, tous, pos: tous, capital: (cas === "tendu" ? 3500 : FONDS) + gain };
+}
+const modifie = () => essai.ajout !== null || Object.values(essai.parts).some((v) => v !== 1);
+/** Le compte de l'atelier : fermer ou réduire ne change pas le capital, le gain en cours est déjà compté. */
+function compteEssai(c) {
+  const pos = c.tous.filter((p) => (essai.parts[p.nom] ?? 1) > 0).map((p) => complete({ ...p, taille: p.taille * (essai.parts[p.nom] ?? 1) }));
+  if (essai.ajout) pos.push(complete({ ...essai.ajout }));
+  return { ...c, pos };
+}
+
+// 250 séances inventées mais fixes : [part commune, part propre] de chaque marché, en % par jour.
+const VOL = { "Indice fictif A": [0.7, 0.5], "Devise fictive B": [-0.15, 0.4], "Action fictive C": [1.3, 0.9], "Matière fictive D": [0.4, 1.5], "Indice fictif E": [0.8, 0.6], "Action fictive F": [1, 1.7] };
+const SEANCES = (() => {
+  let g = 20261; const u = () => (g = (g * 48271) % 2147483647) / 2147483647, z = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.2832 * u());
+  return Array.from({ length: 250 }, (_, i) => { const commun = i === 171 ? -4.2 : i === 172 ? -2.4 : z(); return Object.fromEntries(Object.entries(VOL).map(([k, [a, b]]) => [k, a * commun + b * z()])); });
+})();
+/** Les positions d'aujourd'hui rejouées sur chaque séance, sans les stops. */
+function rejouer(pos) {
+  const jours = SEANCES.map((s) => pos.map((p) => (signe(p) * p.expo * s[p.nom]) / 100)), totaux = jours.map((j) => j.reduce((a, b) => a + b, 0));
+  // Les 5 % de séances les plus mauvaises : la moyenne se répartit exactement entre les positions.
+  const pires = totaux.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).slice(0, 13), somme = pires.reduce((a, [v]) => a + v, 0);
+  return { totaux, mauvaise: -somme / 13, pire: -pires[0][0], borne: pires[12][0], parts: pos.map((_, k) => (somme ? (pires.reduce((a, [, i]) => a + jours[i][k], 0) / somme) * 100 : 0)) };
+}
+
+const MOYENNES = Object.fromEntries(Object.keys(VOL).map((k) => [k, SEANCES.reduce((s, j) => s + j[k], 0) / SEANCES.length]));
+const ECARTS = Object.fromEntries(Object.keys(VOL).map((k) => [k, Math.sqrt(SEANCES.reduce((s, j) => s + (j[k] - MOYENNES[k]) ** 2, 0) / SEANCES.length)]));
+/** 1 000 mois possibles : 20 séances tirées par blocs de 5 dans l'année, sans la tendance passée ni les stops. */
+const cacheMois = new Map();
+function mois(pos, capital) {
+  const cle = JSON.stringify([pos.map((p) => [p.nom, p.sens, p.taille]), capital]); if (cacheMois.has(cle)) return cacheMois.get(cle);
+  let g = 7919; const u = () => (g = (g * 48271) % 2147483647) / 2147483647;
+  const traces = [], N = 1000; let seuil = 0, vide = 0;
+  for (let k = 0; k < N; k++) {
+    const cours = pos.map(() => 1), trace = [capital]; let touche = false, sec = false, deb = 0;
+    for (let d = 0; d < 20; d++) {
+      if (d % 5 === 0) deb = Math.floor(u() * (SEANCES.length - 5));
+      const s = SEANCES[deb + (d % 5)]; let cap = capital, marge = 0;
+      pos.forEach((p, i) => { cours[i] *= 1 + (s[p.nom] - MOYENNES[p.nom]) / 100; cap += signe(p) * p.expo * (cours[i] - 1); marge += p.marge * cours[i]; });
+      if (touche) cap = trace[d]; // fermé : le capital ne bouge plus
+      else { if (cap < marge) sec = true; if (marge > 0 && cap <= (marge * SEUIL) / 100) touche = true; }
+      trace.push(cap);
+    }
+    if (touche) seuil++; if (sec) vide++; traces.push(trace);
+  }
+  const bandes = Array.from({ length: 21 }, (_, d) => { const v = traces.map((q) => q[d]).sort((a, b) => a - b); return [v[49], v[249], v[499], v[749], v[949]]; });
+  const r = { seuil: (seuil / N) * 100, vide: (vide / N) * 100, bandes }; if (cacheMois.size > 60) cacheMois.clear(); cacheMois.set(cle, r); return r;
+}
+const chance = (v) => (discret() ? "•••" : v === 0 ? "moins de 1 sur 100" : v < 1 ? "environ 1 sur 100" : `environ ${Math.round(v)} sur 100`);
+/** Deux positions qui gagnent et perdent les mêmes jours : presque le même pari. */
+function paires(pos) {
+  const l = [];
+  pos.forEach((a, i) => pos.slice(i + 1).forEach((b) => { const r = (signe(a) * signe(b) * SEANCES.reduce((s, j) => s + (j[a.nom] - MOYENNES[a.nom]) * (j[b.nom] - MOYENNES[b.nom]), 0)) / SEANCES.length / (ECARTS[a.nom] * ECARTS[b.nom]); if (a.nom !== b.nom && r >= 0.6) l.push([a.nom, b.nom]); }));
+  return l;
+}
+/** Cours d'un marché où le compte atteint le seuil si lui seul bouge. */
+function rupture(c, p) { const x = atteint(c.pos, c.capital, SEUIL, p.nom); return x === null ? null : p.cours * (1 - (signe(p) * x) / 100); }
+/** Le compte après/** Le compte après un mouvement de x % contre les positions (toutes, ou celles d'un marché). */
+function apres(pos, capital, x, cible = "", stops = false, releve = false) {
+  let perte = 0, marge = 0;
+  for (const p of pos) {
+    const m = cible && p.nom !== cible ? 0 : x;
+    if (stops && p.stop !== null && m >= p.dist) { perte += p.perte; continue; }
+    perte += (p.expo * m) / 100;
+    // Prudent : la marge d'une vente monte avec le cours, celle d'un achat n'est pas réduite.
+    marge += p.marge * (releve ? 1.5 : 1) * (p.sens === "SELL" ? 1 + m / 100 : 1);
+  }
+  return { perte, marge, capital: capital - perte, dispo: capital - perte - marge };
+}
+/** Premier mouvement où le capital tombe à `part` % de la marge, ou null jusqu'à 100 %. */
+function atteint(pos, capital, part, cible, stops, releve) {
+  for (let i = 0; i <= 2000; i++) { const a = apres(pos, capital, i / 20, cible, stops, releve); if (a.marge > 0 && a.capital <= (a.marge * part) / 100) return i / 20; }
+  return null;
+}
+function mesures(pos, capital) {
+  const avec = pos.filter((p) => p.stop !== null), marge = pos.reduce((s, p) => s + p.marge, 0);
+  return {
+    marge, expo: pos.reduce((s, p) => s + p.expo, 0), partMarge: (marge / capital) * 100, sans: pos.length - avec.length,
+    totalStops: (avec.reduce((s, p) => s + p.perte, 0) / capital) * 100,
+    unStop: (Math.max(0, ...avec.map((p) => p.perte)) / capital) * 100,
+    mouvement: atteint(pos, capital, SEUIL),
+  };
+}
+/** Chaque limite : true respectée, false dépassée, null non vérifiable. */
+function juger(m) {
+  const l = { marge: num(regles.marge[1]), totalStops: num(limites.totalStops), unStop: num(limites.unStop), mouvement: num(limites.mouvement) };
+  const inconnu = (ok) => (ok && m.sans ? null : ok);
+  return {
+    marge: m.partMarge <= l.marge, totalStops: inconnu(m.totalStops <= l.totalStops),
+    unStop: inconnu(m.unStop <= l.unStop), mouvement: m.mouvement === null || m.mouvement >= l.mouvement,
+  };
+}
+const NOMS = { marge: "Marge utilisée, en part du capital", totalStops: "Perte si tous les stops sont touchés", unStop: "Perte au stop de la position la plus risquée", mouvement: "Mouvement contre toi avant le seuil de clôture" };
+const tuile = (t, v, a = "", cl = "") => `<div class="chiffre"><span class="discret">${t}</span><strong class="${cl}">${v}</strong>${a ? `<small>${a}</small>` : ""}</div>`;
+
+function verdict(c) {
+  const m = mesures(c.pos, c.capital), j = juger(m), v = Object.values(j), non = v.filter((x) => x === false).length, flou = v.includes(null);
+  if (discret()) return { m, j, non, texte: "Ton risque", cl: "" };
+  if (!c.pos.length) return { m, j, non: 0, texte: "Aucune position", cl: "" };
+  return { m, j, non, texte: non ? `${non} limite${non > 1 ? "s" : ""} dépassée${non > 1 ? "s" : ""}` : flou ? `${m.sans} position${m.sans > 1 ? "s" : ""} sans stop : ton risque n'est pas borné` : "Tu es dans tes limites", cl: non ? "baisse" : flou ? "laiton" : "hausse" };
+}
+const coussinDe = (c, m) => c.capital - (m.marge * SEUIL) / 100; // ce qu'on peut perdre avant le seuil de clôture
+function blocVerdict(c) {
+  const { m, j, non, texte, cl } = verdict(c), coussin = coussinDe(c, m), sansAucun = m.sans === c.pos.length;
+  const etat = (x) => (discret() ? "" : x === null ? `<span class="laiton">À vérifier</span>` : x ? `<span class="hausse">Respectée</span>` : `<span class="baisse">Dépassée</span>`);
+  const val = { marge: m.partMarge, totalStops: sansAucun ? null : m.totalStops, unStop: sansAucun ? null : m.unStop, mouvement: m.mouvement };
+  const champ = (k) => `${k === "mouvement" ? "au moins" : "au plus"} <input class="champ" data-l="${k}" inputmode="decimal" aria-label="Limite : ${NOMS[k]}" value="${discret() ? "" : k === "marge" ? regles.marge[1] : limites[k]}"> %`;
+  return `<section><h2>Ton risque maintenant</h2><p class="verdict ${cl}">${texte}</p>
+    ${discret() ? "" : `<p class="discret" style="margin:0">Chance d'atteindre le seuil de clôture dans le mois si tu ne fais rien : <b>${chance(mois(c.pos, c.capital).seuil)}</b>.</p>`}
+    <div class="chiffres" style="margin-top:14px">${tuile("Coussin", eur(coussin), discret() ? "" : `${n(coussin / rejouer(c.pos).pire, 1)} fois ta pire journée sur un an`)}${tuile("Capital", eur(c.capital), "tes fonds et tes gains en cours")}${tuile("Marge utilisée", eur(m.marge))}${tuile("Disponible", eur(c.capital - m.marge))}${tuile("Exposition", eur(m.expo), discret() ? "" : `levier réel : ${n(m.expo / c.capital, 1)}`)}</div>
+    <div class="limites">${Object.keys(NOMS).map((k) => `<div class="limite"><span>${NOMS[k]}</span><b>${pc(val[k])}</b><span>${champ(k)}</span><span>${etat(j[k])}</span></div>`).join("")}</div>${non && !discret() ? blocRetour(c) : ""}</section>`;
+}
+/** Ce qui suffirait pour ne plus dépasser aucune limite : du calcul, pas un conseil. */
+function blocRetour(c) {
+  const va = (pos, capital) => !Object.values(juger(mesures(pos, capital))).includes(false);
+  const garder = (k) => c.pos.map((p) => complete({ ...p, taille: p.taille * k }));
+  let baisse = null; for (let r = 1; r < 100 && baisse === null; r++) if (va(garder(1 - r / 100), c.capital)) baisse = r;
+  const seules = c.pos.length > 1 ? c.pos.filter((p) => va(c.pos.filter((q) => q !== p), c.capital)) : [];
+  // Sinon, on retire à chaque fois la position qui laisse le moins de limites dépassées.
+  let reste = [...c.pos]; const sorties = [];
+  while (!seules.length && reste.length > 1 && !va(reste, c.capital)) {
+    const note = (p) => { const m = mesures(reste.filter((q) => q !== p), c.capital); return Object.values(juger(m)).filter((x) => x === false).length * 1000 + m.partMarge + m.totalStops; };
+    const p = [...reste].sort((a, b) => note(a) - note(b))[0]; sorties.push(p.nom); reste = reste.filter((q) => q !== p);
+  }
+  const lignes = [baisse && `réduire toutes tes positions de <b>${baisse} %</b>`, ...seules.map((p) => `fermer <b>${p.nom}</b>`), sorties.length && va(reste, c.capital) && `fermer <b>${sorties.join("</b> et <b>")}</b>`].filter(Boolean);
+  return lignes.length ? `<div class="retour"><b>Pour revenir dans tes limites, une seule de ces actions suffirait</b><ul>${lignes.map((l) => `<li>${l}</li>`).join("")}</ul><button class="lien" id="versAtelier" style="margin-top:8px">Chercher mieux dans l'atelier</button></div>` : "";
+}
+function blocRejeu(c) {
+  const r = rejouer(c.pos), max = Math.max(...r.totaux.map(Math.abs)), Y = (v) => 75 - (v / max) * 70;
+  const barres = r.totaux.map((v, i) => `<rect x="${i * 3.6}" y="${Math.min(75, Y(v)).toFixed(1)}" width="2.6" height="${Math.max(0.5, Math.abs(Y(v) - 75)).toFixed(1)}" fill="var(${v <= r.borne ? "--baisse" : "--texte-3"})"/>`).join("");
+  const part = (v) => (discret() ? "" : `${n((v / c.capital) * 100, 1)} % du capital`);
+  return `<section><h2>Tes positions d'aujourd'hui, rejouées sur un an</h2><p class="aide">Chaque barre est une vraie séance passée. Les marchés qui montent et baissent ensemble sont donc pris en compte.</p>
+    ${discret() ? "" : `<svg class="courbe" viewBox="0 0 900 150" role="img" aria-label="Gain ou perte de chaque séance rejouée">${barres}<line x1="0" x2="900" y1="75" y2="75" stroke="var(--trait)"/></svg>`}
+    <div class="chiffres" style="margin-top:10px">${tuile("Mauvaise journée", eur(-r.mauvaise), part(r.mauvaise), rouge())}${tuile("Pire journée", eur(-r.pire), part(r.pire), rouge())}</div>
+    <p class="discret">Mauvaise journée : la moyenne des 5 % de séances les plus mauvaises, en rouge. Sans compter tes stops. Une journée pire que tout ce qui s'est produit sur un an reste possible.</p></section>`;
+}
+
+function blocSim(c) {
+  return `<section><h2>Et si les marchés vont contre toi ?</h2><div class="reglages">
+    <label>Marché <select id="cible"><option value="">Tous en même temps</option>${c.pos.map((p) => `<option ${sim.cible === p.nom ? "selected" : ""}>${p.nom}</option>`).join("")}</select></label>
+    <label><input type="checkbox" id="avecStops" ${sim.stops ? "checked" : ""}> Compter mes stops</label>
+    <label><input type="checkbox" id="relevee" ${sim.hausse ? "checked" : ""}> Marges relevées de moitié</label></div><div id="simu"></div>
+    <p class="discret">Un stop non garanti peut être exécuté à un cours moins bon, surtout après une nuit ou un week-end.</p></section>`;
+}
+function dessinerSim(c) {
+  const boite = $("#simu"); if (!boite) return;
+  const appel = atteint(c.pos, c.capital, 100, sim.cible, sim.stops, sim.hausse), clot = atteint(c.pos, c.capital, SEUIL, sim.cible, sim.stops, sim.hausse);
+  const max = Math.min(100, Math.max(10, Math.ceil(((clot ?? 20) * 1.25) / 5) * 5)); sim.x = Math.min(sim.x, max);
+  if (!$("#mouv")) boite.innerHTML = `<div id="dessin"></div><input type="range" id="mouv" min="0" step="0.1" aria-label="Mouvement contre toi, en pour cent"><div class="chiffres" id="resSim"></div><p class="discret" id="motSim"></p>`;
+  const r = $("#mouv"); r.max = max; r.value = sim.x;
+  const a = apres(c.pos, c.capital, sim.x, sim.cible, sim.stops, sim.hausse);
+  const X = (v) => (v / max) * 900, haut = c.capital * 1.08, bas = Math.min(0, apres(c.pos, c.capital, max, sim.cible, sim.stops, sim.hausse).capital), Y = (v) => 10 + ((haut - v) / (haut - bas)) * 200;
+  const pts = (f) => Array.from({ length: 201 }, (_, i) => `${X((i * max) / 200).toFixed(1)},${Y(f(apres(c.pos, c.capital, (i * max) / 200, sim.cible, sim.stops, sim.hausse))).toFixed(1)}`).join(" ");
+  const zone = (d, f, k) => (d === null || d >= max ? "" : `<rect x="${X(d)}" y="10" width="${X(f) - X(d)}" height="200" fill="var(${k})" opacity=".13"/>`);
+  $("#dessin").innerHTML = discret() ? "" : `<svg class="courbe" viewBox="0 0 900 236" role="img" aria-label="Capital et marge selon le mouvement des marchés">
+    ${zone(appel, Math.min(clot ?? max, max), "--laiton")}${zone(clot, max, "--baisse")}
+    <polyline points="${pts((q) => q.marge)}" fill="none" stroke="var(--texte-3)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <polyline points="${pts((q) => q.capital)}" fill="none" stroke="var(--texte)" stroke-width="2.5"/>
+    <line x1="${X(sim.x)}" x2="${X(sim.x)}" y1="10" y2="210" stroke="var(--laiton)"/><circle cx="${X(sim.x)}" cy="${Y(a.capital)}" r="5" fill="var(--laiton)"/>
+    <g font-size="12" fill="var(--texte-2)"><text x="6" y="${Y(c.capital) + 20}">Capital</text><text x="6" y="${Y(apres(c.pos, c.capital, 0, "", false, sim.hausse).marge) - 6}">Marge</text>
+    <text x="0" y="230">0 %</text><text x="450" y="230" text-anchor="middle">${n(max / 2, 1)} %</text><text x="900" y="230" text-anchor="end">${max} %</text></g></svg>`;
+  const etat = clot !== null && sim.x >= clot ? ["Fermeture possible", "baisse"] : appel !== null && sim.x >= appel ? ["Plus rien de disponible", "laiton"] : ["Le compte tient", "hausse"];
+  $("#resSim").innerHTML = tuile("Mouvement contre toi", `${n(sim.x, 1)} %`) + tuile("Perte", eur(-a.perte), "", rouge()) + tuile("Capital restant", eur(a.capital)) + tuile("Disponible", eur(a.dispo), discret() ? "" : etat[0], discret() ? "" : etat[1]);
+  $("#motSim").innerHTML = discret() ? "" : `${appel === null ? "" : appel === 0 ? "Tu n'as déjà plus de marge disponible. " : `Dès <b>${n(appel, 1)} %</b>, tu n'as plus de marge disponible. `}${clot === null ? (sim.stops ? "Le seuil de clôture n'est pas atteint : tes stops ferment avant." : "Le seuil de clôture n'est pas atteint.") : `À <b>${n(clot, 1)} %</b>, ton capital tombe à la moitié de ta marge : ton courtier commence à fermer.`}`;
+}
+
+const marches = () => [...BASE, ...AUTRES];
+function nouvelle(taille) {
+  const m = marches().find((q) => q.nom === neuf.nom), stop = neuf.stop.trim() ? num(neuf.stop) : null;
+  return complete({ ...m, sens: neuf.sens, taille, stop });
+}
+function blocPositions(c) {
+  const m = mesures(c.pos, c.capital), parts = rejouer(c.pos).parts, de = (p) => parts[c.pos.indexOf(p)];
+  const rangs = [...c.pos].sort((a, b) => (a.stop === null) !== (b.stop === null) ? (a.stop === null ? -1 : 1) : de(b) - de(a)).map((p) => { const r = rupture(c, p);
+    return `<tr><td>${p.nom}<small>${p.sens === "BUY" ? "Achat" : "Vente"}</small></td><td>${discret() ? "•••" : `${n(de(p), 0)} %`}</td><td>${eur(p.marge)}</td>
+    ${p.stop === null ? `<td class="laiton">Sans stop</td><td>—</td>` : `<td>${n(p.stop, p.dec)}<small>${n(p.dist / ECARTS[p.nom], 1)} jour${p.dist / ECARTS[p.nom] >= 2 ? "s" : ""} ordinaire${p.dist / ECARTS[p.nom] >= 2 ? "s" : ""}</small></td><td class="${rouge()}">${eur(-p.perte)}</td>`}
+    <td>${discret() ? "•••" : r === null ? "aucun" : `${n(r, p.dec)}<small>à ${n((Math.abs(r - p.cours) / p.cours) * 100, 1)} %</small>`}</td></tr>`; }).join("");
+  const total = c.pos.filter((p) => p.stop !== null).reduce((s, p) => s + p.perte, 0), memes = paires(c.pos);
+  return `<section><h2>D'où vient le risque</h2>${memes.map(([a, b]) => `<p class="laiton" style="margin-bottom:8px;font-size:13px">${a} et ${b} gagnent et perdent les mêmes jours : c'est presque le même pari.</p>`).join("")}
+    <div class="defile" style="max-width:none"><table><thead><tr><th>Position</th><th>Part du risque</th><th>Marge</th><th>Stop</th><th>Perte au stop</th><th>Cours de rupture</th></tr></thead><tbody>${rangs}</tbody>
+    <tfoot><tr><td>Total${m.sans ? "<small>pertes des positions avec un stop</small>" : ""}</td><td></td><td>${eur(m.marge)}</td><td></td><td class="${total ? rouge() : ""}">${total ? eur(-total) : "—"}</td><td></td></tr></tfoot></table></div>
+    <p class="discret">Cours de rupture : le niveau où ton courtier commencerait à fermer si ce marché bougeait seul, sans ton stop. Un stop à moins d'un jour ordinaire peut être touché sans vrai retournement.</p></section>`;
+}
+function blocPlan(c) {
+  const m = mesures(c.pos, c.capital);
+  const l = plan.map(([seuil, texte], i) => { const reste = c.capital - m.marge / (Number(seuil) / 100), passe = reste <= 0;
+    return `<div class="palier"><b class="${passe && !discret() ? "baisse" : ""}">${seuil} %</b><span class="${passe && !discret() ? "baisse" : "discret"}">${discret() ? "" : passe ? "atteint" : `après ${n(reste, 0)} € de perte`}</span><input data-plan="${i}" aria-label="Ce que je ferai à ${seuil} %" placeholder="Ce que je ferai" value="${discret() ? "" : texte.replace(/"/g, "&quot;")}"></div>`; }).join("");
+  return `<section><h2>Mon plan de défense</h2><p class="aide">Décidé au calme, rappelé dans l'alerte quand ta marge atteint le palier.</p>${l}</section>`;
+}
+function blocHistorique() {
+  const v = Array.from({ length: 30 }, (_, i) => 62 + 14 * Math.sin(i / 4) - (i > 17 && i < 22 ? 34 : 0) + (i % 3) * 2), bas = v.indexOf(Math.min(...v));
+  return discret() ? "" : `<section><h2>Ton coussin depuis un mois</h2><svg class="courbe" viewBox="0 0 900 110" role="img" aria-label="Coussin en part du capital"><polyline points="${v.map((q, i) => `${i * 31},${100 - q}`).join(" ")}" fill="none" stroke="var(--texte)" stroke-width="2"/><circle cx="${bas * 31}" cy="${100 - v[bas]}" r="4" fill="var(--baisse)"/><text x="${bas * 31 - 10}" y="${104 - v[bas]}" text-anchor="end" font-size="12" fill="var(--texte-2)">au plus bas : ${n(v[bas], 0)} % du capital</text></svg></section>`;
+}
+
+function blocMois(c) {
+  const r = mois(c.pos, c.capital), m = mesures(c.pos, c.capital), s = (m.marge * SEUIL) / 100, X = (d) => d * 45;
+  const haut = Math.max(...r.bandes.map((b) => b[4])), bas = Math.min(s * 0.8, ...r.bandes.map((b) => b[0])), Y = (v) => 8 + ((haut - v) / (haut - bas)) * 190;
+  const bande = (a, b, o) => `<polygon points="${r.bandes.map((q, d) => `${X(d)},${Y(q[a]).toFixed(1)}`).concat([...r.bandes].map((q, d) => `${X(d)},${Y(q[b]).toFixed(1)}`).reverse()).join(" ")}" fill="var(--laiton)" opacity="${o}"/>`;
+  return `<section><h2>Le mois qui vient, si tu ne touches à rien</h2><p class="aide">1 000 mois fabriqués avec les vraies séances de l'année passée, remises dans le désordre.</p>
+    ${discret() ? "" : `<svg class="courbe" viewBox="0 0 900 224" role="img" aria-label="Capital possible sur vingt séances">${bande(0, 4, 0.16)}${bande(1, 3, 0.26)}<polyline points="${r.bandes.map((q, d) => `${X(d)},${Y(q[2]).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--texte)" stroke-width="2"/><line x1="0" x2="900" y1="${Y(s)}" y2="${Y(s)}" stroke="var(--baisse)" stroke-dasharray="6 4"/><g font-size="12" fill="var(--texte-2)"><text x="6" y="${Y(s) - 6}" fill="var(--baisse)">Seuil de clôture</text><text x="0" y="220">Aujourd'hui</text><text x="900" y="220" text-anchor="end">20 séances</text></g></svg>`}
+    <div class="chiffres" style="margin-top:10px">${tuile("Seuil de clôture", chance(r.seuil).replace("environ ", ""), "chance de l'atteindre", !discret() && r.seuil >= 1 ? "baisse" : "")}${tuile("Plus rien de disponible", chance(r.vide).replace("environ ", ""), "chance que ça arrive", !discret() && r.vide >= 5 ? "laiton" : "")}${tuile("Un mauvais mois", eur(r.bandes[20][0] - c.capital), "1 mois sur 20 fait pire", rouge())}</div>
+    <p class="discret">Une estimation tirée d'une seule année, sans tes stops. Bande du milieu : la moitié des cas. Bande large : 9 cas sur 10.</p></section>`;
+}
+function blocCrises(c) {
+  const m = mesures(c.pos, c.capital);
+  const rangs = CRISES.map(([nom, quand, choc]) => { const effet = c.pos.reduce((s, p) => s + (signe(p) * p.expo * choc[p.type]) / 100, 0), marge = c.pos.reduce((s, p) => s + p.marge * Math.max(1, 1 + choc[p.type] / 100), 0), cap = c.capital + effet;
+    const e = cap <= 0 ? ["Compte vidé", "baisse"] : cap <= (marge * SEUIL) / 100 ? ["Fermeture", "baisse"] : cap <= marge ? ["Plus rien de disponible", "laiton"] : ["Tient", "hausse"];
+    return `<tr><td>${nom}<small>${quand}</small></td><td class="${effet < 0 ? rouge() : ""}">${eur(effet)}</td><td>${eur(cap)}</td><td class="${discret() ? "" : e[1]}">${discret() ? "•••" : e[0]}</td></tr>`; }).join("");
+  return `<section><h2>Les jours de crise</h2><div class="defile" style="max-width:760px"><table><thead><tr><th>Scénario</th><th>Effet</th><th>Capital après</th><th>Ton compte</th></tr></thead><tbody>${rangs}</tbody></table></div><p class="discret">Le marché saute d'un coup : tes stops ne sont pas comptés, car ils seraient exécutés bien plus loin.</p></section>`;
+}
+
+/** Allège par pas de 5 % la position qui rapproche le plus des limites pour chaque euro d'exposition retiré. */
+function alleger(c) {
+  const parts = Object.fromEntries(c.tous.map((p) => [p.nom, essai.parts[p.nom] ?? 1]));
+  const pos = () => { const l = c.tous.filter((p) => parts[p.nom] > 0).map((p) => complete({ ...p, taille: p.taille * parts[p.nom] })); if (essai.ajout) l.push(complete({ ...essai.ajout })); return l; };
+  const lim = { marge: num(regles.marge[1]), totalStops: num(limites.totalStops), unStop: num(limites.unStop), mouvement: num(limites.mouvement) };
+  const exces = (l) => { const m = mesures(l, c.capital); return Math.max(0, m.partMarge / lim.marge - 1) + Math.max(0, m.totalStops / lim.totalStops - 1) + Math.max(0, m.unStop / lim.unStop - 1) + (m.mouvement === null ? 0 : Math.max(0, lim.mouvement / Math.max(m.mouvement, 0.05) - 1)); };
+  for (let i = 0; i < 200 && exces(pos()) > 1e-9; i++) {
+    const avant = exces(pos()); let choix = null, mieux = 0;
+    for (const p of c.tous) { if (parts[p.nom] <= 0) continue; const garde = parts[p.nom]; parts[p.nom] = Math.max(0, Math.round((garde - 0.05) * 20) / 20); const g = (avant - exces(pos())) / (p.expo * 0.05); parts[p.nom] = garde; if (g > mieux) { mieux = g; choix = p.nom; } }
+    if (!choix) return false; parts[choix] = Math.max(0, Math.round((parts[choix] - 0.05) * 20) / 20);
+  }
+  essai.parts = parts; return true;
+}
+function blocAtelier(c) {
+  const lignes = c.tous.map((p) => { const v = Math.round((essai.parts[p.nom] ?? 1) * 100); return `<div class="reglette"><span>${p.nom}<small>${p.sens === "BUY" ? "Achat" : "Vente"}</small></span><input type="range" min="0" max="200" step="5" value="${v}" data-part="${p.nom}" aria-label="Part gardée : ${p.nom}"><output>${v === 0 ? "fermée" : `${v} %`}</output></div>`; }).join("");
+  return `<section><h2>L'atelier</h2><p class="aide">Change la taille de tes positions, ajoutes-en une, et regarde le compte réagir. Rien n'est envoyé à ton courtier.</p><div class="etabli"><div>
+    ${lignes}<div class="maxi">${c.tous.length ? `<button class="lien" id="alleger">Alléger au plus juste</button>` : ""}<button class="lien" id="reel">Tout remettre</button></div>
+    <h3 class="sous">Une position de plus</h3><form id="calc">
+    <label>Marché<select data-n="nom">${marches().map((m) => `<option ${m.nom === neuf.nom ? "selected" : ""}>${m.nom}</option>`).join("")}</select></label>
+    <label>Sens<select data-n="sens"><option value="BUY" ${neuf.sens === "BUY" ? "selected" : ""}>Achat</option><option value="SELL" ${neuf.sens === "SELL" ? "selected" : ""}>Vente</option></select></label>
+    <label>Taille<input data-n="taille" inputmode="decimal" value="${neuf.taille}"></label>
+    <label>Stop<input data-n="stop" inputmode="decimal" placeholder="Aucun" value="${neuf.stop}"></label></form><div id="resCalc"></div></div><div id="bilan"></div></div></section>`;
+}
+function dessinerCalcul(c) {
+  const boite = $("#resCalc"); if (!boite) return;
+  const taille = num(neuf.taille), m = marches().find((q) => q.nom === neuf.nom), p = nouvelle(taille), base = compteEssai({ ...c }).pos.filter((q) => !essai.ajout || !(q.nouvelle));
+  let erreur = !(taille > 0) ? "Écris une taille." : p.stop !== null && !(p.stop > 0 && p.perte > 0) ? (p.sens === "BUY" ? "Pour un achat, le stop doit être sous le cours." : "Pour une vente, le stop doit être au-dessus du cours.") : "";
+  const passe = (tt) => { const q = mesures([...base, nouvelle(tt)], c.capital); return c.capital >= q.marge && !Object.values(juger(q)).includes(false); };
+  let mot = "";
+  if (!erreur && !discret()) {
+    if (base.length && Object.values(juger(mesures(base, c.capital))).includes(false)) mot = "Tes limites sont déjà dépassées sans elle.";
+    else { let lo = 0, hi = (c.capital / (m.cours * m.taux)) * 2; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (passe(mid)) lo = mid; else hi = mid; } const maxi = Math.floor(lo * 100 + 1e-6) / 100;
+      mot = maxi > 0 ? `Plus grande taille dans tes limites : <b>${n(maxi)}</b> <button class="lien" id="prendre" data-t="${n(maxi)}">Prendre</button>` : "Aucune taille ne tient dans tes limites."; }
+  }
+  if (essai.ajout) essai.ajout = erreur ? null : { ...p, nouvelle: true };
+  boite.innerHTML = `<p class="discret" style="margin-top:8px">Cours : ${n(m.cours, m.dec)}</p>${erreur ? `<p class="laiton" style="margin-top:6px">${erreur}</p>` : `<div class="maxi">${mot}</div><div class="maxi"><button class="lien" id="ajouter">${essai.ajout ? "Retirer de l'essai" : "Ajouter à l'essai"}</button></div>`}`;
+}
+function dessinerBilan(c) {
+  const boite = $("#bilan"); if (!boite) return;
+  const e = compteEssai(c), a = verdict(c), b = verdict(e), change = modifie();
+  const L = (t, f, sens) => { const x = f(c, a.m), y = f(e, b.m), d = !change || discret() || x.v === y.v ? "" : (y.v - x.v) * sens > 0 ? "hausse" : "baisse"; return `<tr><td>${t}</td><td>${x.t}</td><td class="${d}">${y.t}</td></tr>`; };
+  boite.innerHTML = `<p class="verdict ${change ? b.cl : "discret"}">${change ? b.texte : discret() ? "Ton risque" : "Bouge une réglette pour commencer"}</p>
+    ${change && b.m.marge > c.capital && !discret() ? `<p class="baisse" style="font-size:13px">Pas assez de marge disponible pour cet essai.</p>` : ""}
+    <div class="defile"><table><thead><tr><th></th><th>Maintenant</th><th>Essai</th></tr></thead><tbody>
+    ${L("Coussin", (k, m) => ({ v: coussinDe(k, m), t: eur(coussinDe(k, m)) }), 1)}
+    ${L("Marge utilisée", (k, m) => ({ v: m.partMarge, t: `${eur(m.marge)}<small>${pc(m.partMarge)}</small>` }), -1)}
+    ${L("Disponible", (k, m) => ({ v: k.capital - m.marge, t: eur(k.capital - m.marge) }), 1)}
+    ${L("Perte si tous les stops sont touchés", (k, m) => ({ v: m.totalStops, t: m.sans === k.pos.length ? "—" : pc(m.totalStops) }), -1)}
+    ${L("Position la plus risquée", (k, m) => ({ v: m.unStop, t: m.sans === k.pos.length ? "—" : pc(m.unStop) }), -1)}
+    ${L("Mouvement avant le seuil", (k, m) => ({ v: m.mouvement ?? 101, t: m.mouvement === null ? (k.pos.length ? "plus de 100 %" : "—") : pc(m.mouvement) }), 1)}
+    ${L("Mauvaise journée", (k) => { const v = k.pos.length ? rejouer(k.pos).mauvaise : 0; return { v, t: v ? eur(-v) : "—" }; }, -1)}
+    ${L("Seuil atteint dans le mois", (k) => { const v = k.pos.length ? mois(k.pos, k.capital).seuil : 0; return { v, t: k.pos.length ? chance(v) : "—" }; }, -1)}</tbody></table></div>`;
+}
+
+function pageMarge(c) {
+  if (c.cas === "ecart") { const m = mesures(c.tous, c.capital); return `<div class="page"><section><h2>Ta marge</h2><div class="chiffres">${tuile("Capital", eur(c.capital))}${tuile("Marge utilisée", eur(m.marge))}${tuile("Disponible", eur(c.capital - m.marge))}</div>
+    <p class="laiton" style="margin-top:14px">Pas de simulation : le gain que Vigie calcule ne retombe pas sur celui de ton courtier. Tous les calculs seraient faux.</p></section></div>`; }
+  if (!c.tous.length) return `<div class="page"><section><h2>Ton risque maintenant</h2><p class="verdict">Aucune position ouverte</p><div class="chiffres" style="margin-top:14px">${tuile("Capital", eur(c.capital))}${tuile("Disponible", eur(c.capital))}</div></section>${blocAtelier(c)}</div>`;
+  const onglets = `<div class="onglets" role="tablist">${[["maintenant", "Maintenant"], ["prevoir", "Prévoir"], ["atelier", "Atelier"]].map(([k, l]) => `<button role="tab" data-o="${k}" aria-selected="${onglet === k}">${l}</button>`).join("")}</div>`;
+  if (onglet === "atelier") return `<div class="page">${onglets}${blocAtelier(c)}</div>`;
+  if (onglet === "prevoir") { const k = choisi(c), choix = modifie() ? `<div class="onglets petit"><button data-e="0" aria-pressed="${!surEssai}">Mes vraies positions</button><button data-e="1" aria-pressed="${surEssai}">Mon essai de l'atelier</button></div>` : "";
+    return `<div class="page">${onglets}${choix}${k.pos.length ? blocMois(k) + blocCrises(k) + blocSim(k) + blocRejeu(k) : `<p class="discret">Aucune position dans cet essai.</p>`}</div>`; }
+  return `<div class="page">${onglets}${blocVerdict(c)}${blocPositions(c)}${blocPlan(c)}${blocHistorique()}</div>`;
+}
+const choisi = (c) => (surEssai && modifie() ? compteEssai(c) : c);
+
+const ligneNiveau = (a, i) => `<div class="niveau"><span>Le cours passe ${a.sens} ${a.valeur}<small>Active</small></span><button data-retirer="${i}" aria-label="Supprimer">×</button></div>`;
+
+function pagePositions(c) {
+  if (!c.tous.length) return `<div class="page"><p class="discret">Aucune position ouverte.</p></div>`;
+  return `<div class="positions"><div class="graphe"><h2>Indice fictif A</h2>
+    <svg viewBox="0 0 700 380" role="img" aria-label="Graphique schématique du marché"><polyline points="0,310 60,290 110,305 170,265 230,284 300,235 360,255 420,205 480,226 540,178 600,192 700,163" fill="none" stroke="var(--texte-2)" stroke-width="2"/>
+    ${[["Alerte 7 700", 27, "--laiton"], ["Ouverture 7 500,0", 299, "--texte-3"], ["Stop 7 480,0", 326, "--baisse"]].map(([t, y, k]) => `<line x1="0" x2="700" y1="${y}" y2="${y}" stroke="var(${k})" stroke-dasharray="5 4"/><text x="6" y="${y - 6}" fill="var(${k})" font-size="13">${t}</text>`).filter((t) => (!t.includes("Alerte") || niveaux.length) && (!t.includes("Stop") || c.tous[0].stop !== null)).join("")}</svg>
+    <p class="discret">Graphique schématique : la page reste celle d'aujourd'hui.</p></div>
+    <aside class="cote"><h2>Mes alertes de cours</h2><form class="saisie" id="saisie"><div class="rang"><select aria-label="Sens"><option>au-dessus de</option><option>en dessous de</option></select><input type="text" inputmode="decimal" placeholder="Niveau" aria-label="Niveau"></div><button class="bascule">Ajouter</button></form>${niveaux.map(ligneNiveau).join("")}</aside></div>`;
+}
+
+function pageNotifs() {
+  const cache = "Une alerte de ton portefeuille s'est déclenchée.";
+  const t = [["Action fictive C", "Le cours est à 0,43 % de ton stop (115,70)."], ["IG", "Ta marge atteint 75 % de ton capital. Ton plan : couper la moitié de l'Indice fictif A."], ["IG", "Ta perte du jour dépasse 200 €."], ["Indice fictif A", "Le cours passe au-dessus de 7 700.", true]];
+  return `<div class="notifs"><p class="discret">Les notifications de Windows, une par alerte.</p>${t.map(([a, b, pub]) => `<div class="notif"><small>Vigie</small><b>${a}</b>${discret() && !pub ? cache : b}</div>`).join("")}</div>`;
+}
+
+function panneau() {
+  const r = (k, avant, apres) => `<div class="regle ${regles[k][0] ? "" : "eteinte"}"><input type="checkbox" data-r="${k}" ${regles[k][0] ? "checked" : ""} aria-label="${avant}"><span>${avant}<input class="champ" data-s="${k}" inputmode="decimal" aria-label="Seuil" value="${discret() ? "" : regles[k][1]}">${apres}</span></div>`;
+  return `<h2>Mes alertes</h2><h3>IG</h3>
+    ${r("stop", "Un cours est à moins de ", " % de mon stop")}${r("marge", "Ma marge dépasse ", " % de mon capital")}<p class="tres-discret" style="padding:0 16px 4px 39px">Puis à 75, 90 et 100 % : à 100 %, plus rien n'est disponible.</p>${r("jour", "Ma perte du jour dépasse ", " €")}
+    ${niveaux.length ? `<h3>Indice fictif A</h3>${niveaux.map(ligneNiveau).join("")}` : ""}
+    <p class="tres-discret" style="padding:8px 16px 0">Vérifié chaque minute, tant que Vigie est ouverte.</p>
+    <h2>Dernières alertes</h2><ul class="journal"><li><span class="tres-discret">29 déc. à 11:07</span><b>Action fictive C</b><span>${discret() ? "Une alerte de ton portefeuille s'est déclenchée." : "Le cours est à 0,43 % de ton stop (115,70)."}</span></li></ul>`;
+}
+
+function rendre() {
+  document.documentElement.dataset.theme = $("#clair").checked ? "light" : "dark";
+  const c = compte();
+  $("#vue").innerHTML = vue === "marge" ? pageMarge(c) : vue === "positions" ? pagePositions(c) : pageNotifs();
+  if (vue === "marge") { dessinerSim(choisi(c)); dessinerCalcul(c); dessinerBilan(c); }
+  document.querySelectorAll("[data-v]").forEach((b) => (b.dataset.v === vue ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  $("#panneau").hidden = !ouvert; $("#cloche").setAttribute("aria-expanded", String(ouvert));
+  if (ouvert) $("#panneau").innerHTML = panneau();
+}
+document.addEventListener("click", (e) => {
+  const o = e.target.closest("[data-o]"), re = e.target.closest("[data-e]"), maj = () => { const c = compte(); dessinerCalcul(c); dessinerBilan(c); };
+  if (o) { onglet = o.dataset.o; return rendre(); }
+  if (re) { surEssai = re.dataset.e === "1"; return rendre(); }
+  if (e.target.id === "versAtelier") { onglet = "atelier"; rendre(); return scrollTo(0, 0); }
+  if (e.target.id === "alleger") { alleger(compte()); return rendre(); }
+  if (e.target.id === "ajouter") { essai.ajout = essai.ajout ? null : { ...nouvelle(num(neuf.taille)), nouvelle: true }; return maj(); }
+  const v = e.target.closest("[data-v]"), x = e.target.closest("[data-retirer]");
+  if (v) { vue = v.dataset.v; ouvert = false; rendre(); }
+  else if (e.target.id === "reel") { essai.parts = {}; essai.ajout = null; rendre(); }
+  else if (e.target.id === "prendre") { neuf.taille = e.target.dataset.t; $('[data-n="taille"]').value = neuf.taille; maj(); }
+  else if (x) { niveaux.splice(Number(x.dataset.retirer), 1); rendre(); }
+  else if (e.target.closest("#cloche")) { ouvert = !ouvert; rendre(); }
+});
+document.addEventListener("change", (e) => {
+  const { r, s, l, plan: pl } = e.target.dataset;
+  if (l) { if (num(e.target.value) >= 0) { if (l === "marge") regles.marge[1] = e.target.value; else limites[l] = e.target.value; } return rendre(); }
+  if (pl) { plan[pl][1] = e.target.value; return; }
+  if (e.target.id === "cible") { sim.cible = e.target.value; return dessinerSim(choisi(compte())); }
+  if (e.target.id === "avecStops") { sim.stops = e.target.checked; return dessinerSim(choisi(compte())); }
+  if (e.target.id === "relevee") { sim.hausse = e.target.checked; return dessinerSim(choisi(compte())); }
+  if (e.target.id === "cas") { essai.parts = {}; essai.ajout = null; }
+  if (r) regles[r][0] = e.target.checked;
+  if (s) { if (e.target.value) regles[s][1] = e.target.value; if (s === "marge") rendre(); return; }
+  if (r || ["cas", "discret", "clair"].includes(e.target.id)) rendre();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "mouv") { sim.x = Number(e.target.value); dessinerSim(choisi(compte())); }
+  const k = e.target.dataset.n;
+  if (k) { neuf[k] = e.target.value; if (k === "nom") { neuf.stop = ""; $('[data-n="stop"]').value = ""; } const c = compte(); dessinerCalcul(c); dessinerBilan(c); }
+  const part = e.target.dataset.part;
+  if (part) { essai.parts[part] = Number(e.target.value) / 100; e.target.nextElementSibling.textContent = Number(e.target.value) ? `${e.target.value} %` : "fermée"; const c = compte(); dessinerCalcul(c); dessinerBilan(c); }
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id !== "saisie") return;
+  const [sens, valeur] = e.target.querySelectorAll("select, input");
+  if (!valeur.value.trim()) return valeur.focus();
+  niveaux.push({ marche: "Indice fictif A", sens: sens.value, valeur: valeur.value.replace(/[<>&]/g, "") });
+  rendre();
+});
+rendre();
+</script>
+</body>
+</html>

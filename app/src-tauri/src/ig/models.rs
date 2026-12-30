@@ -115,6 +115,8 @@ pub struct Deal {
     /// The levels at which IG closes the position by itself, when the person set them.
     pub stop_level: Option<f64>,
     pub limit_level: Option<f64>,
+    /// Whether the stop is guaranteed.
+    pub controlled_risk: Option<bool>,
     #[serde(rename = "createdDateUTC")]
     pub created_date_utc: Option<String>,
 }
@@ -245,6 +247,107 @@ impl PriceLevel {
 #[serde(rename_all = "camelCase")]
 pub struct PricesMetadata {
     pub page_data: Option<PageData>,
+    pub allowance: Option<Allowance>,
+}
+
+/// What IG grants of the history of prices, in points, and the seconds before it starts again.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Allowance {
+    #[serde(default, deserialize_with = "number")]
+    pub remaining_allowance: Option<f64>,
+    #[serde(default, deserialize_with = "number")]
+    pub total_allowance: Option<f64>,
+    #[serde(default, deserialize_with = "number")]
+    pub allowance_expiry: Option<f64>,
+}
+
+/// A figure IG may write as a number or as text; `None` for anything else.
+fn number<'de, D: serde::Deserializer<'de>>(source: D) -> Result<Option<f64>, D::Error> {
+    let figure: Option<f64> = match Value::deserialize(source)? {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.trim().parse().ok(),
+        _ => None,
+    };
+    Ok(figure.filter(|figure| figure.is_finite()))
+}
+
+/// `GET /markets?epics=…&filter=ALL` (version 2): what IG asks for each market.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketRulesPage {
+    pub market_details: Vec<MarketRules>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketRules {
+    pub instrument: RulesInstrument,
+    pub dealing_rules: Option<DealingRules>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RulesInstrument {
+    pub epic: String,
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
+    #[serde(default, deserialize_with = "number")]
+    pub margin_factor: Option<f64>,
+    /// `PERCENTAGE` or `POINTS`.
+    pub margin_factor_unit: Option<String>,
+    /// The rate grows with the size: one band each.
+    pub margin_deposit_bands: Option<Vec<MarginBand>>,
+    pub currencies: Option<Vec<MarketCurrency>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MarginBand {
+    #[serde(default, deserialize_with = "number")]
+    pub min: Option<f64>,
+    /// `None` for the last band.
+    #[serde(default, deserialize_with = "number")]
+    pub max: Option<f64>,
+    #[serde(default, deserialize_with = "number")]
+    pub margin: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarketCurrency {
+    pub code: Option<String>,
+    #[serde(default, deserialize_with = "number")]
+    pub base_exchange_rate: Option<f64>,
+    #[serde(default, deserialize_with = "number")]
+    pub exchange_rate: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DealingRules {
+    pub min_deal_size: Option<Rule>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Rule {
+    pub unit: Option<String>,
+    #[serde(default, deserialize_with = "number")]
+    pub value: Option<f64>,
+}
+
+/// `GET /markets?searchTerm=…` (version 1).
+#[derive(Debug, Deserialize)]
+pub struct FoundMarkets {
+    pub markets: Vec<FoundMarket>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundMarket {
+    pub epic: String,
+    pub instrument_name: String,
+    pub instrument_type: Option<String>,
+    pub expiry: Option<String>,
 }
 
 /// The amount of a text such as `"E1,000.00"`, `"E-200.00"`, `"-£12.30"` or `"$7"`: the sign

@@ -439,7 +439,13 @@ pub fn last_operation_ts(conn: &Connection, account_id: &str) -> Result<Option<i
 /// connects the same broker to another environment (demonstration or real): the accounts of one
 /// are not those of the other, and what was read is only a copy of what the broker says.
 pub fn forget_connection(conn: &Connection, connection_id: &str) -> Result<(), AppError> {
-    for table in ["lev_operations", "lev_positions", "lev_balances"] {
+    for table in [
+        "lev_operations",
+        "lev_positions",
+        "lev_balances",
+        "lev_limits",
+        "lev_defence",
+    ] {
         conn.execute(
             &format!(
                 "DELETE FROM {table} WHERE account_id IN

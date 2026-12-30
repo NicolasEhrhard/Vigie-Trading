@@ -1,0 +1,39 @@
+{
+  "marketDetails": [
+    {
+      "instrument": {
+        "epic": "XX.D.FICTIF.A.IP",
+        "name": "Marché fictif A",
+        "type": "INDICES",
+        "contractSize": "1",
+        "marginFactor": 5,
+        "marginFactorUnit": "PERCENTAGE",
+        "marginDepositBands": [
+          { "min": 0, "max": 100, "margin": 5, "currency": "EUR" },
+          { "min": 100, "max": null, "margin": 10, "currency": "EUR" }
+        ],
+        "currencies": [
+          { "code": "EUR", "symbol": "E", "baseExchangeRate": 1.0, "exchangeRate": 1.0, "isDefault": true }
+        ]
+      },
+      "dealingRules": { "minDealSize": { "unit": "POINTS", "value": 0.5 } },
+      "snapshot": { "bid": 7600.0, "offer": 7601.0, "marketStatus": "TRADEABLE" }
+    },
+    {
+      "instrument": {
+        "epic": "XX.D.FICTIF.B.CASH",
+        "name": "Action fictive B",
+        "type": "SHARES",
+        "contractSize": "1",
+        "marginFactor": 20,
+        "marginFactorUnit": "PERCENTAGE",
+        "marginDepositBands": null,
+        "currencies": [
+          { "code": "EUR", "symbol": "E", "baseExchangeRate": 1.0, "exchangeRate": 1.0, "isDefault": true }
+        ]
+      },
+      "dealingRules": { "minDealSize": { "unit": "POINTS", "value": 1 } },
+      "snapshot": { "bid": 49.0, "offer": 49.2, "marketStatus": "TRADEABLE" }
+    }
+  ]
+}

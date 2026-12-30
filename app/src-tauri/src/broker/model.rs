@@ -2,6 +2,7 @@
 //! unless a field says otherwise.
 
 use crate::domain::classify::{Flow, Kind};
+use crate::domain::margin::Band;
 
 use super::Family;
 
@@ -217,6 +218,15 @@ pub struct LevQuote {
     pub status: Option<String>,
     /// The move of the day, in percent, when the broker says it.
     pub day_change: Option<f64>,
+}
+
+/// What the broker asks for a market.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevRules {
+    pub epic: String,
+    /// The rates of its margin; empty when the broker does not say them in percent.
+    pub bands: Vec<Band>,
+    pub min_size: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

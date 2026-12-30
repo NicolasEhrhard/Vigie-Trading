@@ -1,0 +1,13 @@
+{
+  "markets": [
+    {
+      "epic": "XX.D.FICTIF.C.IP",
+      "instrumentName": "Marché fictif C",
+      "instrumentType": "INDICES",
+      "expiry": "-",
+      "bid": 7600.0,
+      "offer": 7601.0,
+      "marketStatus": "TRADEABLE"
+    }
+  ]
+}

@@ -8,6 +8,8 @@ pub mod link;
 pub mod models;
 
 #[cfg(test)]
+mod controle;
+#[cfg(test)]
 pub(crate) mod faux_serveur;
 #[cfg(test)]
 mod read_only;
@@ -136,12 +138,14 @@ pub enum Call {
     Positions,
     Transactions,
     Markets,
+    /// The markets whose name holds a text the person typed (PLAN-17 D16).
+    MarketSearch,
     /// The candles of one market.
     Prices,
 }
 
 impl Call {
-    pub const ALL: [Call; 8] = [
+    pub const ALL: [Call; 9] = [
         Call::Login,
         Call::LoginOauth,
         Call::ChooseAccount,
@@ -149,6 +153,7 @@ impl Call {
         Call::Positions,
         Call::Transactions,
         Call::Markets,
+        Call::MarketSearch,
         Call::Prices,
     ];
 
@@ -160,6 +165,7 @@ impl Call {
             | Call::Positions
             | Call::Transactions
             | Call::Markets
+            | Call::MarketSearch
             | Call::Prices => Method::GET,
         }
     }
@@ -170,7 +176,7 @@ impl Call {
             Call::Accounts => "/accounts",
             Call::Positions => "/positions",
             Call::Transactions => "/history/transactions",
-            Call::Markets => "/markets",
+            Call::Markets | Call::MarketSearch => "/markets",
             Call::Prices => "/prices/{epic}",
         }
     }
@@ -180,7 +186,7 @@ impl Call {
         match self {
             Call::Login | Call::Positions | Call::Transactions | Call::Markets => "2",
             Call::LoginOauth | Call::Prices => "3",
-            Call::ChooseAccount | Call::Accounts => "1",
+            Call::ChooseAccount | Call::Accounts | Call::MarketSearch => "1",
         }
     }
 }
@@ -396,6 +402,19 @@ impl IgClient {
         resolution: &str,
         points: u32,
     ) -> Result<Vec<models::PricePoint>, AppError> {
+        let read = self
+            .history_with_allowance(epic, resolution, points)
+            .await?;
+        Ok(read.0)
+    }
+
+    /// The same, with what IG says is left of the history it grants for the week.
+    pub async fn history_with_allowance(
+        &self,
+        epic: &str,
+        resolution: &str,
+        points: u32,
+    ) -> Result<(Vec<models::PricePoint>, Option<models::Allowance>), AppError> {
         // It goes in the path: nothing but the letters of a code of market.
         if epic.is_empty()
             || !epic
@@ -406,6 +425,7 @@ impl IgClient {
         }
         let _turn = self.turn.lock().await;
         let mut found = Vec::new();
+        let mut allowance = None;
         for page in 1..=PRICE_PAGES {
             let query = [
                 ("epic", epic.to_owned()),
@@ -421,11 +441,12 @@ impl IgClient {
                 .and_then(|metadata| metadata.page_data.as_ref())
                 .map_or(1, |data| data.total_pages);
             found.extend(read_page.prices);
+            allowance = read_page.metadata.and_then(|metadata| metadata.allowance);
             if page >= pages {
                 break;
             }
         }
-        Ok(found)
+        Ok((found, allowance))
     }
 
     /// The prices of some markets, in as few calls as IG allows.
@@ -441,6 +462,34 @@ impl IgClient {
             found.extend(markets.market_details);
         }
         Ok(found)
+    }
+
+    /// What IG asks for some markets: margin rate, smallest size, currencies (PLAN-17 D13).
+    pub async fn market_rules(
+        &self,
+        epics: &[String],
+    ) -> Result<Vec<models::MarketRules>, AppError> {
+        let _turn = self.turn.lock().await;
+        let mut found = Vec::new();
+        for chunk in epics.chunks(MARKETS_PER_CALL) {
+            let query = [("epics", chunk.join(",")), ("filter", "ALL".to_owned())];
+            let page: models::MarketRulesPage =
+                read(self.read(Call::Markets, &query, None).await?)?;
+            found.extend(page.market_details);
+        }
+        Ok(found)
+    }
+
+    /// The markets whose name holds `term`, which is what the person typed.
+    pub async fn search(&self, term: &str) -> Result<Vec<models::FoundMarket>, AppError> {
+        let term = term.trim();
+        if term.is_empty() {
+            return Ok(Vec::new());
+        }
+        let _turn = self.turn.lock().await;
+        let query = [("searchTerm", term.to_owned())];
+        let found: models::FoundMarkets = read(self.read(Call::MarketSearch, &query, None).await?)?;
+        Ok(found.markets)
     }
 
     /// Makes the session read `account`, unless it already does.

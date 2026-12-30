@@ -20,7 +20,7 @@ use crate::broker::model::{
 use crate::db::leverage::{
     self, LevAccount, LevBalance, LevInstrument, LevOperation, LevPosition, LevPrice,
 };
-use crate::db::{connections, repo, Db};
+use crate::db::{connections, margin, repo, Db};
 use crate::domain::leverage::{gains_agree, totals, Holding, Side};
 use crate::error::{AppError, ErrorLog};
 use crate::ig::{IgClient, SOURCE};
@@ -400,6 +400,57 @@ async fn read_accounts(reading: &Reading, ig: Ig<'_>, now: i64) -> Outcome {
     }
 }
 
+/// The rates of the markets are read again after this long.
+const RULES_EVERY: i64 = 86_400;
+
+/// What the margin page needs beyond the accounts (PLAN-17): the rates of the markets held, once
+/// a day, and their daily candles. A failure is told, and leaves the page with what it has: the
+/// connection itself is not failing.
+async fn read_for_margin(reading: &Reading, client: &Arc<IgClient>, now: i64) {
+    let ig = Ig { client };
+    let connection = reading.connection.clone();
+    let held = reading
+        .db
+        .call(move |conn| {
+            Ok((
+                leverage::epics_held(conn, &connection)?,
+                margin::epics_without_rules(conn, &connection, now - RULES_EVERY)?,
+            ))
+        })
+        .await;
+    let Ok((held, due)) = held else {
+        return;
+    };
+    if held.is_empty() {
+        return;
+    }
+    if !due.is_empty() {
+        let written = match ig.rules(&due).await {
+            Ok(rules) => {
+                reading
+                    .db
+                    .call(move |conn| {
+                        for rule in rules.iter().filter(|rule| due.contains(&rule.epic)) {
+                            margin::write_rules(conn, &rule.epic, &rule.bands, rule.min_size, now)?;
+                        }
+                        Ok(())
+                    })
+                    .await
+            }
+            Err(error) => Err(error),
+        };
+        if let Err(error) = written {
+            note(reading, &format!("Taux de marge non lus : {error}")).await;
+        }
+    }
+    let daily =
+        crate::views::leverage_chart::keep_daily(&reading.db, &reading.errors, client, &held, now);
+    if let Err(error) = daily.await {
+        note(reading, &format!("Historique d'un an non lu : {error}")).await;
+    }
+    (reading.emit)(Event::ConnectionsChanged);
+}
+
 /// What a refresh of the prices found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refresh {
@@ -561,6 +612,7 @@ pub async fn run(
     }
     report(Link::Connected);
     read_once(&reading, ig, Utc::now().timestamp()).await;
+    read_for_margin(&reading, &client, Utc::now().timestamp()).await;
     let mut last_whole = Instant::now();
 
     let mut every = interval_at(
@@ -574,6 +626,7 @@ pub async fn run(
         tokio::select! {
             _ = every.tick() => {
                 read_once(&reading, ig, Utc::now().timestamp()).await;
+                read_for_margin(&reading, &client, Utc::now().timestamp()).await;
                 last_whole = Instant::now();
             }
             _ = prices.tick() => {
@@ -581,6 +634,7 @@ pub async fn run(
                     Refresh::Done => (reading.emit)(Event::ConnectionsChanged),
                     Refresh::Changed if last_whole.elapsed() >= pace.full_read_gap => {
                         read_once(&reading, ig, Utc::now().timestamp()).await;
+                        read_for_margin(&reading, &client, Utc::now().timestamp()).await;
                         last_whole = Instant::now();
                     }
                     Refresh::Changed | Refresh::Nothing | Refresh::Failed => {}
@@ -591,6 +645,7 @@ pub async fn run(
                     read_once(&reading, ig, Utc::now().timestamp()).await;
                     last_whole = Instant::now();
                     now.done();
+                    read_for_margin(&reading, &client, Utc::now().timestamp()).await;
                 }
                 None => break,
             },
@@ -817,6 +872,43 @@ mod tests {
         let first = &view.accounts[0];
         assert_eq!(first.running_gain, Some(228.0));
         assert_eq!(first.gains_agree, Some(true));
+    }
+
+    #[tokio::test]
+    async fn the_rates_are_read_once_a_day_and_the_year_with_them() {
+        let server = FauxServeur::standard().await;
+        let client = Arc::new(client(&server));
+        let (reading, _) = reading().await;
+        read_for_margin(&reading, &client, FIRST).await;
+        assert!(server.seen().is_empty());
+        read_once(&reading, Ig { client: &client }, FIRST).await;
+        server.route(
+            "GET",
+            "/markets",
+            vec![Reply::sample(200, "market-rules.json")],
+        );
+        read_for_margin(&reading, &client, FIRST).await;
+        let bands = reading
+            .db
+            .call(|conn| margin::bands_of(conn, "XX.D.FICTIF.A.IP"))
+            .await
+            .unwrap();
+        assert_eq!(bands.len(), 2);
+        assert_eq!(calls(&server, "/markets"), 1);
+        assert_eq!(calls(&server, "/prices/XX.D.FICTIF.A.IP"), 1);
+        // The rates and the candles are fresh: nothing more to ask.
+        read_for_margin(&reading, &client, FIRST + 1800).await;
+        assert_eq!(calls(&server, "/markets"), 1);
+        assert_eq!(calls(&server, "/prices/XX.D.FICTIF.A.IP"), 1);
+        // The next day, a failure is told without making the connection fail.
+        server.route("GET", "/markets", vec![Reply::json(500, "{}")]);
+        read_for_margin(&reading, &client, FIRST + 2 * 86_400).await;
+        let told = journal(&reading).await;
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(
+            (told[0].0.as_str(), told[0].1.as_str()),
+            ("APP", DATA_TOPIC)
+        );
     }
 
     #[tokio::test]

@@ -99,6 +99,34 @@ C'est le seul contrôle que je ne peux pas faire : il demande ta clé et tes ide
 5. Seulement ensuite, ajoute le compte **réel**, avec l'environnement **Réel**.
 6. Une réponse du compte démo qui contredit un point de la liste ci-dessus se corrige dans le code et dans `docs/ig-samples/` (échantillons inventés : jamais de copie d'une vraie réponse).
 
+## Le contrôle avant le calculateur de marge (PLAN-17, lots 160 et 161)
+
+La page Marge a besoin de quatre choses jamais vues sur un vrai compte : le taux de marge d'un marché, sa taille minimale, le change, et le quota d'historique. Une commande les vérifie, et compare aussi les gains et la marge calculés à ceux d'IG. **Seul le propriétaire du compte la lance** : elle ouvre une session avec les identifiants que Vigie garde sur sa machine.
+
+```powershell
+cd app/src-tauri
+$env:VIGIE_CONTROLE_IG = "oui"; cargo test --lib controle_ig_reel -- --ignored --nocapture; Remove-Item Env:VIGIE_CONTROLE_IG
+```
+
+- Elle passe par `IgClient`, donc par la même liste d'appels autorisés : aucun ordre possible, et rien n'est écrit dans la base.
+- Son résultat ne contient **ni montant, ni taille, ni nom de marché, ni identifiant** : des taux, des devises, des types de marché et des « oui / NON ». Il peut être copié tel quel.
+- Elle demande 250 séances d'un seul marché, prises sur le quota d'historique de la semaine.
+- Sans position ouverte, elle ne contrôle que la recherche, les règles d'un marché et le quota.
+- Le change : quand une position est dans une autre devise, elle essaie quatre façons de lire le taux d'IG et montre laquelle retombe sur ses chiffres.
+
+`filter=ALL` et les noms de champs (`marginFactor`, `marginDepositBands`, `currencies`, `dealingRules.minDealSize`, `metadata.allowance`) viennent du client libre et du guide : lus sans erreur le 30 décembre 2026.
+
+**Résultat du 30 décembre 2026**, sur le vrai compte (quatre comptes CFD en euros, **aucune position ouverte**) :
+
+| Question | Réponse |
+|---|---|
+| Taux de marge et tranches | Donnés, en `PERCENTAGE` ; 4 tranches pour l'indice essayé |
+| Taille minimale | Donnée (0,01) |
+| Recherche d'un marché | Marche |
+| Historique d'un jour | 250 séances rendues sur 250 |
+| Quota d'historique | 10 000 points par semaine ; un an d'un marché en coûte 250 |
+| Marge et gains calculés, change, options à barrière | **Pas vus** : il faut des positions ouvertes. Relancer alors la commande |
+
 ## Essayer sans compte : le faux serveur et `VIGIE_IG_URL` (lot 99)
 
 Le faux serveur des tests peut aussi être lancé seul, pour essayer les écrans sans aucun compte IG. Il rejoue les échantillons inventés de `docs/ig-samples/` et ne sort jamais de la machine.

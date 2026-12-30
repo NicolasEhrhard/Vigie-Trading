@@ -1,4 +1,5 @@
 // Le cœur simulé de l'essai de l'étape 12, repris de celui de la maquette : il répond à la place de Rust, avec des chiffres inventés.
+import MARGE from "./marge-exemple.json";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 
 // Le lundi 21 décembre 2026 à 16:20, heure de Paris : l'essai montre toujours le même instant.
@@ -179,7 +180,7 @@ function impots(year) {
 
 /* ---- Les réponses ---- */
 /** La situation de l'essai : les courtiers connectés, l'état de chacun, et les réponses retardées. */
-export const essai = { liste: ["tr", "xtb", "ig"], etats: {}, comptesIg: 1, lent: {}, appels: [], panne: false };
+export const essai = { liste: ["tr", "xtb", "ig"], etats: {}, comptesIg: 1, lent: {}, appels: [], panne: false, marge: "calme" };
 const memo = JSON.parse(sessionStorage.getItem("etape12") ?? '[["ui.evenements","1"],["ui.theme","dark"]]');
 const reglages = new Map(memo);
 const FAMILLE = { comptant: "CASH", levier: "LEVERAGED", crypto: "CASH" };
@@ -188,6 +189,19 @@ function carte(id) {
   return { id, broker: id === "tr" ? "TRADE_REPUBLIC" : id.toUpperCase(), brokerName: c.nom, country: "FR", label: c.nom, environment: "LIVE", colour: c.coul,
     capabilities: { access: c.fichier ? "FILE_IMPORT" : lev ? "OFFICIAL_API" : "UNOFFICIAL", families: [FAMILLE[c.types[0]]], livePrices: id === "tr", taxDocument: false, watchlist: id === "tr" },
     lastSyncAt: date, dataAsOf: date, status: e.status ?? "UP_TO_DATE", action: e.action, failure: e.failure, wholeAt: e.wholeAt, accounts: c.comptes, value: d ? undefined : chiffres(id).total, valueIsClose: false, runningGain: lev && !d ? chiffres(id).gain : undefined };
+}
+const marges = { limites: {}, plan: {} };
+/** `essai.marge` : calme, tendu, neuf (sans limite), court (sans historique), ecart, vide. */
+function marge(n) {
+  const cas = essai.marge, c = structuredClone(MARGE[cas === "tendu" ? "tendu" : "calme"]);
+  Object.assign(c, { id: `ig:${n}`, label: `Compte ${n}` });
+  if (cas === "neuf") c.limits.forEach((l) => { delete l.limit; l.standing = "UNSET"; });
+  if (cas === "court") { for (const k of ["sessions", "worstDay", "chance"]) delete c.risk[k]; c.risk.sameBets = []; c.risk.positions.forEach((p) => { delete p.share; delete p.stopDays; }); }
+  if (cas === "ecart") { delete c.risk; c.blocked = "GAINS"; c.limits.forEach((l) => { delete l.value; delete l.standing; }); }
+  if (cas === "vide") { delete c.risk; c.positions = 0; c.margin = c.exposure = 0; c.available = c.capital; c.defence.forEach((l) => delete l.loss); c.limits.forEach((l) => { delete l.value; delete l.standing; }); }
+  for (const l of c.limits) if (l.kind in marges.limites) { const v = marges.limites[l.kind]; if (v === null) delete l.limit; else l.limit = v; l.standing = v === null ? "UNSET" : (l.kind === "MOVEMENT" ? (l.value ?? 101) < v : (l.value ?? 0) > v) ? "OVER" : "KEPT"; }
+  for (const l of c.defence) if (l.tier in marges.plan) l.text = marges.plan[l.tier];
+  return c;
 }
 function compteLevier(n) {
   const c = chiffres("ig");
@@ -203,7 +217,10 @@ function repondre(nom, a) {
       case "connections_list": return { connections: essai.liste.map(carte), marketLive: essai.liste.includes("tr") && !attend("tr"), toReview: 0, serviceFailing: essai.panne };
       case "brokers_day": return essai.liste.map((id) => { const c = chiffres(id), lev = COURTIERS[id].types[0] === "levier"; return { connection: id, gain: attend(id) ? undefined : c.jour, pct: attend(id) ? undefined : (c.jour / (c.total - c.jour)) * 100, curve: lev && !attend(id) ? courbeJour(id) : [] }; });
       case "leverage_view": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => compteLevier(i + 1)) };
-      case "leverage_margin": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => { const c = compteLevier(i + 1); return { ...c, marginShare: (c.margin / c.capital) * 100, shocks: [1, 2, 5].map((percent) => ({ percent, loss: (c.exposure * percent) / 100, remaining: c.capital - (c.exposure * percent) / 100 })), markets: c.positions.map((p) => ({ name: p.name, exposure: Math.abs(p.size) * p.price })).sort((x, y) => y.exposure - x.exposure) }; }) };
+      // Les réponses du vrai cœur sur des positions inventées (`ecrire_marge` dans `views/leverage_margin.rs`).
+      case "leverage_margin": return { accounts: Array.from({ length: essai.comptesIg }, (_, i) => marge(i + 1)) };
+      case "leverage_limit_save": marges.limites[a.kind] = a.value; return null;
+      case "leverage_defence_save": marges.plan[a.tier] = a.text; return null;
       case "leverage_periods": return Array.from({ length: essai.comptesIg }, (_, i) => ({ accountId: `ig:${i + 1}`, week: { gain: 214.6, pct: 2.1 }, month: { gain: -86.4, pct: -0.8 } }));
       case "leverage_chart_data": { const x = parIsin[a.epic]; return { candles: bougies(x, a.unit), indicators: a.indicators.map((s) => ({ id: s.id, lines: calculer(s, bougies(x, a.unit)) })), trades: [], currency: "EUR", loadFailed: false }; }
       case "connection_logout": essai.etats[a.id] = { status: "DISCONNECTED", date: NOW - 3 * JOUR }; return null;

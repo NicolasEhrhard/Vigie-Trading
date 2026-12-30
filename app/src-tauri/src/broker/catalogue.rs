@@ -69,6 +69,9 @@ pub struct Entry {
     pub error_source: &'static str,
     /// The colour of its accounts on the screens.
     pub colour: &'static str,
+    /// For a leveraged broker: the percent of the margin the capital falls to when it starts
+    /// closing the positions, as it writes it itself (PLAN-17 D11). `None` when it says none.
+    pub close_out: Option<u32>,
 }
 
 pub const CATALOGUE: &[Entry] = &[
@@ -80,6 +83,7 @@ pub const CATALOGUE: &[Entry] = &[
         families: TRADE_REPUBLIC_CAPABILITIES.families,
         error_source: "TRADE_REPUBLIC",
         colour: "#c3cad5",
+        close_out: None,
     },
     Entry {
         code: IG,
@@ -89,6 +93,8 @@ pub const CATALOGUE: &[Entry] = &[
         families: IG_CAPABILITIES.families,
         error_source: crate::ig::SOURCE,
         colour: "#e4572e",
+        // https://www.ig.com/fr/gestion-risques: it starts there, without a guarantee.
+        close_out: Some(50),
     },
     Entry {
         code: XTB,
@@ -98,6 +104,7 @@ pub const CATALOGUE: &[Entry] = &[
         families: XTB_CAPABILITIES.families,
         error_source: crate::xtb::SOURCE,
         colour: "#a3122b",
+        close_out: None,
     },
     Entry {
         code: LINXEA,
@@ -107,6 +114,7 @@ pub const CATALOGUE: &[Entry] = &[
         families: LINXEA_CAPABILITIES.families,
         error_source: LINXEA,
         colour: "#1f8a80",
+        close_out: None,
     },
     #[cfg(test)]
     super::fictif::ENTRY,

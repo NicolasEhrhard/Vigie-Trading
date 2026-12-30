@@ -40,6 +40,7 @@ pub const ENTRY: Entry = Entry {
     families: CAPABILITIES.families,
     error_source: "FICTIF",
     colour: "#8844aa",
+    close_out: None,
 };
 
 #[derive(Clone, Copy, Default)]

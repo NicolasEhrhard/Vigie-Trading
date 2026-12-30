@@ -1,11 +1,41 @@
 /* La page Marge d'un courtier à levier. */
+.marge-levier { max-width: 1100px; grid-template-columns: minmax(0, 1fr); }
 .marge-levier h2 { margin-bottom: 8px; }
 .marge-levier section { min-width: 0; }
-.marge-levier > .segments { justify-self: start; }
-.marge-levier table { max-width: 640px; }
+.marge-levier section > p.discret { margin-top: 8px; font-size: 13px; }
+.marge-levier section > p.laiton:not(.verdict) { margin-bottom: 8px; font-size: 13px; }
+.marge-levier > .segments { justify-self: start; max-width: 100%; flex-wrap: wrap; }
+.marge-levier .laiton { color: var(--laiton); }
+.marge-levier .verdict { margin-bottom: 4px; font-size: 22px; font-weight: 600; line-height: 1.3; }
+.marge-levier .chiffres-levier { margin-top: 14px; }
+
+.marge-levier .limites { display: grid; max-width: 760px; margin-top: 16px; }
+.marge-levier .limite { display: grid; grid-template-columns: minmax(0, 1fr) 80px 160px 90px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--trait); font-size: 13px; }
+.marge-levier .limite > :nth-child(n + 2) { text-align: right; }
+.marge-levier .limites input, .marge-levier .paliers input { padding: 4px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+.marge-levier .limites input { width: 60px; text-align: right; }
+.marge-levier .limites input:invalid, .marge-levier .paliers input:invalid { border-color: var(--baisse); }
+.marge-levier input::placeholder { color: var(--texte-3); }
+.marge-levier .retour-limites { max-width: 760px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 8px; font-size: 13px; }
+.marge-levier .retour-limites ul { margin: 6px 0 0 18px; }
+
+.marge-levier .defile { overflow-x: auto; }
+.marge-levier table { width: 100%; }
 .marge-levier table .num { text-align: right; white-space: nowrap; }
 .marge-levier table th:first-child, .marge-levier table td:first-child { text-align: left; }
-.marge-levier .expositions { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr) max-content; align-items: center; gap: 10px 14px; max-width: 800px; font-size: 13px; }
-.marge-levier .expositions .num { text-align: right; white-space: nowrap; }
-.marge-levier .expositions .piste i { display: block; height: 8px; min-width: 2px; border-radius: 4px; background: var(--texte-2); }
-body.discret .marge-levier .expositions .piste i { min-width: 0; }
+.marge-levier table small { display: block; color: var(--texte-3); font-size: 11px; font-weight: 400; }
+.marge-levier table .total td { border-bottom: 0; font-weight: 600; }
+
+.marge-levier .paliers { max-width: 760px; }
+.marge-levier .palier { display: grid; grid-template-columns: 56px 170px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--trait); font-size: 13px; }
+.marge-levier .palier input { min-width: 0; }
+.marge-levier .courbe-coussin { display: block; width: 100%; height: auto; }
+.marge-levier .courbe-coussin polyline { fill: none; stroke: var(--texte); stroke-width: 2; }
+.marge-levier .courbe-coussin circle { fill: var(--baisse); }
+
+@media (max-width: 640px) {
+  .marge-levier .limite { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .marge-levier .limite > :nth-child(3) { text-align: left; }
+  .marge-levier .palier { grid-template-columns: 56px minmax(0, 1fr); }
+  .marge-levier .palier input { grid-column: 1 / -1; }
+}

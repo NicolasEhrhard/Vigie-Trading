@@ -8,9 +8,10 @@ use chrono::{NaiveDate, NaiveDateTime};
 
 use super::model::{
     Direction, LevAccountsRead, LevBrokerAccount, LevBrokerOperation, LevBrokerPosition,
-    LevFigures, LevHoldings, LevKind, LevOperationsRead, LevQuote,
+    LevFigures, LevHoldings, LevKind, LevOperationsRead, LevQuote, LevRules,
 };
 use crate::domain::classify::Flow;
+use crate::domain::margin::Band;
 use crate::error::AppError;
 use crate::ig::models::{amount_of, size_of, Transaction};
 use crate::ig::IgClient;
@@ -239,6 +240,50 @@ impl Ig<'_> {
         Ok(candles)
     }
 
+    /// What IG asks for some markets. A rate that is not in percent is not read.
+    pub async fn rules(&self, epics: &[String]) -> Result<Vec<LevRules>, AppError> {
+        let found = self.client.market_rules(epics).await?;
+        Ok(found
+            .into_iter()
+            .map(|rules| {
+                let market = rules.instrument;
+                let bands: Option<Vec<Band>> = market
+                    .margin_deposit_bands
+                    .filter(|bands| !bands.is_empty())
+                    .map(|bands| {
+                        bands
+                            .iter()
+                            .map(|band| {
+                                Some(Band {
+                                    min: band.min.unwrap_or(0.0),
+                                    max: band.max,
+                                    rate: band.margin?,
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_else(|| {
+                        market.margin_factor.map(|rate| {
+                            vec![Band {
+                                min: 0.0,
+                                max: None,
+                                rate,
+                            }]
+                        })
+                    });
+                let percent = market.margin_factor_unit.as_deref() == Some("PERCENTAGE");
+                LevRules {
+                    epic: market.epic,
+                    bands: bands.filter(|_| percent).unwrap_or_default(),
+                    min_size: rules
+                        .dealing_rules
+                        .and_then(|dealing| dealing.min_deal_size)
+                        .and_then(|rule| rule.value),
+                }
+            })
+            .collect())
+    }
+
     /// The prices of some markets.
     pub async fn prices(&self, epics: &[String]) -> Result<Vec<LevQuote>, AppError> {
         Ok(self
@@ -324,6 +369,26 @@ mod tests {
 
     fn day(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_rules_of_a_market_give_its_bands_or_its_single_rate() {
+        let server = FauxServeur::standard().await;
+        server.route(
+            "GET",
+            "/markets",
+            vec![Reply::sample(200, "market-rules.json")],
+        );
+        let client = client(&server);
+        let rules = Ig { client: &client }.rules(&["X".into()]).await.unwrap();
+        let bands = |index: usize| -> Vec<(f64, Option<f64>, f64)> {
+            let bands = rules[index].bands.iter();
+            bands.map(|band| (band.min, band.max, band.rate)).collect()
+        };
+        assert_eq!(bands(0), [(0.0, Some(100.0), 5.0), (100.0, None, 10.0)]);
+        assert_eq!(bands(1), [(0.0, None, 20.0)]);
+        assert_eq!(rules[0].min_size, Some(0.5));
+        assert!(server.seen().last().unwrap().query.contains("filter=ALL"));
     }
 
     #[tokio::test]

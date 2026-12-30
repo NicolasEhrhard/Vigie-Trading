@@ -1824,3 +1824,23 @@ Choix faits seul, à confirmer :
 Limites : voir « Pas encore vu » dans `linxea.md`.
 
 Vérifié : tests du cœur ; photographies des autres courtiers identiques sans réenregistrement ; ton vrai relevé lu, ajouté et coté en mémoire, sans rien en garder ; banc `scripts/etape15.html` (ajout, refus, Positions, Bilan, Opérations, contrat venu de l'Excel) avec des données inventées. Pas essayé : la vraie fenêtre de Vigie.
+
+## Étape 17 — Lots 161 à 163 : le calculateur de marge d'IG, vue « Maintenant » (30 décembre 2026)
+
+Plan : `PLAN-17.md`. Pas publié.
+
+À faire par toi :
+
+1. **Ouvrir la page Marge avec des positions ouvertes** et comparer la marge et les stops à l'écran d'IG. La relecture par la commande de contrôle (`ig.md`) dirait aussi si les gains et la marge calculés retombent sur ceux d'IG.
+2. Fixer tes limites. Aucune n'est mise d'avance : les nombres en gris sont des exemples.
+
+Choix faits seul, à confirmer :
+
+1. Le tableau « 1, 2 et 5 % » et les barres d'exposition ont disparu, comme prévu au plan ; le curseur de mouvement viendra avec la vue Prévoir.
+2. Pas encore d'onglets : ils arriveront avec Prévoir et Atelier.
+3. Un compte avec une option à barrière n'a pas de calcul du risque : sa perte se limite à sa prime. La page le dit. Les types d'option sont reconnus d'après leurs noms dans l'API, jamais vus sur un vrai compte.
+4. Le week-end est retiré de l'année rejouée, et la séance du jour aussi.
+
+La base passe au format 15 : une Vigie plus ancienne ne pourra plus l'ouvrir. **Essayer sur une copie** (`VIGIE_DATA_DIR`) avant la publication. À écrire dans `NOUVEAUTES.md` ce jour-là.
+
+Vérifié : tests du cœur, `clippy`, `tsc`, photographies des autres courtiers identiques, banc `scripts/etape12.html` (`#marge-tendu` et les autres cas) avec les réponses du vrai cœur sur des positions inventées, dans les deux thèmes, en mode discret, à 800, 1280 et 1600 px. Pas essayé : la vraie fenêtre de Vigie, le vrai IG avec des positions.

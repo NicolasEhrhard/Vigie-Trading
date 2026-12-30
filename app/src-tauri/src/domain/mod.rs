@@ -13,6 +13,7 @@ pub mod indicators;
 pub mod insurance;
 pub mod leverage;
 pub mod lookthrough;
+pub mod margin;
 pub mod outlook;
 pub mod perf;
 pub mod positions;

@@ -117,7 +117,7 @@ pub struct LeverageChart {
     note: Option<String>,
 }
 
-/// One read of one series at IG, stored. The failure is written in the journal.
+/// One read of one series at IG, stored. `run` writes the failure in the journal.
 struct Reading {
     db: Db,
     errors: ErrorLog,
@@ -129,6 +129,22 @@ struct Reading {
 impl Reading {
     async fn run(&self, resolution: &str, points: u32, whole: bool) -> Result<(), AppError> {
         let now = Utc::now().timestamp();
+        let read = self.read(resolution, points, whole, now).await;
+        if let Err(error) = &read {
+            self.errors
+                .record_error(SOURCE, "prices-history", &error.to_string())
+                .await;
+        }
+        read
+    }
+
+    async fn read(
+        &self,
+        resolution: &str,
+        points: u32,
+        whole: bool,
+        now: i64,
+    ) -> Result<(), AppError> {
         let read = Ig {
             client: &self.client,
         }
@@ -154,9 +170,6 @@ impl Reading {
                         .call(move |conn| repo::setting_set(conn, BLOCKED, &until))
                         .await?;
                 }
-                self.errors
-                    .record_error(SOURCE, "prices-history", &error.to_string())
-                    .await;
                 Err(error)
             }
         }
@@ -188,6 +201,44 @@ async fn kept(db: &Db, epic: &str, unit: &str, now: i64) -> Result<Kept, AppErro
         })
     })
     .await
+}
+
+/// Completes the daily candles of the markets held, for the year the margin page replays
+/// (PLAN-17 D21): the same series as the daily chart, so that nothing is paid twice. Stops at
+/// the first failure; what is kept stays.
+pub(crate) async fn keep_daily(
+    db: &Db,
+    errors: &ErrorLog,
+    client: &Arc<IgClient>,
+    epics: &[String],
+    now: i64,
+) -> Result<(), AppError> {
+    const DAY: &str = "1d";
+    let Some(unit) = unit_of(DAY) else {
+        return Ok(());
+    };
+    for epic in epics {
+        let series = kept(db, epic, DAY, now).await?;
+        if series.blocked {
+            return Ok(());
+        }
+        let closed = series
+            .price
+            .and_then(|price| price.status)
+            .is_some_and(|status| status != "TRADEABLE");
+        if let Some((points, whole)) = wanted(&unit, series.read, now, closed) {
+            Reading {
+                db: db.clone(),
+                errors: errors.clone(),
+                client: Arc::clone(client),
+                epic: epic.clone(),
+                unit: DAY.to_owned(),
+            }
+            .read(unit.resolution, points, whole, now)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

@@ -211,6 +211,15 @@ Soit **deux appels par minute** en régime normal, dans le budget de 10 (D10) ; 
 - **Un appel qui échoue** laisse ce qui était là et s'écrit au journal (`IG` / `prices` ou `accounts`) : la connexion passe en panne si cela dure, comme pour une lecture complète. Le délai croissant du client sur un refus pour quota vaut aussi ici.
 - **Les lectures de chaque minute** (`lev_balances`) ne servent qu'à la courbe du jour : au-delà de 3 jours, une seule est gardée par jour (`thin_balances`, à chaque lecture complète).
 
+### Ce que la page Marge lit en plus (PLAN-17)
+
+Après chaque lecture complète, si le compte a des positions (`read_for_margin`, `sync/leverage.rs`) :
+
+- **les règles des marchés tenus**, une fois par jour, en un appel (`lev_market_rules`) ;
+- **leurs bougies d'un jour**, dans la même série que le graphique : 400 à la première lecture, puis les manquantes, au plus toutes les 6 heures.
+
+Un échec s'écrit au journal sous `APP` / `levier` et ne met pas la connexion en panne : la page se passe alors de ce qui manque, et le dit.
+
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 
 Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).
@@ -226,7 +235,8 @@ Colonnes : méthode, chemin, version (en-tête `Version`), accès (`lecture` ou 
 | GET | `/accounts` | 1 | lecture | les comptes du client et leurs chiffres |
 | GET | `/positions` | 2 | lecture | les positions ouvertes du compte lu |
 | GET | `/history/transactions` | 2 | lecture | l'historique du compte lu, page par page |
-| GET | `/markets` | 2 | lecture | les cours de plusieurs marchés en un appel (cinquante au plus) |
+| GET | `/markets` | 2 | lecture | les cours de plusieurs marchés en un appel (cinquante au plus), et leurs règles : taux de marge, taille minimale, devises (PLAN-17 D13) |
+| GET | `/markets` | 1 | lecture | cherche un marché par son nom, seulement quand la personne cherche (PLAN-17 D16, autorisé par l'utilisateur le 30 décembre 2026) |
 | GET | `/prices/{epic}` | 3 | lecture | les bougies du marché affiché, pour son graphique (PLAN-12 D11) |
 <!-- liste-autorisee-ig:fin -->
 

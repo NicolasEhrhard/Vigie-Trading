@@ -1018,6 +1018,37 @@ export interface LeverageView {
 export const leverageView = (connection: string) =>
   invoke<LeverageView>("leverage_view", { connection });
 
+export type LimitKind = "MARGIN" | "ALL_STOPS" | "ONE_STOP" | "MOVEMENT";
+
+/** Where the risk of an account comes from. Amounts are in its currency, the rest in percent. */
+export interface MarginRisk {
+  positions: {
+    name: string;
+    epic: string;
+    side: "BUY" | "SELL";
+    /** What it weighs in the bad days of the year; negative when it softens the others. */
+    share?: number;
+    margin?: number;
+    stop?: number;
+    stopLoss?: number;
+    /** The distance of the stop, in ordinary sessions of its market. */
+    stopDays?: number;
+    /** Where the broker would start closing if this market moved alone. */
+    breakLevel?: number;
+    breakMove?: number;
+  }[];
+  withoutStop: number;
+  marginAbout: boolean;
+  sameBets: [string, string][];
+  /** What would be enough to be over no limit; absent when none is. */
+  back?: { reduce?: number; closeOne: string[]; closeAll: string[] };
+  /** Absent when the history of a market is too short. */
+  sessions?: number;
+  worstDay?: number;
+  /** The chance of reaching the threshold within a month. */
+  chance?: number;
+}
+
 export interface MarginAccount {
   id: string;
   label: string;
@@ -1026,18 +1057,35 @@ export interface MarginAccount {
   asOf?: number;
   capital?: number;
   margin?: number;
-  /** The margin over the capital, in percent. */
-  marginShare?: number;
   available?: number;
   exposure?: number;
-  /** A move against every market at once; empty without a position or a known exposure. */
-  shocks: { percent: number; loss: number; remaining?: number }[];
-  markets: { name: string; exposure: number }[];
+  leverage?: number;
+  /** How many are open. */
+  positions: number;
+  /** The percent of the margin where the broker starts closing, when it declares one. */
+  closeOut?: number;
+  /** What can be lost before that. */
+  cushion?: number;
+  limits: { kind: LimitKind; limit?: number; value?: number; standing?: "UNSET" | "KEPT" | "OVER" | "UNSURE" }[];
+  /** Why nothing is calculated. */
+  blocked?: "OPTION" | "CURRENCY" | "PRICE" | "GAINS" | "STOP_PASSED" | "CAPITAL";
+  /** Absent without a position, or when `blocked` says why. */
+  risk?: MarginRisk;
+  defence: { tier: number; loss?: number; text: string }[];
+  /** The cushion of each day, in percent of the capital. */
+  curve: { t: number; share: number }[];
 }
 
 /** The margin page of a leveraged connection, from what was last read. */
 export const leverageMargin = (connection: string) =>
   invoke<{ accounts: MarginAccount[] }>("leverage_margin", { connection });
+
+/** Sets a limit of an account, in percent; `null` removes it. */
+export const leverageLimitSave = (account: string, kind: LimitKind, value: number | null) =>
+  invoke<void>("leverage_limit_save", { account, kind, value });
+
+export const leverageDefenceSave = (account: string, tier: number, text: string) =>
+  invoke<void>("leverage_defence_save", { account, tier, text });
 
 /** What a leveraged account gained since the start of the week and of the month; a period that
  * was not read from its start is absent. */
