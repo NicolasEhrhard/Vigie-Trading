@@ -12,10 +12,11 @@ const find = (id: string) => document.querySelector<HTMLElement>(id)!;
 /** The kind of the broker and the filters of its accounts: those that exist, and no other. */
 export function showBrokerKind(card: ConnectionCard | null): void {
   find("#typeCourtier").textContent = card?.capabilities.families.map((one) => FAMILY[one]).join(" · ") ?? "";
+  const insured = card !== null && isInsurance(card);
   const leveraged = card !== null && card.capabilities.families.includes("LEVERAGED");
   for (const id of ["#enteteLevier", "#enteteMarge"]) find(id).hidden = !leveraged;
-  find('.vues [data-vue="marches"]').textContent = leveraged ? "Positions" : "Marchés";
-  document.body.classList.toggle("courtier-assurance", card !== null && isInsurance(card));
+  find('.vues [data-vue="marches"]').textContent = leveraged || insured ? "Positions" : "Marchés";
+  document.body.classList.toggle("courtier-assurance", insured);
   const root = document.documentElement;
   if (card?.accounts.length) root.dataset.comptes = card.accounts.join(" ");
   else delete root.dataset.comptes;

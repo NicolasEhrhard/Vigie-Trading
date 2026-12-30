@@ -8,7 +8,7 @@
   réponses du vrai cœur sur les échantillons inventés (`tests/photographie/attendu-linxea/`).
   `npx vite --port 1420`, puis `http://localhost:1420/scripts/etape15.html`, avec au besoin :
   `#sans` (Linxea pas encore ajouté), `#deux` (deux contrats), `#excel` (contrat connu par
-  l'ancien export seul). `window.fichier("refus.pdf")` donne un fichier au formulaire.
+  l'ancien export seul), `#ferme` (pas de cours du jour), `#releves` (aucune bourse ne le cote). `window.fichier("refus.pdf")` donne un fichier au formulaire.
 -->
 <script type="module">
 import { emit } from "@tauri-apps/api/event";
@@ -27,6 +27,23 @@ if (cas === "excel") {
   delete vue.account; delete vue.paid;
   for (const contrat of vue.contracts) { delete contrat.account; delete contrat.openedOn; delete contrat.eightYears; }
 }
+// Le premier support suit une bourse : des clôtures inventées jusqu'au jour de l'essai.
+const suivi = vue.contracts[0].supports[0], jours = [];
+for (let t = NOW - 300 * 86400; t <= NOW - (cas === "ferme" ? 86400 : 0); t += 86400) {
+  const jour = new Vraie(t * 1000);
+  if (jour.getUTCDay() % 6) jours.push({ day: jour.toISOString().slice(0, 10), value: 95 + jours.length * 0.07 + 3 * Math.sin(jours.length / 9) });
+}
+if (cas === "releves") Object.assign(suivi, { fromMarket: false, historyFromMarket: false });
+else {
+  suivi.history = jours; suivi.historyFromMarket = suivi.fromMarket = true;
+  suivi.price = jours.at(-1).value; suivi.priceDay = jours.at(-1).day; suivi.value = suivi.price * suivi.units;
+  suivi.sources = [{ source: "YAHOO", symbol: "ESSAI.DE", label: "Xetra", rank: 0 }, { source: "YAHOO", symbol: "ESSAI.PA", label: "Euronext Paris", rank: 1 }];
+  if (suivi.cost) suivi.gain = { amount: suivi.units * (suivi.price - suivi.cost), pct: (suivi.price / suivi.cost - 1) * 100 };
+}
+if (cas !== "excel") {
+  vue.curve = vue.contracts[0].account.value;
+  vue.periods = [["Aujourd'hui", 3.1, 0.2], ["Cette semaine", 12, 0.8], ["Ce mois-ci", -8, -0.5], ["Depuis le 1er janvier", 71, 5.2], ["Sur 1 an", 71, 5.2], ["Depuis l'origine", 71, 5.2]].map(([label, gain, pct]) => ({ label, gain, pct }));
+}
 let ajoute = cas !== "sans";
 const LINXEA = { code: "LINXEA", name: "Linxea", country: "FR", colour: "#1f8a80", available: true,
   capabilities: { access: "FILE_IMPORT", families: ["INSURANCE"], livePrices: false, taxDocument: false, watchlist: false } };
@@ -39,7 +56,13 @@ essai.avant = (nom, a, suite) => {
   switch (nom) {
     case "connections_list": { const liste = suite(nom, a); if (ajoute) liste.connections.push(carte()); return liste; }
     case "catalogue_list": return [...suite(nom, a), { ...LINXEA, available: !ajoute }];
-    case "insurance_view": return vue;
+    case "insurance_view": return structuredClone(vue);
+    case "insurance_sparks": return cas === "ferme" || cas === "releves" ? {} : { [suivi.isin]: Array.from({ length: 24 }, (_, i) => suivi.price * (0.997 + 0.003 * Math.sin(i / 5) + i * 1e-5)) };
+    case "chart_data": if (a.connection === "linxea") {
+      const lu = suite(nom, { ...a, isin: "IE00B5BMR087" }), k = suivi.price / lu.candles.at(-1).c;
+      for (const b of lu.candles) for (const c of "ohlc") b[c] *= k;
+      return { ...lu, indicators: [], trades: [], pru: undefined };
+    } break;
     case "insurance_preview": return fichier.startsWith("refus") ? Promise.reject("Opération inconnue : « Rachat partiel », du 18/12/2026. Rien n'est ajouté.") : apercu;
     case "insurance_commit": ajoute = true; setTimeout(window.relire, 100); return null;
     case "import_remove": if (a.connection === "linxea") { ajoute = false; return null; }

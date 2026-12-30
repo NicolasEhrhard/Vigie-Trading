@@ -1,7 +1,8 @@
 import { simulationMenu } from "./simulationMenu";
-import type { PriceUpdate, WatchItem } from "../api";
+import type { AccountKind, PriceUpdate, WatchItem } from "../api";
 import { css, nombre, pct, sens } from "../format";
 import { remember, state } from "../state";
+import { KINDS } from "./assurance/positions";
 import { sortBy } from "./tri";
 
 type Group = WatchItem["group"];
@@ -14,7 +15,10 @@ const GROUPS: [Group, string][] = [
   ["CTO", "Dans mon CTO"],
   ["CRYPTO", "Dans mon Crypto"],
   ["WATCH", "Suivis"],
+  ...KINDS,
 ];
+/** The groups of the supports of a life insurance: no sheet, no simulation, no alert. */
+const INSURED = new Set<Group>(KINDS.map(([kind]) => kind));
 
 const FILTERS: Record<string, Group | null> = {
   Tous: null,
@@ -92,7 +96,10 @@ export function createWatchlist(onSelect: (isin: string) => void) {
     button.addEventListener("click", () => onSelect(item.isin));
     const line = document.createElement("li");
     line.appendChild(button);
-    simulationMenu(line, item.isin, item.group !== "WATCH", line, item.group === "WATCH" ? undefined : item.group);
+    if (!INSURED.has(item.group)) {
+      const account = item.group === "WATCH" ? undefined : (item.group as AccountKind);
+      simulationMenu(line, item.isin, item.group !== "WATCH", line, account);
+    }
     return line;
   }
 

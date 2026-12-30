@@ -35,7 +35,7 @@ const SORTED_ON: Record<SortKey, (position: Position) => string | number | undef
 /** The name, and under it how many shares are held. */
 function titleCell(position: Position): HTMLTableCellElement {
   const td = cell("td", "", position.name);
-  td.append(cell("span", "qte", `${qte(position.qty)} ${position.qty > 1 ? "titres" : "titre"}`));
+  td.append(cell("span", "qte", position.held ?? `${qte(position.qty)} ${position.qty > 1 ? "titres" : "titre"}`));
   return td;
 }
 
@@ -147,7 +147,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
         );
         row.tabIndex = 0;
         row.dataset.isin = position.isin;
-        simulationMenu(row, position.isin, true, row.cells[0], state.scope === "ALL" ? undefined : state.scope);
+        if (position.held === undefined) simulationMenu(row, position.isin, true, row.cells[0], state.scope === "ALL" ? undefined : state.scope);
         row.addEventListener("click", () => onSelect(position.isin));
         row.addEventListener("keydown", (event) => {
           if (event.key === "Enter") onSelect(position.isin);
@@ -178,7 +178,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
       held = [];
       showPositions();
     },
-    show(summary: PortfolioSummary): void {
+    show(summary: Pick<PortfolioSummary, "periods" | "curve" | "positions">): void {
       periods.replaceChildren(
         ...summary.periods.map((period) => {
           const row = document.createElement("li");
@@ -191,6 +191,7 @@ export function createGainsPanel(onSelect: (isin: string) => void, onScope: () =
         }),
       );
       curve = summary.curve;
+      host.style.display = curve.length ? "" : "none";
       area.setData(curve.map((point) => ({ time: point.day, value: point.value })));
       chart.timeScale().fitContent();
       held = summary.positions;

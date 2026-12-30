@@ -8,16 +8,19 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, Utc};
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 
+use crate::commands::{day_spark_points, today, SourceView};
 use crate::db::insurance::{self, Contract, Statement};
-use crate::db::quotes;
-use crate::domain::insurance::{self as figures, Line, Operation, Worth};
+use crate::db::{quotes, repo};
+use crate::domain::insurance::{self as figures, Daily, Line, Operation, Worth};
+use crate::domain::perf::{end_of_day, PeriodGain};
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::sync;
 
 /// A figure of a day.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -69,6 +72,11 @@ pub struct Support {
     pub history: Vec<Point>,
     /// The history is made of closes of the market, not of statements.
     pub history_from_market: bool,
+    /// The exchanges its candles can be read at, and the one chosen for the chart.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -80,6 +88,7 @@ pub struct Fee {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MovementView {
     pub name: String,
+    pub isin: Option<String>,
     pub amount: f64,
     pub price: Option<f64>,
     pub units: Option<f64>,
@@ -88,6 +97,8 @@ pub struct MovementView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OperationView {
     pub day: NaiveDate,
+    /// `DEPOSIT`, `SWITCH` or `FEE`.
+    pub kind: &'static str,
     pub label: String,
     pub gross: f64,
     pub movements: Vec<MovementView>,
@@ -145,6 +156,11 @@ pub struct InsuranceView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paid: Option<f64>,
     pub contracts: Vec<ContractView>,
+    /// The gains by period and the value day by day, all contracts together; empty as `account`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub periods: Vec<PeriodGain>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub curve: Vec<Point>,
 }
 
 /// The number of a contract, but for its last four characters.
@@ -222,6 +238,7 @@ fn account(
         .rev()
         .map(|one| OperationView {
             day: one.day,
+            kind: one.kind.as_str(),
             label: one.label,
             gross: one.gross,
             movements: one
@@ -229,6 +246,7 @@ fn account(
                 .into_iter()
                 .map(|movement| MovementView {
                     name: movement.name,
+                    isin: movement.isin,
                     amount: movement.amount,
                     price: movement.price,
                     units: movement.units,
@@ -291,6 +309,8 @@ fn contract_view(
             gain: worth.gain.map(Gain::of),
             history,
             history_from_market,
+            sources: Vec::new(),
+            chosen: None,
         });
     }
     let value = worths.iter().map(|worth| worth.value).sum();
@@ -358,6 +378,8 @@ pub(crate) fn insurance_of(
             account: paid.map(|paid| Gain::of((value - paid, paid))),
             paid,
             contracts,
+            periods: Vec::new(),
+            curve: Vec::new(),
         }
     }))
 }
@@ -367,10 +389,98 @@ pub async fn insurance_view(
     state: State<'_, AppState>,
     connection: String,
 ) -> Result<Option<InsuranceView>, AppError> {
+    let today = today();
     state
         .db
-        .call(move |conn| insurance_of(conn, &connection))
+        .call(move |conn| {
+            let Some(mut view) = insurance_of(conn, &connection)? else {
+                return Ok(None);
+            };
+            add_periods(&mut view, today);
+            for support in view.contracts.iter_mut().flat_map(|one| &mut one.supports) {
+                if let Some(isin) = &support.isin {
+                    support.sources = repo::sources(conn, isin)?
+                        .into_iter()
+                        .map(SourceView::from)
+                        .collect();
+                    support.chosen = repo::chart_choice(conn, isin)?;
+                }
+            }
+            Ok(Some(view))
+        })
         .await
+}
+
+/// Only when the operations of every contract are known: a total of some of them would mislead.
+fn add_periods(view: &mut InsuranceView, today: NaiveDate) {
+    let curves: Option<Vec<Vec<Daily>>> = view
+        .contracts
+        .iter()
+        .map(|contract| {
+            let account = contract.account.as_ref()?;
+            let days = account.value.iter().zip(&account.payments);
+            Some(
+                days.map(|(value, paid)| Daily {
+                    day: value.day,
+                    value: value.value,
+                    paid: paid.value,
+                })
+                .collect(),
+            )
+        })
+        .collect();
+    let daily = figures::together(&curves.unwrap_or_default());
+    view.periods = figures::periods(&daily, today, view.value);
+    view.curve = daily
+        .iter()
+        .map(|one| Point {
+            day: one.day,
+            value: one.value,
+        })
+        .collect();
+}
+
+/// The prices of the day of what the contracts hold, by ISIN, for the small curves of the list.
+/// One without a price today has none.
+#[tauri::command]
+pub async fn insurance_sparks(
+    state: State<'_, AppState>,
+    connection: String,
+) -> Result<HashMap<String, Vec<f64>>, AppError> {
+    let today = today();
+    let followed = state
+        .db
+        .call(move |conn| {
+            let mut found = HashMap::new();
+            let view = insurance_of(conn, &connection)?;
+            for support in view
+                .iter()
+                .flat_map(|view| &view.contracts)
+                .flat_map(|one| &one.supports)
+            {
+                let Some(isin) = support.isin.as_ref().filter(|_| support.from_market) else {
+                    continue;
+                };
+                let live = sync::quotes::latest(&quotes::closes(conn, isin)?);
+                if let Some(live) = live.filter(|live| live.day == Some(today)) {
+                    found.insert(isin.clone(), live);
+                }
+            }
+            Ok(found)
+        })
+        .await?;
+    let last_night = end_of_day(today.pred_opt().unwrap_or(today));
+    let mut sparks = HashMap::new();
+    for (isin, live) in followed {
+        // One that fails does not take the others away.
+        if live.previous_close > 0.0 {
+            if let Ok(series) = sync::quotes::day_series(&state.db, &state.market, &isin).await {
+                let now = Utc::now().timestamp();
+                sparks.insert(isin, day_spark_points(&series, live, last_night, now));
+            }
+        }
+    }
+    Ok(sparks)
 }
 
 #[cfg(test)]

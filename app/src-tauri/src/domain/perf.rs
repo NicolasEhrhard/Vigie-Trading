@@ -35,7 +35,7 @@ pub struct Gain {
     pub pct: Option<f64>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PeriodGain {
     pub label: &'static str,
     pub gain: f64,

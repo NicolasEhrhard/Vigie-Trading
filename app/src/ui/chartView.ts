@@ -38,7 +38,7 @@ import {
   type PriceUpdate,
   type Unit,
 } from "../api";
-import { css, dateFr, decimalesNiveau, eur, niveau, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
+import { css, dateFr, decimalesNiveau, estDiscret, eur, montant, niveau, nomCompte, nombre, parisDay, parisOffset, parisParts, pct, qte, sens } from "../format";
 import { delayedPrices, listCanChange, NEEDS_CONNECTION, priceSource, onMarketChange } from "../marche";
 import { definitionOf, indicatorLabel, isComputed, safeColour, safeWidth, specOf } from "../indicatorCatalog";
 import { remember, state, type CandleStyle, type CandleType, type Comparison, type Indicator } from "../state";
@@ -163,7 +163,10 @@ export interface ChartFeed {
   instrument(id: string): Promise<Instrument>;
   data(id: string, unit: Unit, indicators: IndicatorSpec[]): Promise<ChartData>;
 }
-const CASH: ChartFeed = { instrument: instrumentGet, data: chartData };
+const CASH: ChartFeed = {
+  instrument: (id) => instrumentGet(id),
+  data: (id, unit, indicators) => chartData(id, unit, indicators),
+};
 
 /** Data on screen, aligned: one time per candle kept. */
 interface Shown {
@@ -565,7 +568,13 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
 
   function showQuote(value?: number, change?: number, session?: string | null): void {
     priceLine.textContent =
-      value === undefined ? "" : instrument?.market ? niveau(value) : eur(value);
+      value === undefined
+        ? ""
+        : instrument?.market
+          ? niveau(value)
+          : instrument?.insured?.amount
+            ? montant(value)
+            : eur(value);
     // Nothing quoted today: the move is that of the last session, and is not said as today's.
     changeLine.textContent = change === undefined ? "" : `${pct(change)} ${session ? "· Fermé" : "aujourd'hui"}`;
     changeLine.className = change === undefined ? "num" : `num ${session ? "tres-discret" : sens(change)}`;
@@ -575,15 +584,17 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     const current = instrument;
     title.textContent = current?.name ?? "";
     const market = current?.market;
-    isinLine.textContent = !current ? "" : market ? market.detail : current.kind === "CRYPTO" ? "Crypto-monnaie" : current.isin;
+    const insured = current?.insured;
+    const told = market ?? insured;
+    isinLine.textContent = !current ? "" : told ? told.detail : current.kind === "CRYPTO" ? "Crypto-monnaie" : current.isin;
     badges.replaceChildren();
-    if (market?.gain) badges.append(node("span", `badge num ${market.tone ?? ""}`, market.gain));
+    if (told?.gain) badges.append(node("span", `badge num ${told.tone ?? ""}`, told.gain));
     if (current?.peaEligible) badges.append(node("span", "badge pea", "Éligible PEA"), " ");
     if (current?.heldIn) {
       badges.append(node("span", "badge", `Dans mon ${nomCompte(current.heldIn)}`));
     }
     showQuote(current?.price, current?.dayChangePct, current?.session);
-    follow.hidden = !current || !!market;
+    follow.hidden = !current || !!told;
     follow.textContent = current?.watched ? "★ Ne plus suivre" : "☆ Suivre";
     // The list belongs to the source of the market: without it, nothing can be changed.
     follow.disabled = !listCanChange();
@@ -598,12 +609,13 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     if (selected && !current?.sources.includes(selected)) {
       options.push(new Option(selected.label, `${selected.source}|${selected.symbol}`, true, true));
     }
-    if (current) options.push(new Option("Rechercher à nouveau les bourses", REFRESH_SOURCES));
+    if (current && !insured) options.push(new Option("Rechercher à nouveau les bourses", REFRESH_SOURCES));
     places.replaceChildren(...options);
+    places.parentElement!.hidden = !!insured?.own;
     sourceLine.textContent = market
       ? `Graphique : cours d’IG, entre l’achat et la vente. Gains : cours IG.${note_ ? ` ${note_}` : ""}`
       : selected
-        ? `Graphique : cours ${selected.label}. Gains : ${priceSource()}.`
+        ? `Graphique : ${insured?.own ? "" : "cours "}${selected.label}. Gains : ${insured?.prices ?? priceSource()}.`
         : "";
   }
 
@@ -789,7 +801,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
       localization: { locale: "fr-FR", priceFormatter: (price: number) => figure(price) },
     });
     chart.applyOptions(chartColours(css("--fond")));
-    const priceType = state.candleStyle.type;
+    // A line of what Vigie knows has no opening, no high and no low.
+    const priceType = instrument?.insured?.own ? "ligne" : state.candleStyle.type;
     const candles = addPrices(chart, priceType);
     const quiet = { lastValueVisible: false, priceLineVisible: false };
     let volume: ISeriesApi<"Histogram"> | null = null;
@@ -1137,6 +1150,12 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     if (!current || !asked) return;
     const ticket = ++request;
     const unit = state.unit;
+    // An amount of the user, day by day.
+    if (current.insured?.amount && estDiscret()) {
+      destroy();
+      say("Courbe masquée en mode discret.");
+      return;
+    }
     const specs: IndicatorSpec[] = visible().filter(isComputed).map(specOf);
     // Drawn again from scratch when the indicators change: the zoom is taken from the old chart.
     const keptRange = !reset && drawn ? drawn.chart.timeScale().getVisibleLogicalRange() : null;
@@ -1165,6 +1184,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
             ? "Les bougies n'ont pas pu être lues chez IG. Vigie réessaie dans une minute."
             : `Pas de cours ${IN_UNIT[unit]} pour ce marché chez IG.`,
         );
+      } else if (current.insured?.own) {
+        say(isDaily(unit) ? "Aucun cours connu pour l'instant." : "Ce support n'a pas de cours dans la journée : choisis Jour, Semaine ou Mois.");
       } else await showNoCandles(unit, data.loadFailed, ticket);
       return;
     }
@@ -1326,7 +1347,8 @@ export function createChartView(onResults: (isin: string, periodEnd?: string) =>
     },
     prices(updates: PriceUpdate[]): void {
       for (const update of updates) {
-        if (instrument?.isin !== update.isin) continue;
+        // A support follows the prices its value is made of, read with its contract.
+        if (instrument?.isin !== update.isin || instrument.insured) continue;
         instrument.price = update.price;
         instrument.dayChangePct = update.dayChangePct;
         instrument.session = update.session ?? undefined;

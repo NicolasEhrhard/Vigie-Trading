@@ -56,7 +56,8 @@ export type Side = "BUY" | "SELL";
 export interface WatchItem {
   isin: string;
   name: string;
-  group: AccountKind | "WATCH";
+  /** An account, what is watched, or the kind of a support of life insurance. */
+  group: AccountKind | "WATCH" | InsuranceSupport["kind"];
   exchangeLabel?: string;
   price?: number;
   dayChangePct?: number;
@@ -163,6 +164,9 @@ export interface Instrument {
   /** Set for a market of a leveraged broker: no ISIN, no sheet, no other source of prices.
    * `detail` says the position, `gain` what it gains, already written. */
   market?: { detail: string; gain?: string; tone?: string };
+  /** Set for a support of a life insurance. `own`: no exchange gives its candles, the chart is a
+   * line. `amount`: its price is an amount of the user. `prices`: where its value comes from. */
+  insured?: { detail: string; gain?: string; tone?: string; own: boolean; amount: boolean; prices: string };
 }
 
 export interface IndicatorSpec {
@@ -267,7 +271,16 @@ export interface PortfolioSummary {
   periods: (Gain & { label: string })[];
   curve: { day: string; value: number }[];
   /** `unpriced`: no price is known, `value` is what was last paid. */
-  positions: { isin: string; name: string; qty: number; value: number; unpriced?: boolean; gainPct?: number }[];
+  positions: {
+    isin: string;
+    name: string;
+    qty: number;
+    /** How much is held, already written, when it is not a number of shares. */
+    held?: string;
+    value: number;
+    unpriced?: boolean;
+    gainPct?: number;
+  }[];
 }
 
 export interface PositionDetail {
@@ -1087,19 +1100,6 @@ export const leverageLimitSave = (account: string, kind: LimitKind, value: numbe
 export const leverageDefenceSave = (account: string, tier: number, text: string) =>
   invoke<void>("leverage_defence_save", { account, tier, text });
 
-/** What a leveraged account gained since the start of the week and of the month; a period that
- * was not read from its start is absent. */
-export interface LeveragePeriods {
-  accountId: string;
-  week?: Gain;
-  month?: Gain;
-}
-
-export const leveragePeriods = (connection: string) =>
-  invoke<LeveragePeriods[]>("leverage_periods", { connection });
-
-/** The candles of a market of a leveraged broker, as it gives them. */
-export const leverageChartData = (
 /** What the person tries: never kept, never sent. */
 export interface Trial {
   /** The percent of its size each position keeps, by its code. */
@@ -1205,6 +1205,19 @@ export const leverageSearch = (connection: string, text: string) =>
 export const leverageMarketRead = (connection: string, epic: string) =>
   invoke<void>("leverage_market_read", { connection, epic });
 
+/** What a leveraged account gained since the start of the week and of the month; a period that
+ * was not read from its start is absent. */
+export interface LeveragePeriods {
+  accountId: string;
+  week?: Gain;
+  month?: Gain;
+}
+
+export const leveragePeriods = (connection: string) =>
+  invoke<LeveragePeriods[]>("leverage_periods", { connection });
+
+/** The candles of a market of a leveraged broker, as it gives them. */
+export const leverageChartData = (
   connection: string,
   epic: string,
   unit: Unit,
@@ -1410,6 +1423,9 @@ export interface InsuranceSupport {
   /** The price of one unit, or the amount of a support without units. */
   history: InsurancePoint[];
   historyFromMarket: boolean;
+  /** The exchanges its candles can be read at; `[source, symbol]` of the one chosen. */
+  sources?: Instrument["sources"];
+  chosen?: [string, string];
 }
 export interface InsuranceContract {
   id: number;
@@ -1431,9 +1447,10 @@ export interface InsuranceContract {
 }
 export interface InsuranceOperation {
   day: string;
+  kind: "DEPOSIT" | "SWITCH" | "FEE";
   label: string;
   gross: number;
-  movements: { name: string; amount: number; price: number | null; units: number | null }[];
+  movements: { name: string; isin: string | null; amount: number; price: number | null; units: number | null }[];
 }
 /** What the operations of a contract say since it was opened. */
 export interface InsuranceAccount {
@@ -1456,9 +1473,15 @@ export interface InsuranceView {
   account?: InsuranceGain;
   paid?: number;
   contracts: InsuranceContract[];
+  /** All contracts together; absent as `account`. */
+  periods?: PortfolioSummary["periods"];
+  curve?: InsurancePoint[];
 }
 export const insuranceView = (connection: string) =>
   invoke<InsuranceView | null>("insurance_view", { connection });
+/** Prices of the day of what it holds, by ISIN. */
+export const insuranceSparks = (connection: string) =>
+  invoke<Record<string, number[]>>("insurance_sparks", { connection });
 
 export const watchlistGet = () => readOf<WatchItem[]>("watchlist_get");
 export const watchlistAdd = (isin: string) => askFor<void>("watchlist_add", { isin });
@@ -1479,8 +1502,8 @@ export const chartChooseSource = (isin: string, source: string, symbol: string) 
   invoke<void>("chart_choose_source", { isin, source, symbol });
 export const chartRefreshSources = (isin: string) =>
   readOf<Instrument>("chart_refresh_sources", { isin });
-export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[]) =>
-  readOf<ChartData>("chart_data", { isin, unit, indicators });
+export const chartData = (isin: string, unit: Unit, indicators: IndicatorSpec[], connection = broker) =>
+  invoke<ChartData>("chart_data", { connection, isin, unit, indicators });
 /** Another exchange with candles in this unit, or `null`. */
 export const chartOtherSource = (isin: string, unit: Unit) =>
   invoke<Instrument["sources"][number] | null>("chart_other_source", { isin, unit });

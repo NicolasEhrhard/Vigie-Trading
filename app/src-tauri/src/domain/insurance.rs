@@ -5,7 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{Datelike, Months, NaiveDate};
+use chrono::{Datelike, Days, Months, NaiveDate};
+
+use crate::domain::perf::PeriodGain;
 
 /// How far the close of a place may be from the price of the statement on the same day. The file
 /// rounds to the cent, and another place may close a little apart.
@@ -291,6 +293,79 @@ pub fn curve(
     found
 }
 
+/// Several contracts as one: each keeps its last figures until its next day.
+pub fn together(curves: &[Vec<Daily>]) -> Vec<Daily> {
+    let days: BTreeSet<NaiveDate> = curves.iter().flatten().map(|one| one.day).collect();
+    days.into_iter()
+        .map(|day| {
+            let mut sum = Daily {
+                day,
+                value: 0.0,
+                paid: 0.0,
+            };
+            for curve in curves {
+                if let Some(last) = curve.iter().take_while(|one| one.day <= day).last() {
+                    sum.value += last.value;
+                    sum.paid += last.paid;
+                }
+            }
+            sum
+        })
+        .collect()
+}
+
+/// The gains of the periods the cash brokers show, what was paid in left out. `value` is what the
+/// contracts are worth now.
+pub fn periods(daily: &[Daily], today: NaiveDate, value: f64) -> Vec<PeriodGain> {
+    let Some(end) = daily.last() else {
+        return Vec::new();
+    };
+    let before = |day: NaiveDate| day.pred_opt().unwrap_or(day);
+    let monday = today - Days::new(u64::from(today.weekday().num_days_from_monday()));
+    let bounds = [
+        ("Aujourd'hui", Some(before(today)), false),
+        ("Cette semaine", Some(before(monday)), false),
+        ("Ce mois-ci", today.with_day(1).map(before), false),
+        (
+            "Depuis le 1er janvier",
+            NaiveDate::from_ymd_opt(today.year(), 1, 1).map(before),
+            true,
+        ),
+        ("Sur 1 an", today.checked_sub_months(Months::new(12)), true),
+        ("Depuis l'origine", None, true),
+    ];
+    bounds
+        .into_iter()
+        .map(|(label, limit, long)| {
+            let start =
+                limit.and_then(|limit| daily.iter().take_while(|one| one.day <= limit).last());
+            let (from, held, paid) =
+                start.map_or((None, 0.0, 0.0), |one| (Some(one.day), one.value, one.paid));
+            let gain = value - held - (end.paid - paid);
+            let base = match from.filter(|_| !long) {
+                // The money paid in since counts for the days it was there.
+                Some(from) => {
+                    let span = (today - from).num_days().max(1) as f64;
+                    let mut known = paid;
+                    let mut base = held;
+                    for one in daily.iter().filter(|one| one.day > from) {
+                        let there = (today - one.day).num_days().max(0) as f64 / span;
+                        base += (one.paid - known) * there;
+                        known = one.paid;
+                    }
+                    base
+                }
+                None => value - gain,
+            };
+            PeriodGain {
+                label,
+                gain,
+                pct: (base > 1e-9).then(|| gain / base * 100.0),
+            }
+        })
+        .collect()
+}
+
 /// The day a contract turns eight.
 pub fn eight_years(opened_on: NaiveDate) -> Option<NaiveDate> {
     opened_on.checked_add_months(Months::new(12 * YEARS))
@@ -321,6 +396,34 @@ mod tests {
             price: 100.0,
             day,
         })
+    }
+
+    #[test]
+    fn the_periods_leave_out_what_was_paid_in() {
+        let at = |text: &str, value: f64, paid: f64| Daily {
+            day: day(text),
+            value,
+            paid,
+        };
+        let one = vec![
+            at("2026-11-30", 1000.0, 900.0),
+            at("2026-12-29", 1600.0, 1400.0),
+            at("2026-12-30", 1616.0, 1400.0),
+        ];
+        let found = periods(&one, day("2026-12-30"), 1616.0);
+        let gain = |label: &str| found.iter().find(|one| one.label == label).unwrap().clone();
+        assert!((gain("Aujourd'hui").gain - 16.0).abs() < 1e-9);
+        assert!((gain("Aujourd'hui").pct.unwrap() - 1.0).abs() < 1e-9);
+        // 616 more, 500 of them paid in.
+        assert!((gain("Ce mois-ci").gain - 116.0).abs() < 1e-9);
+        assert!((gain("Depuis l'origine").gain - 216.0).abs() < 1e-9);
+        // The market is closed: nothing moved today.
+        assert_eq!(periods(&one, day("2026-12-31"), 1616.0)[0].gain, 0.0);
+
+        let two = together(&[one, vec![at("2026-12-29", 100.0, 100.0)]]);
+        assert_eq!(two[0].value, 1000.0);
+        assert_eq!((two[2].value, two[2].paid), (1716.0, 1500.0));
+        assert!(periods(&[], day("2026-12-30"), 0.0).is_empty());
     }
 
     #[test]

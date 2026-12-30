@@ -42,7 +42,7 @@ function notice(card: ConnectionCard): Notice | null {
     if (isInsurance(card)) {
       return isOld(card)
         ? { tone: "attente", strong: `Relevé du ${day}.`, text: " Tes parts ont pu changer depuis.", actions }
-        : { tone: "", strong: `Relevé du ${day}`, text: `, lu dans ton fichier ${card.label}`, actions };
+        : { tone: "", strong: `Relevé du ${day}`, text: " · cours Yahoo, différés", actions };
     }
     return isOld(card)
       ? {

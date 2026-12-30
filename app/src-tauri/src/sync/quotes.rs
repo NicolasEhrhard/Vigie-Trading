@@ -209,7 +209,7 @@ fn covers(first: NaiveDate, last: NaiveDate, period: (NaiveDate, NaiveDate)) -> 
 }
 
 /// The last price and the close before it.
-fn latest(closes: &BTreeMap<NaiveDate, f64>) -> Option<LivePrice> {
+pub(crate) fn latest(closes: &BTreeMap<NaiveDate, f64>) -> Option<LivePrice> {
     let mut last = closes.iter().next_back().into_iter();
     let (day, price) = last.next()?;
     let before = closes.range(..*day).next_back();
@@ -343,8 +343,8 @@ impl Quotes {
         Ok(changed)
     }
 
-    /// Reads the closes of what a contract of insurance holds. It has no price of the day, no
-    /// alert and no sheet: its last close is enough. Returns whether that close changed.
+    /// Reads the closes of what a contract of insurance holds, that of the day in progress
+    /// included. It has no alert and no sheet. Returns whether that close changed.
     async fn follow_insured(
         &self,
         line: &Wanted,

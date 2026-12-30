@@ -41,6 +41,7 @@ import {
   brokerNow,
   leveragePeriods,
   leverageView,
+  type InsuranceView,
   setBroker,
 } from "./api";
 import { adaptShortcuts, isMod } from "./platform";
@@ -68,6 +69,7 @@ import { delayedPrices, onConnectionsView, onMarketChange, pricesCome, startMark
 import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
 import { createInsurancePages } from "./ui/assurance/pages";
+import { createHoldings } from "./ui/assurance/positions";
 import { isCash, isInsurance } from "./ui/courtiers/choix";
 import { clearHeader, showBrokerKind, showInsurance, showLeverage } from "./ui/entete";
 import { createLeverageMarkets } from "./ui/levier/marches";
@@ -159,9 +161,10 @@ async function start(): Promise<void> {
   };
   const chart = createChartView(openResults);
   const markets = createLeverageMarkets((key) => openMarket(key));
-  const insurance = createInsurancePages(showInsurance);
-  const watchlist = createWatchlist(open);
-  const gains = createGainsPanel(open, () => void showGains().catch(report));
+  const holdings = createHoldings();
+  const insurance = createInsurancePages(showContracts);
+  const watchlist = createWatchlist(pick);
+  const gains = createGainsPanel(pick, () => void showGains().catch(report));
   const ribbon = createRibbon(open);
   const focus = createFocusPanel();
   const dialogs = createClaudeDialogs();
@@ -255,7 +258,7 @@ async function start(): Promise<void> {
     if (view === "fiche") fiche.show().catch(report);
     if (view === "marge") marge.refresh().catch(report);
     if (view === "historique") historique.refresh().catch(report);
-    if (view === "positions" || view === "contrat" || view === "operations") insurance.opened();
+    if (view === "contrat" || view === "operations") insurance.opened();
     if (view === "fiscalite") fiscalite.refresh().catch(report);
     if (view === "actualites") actualites.load().catch(report);
     if (view === "projection") projection.refresh().catch(report);
@@ -266,7 +269,7 @@ async function start(): Promise<void> {
   function keepPlace(): void {
     const card = courtiers.current();
     if (!card) return;
-    const isin = (onCash() ? state.isin : onInsurance() ? insurance.selected() : markets.selected()) ?? undefined;
+    const isin = (onCash() ? state.isin : onInsurance() ? holdings.selected() : markets.selected()) ?? undefined;
     remember("placeCourtiers", { ...state.placeCourtiers, [card.id]: { page: views.place(), isin } });
   }
 
@@ -290,6 +293,8 @@ async function start(): Promise<void> {
 
   /** Whether the screen shows a broker of another kind than the cash ones. */
   let shownAway = false;
+  /** Whether the list and the panel of the gains hold those of a life insurance. */
+  let shownInsured = false;
 
   /** Another broker is open: its row, its pages, and nothing of the previous one. */
   function followBroker(): void {
@@ -306,9 +311,17 @@ async function start(): Promise<void> {
     const back = shownAway && !away();
     shownAway = away();
     const place = !card || (first && !away()) ? undefined : state.placeCourtiers[card.id];
-    document.body.classList.toggle("courtier-levier", !onCash());
+    document.body.classList.toggle("courtier-levier", !onCash() && !onInsurance());
     clearHeader();
     dayPanel.enable(onCash());
+    // The two share the list and the panel of the gains: nothing of one stays for the other.
+    if (shownInsured || onInsurance()) {
+      gains.reset();
+      watchlist.reset();
+      daySparksAt = 0;
+    }
+    shownInsured = onInsurance();
+    holdings.open(card && onInsurance() ? card.id : "", place?.isin);
     if (pages) {
       setBroker(next);
       dayPanel.close();
@@ -335,6 +348,7 @@ async function start(): Promise<void> {
       chart.clear("Lecture des positions…");
       showCentre();
     } else if (onInsurance()) {
+      chart.clear("Lecture du contrat…");
       showCentre();
     } else if (back) {
       const isin = place?.isin ?? state.isin;
@@ -348,9 +362,12 @@ async function start(): Promise<void> {
         showList().catch(report);
       }
     }
-    insurance.open(card && onInsurance() ? card.id : "", place?.isin);
+    insurance.open(card && onInsurance() ? card.id : "");
     views.forBroker(viewsOf(card), place?.page);
-    if (!first) showGains().catch(report);
+    if (!first) {
+      showGains().catch(report);
+      if (onInsurance()) void showDaySparks();
+    }
   }
 
   // Light, dark or as the system (chosen in the settings); the charts draw their colours themselves.
@@ -380,6 +397,31 @@ async function start(): Promise<void> {
   function openMarket(key: string): void {
     markets.select(key);
     chart.open(key, markets.feed).catch(report);
+  }
+
+  /** The chart of one support of a life insurance. */
+  function openSupport(key: string): void {
+    holdings.select(key);
+    watchlist.select(key);
+    chart.open(key, holdings.feed).catch(report);
+  }
+
+  /** A line of the list or of the positions was chosen. */
+  function pick(key: string): void {
+    if (onInsurance()) openSupport(key);
+    else open(key);
+  }
+
+  /** The contracts were read: the bar, the list, the gains and the chart follow them. */
+  function showContracts(view: InsuranceView): void {
+    showInsurance(view);
+    const before = holdings.selected();
+    const key = holdings.show(view);
+    watchlist.show(holdings.items());
+    gains.show(holdings.summary());
+    if (key === null) chart.clear("Aucun support dans ce contrat.");
+    else if (key !== before || !holdings.opened()) openSupport(key);
+    else if (!document.hidden && state.view === "marches") chart.refresh().catch(report);
   }
 
   function open(isin: string): void {
@@ -580,7 +622,7 @@ async function start(): Promise<void> {
     dayPanel.show(all);
     void showDayCurve();
     const shown = scope === "ALL" ? all : await portfolioSummary(scope);
-    if (scope === state.scope) gains.show(shown);
+    if (scope === state.scope && onCash()) gains.show(shown);
   }
 
   /** The curve of the day moves slowly: asked once a minute at most, for each broker. */
@@ -617,12 +659,15 @@ async function start(): Promise<void> {
   /** The curves of the list move slowly too; asked again sooner while there is none. */
   let daySparksAt = 0;
   async function showDaySparks(): Promise<void> {
-    if (!pricesCome()) return;
+    if (!onInsurance() && !pricesCome()) return;
     if (Date.now() - daySparksAt < DAY_CURVE_MS) return;
     daySparksAt = Date.now();
     const sooner = DAY_CURVE_MS - DAY_CURVE_RETRY_MS;
     try {
-      const days = await daySparks();
+      const from = courtiers.current()?.id;
+      const days = await (onInsurance() ? holdings.sparks() : daySparks());
+      // Another tab was opened meanwhile: its own curves are asked.
+      if (from !== courtiers.current()?.id) return;
       watchlist.sparks(days);
       ribbon.sparks(days);
       // No price has arrived yet.
@@ -635,7 +680,9 @@ async function start(): Promise<void> {
   }
 
   async function showList(): Promise<void> {
+    if (onInsurance()) return;
     const items = await watchlistGet();
+    if (onInsurance()) return;
     if (state.isin) {
       watchlist.select(state.isin);
       ribbon.select(state.isin);

@@ -891,7 +891,12 @@ pub async fn day_curve(
 /// Price of one instrument through the day, counted as its percentage of the day is: from
 /// the previous close to the price now, with the Trade Republic prices of the day between
 /// them.
-fn day_spark_points(series: &[(i64, f64)], live: LivePrice, last_night: i64, now: i64) -> Vec<f64> {
+pub(crate) fn day_spark_points(
+    series: &[(i64, f64)],
+    live: LivePrice,
+    last_night: i64,
+    now: i64,
+) -> Vec<f64> {
     let of_the_day = series
         .iter()
         .filter(|(t, _)| *t > last_night && *t < now)
@@ -1093,7 +1098,7 @@ pub struct SearchHit {
     day_change_pct: Option<f64>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SourceView {
     source: String,
     symbol: String,

@@ -9,57 +9,97 @@
           {
             "day": "2026-12-16",
             "gross": -1.92,
+            "kind": "FEE",
             "label": "Frais de gestion sur UC",
-            "movements": [{"amount":-1.92,"name":"iShares Core MSCI World","price":108.4,"units":-0.01768}]
+            "movements": [
+              {
+                "amount": -1.92,
+                "isin": "IE00B4L5Y983",
+                "name": "iShares Core MSCI World",
+                "price": 108.4,
+                "units": -0.01768
+              }
+            ]
           },
           {
             "day": "2026-09-17",
             "gross": -1.85,
+            "kind": "FEE",
             "label": "Frais de gestion sur UC",
-            "movements": [{"amount":-1.85,"name":"iShares Core MSCI World","price":104.5,"units":-0.0177}]
+            "movements": [
+              {
+                "amount": -1.85,
+                "isin": "IE00B4L5Y983",
+                "name": "iShares Core MSCI World",
+                "price": 104.5,
+                "units": -0.0177
+              }
+            ]
           },
           {
             "day": "2026-09-15",
             "gross": 200.0,
+            "kind": "DEPOSIT",
             "label": "Versement libre programmé",
-            "movements": [{"amount":200.0,"name":"iShares Core MSCI World","price":104.0,"units":1.92308}]
+            "movements": [
+              {
+                "amount": 200.0,
+                "isin": "IE00B4L5Y983",
+                "name": "iShares Core MSCI World",
+                "price": 104.0,
+                "units": 1.92308
+              }
+            ]
           },
           {
             "day": "2026-06-18",
             "gross": -1.55,
+            "kind": "FEE",
             "label": "Frais de gestion sur UC",
-            "movements": [{"amount":-1.55,"name":"iShares Core MSCI World","price":101.2,"units":-0.01531}]
+            "movements": [
+              {
+                "amount": -1.55,
+                "isin": "IE00B4L5Y983",
+                "name": "iShares Core MSCI World",
+                "price": 101.2,
+                "units": -0.01531
+              }
+            ]
           },
           {
             "day": "2026-06-15",
             "gross": 200.0,
+            "kind": "DEPOSIT",
             "label": "Versement libre programmé",
-            "movements": [{"amount":200.0,"name":"iShares Core MSCI World","price":100.0,"units":2.0}]
+            "movements": [{"amount":200.0,"isin":"IE00B4L5Y983","name":"iShares Core MSCI World","price":100.0,"units":2.0}]
           },
           {
             "day": "2026-05-14",
             "gross": 390.0,
+            "kind": "SWITCH",
             "label": "Arbitrage ponctuel",
             "movements": [
-              {"amount":-390.0,"name":"iShares Core MSCI EM IMI","price":31.2,"units":-12.5},
-              {"amount":390.0,"name":"iShares Core MSCI World","price":97.5,"units":4.0}
+              {"amount":-390.0,"isin":"IE00BKM4GZ66","name":"iShares Core MSCI EM IMI","price":31.2,"units":-12.5},
+              {"amount":390.0,"isin":"IE00B4L5Y983","name":"iShares Core MSCI World","price":97.5,"units":4.0}
             ]
           },
           {
             "day": "2026-04-02",
             "gross": 1000.0,
+            "kind": "SWITCH",
             "label": "Arbitrage de fin de délai de renonciation",
             "movements": [
-              {"amount":-1000.0,"name":"Fonds Euro Exemple","price":null,"units":null},
-              {"amount":600.0,"name":"iShares Core MSCI World","price":96.0,"units":6.25},
-              {"amount":400.0,"name":"iShares Core MSCI EM IMI","price":32.0,"units":12.5}
+              {"amount":-1000.0,"isin":null,"name":"Fonds Euro Exemple","price":null,"units":null},
+              {"amount":600.0,"isin":"IE00B4L5Y983","name":"iShares Core MSCI World","price":96.0,"units":6.25},
+              {"amount":400.0,"isin":"IE00BKM4GZ66","name":"iShares Core MSCI EM IMI","price":32.0,"units":12.5}
             ]
           },
           {
             "day": "2026-03-03",
             "gross": 1000.0,
+            "kind": "DEPOSIT",
             "label": "Versement initial",
-            "movements": [{"amount":1000.0,"name":"Fonds Euro Exemple","price":null,"units":null}]
+            "movements": [{"amount":1000.0,"isin":null,"name":"Fonds Euro Exemple","price":null,"units":null}]
           }
         ],
         "paid": 1400.0,
@@ -121,8 +161,9 @@
           {
             "day": "2026-05-05",
             "gross": 500.0,
+            "kind": "DEPOSIT",
             "label": "Versement initial",
-            "movements": [{"amount":500.0,"name":"Fonds Euro Exemple","price":null,"units":null}]
+            "movements": [{"amount":500.0,"isin":null,"name":"Fonds Euro Exemple","price":null,"units":null}]
           }
         ],
         "paid": 500.0,
