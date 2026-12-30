@@ -31,7 +31,8 @@ const MIGRATION_V12: &str = include_str!("migrate_v12.sql");
 const MIGRATION_V13: &str = include_str!("migrate_v13.sql");
 const MIGRATION_V14: &str = include_str!("migrate_v14.sql");
 const MIGRATION_V15: &str = include_str!("migrate_v15.sql");
-const SCHEMA_VERSION: i64 = 15;
+const MIGRATION_V16: &str = include_str!("migrate_v16.sql");
+const SCHEMA_VERSION: i64 = 16;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -100,6 +101,9 @@ impl Db {
             if version < 15 {
                 tx.execute_batch(MIGRATION_V15)?;
             }
+            if version < 16 {
+                tx.execute_batch(MIGRATION_V16)?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -158,7 +162,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 15);
+                assert_eq!(version, 16);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -238,7 +242,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 15);
+            assert_eq!(version, 16);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -322,6 +326,7 @@ mod tests {
                 "lev_accounts",
                 "lev_balances",
                 "lev_candles",
+                "lev_crises",
                 "lev_defence",
                 "lev_instruments",
                 "lev_limits",
@@ -346,7 +351,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 15);
+        assert_eq!(version, 16);
     }
 
     #[tokio::test]
@@ -377,7 +382,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 15);
+        assert_eq!(version, 16);
         assert_eq!(
             alerts,
             [
@@ -457,11 +462,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 15);
+        assert_eq!(version, 16);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 55);
+        assert_eq!(tables, 56);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -499,7 +504,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 15, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 16, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -666,9 +671,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_16_base() {
+    fn refuses_a_version_17_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 16).unwrap();
+        conn.pragma_update(None, "user_version", 17).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -801,7 +806,7 @@ mod tests {
         .unwrap();
         let db = Db::init(conn).unwrap();
         let conn = db.0.lock().unwrap();
-        assert_eq!(count(&conn, "PRAGMA user_version"), 15);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 16);
         assert_eq!(
             count(
                 &conn,
@@ -868,6 +873,7 @@ mod tests {
                 "ins_operations",
                 "ins_statements",
                 "lev_candles",
+                "lev_crises",
                 "lev_defence",
                 "lev_limits",
                 "lev_market_rules",

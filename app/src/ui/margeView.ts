@@ -13,6 +13,9 @@ import {
 } from "../api";
 import { MASQUE, estDiscret, niveau, nombre, onDiscret } from "../format";
 import { figure, KIND, moment, money, node } from "./connexions/levier";
+import { createAtelier } from "./marge/atelier";
+import { chanceText, one, percent, section, verdict } from "./marge/commun";
+import { createPrevoir } from "./marge/prevoir";
 
 const LIMITS: Record<LimitKind, { label: string; word: string; example: string }> = {
   MARGIN: { label: "Marge utilisée, en part du capital", word: "au plus", example: "50" },
@@ -30,38 +33,7 @@ const BLOCKED: Record<NonNullable<MarginAccount["blocked"]>, string> = {
   CAPITAL: "Le capital de ce compte est à zéro ou en dessous.",
 };
 
-/** One decimal: enough for a percentage of risk. */
-const one = (value: number) =>
-  value.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace("-", "−");
-const percent = (value: number | undefined) => (value === undefined ? "—" : estDiscret() ? MASQUE : `${one(value)} %`);
-const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
-
-function section(title: string, ...content: (Element | null)[]): HTMLElement {
-  const created = node("section");
-  created.append(node("h2", "", title), ...content.filter((part) => part !== null));
-  return created;
-}
-
-function chanceText(chance: number): string {
-  if (chance === 0) return "moins de 1 sur 100";
-  return `environ ${Math.max(1, Math.round(chance))} sur 100`;
-}
-
-function verdict(account: MarginAccount, risk: MarginRisk): HTMLElement {
-  if (estDiscret()) return node("p", "verdict", "Ton risque");
-  const count = (standing: string) => account.limits.filter((line) => line.standing === standing).length;
-  const over = count("OVER");
-  if (over > 0) return node("p", "verdict baisse", `${plural(over, "limite")} dépassée${over > 1 ? "s" : ""}`);
-  if (count("UNSURE") > 0) {
-    return node("p", "verdict laiton", `${plural(risk.withoutStop, "position")} sans stop : ton risque n'est pas borné`);
-  }
-  if (count("UNSET") === account.limits.length) {
-    return node("p", "verdict", "Fixe tes limites pour savoir si tu prends trop de risque");
-  }
-  return node("p", "verdict hausse", count("UNSET") > 0 ? "Tu respectes les limites que tu as fixées" : "Tu es dans tes limites");
-}
-
-function wayBack(risk: MarginRisk): HTMLElement | null {
+function wayBack(risk: MarginRisk, toWorkshop: () => void): HTMLElement | null {
   const back = risk.back;
   if (!back || estDiscret()) return null;
   const ways: string[] = [];
@@ -72,7 +44,10 @@ function wayBack(risk: MarginRisk): HTMLElement | null {
   const box = node("div", "retour-limites");
   const list = node("ul");
   list.append(...ways.map((way) => node("li", "", way)));
-  box.append(node("b", "", "Pour revenir dans tes limites, une seule de ces actions suffirait"), list);
+  const more = node("button", "lien", "Chercher mieux dans l'atelier");
+  more.type = "button";
+  more.addEventListener("click", toWorkshop);
+  box.append(node("b", "", "Pour revenir dans tes limites, une seule de ces actions suffirait"), list, more);
   return box;
 }
 
@@ -151,6 +126,9 @@ function curve(account: MarginAccount): HTMLElement | null {
   return section("Ton coussin depuis un mois", svg, node("p", "discret", `Au plus bas : ${one(low)} % du capital, le ${moment(points[worst]!.t)}.`));
 }
 
+type Tab = "maintenant" | "prevoir" | "atelier";
+const TABS: [Tab, string][] = [["maintenant", "Maintenant"], ["prevoir", "Prévoir"], ["atelier", "Atelier"]];
+
 export function createMarge(current: () => ConnectionCard | null) {
   const root = document.querySelector<HTMLElement>("#margeLevier")!;
   /** The account chosen, and the broker last asked for, so that a late answer is dropped. */
@@ -158,6 +136,12 @@ export function createMarge(current: () => ConnectionCard | null) {
   let asked = "";
   let accounts: MarginAccount[] = [];
   let drawn = "";
+  let tab: Tab = "maintenant";
+  const host = node("div", "vue-marge");
+  const views = {
+    prevoir: createPrevoir(host, () => asked),
+    atelier: createAtelier(host, () => asked, () => open("prevoir")),
+  };
   /** The order of the reads: an answer older than a change of the person is dropped. */
   let turn = 0;
 
@@ -260,7 +244,7 @@ export function createMarge(current: () => ConnectionCard | null) {
         : node("p", "discret", `Chance d'atteindre le seuil de clôture dans le mois si tu ne fais rien : ${chanceText(risk.chance)}. Une estimation tirée de la dernière année, sans tes stops.`);
     const close = account.closeOut === undefined ? null : node("p", "discret", `Seuil de clôture : ton courtier commence à fermer quand ton capital tombe à ${nombre(account.closeOut, 0)} % de ta marge. Il ne garantit ni le moment ni le cours.`);
     const parts: HTMLElement[] = [
-      section("Ton risque maintenant", read, verdict(account, risk), chance, tiles, limitLines(account), wayBack(risk), close),
+      section("Ton risque maintenant", read, verdict(account.limits.map((line) => line.standing ?? "UNSET"), risk.withoutStop), chance, tiles, limitLines(account), wayBack(risk, () => open("atelier")), close),
     ];
     const notes: HTMLElement[] = [];
     if (!hidden) {
@@ -280,8 +264,55 @@ export function createMarge(current: () => ConnectionCard | null) {
     return parts;
   }
 
+  function open(next: Tab): void {
+    tab = next;
+    render();
+    root.closest(".vue")?.scrollTo(0, 0);
+  }
+
+  /** The accounts, when there are several, then the three views of the one chosen. */
+  function heading(account: MarginAccount, withTabs: boolean): HTMLElement[] {
+    const parts: HTMLElement[] = [];
+    const choice = (buttons: [string, boolean, () => void][], label: string) => {
+      const group = node("div", "segments");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", label);
+      for (const [text, pressed, act] of buttons) {
+        const button = node("button", "", text);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(pressed));
+        button.addEventListener("click", act);
+        group.append(button);
+      }
+      parts.push(group);
+    };
+    if (accounts.length > 1) {
+      choice(
+        accounts.map((other) => [`${other.label} · ${KIND[other.kind] ?? other.kind}`, other.id === account.id, () => {
+          chosen = other.id;
+          render();
+        }]),
+        "Compte",
+      );
+    }
+    if (withTabs) choice(TABS.map(([key, text]) => [text, key === tab, () => open(key)]), "Vue de la marge");
+    return parts;
+  }
+
   function render(): void {
     const account = accounts.find((one) => one.id === chosen) ?? accounts[0];
+    // The two other views work on a calculation that this account must allow.
+    const calculated = account?.asOf !== undefined && !account.blocked && (account.capital ?? 0) > 0;
+    if (account && calculated && tab !== "maintenant") {
+      const key = JSON.stringify([tab, account.id, accounts.map((other) => other.label), estDiscret()]);
+      if (key !== drawn) {
+        drawn = key;
+        host.replaceChildren();
+        root.replaceChildren(...heading(account, true), host);
+      }
+      views[tab].show(account);
+      return;
+    }
     // Read again once a minute: the page is redrawn only when something changed, and never while
     // the person is typing.
     const key = JSON.stringify([account, accounts.length, estDiscret()]);
@@ -297,22 +328,7 @@ export function createMarge(current: () => ConnectionCard | null) {
       root.replaceChildren(node("p", "discret", "Aucun compte n'a encore été lu."));
       return;
     }
-    const parts: HTMLElement[] = [];
-    if (accounts.length > 1) {
-      const choice = node("div", "segments");
-      for (const one of accounts) {
-        const button = node("button", "", `${one.label} · ${KIND[one.kind] ?? one.kind}`);
-        button.type = "button";
-        button.setAttribute("aria-pressed", String(one.id === account.id));
-        button.addEventListener("click", () => {
-          chosen = one.id;
-          render();
-        });
-        choice.append(button);
-      }
-      parts.push(choice);
-    }
-    root.replaceChildren(...parts, ...accountNodes(account));
+    root.replaceChildren(...heading(account, calculated), ...accountNodes(account));
     // The same field keeps the focus: the Tab key goes from one limit to the next.
     const label = field?.getAttribute("aria-label");
     if (label) [...root.querySelectorAll("input")].find((input) => input.getAttribute("aria-label") === label)?.focus();

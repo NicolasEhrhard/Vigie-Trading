@@ -180,7 +180,7 @@ function impots(year) {
 
 /* ---- Les réponses ---- */
 /** La situation de l'essai : les courtiers connectés, l'état de chacun, et les réponses retardées. */
-export const essai = { liste: ["tr", "xtb", "ig"], etats: {}, comptesIg: 1, lent: {}, appels: [], panne: false, marge: "calme" };
+export const essai = { liste: ["tr", "xtb", "ig"], etats: {}, comptesIg: 1, lent: {}, appels: [], panne: false, marge: "calme", banc: "" };
 const memo = JSON.parse(sessionStorage.getItem("etape12") ?? '[["ui.evenements","1"],["ui.theme","dark"]]');
 const reglages = new Map(memo);
 const FAMILLE = { comptant: "CASH", levier: "LEVERAGED", crypto: "CASH" };
@@ -209,7 +209,15 @@ function compteLevier(n) {
     positions: lignes("ig").map((t, i) => ({ dealId: `D${i}`, name: t.nom, epic: t.isin, side: t.q > 0 ? "BUY" : "SELL", size: Math.abs(t.q), openLevel: t.pru, price: t.cours, gain: t.q * (t.cours - t.pru), currency: "EUR", openedAt: NOW - 5 * JOUR, stopLevel: t.stop, limitLevel: t.limite, dayChange: change(t), closed: t.isin === "IG.EURUSD" ? true : undefined })) };
 }
 const attend = (id) => ["DISCONNECTED", "ACTION_NEEDED"].includes(essai.etats[id]?.status);
+/** Le vrai cœur, sur des positions inventées : `banc_marge` dans `views/leverage_trial.rs`. */
+const AU_BANC = ["leverage_margin", "leverage_workshop", "leverage_forecast", "leverage_moves", "leverage_lighten", "leverage_crisis_save", "leverage_limit_save", "leverage_defence_save", "leverage_search", "leverage_market_read"];
+async function auBanc(command, args) {
+  const reponse = await (await fetch("http://127.0.0.1:1430", { method: "POST", body: JSON.stringify({ base: essai.banc, command, args }) })).json();
+  if (reponse.error !== undefined) throw reponse.error;
+  return reponse.ok;
+}
 function repondre(nom, a) {
+    if (essai.banc && AU_BANC.includes(nom)) return auBanc(nom, a);
     if (COURTIERS[a?.connection]) courant.id = a.connection;
     courant.deconnecte = attend(courant.id); courant.vide = !essai.liste.length;
     const t = a?.isin ? parIsin[a.isin] : undefined;

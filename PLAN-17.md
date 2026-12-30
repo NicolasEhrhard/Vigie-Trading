@@ -1,6 +1,6 @@
 # Plan d'exécution, étape 17 : calculateur de marge et alertes d'IG
 
-Plan du 29 décembre 2026, revu le 30 : la page Marge devient un calculateur de risque. **Fait : lots 161, 162, 162 bis et 163** (vue « Maintenant »), pas publiés. Restent 160 (avec des positions ouvertes) et 162 ter à 168. Point de départ : `main`, Vigie 0.14.7, SQLite v14. Maquette : `maquettes/ig-alertes.html` (chiffres inventés).
+Plan du 29 décembre 2026, revu le 30 : la page Marge devient un calculateur de risque. **Fait : lots 161 à 164** (les trois vues et la recherche d'un marché), pas publiés. Restent 160 (avec des positions ouvertes) et 165 à 168. Point de départ : `main`, Vigie 0.14.7, SQLite v14. Maquette : `maquettes/ig-alertes.html` (chiffres inventés).
 
 ## 0. Le but
 
@@ -98,12 +98,12 @@ Limite écrite sous la cloche : **les alertes ne marchent que si Vigie est ouver
 - **D22 — Le mois qui vient.** 1 000 mois de 20 séances, fabriqués en tirant au hasard des blocs de 5 séances consécutives dans l'année passée, les mêmes dates pour tous les marchés. La **tendance passée est retirée** : une bonne année ne doit pas promettre une bonne suite. La page donne la chance d'atteindre le seuil de clôture, celle de ne plus rien avoir de disponible, et un mauvais mois (1 sur 20 fait pire). Les stops ne sont pas comptés. Jamais « 0 » : au mieux « moins de 1 sur 100 ». Le tirage est fixe pour les mêmes positions, sinon le chiffre bougerait tout seul. Le texte dit que c'est une estimation tirée d'une seule année.
 - **D23 — L'atelier.** Une réglette par position, de fermée à deux fois la taille, et la position de D9. À droite, le compte maintenant et l'essai, ligne par ligne, en direct. **« Alléger au plus juste »** cherche, par pas de 5 %, la position qui rapproche le plus des limites pour chaque euro d'exposition retiré. C'est une bonne solution, pas forcément la meilleure, et le bouton ne dit pas laquelle garder. L'essai peut être passé dans la vue Prévoir. Il n'est pas enregistré et rien n'est envoyé.
 - **D24 — Mon plan de défense.** Pour chaque palier de D20, la perte qui y mène et une phrase écrite par la personne (« couper la moitié de… »). L'alerte du palier la rappelle. Vigie ne l'exécute jamais. C'est la version personnelle du plan d'urgence que le [Conseil de stabilité financière](https://www.fsb.org/2024/12/liquidity-preparedness-for-margin-and-collateral-calls-final-report/) recommande aux professionnels.
-- **D25 — Les jours de crise.** Quatre scénarios par type de marché, avec le signe du marché : une vente gagne quand il baisse. Le marché saute, donc les stops ne sont pas comptés. Repères réels : CAC 40 à [−12,28 % le 12 mars 2020](https://www.tradingsat.com/cac-40-FR0003500008/actualites/cac-40-en-plein-krach-boursier-le-cac-40-boucle-la-pire-seance-de-son-histoire-904265.html), pétrole [jusqu'à −25 % en séance le 9 mars 2020](https://www.boursorama.com/bourse/actualites/une-semaine-en-bourse-le-recap-du-9-au-13-mars-2115c03118181e0e5aab9dfaef9aa0ae), franc suisse [environ +15 % sur la journée du 15 janvier 2015](https://www.everycrsreport.com/files/20150211_IN10230_fbd6178a37df59924423af5f8ec3545533730cb8.html). **Les autres nombres de la maquette sont des hypothèses** : chacun est à sourcer au lot 162 ter, ou à présenter comme une hypothèse modifiable.
+- **D25 — Les jours de crise.** Quatre scénarios par type de marché, avec le signe du marché : une vente gagne quand il baisse. **Sauf pour une devise**, toujours comptée contre la position : le sens d'une paire est une convention. La personne peut modifier chaque mouvement (`lev_crises`). Le marché saute, donc les stops ne sont pas comptés. Repères réels : CAC 40 à [−12,28 % le 12 mars 2020](https://www.tradingsat.com/cac-40-FR0003500008/actualites/cac-40-en-plein-krach-boursier-le-cac-40-boucle-la-pire-seance-de-son-histoire-904265.html), pétrole [jusqu'à −25 % en séance le 9 mars 2020](https://www.boursorama.com/bourse/actualites/une-semaine-en-bourse-le-recap-du-9-au-13-mars-2115c03118181e0e5aab9dfaef9aa0ae), franc suisse [environ +15 % sur la journée du 15 janvier 2015](https://www.everycrsreport.com/files/20150211_IN10230_fbd6178a37df59924423af5f8ec3545533730cb8.html). **Les autres nombres de la maquette sont des hypothèses** : chacun est à sourcer au lot 162 ter, ou à présenter comme une hypothèse modifiable.
 - **D26 — Le même pari, et l'histoire du coussin.** Deux positions qui gagnent et perdent les mêmes jours (corrélation d'au moins 0,6, sens compris) sont signalées. La courbe du coussin sur un mois vient des relevés déjà gardés dans `lev_balances` : aucun appel de plus.
 
 ## 3. Base de données
 
-Une migration **additive** : v15 pour les trois premières tables (faite) ; celles des alertes viendront avec leur lot, dans une autre. Les alertes existantes ne sont pas touchées. Une Vigie plus ancienne ne pourra plus ouvrir la base : `NOUVEAUTES.md` le dira, et les essais se font sur une copie.
+Une migration **additive** : v15 pour les trois premières tables, v16 pour les crises modifiées et ce qu'il faut pour essayer un marché non détenu (faites) ; celles des alertes viendront avec leur lot, dans une autre. Les alertes existantes ne sont pas touchées. Une Vigie plus ancienne ne pourra plus ouvrir la base : `NOUVEAUTES.md` le dira, et les essais se font sur une copie.
 
 | Table | Contenu |
 |---|---|
@@ -124,10 +124,10 @@ Les lots 153 à 159 sont réservés à PLAN-16.
 | 161 | Lecture du taux de marge, de la taille minimale et du change ; comparaison avec la marge et les gains d'IG ; quota d'historique relevé (D21). **Écrit et testé sur le faux serveur** (`ig/controle.rs`) ; **taux, taille minimale, recherche et quota confirmés sur le vrai compte** le 30 décembre, qui n'avait aucune position : marge, gains et change restent à comparer | IG ne rend pas le taux |
 | 162 | Le calcul pur et testé : limites, seuil, mouvement, stops, position de plus ou de moins, plus grande taille, retour dans les limites | — |
 | 162 bis | Un an rejoué, coussin, part du risque (D17, D18, D21). Bougies gardées dans la table du graphique | le quota d'historique ne suffit pas |
-| 162 ter | *(chance d'atteindre le seuil, cours de rupture et même pari : faits avec le lot 162)* Mois simulés, crises, cours de rupture, même pari, allègement (D22, D23, D25, D26) | — |
+| 162 ter | **Fait** (`domain/trial.rs`). Mois simulés, crises, cours de rupture, même pari, allègement (D22, D23, D25, D26) | — |
 | 163 | Migration, limites et plan enregistrés, vue **Maintenant**. **Publiable seule** | — |
-| 163 bis | Vues **Prévoir** et **Atelier** | — |
-| 164 | Recherche d'un marché (D16) dans l'atelier ; l'appel existe depuis le lot 161 | — |
+| 163 bis | **Fait.** Vues **Prévoir** et **Atelier** | — |
+| 164 | **Fait, jamais essayé sur le vrai IG.** Recherche d'un marché (D16) dans l'atelier ; l'appel existe depuis le lot 161 | — |
 | 165 | Lecture légère des positions (D3) | le quota d'IG est atteint |
 | 166 | Moteur des quatre alertes, branché après chaque lecture réussie | — |
 | 167 | Cloche, niveaux sur la page Positions, ligne sur le graphique, notifications | — |
@@ -140,7 +140,7 @@ Les lots 153 à 159 sont réservés à PLAN-16.
 - **Alertes** : une seule notification tant que le cours reste près du stop ; stop déplacé ; position fermée ; deux comptes ; redémarrage de Vigie ; marché fermé ; retrait d'argent ; passage de minuit.
 - **Quota** : appels comptés sur le faux serveur avec un et deux comptes, session v2 et v3.
 - **Lecture seule** : aucun ordre possible ; `ig/read_only.rs` n'accepte que la recherche de D16 en plus.
-- **Migration** : v14 vers v15 sans perte, échec en route sans effet.
+- **Migration** : v14 vers v16 sans perte, échec en route sans effet.
 - **Écran** : la maquette à 1600, 1280 et 800 px, dans les deux thèmes et en mode discret.
 
 ## 6. Ce qu'il faut de l'utilisateur

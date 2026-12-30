@@ -23,3 +23,4 @@ pub mod screener;
 pub mod stress;
 pub mod tax;
 pub mod technique;
+pub mod trial;

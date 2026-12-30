@@ -202,15 +202,18 @@ pub struct WayBack {
     pub close_all: Vec<usize>,
 }
 
-fn smaller(stake: &Stake, kept: f64) -> Stake {
-    Stake {
-        exposure: stake.exposure * kept,
-        margin: stake.margin * kept,
-        stop: stake.stop.map(|stop| Stop {
-            loss: stop.loss * kept,
-            ..stop
-        }),
-        ..stake.clone()
+impl Stake {
+    /// The same position with another size; `kept` is the part of it, 1 for the whole.
+    pub fn resized(&self, kept: f64) -> Stake {
+        Stake {
+            exposure: self.exposure * kept,
+            margin: self.margin * kept,
+            stop: self.stop.map(|stop| Stop {
+                loss: stop.loss * kept,
+                ..stop
+            }),
+            ..self.clone()
+        }
     }
 }
 
@@ -243,7 +246,7 @@ pub fn way_back(
     };
     let reduce = (1..100).find(|percent| {
         let kept = 1.0 - f64::from(*percent) / 100.0;
-        let reduced: Vec<Stake> = stakes.iter().map(|stake| smaller(stake, kept)).collect();
+        let reduced: Vec<Stake> = stakes.iter().map(|stake| stake.resized(kept)).collect();
         over(&reduced) == 0
     });
     let close_one: Vec<usize> = if stakes.len() > 1 {
@@ -360,6 +363,22 @@ pub struct Replay {
     /// What each position weighs in the bad day, in percent; negative when it softens the
     /// others. Empty when the bad days lose nothing.
     pub shares: Vec<f64>,
+    /// The gain or the loss of each session, the oldest first.
+    pub days: Vec<f64>,
+    /// The sessions at or under this are the worst twentieth.
+    pub edge: f64,
+}
+
+/// The months that could come.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Months {
+    /// The chance of reaching the threshold where the broker starts closing, in percent.
+    pub closing: f64,
+    /// The chance that at some point nothing is available any more.
+    pub empty: f64,
+    /// The capital at each session, today first: 1 month in 20 is under the first figure, 1 in 4
+    /// under the second, then the middle, and the same above.
+    pub bands: Vec<[f64; 5]>,
 }
 
 impl Year {
@@ -394,12 +413,15 @@ impl Year {
             .iter()
             .map(|day| ((0..stakes.len()).map(|index| gain(day, index)).sum(), day))
             .collect();
+        let days = totals.iter().map(|(total, _)| *total).collect();
         totals.sort_by(|a, b| a.0.total_cmp(&b.0));
         totals.truncate(self.days.len().div_ceil(20));
         let sum: f64 = totals.iter().map(|(total, _)| total).sum();
         Some(Replay {
             bad_day: (-sum / totals.len() as f64).max(0.0),
             worst_day: (-totals[0].0).max(0.0),
+            days,
+            edge: totals[totals.len() - 1].0,
             shares: if sum < 0.0 {
                 (0..stakes.len())
                     .map(|index| {
@@ -413,51 +435,75 @@ impl Year {
         })
     }
 
-    /// The chance, in percent, that the capital falls to `close_out` percent of the margin
-    /// within a month if nothing is done: a thousand months made of blocks of consecutive
-    /// sessions, the same days for every market. The trend of the year is taken out, so that a
-    /// good year promises nothing. The draw is always the same: the figure only moves with the
-    /// account. No stop is counted.
-    pub fn chance_of_closing(&self, stakes: &[Stake], capital: f64, close_out: f64) -> Option<f64> {
+    /// A thousand months if nothing is done, made of blocks of consecutive sessions, the same
+    /// days for every market. The trend of the year is taken out, so that a good year promises
+    /// nothing. The draw is always the same: the figures only move with the account. No stop is
+    /// counted, and an account whose threshold is reached stays where it is.
+    pub fn months(&self, stakes: &[Stake], capital: f64, close_out: Option<f64>) -> Option<Months> {
         let places = self.places(stakes)?;
         if stakes.is_empty() || self.days.len() < BLOCK {
             return None;
         }
         let now: f64 = stakes.iter().map(|stake| stake.margin).sum();
-        if now > 0.0 && capital <= now * close_out / 100.0 {
-            return Some(100.0);
-        }
+        let closes = |left: f64, margin: f64| {
+            close_out.is_some_and(|part| margin > 0.0 && left <= margin * part / 100.0)
+        };
         let mut seed: u64 = 7919;
         let mut draw = |below: usize| {
             seed = seed * 48_271 % 2_147_483_647;
             (seed as usize) % below
         };
-        let mut reached = 0usize;
+        let (mut closing, mut empty) = (0usize, 0usize);
+        // The capital of every month at each session, today first.
+        let mut capitals = vec![Vec::new(); MONTH + 1];
         for _ in 0..MONTHS {
             let mut prices = vec![1.0; stakes.len()];
             let mut start = 0;
             // Every draw is made whatever happens, so that the months stay the same ones.
-            let mut closed = false;
+            let mut closed = closes(capital, now);
+            let mut emptied = capital < now;
+            let mut left = capital;
+            capitals[0].push(capital);
             for session in 0..MONTH {
                 if session % BLOCK == 0 {
                     start = draw(self.days.len() - BLOCK + 1);
                 }
-                if closed {
-                    continue;
+                if !closed {
+                    let day = &self.days[start + session % BLOCK];
+                    let mut margin = 0.0;
+                    left = capital;
+                    for (index, stake) in stakes.iter().enumerate() {
+                        let place = places[index];
+                        prices[index] *= 1.0 + (day[place] - self.means[place]) / 100.0;
+                        left += sign(stake.side) * stake.exposure * (prices[index] - 1.0);
+                        margin += stake.margin * prices[index];
+                    }
+                    closed = closes(left, margin);
+                    emptied |= left < margin;
                 }
-                let day = &self.days[start + session % BLOCK];
-                let (mut left, mut margin) = (capital, 0.0);
-                for (index, stake) in stakes.iter().enumerate() {
-                    let place = places[index];
-                    prices[index] *= 1.0 + (day[place] - self.means[place]) / 100.0;
-                    left += sign(stake.side) * stake.exposure * (prices[index] - 1.0);
-                    margin += stake.margin * prices[index];
-                }
-                closed = margin > 0.0 && left <= margin * close_out / 100.0;
+                capitals[session + 1].push(left);
             }
-            reached += usize::from(closed);
+            closing += usize::from(closed);
+            empty += usize::from(emptied);
         }
-        Some(reached as f64 / MONTHS as f64 * 100.0)
+        let share = |count: usize| count as f64 / MONTHS as f64 * 100.0;
+        Some(Months {
+            closing: share(closing),
+            empty: share(empty),
+            bands: capitals
+                .into_iter()
+                .map(|mut day| {
+                    day.sort_by(f64::total_cmp);
+                    [5, 25, 50, 75, 95].map(|part| day[MONTHS * part / 100 - 1])
+                })
+                .collect(),
+        })
+    }
+
+    /// The chance, in percent, that the capital falls to `close_out` percent of the margin
+    /// within a month if nothing is done.
+    pub fn chance_of_closing(&self, stakes: &[Stake], capital: f64, close_out: f64) -> Option<f64> {
+        Some(self.months(stakes, capital, Some(close_out))?.closing)
     }
 
     /// The pairs of positions, by their places, that gain and lose on the same days. Two
@@ -623,7 +669,7 @@ mod tests {
             let percent = back.reduce.unwrap();
             let reduced = |percent: u32| -> Vec<Stake> {
                 let kept = 1.0 - f64::from(percent) / 100.0;
-                stakes.iter().map(|stake| smaller(stake, kept)).collect()
+                stakes.iter().map(|stake| stake.resized(kept)).collect()
             };
             assert_eq!(count(&reduced(percent), capital), 0);
             assert!(count(&reduced(percent - 1), capital) > 0);
@@ -764,5 +810,43 @@ mod tests {
         assert!(bets(Side::Buy, Side::Buy).is_empty());
         assert!(found.ordinary("A").unwrap() > 0.5);
         assert_eq!(found.ordinary("Z"), None);
+    }
+
+    #[test]
+    fn the_months_spread_around_today_and_a_closed_account_stays_put() {
+        let closes: BTreeMap<NaiveDate, f64> = (0..200)
+            .filter_map(|day| {
+                let date = NaiveDate::from_ymd_opt(2026, 1, 1)? + chrono::Days::new(day);
+                Some((date, 100.0 + ((day * 37) % 11) as f64 * 0.3))
+            })
+            .collect();
+        let year = year_of(&HashMap::from([("A".to_owned(), closes)])).unwrap();
+        let stakes = [Stake {
+            market: "A".into(),
+            side: Side::Buy,
+            exposure: 10_000.0,
+            margin: 1_000.0,
+            stop: None,
+        }];
+        let months = year.months(&stakes, 5_000.0, Some(50.0)).unwrap();
+        assert_eq!((months.closing, months.bands.len()), (0.0, 21));
+        assert_eq!(months.bands[0], [5_000.0; 5]);
+        let last = months.bands[20];
+        assert!(last.windows(2).all(|pair| pair[0] <= pair[1]) && last[0] < 5_000.0);
+        // Nothing available comes before the threshold, and is likelier.
+        let tight = year.months(&stakes, 1_050.0, Some(50.0)).unwrap();
+        assert!(tight.empty > tight.closing);
+        let closed = year.months(&stakes, 500.0, Some(50.0)).unwrap();
+        assert_eq!((closed.closing, closed.bands[20]), (100.0, [500.0; 5]));
+        // No threshold: none is reached.
+        assert_eq!(year.months(&stakes, 500.0, None).unwrap().closing, 0.0);
+        let replay = year.replay(&stakes).unwrap();
+        assert_eq!(replay.days.len(), year.sessions());
+        let worst = replay
+            .days
+            .iter()
+            .filter(|day| **day <= replay.edge)
+            .count();
+        assert!(worst >= year.sessions().div_ceil(20));
     }
 }

@@ -283,6 +283,7 @@ pub struct MarketRulesPage {
 #[serde(rename_all = "camelCase")]
 pub struct MarketRules {
     pub instrument: RulesInstrument,
+    pub snapshot: Option<Snapshot>,
     pub dealing_rules: Option<DealingRules>,
 }
 
@@ -292,6 +293,9 @@ pub struct RulesInstrument {
     pub epic: String,
     #[serde(rename = "type")]
     pub kind: Option<String>,
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "number")]
+    pub contract_size: Option<f64>,
     #[serde(default, deserialize_with = "number")]
     pub margin_factor: Option<f64>,
     /// `PERCENTAGE` or `POINTS`.
@@ -316,6 +320,7 @@ pub struct MarginBand {
 #[serde(rename_all = "camelCase")]
 pub struct MarketCurrency {
     pub code: Option<String>,
+    pub is_default: Option<bool>,
     #[serde(default, deserialize_with = "number")]
     pub base_exchange_rate: Option<f64>,
     #[serde(default, deserialize_with = "number")]

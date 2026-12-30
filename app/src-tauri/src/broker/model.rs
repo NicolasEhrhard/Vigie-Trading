@@ -227,6 +227,44 @@ pub struct LevRules {
     /// The rates of its margin; empty when the broker does not say them in percent.
     pub bands: Vec<Band>,
     pub min_size: Option<f64>,
+    /// What one unit of size is worth for one point, in `currency`.
+    pub contract_size: Option<f64>,
+    /// The currency the market is dealt in, when the broker says a single one or a usual one.
+    pub currency: Option<String>,
+}
+
+impl LevRules {
+    /// What is kept of them.
+    pub fn kept(&self) -> crate::db::margin::Rules {
+        crate::db::margin::Rules {
+            bands: self.bands.clone(),
+            min_size: self.min_size,
+            contract_size: self.contract_size,
+            currency: self.currency.clone(),
+        }
+    }
+}
+
+/// A market looked for by its name.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LevFound {
+    pub epic: String,
+    pub name: String,
+    #[serde(skip)]
+    pub kind: Option<String>,
+    /// The end of the contract, when it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expiry: Option<String>,
+}
+
+/// A market that may not be held: what it is, what it asks and its price.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevMarket {
+    pub name: String,
+    pub kind: Option<String>,
+    pub rules: LevRules,
+    pub quote: LevQuote,
 }
 
 #[derive(Debug, Clone, PartialEq)]

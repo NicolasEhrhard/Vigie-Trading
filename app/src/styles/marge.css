@@ -39,3 +39,61 @@
   .marge-levier .palier { grid-template-columns: 56px minmax(0, 1fr); }
   .marge-levier .palier input { grid-column: 1 / -1; }
 }
+
+/* Les vues Prévoir et Atelier. */
+.marge-levier .vue-marge { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; }
+.marge-levier .vue-marge > .segments { justify-self: start; }
+.marge-levier .lien:not(td *) { font-size: 13px; }
+.marge-levier .lien:disabled { color: var(--texte-3); text-decoration: none; cursor: default; }
+.marge-levier .retour-limites .lien { margin-top: 8px; }
+.marge-levier input[type="range"] { width: 100%; accent-color: var(--laiton); }
+.marge-levier :is(.ajout, .chercher-marche, .crises-modifier, .reglages-mouvement) :is(input:not([type="checkbox"]), select) { min-width: 0; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 6px; background: var(--panneau-2); color: var(--texte); font: inherit; }
+.marge-levier :is(.ajout, .crises-modifier) input:invalid { border-color: var(--baisse); }
+
+.dessin-marge { display: block; width: 100%; height: auto; margin: 6px 0; font-size: 12px; }
+.dessin-marge text { fill: var(--texte-2); }
+.dessin-marge polyline { fill: none; }
+.dessin-marge .capital { stroke: var(--texte); stroke-width: 2.5; }
+.dessin-marge .marge { stroke: var(--texte-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.dessin-marge .large { fill: var(--laiton); opacity: 0.16; }
+.dessin-marge .milieu { fill: var(--laiton); opacity: 0.26; }
+.dessin-marge .seuil { stroke: var(--baisse); stroke-dasharray: 6 4; }
+.dessin-marge .seuil-nom { fill: var(--baisse); }
+.dessin-marge .zero { stroke: var(--trait); }
+.dessin-marge .seance { fill: var(--texte-3); }
+.dessin-marge .pire { fill: var(--baisse); }
+.dessin-marge .zone-vide { fill: var(--laiton); opacity: 0.13; }
+.dessin-marge .zone-cloture { fill: var(--baisse); opacity: 0.13; }
+.dessin-marge .repere { stroke: var(--laiton); }
+.dessin-marge .point { fill: var(--laiton); }
+
+.marge-levier .reglages-mouvement { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 13px; }
+.marge-levier .reglages-mouvement select { max-width: 260px; }
+.marge-levier .crises-modifier { margin-top: 10px; font-size: 13px; }
+.marge-levier .crises-modifier summary { width: fit-content; color: var(--texte-2); cursor: pointer; }
+.marge-levier .crises-modifier .defile { margin: 8px 0; }
+.marge-levier .crises-modifier table { width: auto; }
+.marge-levier .crises-modifier input { width: 70px; text-align: right; }
+.marge-levier .crises-modifier .discret { margin-bottom: 8px; }
+
+.marge-levier .etabli { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; margin-top: 12px; }
+.marge-levier .etabli h3 { margin: 22px 0 8px; font-size: 14px; }
+.marge-levier .reglette { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) 76px; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--trait); font-size: 13px; }
+.marge-levier .reglette small { display: block; color: var(--texte-3); font-size: 11px; }
+.marge-levier .reglette output { text-align: right; }
+.marge-levier .actions-essai { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.marge-levier .ajout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 13px; }
+.marge-levier .ajout label { display: grid; gap: 4px; color: var(--texte-2); }
+.marge-levier .chercher-marche { display: flex; gap: 8px; margin-top: 10px; font-size: 13px; }
+.marge-levier .chercher-marche input { flex: 1; }
+.marge-levier .trouves ul { max-height: 220px; margin-top: 6px; overflow-y: auto; list-style: none; }
+.marge-levier .trouves li { padding: 4px 0; border-top: 1px solid var(--trait); }
+.marge-levier .trouves .lien { text-align: left; }
+.marge-levier :is(.trouves, .resultat-ajout) p { margin-top: 6px; font-size: 13px; }
+.marge-levier .resultat-ajout > .lien { margin-top: 8px; }
+.marge-levier .bilan-essai > p:not(.verdict) { margin-bottom: 8px; font-size: 13px; }
+.marge-levier .bilan-essai > .lien { margin-top: 10px; }
+
+@media (max-width: 900px) {
+  .marge-levier .etabli { grid-template-columns: minmax(0, 1fr); }
+}

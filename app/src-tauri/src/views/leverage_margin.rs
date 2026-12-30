@@ -14,9 +14,12 @@ use tauri::State;
 
 use super::leverage::{leverage_at, LeverageAccount};
 use crate::broker::catalogue;
+use rusqlite::Connection;
+
+use crate::db::margin::Rules;
 use crate::db::{connections, leverage, margin, Db};
 use crate::domain::leverage::Side;
-use crate::domain::margin::{self as risk, Band, Limits, Stake, Standing, Year};
+use crate::domain::margin::{self as risk, Limits, Stake, Standing, Year};
 use crate::error::AppError;
 use crate::state::AppState;
 
@@ -45,6 +48,7 @@ pub struct LimitLine {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RiskPosition {
+    pub deal_id: String,
     pub name: String,
     pub epic: String,
     pub side: String,
@@ -161,20 +165,20 @@ pub struct MarginView {
 
 /// What is kept beside the account.
 #[derive(Debug, Default)]
-struct Kept {
-    close_out: Option<f64>,
-    limits: Limits,
+pub(super) struct Kept {
+    pub close_out: Option<f64>,
+    pub limits: Limits,
     defence: Vec<String>,
     /// The capital and the margin of each day.
     figures: Vec<(i64, f64, f64)>,
-    bands: HashMap<String, Vec<Band>>,
-    kinds: HashMap<String, String>,
-    closes: HashMap<String, BTreeMap<NaiveDate, f64>>,
+    pub rules: HashMap<String, Rules>,
+    pub kinds: HashMap<String, String>,
+    pub closes: HashMap<String, BTreeMap<NaiveDate, f64>>,
 }
 
 /// The options of the broker: what they can lose is bounded by their premium, not by a stop, and
 /// their price is not the one of their market. None of this applies to them.
-fn is_option(kind: Option<&String>) -> bool {
+pub(super) fn is_option(kind: Option<&String>) -> bool {
     kind.is_some_and(|kind| {
         ["OPT_", "KNOCKOUTS", "BINARY", "BUNGEE"]
             .iter()
@@ -183,7 +187,7 @@ fn is_option(kind: Option<&String>) -> bool {
 }
 
 /// The positions as the calculations see them, or why they cannot be.
-fn stakes_of(
+pub(super) fn stakes_of(
     account: &LeverageAccount,
     kept: &Kept,
 ) -> Result<(Vec<Stake>, Option<bool>), &'static str> {
@@ -236,7 +240,7 @@ fn stakes_of(
     let computed: Option<Vec<f64>> = stakes
         .iter()
         .map(|stake| {
-            let rate = risk::rate_of(held(&stake.market), kept.bands.get(&stake.market)?)?;
+            let rate = risk::rate_of(held(&stake.market), &kept.rules.get(&stake.market)?.bands)?;
             Some(stake.exposure * rate / 100.0)
         })
         .collect();
@@ -254,7 +258,7 @@ fn stakes_of(
     Ok((stakes, about))
 }
 
-fn standing_name(standing: Standing) -> &'static str {
+pub(super) fn standing_name(standing: Standing) -> &'static str {
     match standing {
         Standing::Unset => "UNSET",
         Standing::Kept => "KEPT",
@@ -290,6 +294,7 @@ fn risk_of(
                 Side::Sell => 1.0,
             };
             RiskPosition {
+                deal_id: position.deal_id.clone(),
                 name: position.name.clone(),
                 epic: position.epic.clone(),
                 side: position.side.clone(),
@@ -442,6 +447,51 @@ fn paris_day(ts: i64) -> Option<NaiveDate> {
     )
 }
 
+/// The percent of the margin where the broker of a connection starts closing.
+pub(super) fn close_out_of(conn: &Connection, connection: &str) -> Result<Option<f64>, AppError> {
+    Ok(connections::list(conn)?
+        .into_iter()
+        .find(|row| row.id == connection)
+        .and_then(|row| catalogue::find(&row.broker)?.close_out)
+        .map(f64::from))
+}
+
+/// What is kept of an account and of some markets.
+pub(super) fn kept_of(
+    conn: &Connection,
+    account: &str,
+    epics: &[String],
+    close_out: Option<f64>,
+    now: i64,
+) -> Result<Kept, AppError> {
+    let mut kept = Kept {
+        close_out,
+        limits: margin::limits_of(conn, account)?,
+        figures: margin::daily_figures(conn, account, now - CURVE_DAYS * 86_400)?,
+        ..Kept::default()
+    };
+    for tier in risk::TIERS {
+        kept.defence
+            .push(margin::defence_of(conn, account, tier as i64)?);
+    }
+    let today = paris_day(now);
+    for epic in epics {
+        kept.rules
+            .insert(epic.clone(), margin::rules_of(conn, epic)?);
+        if let Some(kind) = leverage::instrument_of(conn, epic)?.and_then(|market| market.kind) {
+            kept.kinds.insert(epic.clone(), kind);
+        }
+        // The session of today is not over.
+        let closes = leverage::candles_of(conn, epic, "1d")?
+            .iter()
+            .filter_map(|candle| Some((paris_day(candle.t)?, candle.c)))
+            .filter(|(day, _)| Some(*day) != today)
+            .collect();
+        kept.closes.insert(epic.clone(), closes);
+    }
+    Ok(kept)
+}
+
 pub(crate) async fn margin_at(db: &Db, connection: &str, now: i64) -> Result<MarginView, AppError> {
     let view = leverage_at(db, connection).await?;
     let held: Vec<(String, Vec<String>)> = view
@@ -461,45 +511,10 @@ pub(crate) async fn margin_at(db: &Db, connection: &str, now: i64) -> Result<Mar
     let connection = connection.to_owned();
     let kept = db
         .call(move |conn| {
-            let close_out = connections::list(conn)?
-                .into_iter()
-                .find(|row| row.id == connection)
-                .and_then(|row| catalogue::find(&row.broker)?.close_out)
-                .map(f64::from);
-            let today = paris_day(now);
-            let mut all = Vec::new();
-            for (account, epics) in &held {
-                let mut kept = Kept {
-                    close_out,
-                    limits: margin::limits_of(conn, account)?,
-                    figures: margin::daily_figures(conn, account, now - CURVE_DAYS * 86_400)?,
-                    ..Kept::default()
-                };
-                for tier in risk::TIERS {
-                    kept.defence
-                        .push(margin::defence_of(conn, account, tier as i64)?);
-                }
-                for epic in epics {
-                    let bands = margin::bands_of(conn, epic)?;
-                    if !bands.is_empty() {
-                        kept.bands.insert(epic.clone(), bands);
-                    }
-                    if let Some(kind) =
-                        leverage::instrument_of(conn, epic)?.and_then(|market| market.kind)
-                    {
-                        kept.kinds.insert(epic.clone(), kind);
-                    }
-                    // The session of today is not over.
-                    let closes = leverage::candles_of(conn, epic, "1d")?
-                        .iter()
-                        .filter_map(|candle| Some((paris_day(candle.t)?, candle.c)))
-                        .filter(|(day, _)| Some(*day) != today)
-                        .collect();
-                    kept.closes.insert(epic.clone(), closes);
-                }
-                all.push(kept);
-            }
-            Ok(all)
+            let close_out = close_out_of(conn, &connection)?;
+            held.iter()
+                .map(|(account, epics)| kept_of(conn, account, epics, close_out, now))
+                .collect::<Result<Vec<_>, _>>()
         })
         .await?;
     Ok(MarginView {
@@ -552,8 +567,9 @@ pub async fn leverage_defence_save(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    use crate::domain::margin::Band;
     use crate::views::leverage::LeveragePosition;
 
     fn position(epic: &str, side: &str, price: f64, size: f64) -> LeveragePosition {
@@ -595,16 +611,17 @@ mod tests {
     }
 
     fn kept() -> Kept {
-        let band = |rate| {
-            vec![Band {
+        let band = |rate| Rules {
+            bands: vec![Band {
                 min: 0.0,
                 max: None,
                 rate,
-            }]
+            }],
+            ..Rules::default()
         };
         Kept {
             close_out: Some(50.0),
-            bands: [("A".to_owned(), band(5.0)), ("B".to_owned(), band(20.0))].into(),
+            rules: [("A".to_owned(), band(5.0)), ("B".to_owned(), band(20.0))].into(),
             ..Kept::default()
         }
     }
@@ -636,7 +653,7 @@ mod tests {
         assert!(more.margin_about);
         // A rate never read: no margin per position, the rest stands.
         let unread = Kept {
-            bands: HashMap::new(),
+            rules: HashMap::new(),
             ..kept()
         };
         let one = margin_of(account(2_000.0, two()), &unread);
@@ -708,9 +725,10 @@ mod tests {
         assert!((losses[2] - 8_000.0).abs() < 1e-6 && losses[0] < losses[1]);
     }
 
+    pub(in crate::views) const NOW: i64 = 1_798_000_000;
+
     /// Four invented positions with a year of invented sessions, through the real tables.
-    async fn whole(balance: f64) -> MarginAccount {
-        const NOW: i64 = 1_798_000_000;
+    pub(in crate::views) async fn whole_base(balance: f64) -> Db {
         let db = Db::open_in_memory().unwrap();
         db.call(move |conn| {
             connections::ensure(conn, "ig", "IG", "IG", "DEMO", 1)?;
@@ -741,7 +759,13 @@ mod tests {
                     rusqlite::params![epic, price, NOW],
                 )?;
                 let band = Band { min: 0.0, max: None, rate };
-                margin::write_rules(conn, epic, &[band], Some(0.01), NOW)?;
+                let rules = Rules {
+                    bands: vec![band],
+                    min_size: Some(0.01),
+                    contract_size: Some(1.0),
+                    currency: Some("EUR".into()),
+                };
+                margin::write_rules(conn, epic, &rules, NOW)?;
                 let way = if side == "BUY" { 1.0 } else { -1.0 };
                 gain += way * (price - open) * size;
                 held += price * size * rate / 100.0;
@@ -787,6 +811,11 @@ mod tests {
         })
         .await
         .unwrap();
+        db
+    }
+
+    async fn whole(balance: f64) -> MarginAccount {
+        let db = whole_base(balance).await;
         margin_at(&db, "ig", NOW).await.unwrap().accounts.remove(0)
     }
 

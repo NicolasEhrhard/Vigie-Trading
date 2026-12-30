@@ -4,6 +4,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::domain::margin::{Band, Limits};
+use crate::domain::trial::{move_allowed, Crisis, Family, CRISES};
 use crate::error::AppError;
 
 /// A limit, as its line names it.
@@ -92,44 +93,132 @@ pub fn set_defence(
     Ok(())
 }
 
-/// The bands of a market, whose `min_size` waits for the screen that opens a position.
-pub fn write_rules(
-    conn: &Connection,
-    epic: &str,
-    bands: &[Band],
-    min_size: Option<f64>,
-    now: i64,
-) -> Result<(), AppError> {
-    let bands: Vec<(f64, Option<f64>, f64)> = bands
+/// What the broker asks for a market.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Rules {
+    pub bands: Vec<Band>,
+    pub min_size: Option<f64>,
+    pub contract_size: Option<f64>,
+    pub currency: Option<String>,
+}
+
+pub fn write_rules(conn: &Connection, epic: &str, rules: &Rules, now: i64) -> Result<(), AppError> {
+    let bands: Vec<(f64, Option<f64>, f64)> = rules
+        .bands
         .iter()
         .map(|band| (band.min, band.max, band.rate))
         .collect();
     let bands = serde_json::to_string(&bands)
         .map_err(|error| AppError::Invalid(format!("market rules: {error}")))?;
     conn.execute(
-        "INSERT INTO lev_market_rules(epic, bands, min_size, read_at) VALUES(?1, ?2, ?3, ?4)
-         ON CONFLICT(epic) DO UPDATE SET bands = ?2, min_size = ?3, read_at = ?4",
-        params![epic, bands, min_size, now],
+        "INSERT INTO lev_market_rules(epic, bands, min_size, read_at, contract_size, currency)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(epic) DO UPDATE SET bands = ?2, min_size = ?3, read_at = ?4,
+           contract_size = ?5, currency = ?6",
+        params![
+            epic,
+            bands,
+            rules.min_size,
+            now,
+            rules.contract_size,
+            rules.currency
+        ],
     )?;
     Ok(())
 }
 
-/// The bands of a market; none when they were never read.
-pub fn bands_of(conn: &Connection, epic: &str) -> Result<Vec<Band>, AppError> {
-    let text: Option<String> = conn
+/// What is known of a market; nothing in it when it was never read.
+pub fn rules_of(conn: &Connection, epic: &str) -> Result<Rules, AppError> {
+    let read: Option<(String, Rules)> = conn
         .query_row(
-            "SELECT bands FROM lev_market_rules WHERE epic = ?1",
+            "SELECT bands, min_size, contract_size, currency FROM lev_market_rules WHERE epic = ?1",
             [epic],
-            |row| row.get(0),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    Rules {
+                        bands: Vec::new(),
+                        min_size: row.get(1)?,
+                        contract_size: row.get(2)?,
+                        currency: row.get(3)?,
+                    },
+                ))
+            },
         )
         .optional()?;
-    let bands: Vec<(f64, Option<f64>, f64)> = text
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    Ok(bands
-        .into_iter()
-        .map(|(min, max, rate)| Band { min, max, rate })
-        .collect())
+    let Some((text, rules)) = read else {
+        return Ok(Rules::default());
+    };
+    let bands: Vec<(f64, Option<f64>, f64)> = serde_json::from_str(&text).unwrap_or_default();
+    Ok(Rules {
+        bands: bands
+            .into_iter()
+            .map(|(min, max, rate)| Band { min, max, rate })
+            .collect(),
+        ..rules
+    })
+}
+
+/// The markets whose rules are known, by their code and their name: those held, and those tried.
+pub fn markets_known(conn: &Connection) -> Result<Vec<(String, String)>, AppError> {
+    let mut statement = conn.prepare(
+        "SELECT r.epic, i.name FROM lev_market_rules r JOIN lev_instruments i ON i.epic = r.epic
+         ORDER BY i.name, r.epic",
+    )?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// The days of crisis, with what the person changed in them.
+pub fn crises_of(conn: &Connection) -> Result<[Crisis; 4], AppError> {
+    let mut statement = conn.prepare("SELECT crisis, family, move FROM lev_crises")?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, f64>(2)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut crises = CRISES;
+    for (code, family, percent) in rows {
+        let place = Family::ALL.iter().position(|one| one.code() == family);
+        let crisis = crises.iter_mut().find(|crisis| crisis.code == code);
+        if let (Some(crisis), Some(place)) = (crisis, place) {
+            crisis.moves[place] = percent;
+        }
+    }
+    Ok(crises)
+}
+
+/// Writes the move of a family in a crisis, or gives it back the one Vigie starts from.
+pub fn set_crisis(
+    conn: &Connection,
+    crisis: &str,
+    family: &str,
+    percent: Option<f64>,
+) -> Result<(), AppError> {
+    let known = CRISES.iter().any(|one| one.code == crisis);
+    let allowed = Family::of_code(family)
+        .is_some_and(|family| percent.is_none_or(|percent| move_allowed(family, percent)));
+    if !known || !allowed {
+        return Err(AppError::Invalid("mouvement impossible".into()));
+    }
+    match percent {
+        Some(percent) => conn.execute(
+            "INSERT INTO lev_crises(crisis, family, move) VALUES(?1, ?2, ?3)
+             ON CONFLICT(crisis, family) DO UPDATE SET move = ?3",
+            params![crisis, family, percent],
+        )?,
+        None => conn.execute(
+            "DELETE FROM lev_crises WHERE crisis = ?1 AND family = ?2",
+            params![crisis, family],
+        )?,
+    };
+    Ok(())
 }
 
 /// The markets held by a connection whose rules were not read since `since`.
@@ -243,9 +332,16 @@ mod tests {
                         rate: 7.5,
                     },
                 ];
-                write_rules(conn, "E", &bands, Some(0.01), 100)?;
-                assert_eq!(bands_of(conn, "E")?, bands);
-                assert!(bands_of(conn, "Z")?.is_empty());
+                let rules = Rules {
+                    bands: bands.to_vec(),
+                    min_size: Some(0.01),
+                    contract_size: Some(10.0),
+                    currency: Some("EUR".into()),
+                };
+                write_rules(conn, "E", &rules, 100)?;
+                assert_eq!(rules_of(conn, "E")?, rules);
+                assert_eq!(rules_of(conn, "Z")?, Rules::default());
+                assert_eq!(markets_known(conn)?, [("E".into(), "M".into())]);
                 assert!(epics_without_rules(conn, "ig", 100)?.is_empty());
                 assert_eq!(epics_without_rules(conn, "ig", 101)?, ["E"]);
                 // Another environment: the accounts and what was set for them go.
@@ -273,6 +369,29 @@ mod tests {
                     daily_figures(conn, "ig:A", 86_400)?,
                     [(90_000, 950.0, 200.0), (172_800, 1_010.0, 300.0)]
                 );
+                Ok(())
+            })
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_crisis_changes_one_move_and_gives_it_back() {
+        base()
+            .await
+            .call(|conn| {
+                assert_eq!(crises_of(conn)?, CRISES);
+                set_crisis(conn, "OIL", "COMMODITY", Some(-40.0))?;
+                set_crisis(conn, "OIL", "COMMODITY", Some(-30.0))?;
+                let changed = crises_of(conn)?;
+                assert_eq!(changed[1].moves, [-8.0, -9.0, -30.0, 1.0, -8.0]);
+                assert_eq!(changed[0], CRISES[0]);
+                set_crisis(conn, "OIL", "COMMODITY", None)?;
+                assert_eq!(crises_of(conn)?, CRISES);
+                assert!(set_crisis(conn, "AUTRE", "INDEX", Some(1.0)).is_err());
+                assert!(set_crisis(conn, "OIL", "AUTRE", None).is_err());
+                assert!(set_crisis(conn, "OIL", "INDEX", Some(-100.0)).is_err());
+                assert!(set_crisis(conn, "OIL", "CURRENCY", Some(-5.0)).is_err());
                 Ok(())
             })
             .await

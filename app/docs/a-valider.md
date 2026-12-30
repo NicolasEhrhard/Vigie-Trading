@@ -1836,11 +1836,30 @@ Plan : `PLAN-17.md`. Pas publié.
 
 Choix faits seul, à confirmer :
 
-1. Le tableau « 1, 2 et 5 % » et les barres d'exposition ont disparu, comme prévu au plan ; le curseur de mouvement viendra avec la vue Prévoir.
-2. Pas encore d'onglets : ils arriveront avec Prévoir et Atelier.
+1. Le tableau « 1, 2 et 5 % » et les barres d'exposition ont disparu, comme prévu au plan.
+2. Trois onglets depuis les lots 163 bis et 164 (étape suivante).
 3. Un compte avec une option à barrière n'a pas de calcul du risque : sa perte se limite à sa prime. La page le dit. Les types d'option sont reconnus d'après leurs noms dans l'API, jamais vus sur un vrai compte.
 4. Le week-end est retiré de l'année rejouée, et la séance du jour aussi.
 
-La base passe au format 15 : une Vigie plus ancienne ne pourra plus l'ouvrir. **Essayer sur une copie** (`VIGIE_DATA_DIR`) avant la publication. À écrire dans `NOUVEAUTES.md` ce jour-là.
+La base passe au format 15, puis 16 avec l'étape suivante : une Vigie plus ancienne ne pourra plus l'ouvrir. **Essayer sur une copie** (`VIGIE_DATA_DIR`) avant la publication. À écrire dans `NOUVEAUTES.md` ce jour-là.
 
 Vérifié : tests du cœur, `clippy`, `tsc`, photographies des autres courtiers identiques, banc `scripts/etape12.html` (`#marge-tendu` et les autres cas) avec les réponses du vrai cœur sur des positions inventées, dans les deux thèmes, en mode discret, à 800, 1280 et 1600 px. Pas essayé : la vraie fenêtre de Vigie, le vrai IG avec des positions.
+
+## Étape 17 — Lots 162 ter, 163 bis et 164 : Prévoir, Atelier, recherche d'un marché (30 décembre 2026)
+
+Plan : `PLAN-17.md`. Pas publié. Base au format 16.
+
+À faire par toi :
+
+1. **Chercher un marché dans l'atelier avec le vrai IG**, puis comparer l'exposition et la marge affichées à celles du ticket d'ordre d'IG, sans l'envoyer. Pour un marché jamais détenu, la valeur d'un point vient des règles d'IG et n'a jamais été vérifiée.
+2. Relire les crises et changer celles qui ne te conviennent pas.
+
+Choix faits seul, à confirmer :
+
+1. Dans une crise, le mouvement d'une devise est toujours compté contre toi.
+2. Un seul mouvement par crise vient d'une vraie journée ; le « Rebond violent » n'en a aucun. Les autres sont marqués « hypothèse ». Seuls les types de marché que tu as sont montrés.
+3. Un marché dans une autre devise que le compte ne peut pas être essayé, et la page le dit.
+4. L'essai de l'atelier n'est pas gardé quand Vigie se ferme.
+5. « Alléger au plus juste » ne retire pas la position ajoutée, seulement les tiennes.
+
+Vérifié : tests du cœur, `clippy`, `tsc`, banc `scripts/etape12.html` (`#banc-calme`, `#banc-tendu`, `#banc-court`, `#banc-vide`) relié aux vrais calculs sur des positions inventées, dans les deux thèmes, en mode discret, à 800 et 1280 px. La lecture d'un marché est essayée sur le faux serveur. Pas essayé : la vraie fenêtre de Vigie, le vrai IG.

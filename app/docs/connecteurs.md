@@ -220,6 +220,11 @@ Après chaque lecture complète, si le compte a des positions (`read_for_margin`
 
 Un échec s'écrit au journal sous `APP` / `levier` et ne met pas la connexion en panne : la page se passe alors de ce qui manque, et le dit.
 
+Dans l'atelier (`views/leverage_trial.rs`), seulement quand la personne le demande :
+
+- **« Chercher »** : un appel `/markets?searchTerm=…`. Les options sont retirées du résultat ;
+- **choisir un marché** : un appel pour ses règles et son cours, puis ses bougies d'un jour, soit 400 points du quota la première fois. Rien n'est relu tout seul ensuite tant qu'il n'est pas détenu.
+
 ## La liste autorisée des appels à IG (étape 9, lot 98)
 
 Vigie ne fait que lire chez IG. Les seules écritures sont l'ouverture de session (`POST /session`) et le choix du compte que la session lit (`PUT /session`, autorisé par l'utilisateur le 18 décembre 2026) : aucune ne passe d'ordre ni ne modifie un compte. Le test `ig/read_only.rs` compare la table `Call` de `ig/mod.rs` à celle-ci : **un appel nouveau fait échouer le test tant qu'il n'est pas écrit ici, avec sa raison**. Aucun `DELETE` ni `PATCH`, et aucun chemin de négociation (`/positions/otc`, `/workingorders`…).

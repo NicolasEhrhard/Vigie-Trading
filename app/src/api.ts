@@ -1100,6 +1100,111 @@ export const leveragePeriods = (connection: string) =>
 
 /** The candles of a market of a leveraged broker, as it gives them. */
 export const leverageChartData = (
+/** What the person tries: never kept, never sent. */
+export interface Trial {
+  /** The percent of its size each position keeps, by its code. */
+  kept: Record<string, number>;
+  /** One more position; only its biggest size is looked for while it is not `included`. */
+  added?: { epic: string; side: "BUY" | "SELL"; size?: number; stop?: number; included: boolean };
+}
+
+export type LimitStanding = "UNSET" | "KEPT" | "OVER" | "UNSURE";
+
+export interface Stand {
+  positions: number;
+  withoutStop: number;
+  cushion?: number;
+  margin: number;
+  marginShare: number;
+  available: number;
+  allStops?: number;
+  oneStop?: number;
+  movement?: number;
+  badDay?: number;
+  chance?: number;
+  standings: LimitStanding[];
+}
+
+export interface Workshop {
+  positions: { dealId: string; name: string; side: "BUY" | "SELL"; size: number }[];
+  /** The markets already read. */
+  markets: { epic: string; name: string }[];
+  now: Stand;
+  trial: Stand;
+  added?: {
+    epic: string;
+    name: string;
+    price?: number;
+    asOf?: number;
+    minSize?: number;
+    currency?: string;
+    exposure?: number;
+    margin?: number;
+    shortHistory: boolean;
+    problem?: "OPTION" | "PRICE" | "CURRENCY" | "RULES" | "STOP" | "SIZE" | "SMALL";
+    biggest?: number;
+    noBiggest?: "NO_LIMIT" | "OVER" | "NONE";
+  };
+}
+
+export type CrisisFamily = "INDEX" | "SHARE" | "COMMODITY" | "CURRENCY" | "OTHER";
+
+export interface Forecast {
+  positions: number;
+  capital: number;
+  /** The capital where the broker starts closing, for the margin of today. */
+  threshold?: number;
+  /** Absent when the history of a market is too short, with `replay`. */
+  month?: { closing?: number; empty: number; bands: [number, number, number, number, number][] };
+  replay?: { days: number[]; edge: number; badDay: number; worstDay: number };
+  crises: {
+    code: "CRASH" | "OIL" | "CURRENCY" | "REBOUND";
+    effect: number;
+    capital: number;
+    outcome: "HOLDS" | "EMPTY" | "CLOSING" | "RUINED";
+    moves: { family: CrisisFamily; percent: number; start: number; real: boolean }[];
+  }[];
+  families: CrisisFamily[];
+  markets: { epic: string; name: string }[];
+}
+
+/** The loss and the margin at evenly spaced moves, from none to `max` percent. */
+export interface MoveCourse {
+  max: number;
+  capital: number;
+  points: [number, number][];
+  empty?: number;
+  closing?: number;
+}
+
+export const leverageWorkshop = (connection: string, account: string, trial: Trial) =>
+  invoke<Workshop>("leverage_workshop", { connection, account, trial });
+
+export const leverageForecast = (connection: string, account: string, trial: Trial) =>
+  invoke<Forecast>("leverage_forecast", { connection, account, trial });
+
+export const leverageMoves = (
+  connection: string,
+  account: string,
+  trial: Trial,
+  way: { market: string | null; stops: boolean; raised: boolean },
+) => invoke<MoveCourse>("leverage_moves", { connection, account, trial, ...way });
+
+/** The percent of each position to keep to be within the limits; `null` when nothing is enough. */
+export const leverageLighten = (connection: string, account: string, trial: Trial) =>
+  invoke<Record<string, number> | null>("leverage_lighten", { connection, account, trial });
+
+/** `null` gives the move back the one Vigie starts from. */
+export const leverageCrisisSave = (crisis: string, family: CrisisFamily, value: number | null) =>
+  invoke<void>("leverage_crisis_save", { crisis, family, value });
+
+export const leverageSearch = (connection: string, text: string) =>
+  invoke<{ epic: string; name: string; expiry?: string }[]>("leverage_search", { connection, text });
+
+/** Reads a market at the broker before it is tried. */
+export const leverageMarketRead = (connection: string, epic: string) =>
+  invoke<void>("leverage_market_read", { connection, epic });
+
   connection: string,
   epic: string,
   unit: Unit,

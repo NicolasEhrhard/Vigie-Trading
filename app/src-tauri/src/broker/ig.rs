@@ -8,12 +8,12 @@ use chrono::{NaiveDate, NaiveDateTime};
 
 use super::model::{
     Direction, LevAccountsRead, LevBrokerAccount, LevBrokerOperation, LevBrokerPosition,
-    LevFigures, LevHoldings, LevKind, LevOperationsRead, LevQuote, LevRules,
+    LevFigures, LevFound, LevHoldings, LevKind, LevMarket, LevOperationsRead, LevQuote, LevRules,
 };
 use crate::domain::classify::Flow;
 use crate::domain::margin::Band;
 use crate::error::AppError;
-use crate::ig::models::{amount_of, size_of, Transaction};
+use crate::ig::models::{amount_of, size_of, MarketRules, Transaction};
 use crate::ig::IgClient;
 use crate::market::candles::Candle;
 
@@ -113,6 +113,49 @@ pub fn flow_of(broker_type: &str, name: &str, amount: f64) -> Option<Flow> {
 #[derive(Clone, Copy)]
 pub struct Ig<'a> {
     pub client: &'a IgClient,
+}
+
+fn rules_of(rules: &MarketRules) -> LevRules {
+    let market = &rules.instrument;
+    let bands: Option<Vec<Band>> = match market.margin_deposit_bands.as_deref() {
+        Some(bands) if !bands.is_empty() => bands
+            .iter()
+            .map(|band| {
+                Some(Band {
+                    min: band.min.unwrap_or(0.0),
+                    max: band.max,
+                    rate: band.margin?,
+                })
+            })
+            .collect(),
+        _ => market.margin_factor.map(|rate| {
+            vec![Band {
+                min: 0.0,
+                max: None,
+                rate,
+            }]
+        }),
+    };
+    let percent = market.margin_factor_unit.as_deref() == Some("PERCENTAGE");
+    let currencies = market.currencies.as_deref().unwrap_or_default();
+    let usual = currencies
+        .iter()
+        .find(|currency| currency.is_default == Some(true))
+        .or(match currencies {
+            [only] => Some(only),
+            _ => None,
+        });
+    LevRules {
+        epic: market.epic.clone(),
+        bands: bands.filter(|_| percent).unwrap_or_default(),
+        min_size: rules
+            .dealing_rules
+            .as_ref()
+            .and_then(|dealing| dealing.min_deal_size.as_ref())
+            .and_then(|rule| rule.value),
+        contract_size: market.contract_size.filter(|size| *size > 0.0),
+        currency: usual.and_then(|currency| currency.code.clone()),
+    }
 }
 
 impl Ig<'_> {
@@ -243,45 +286,47 @@ impl Ig<'_> {
     /// What IG asks for some markets. A rate that is not in percent is not read.
     pub async fn rules(&self, epics: &[String]) -> Result<Vec<LevRules>, AppError> {
         let found = self.client.market_rules(epics).await?;
+        Ok(found.into_iter().map(|market| rules_of(&market)).collect())
+    }
+
+    /// The markets whose name holds a text, in the order of IG.
+    pub async fn search(&self, text: &str) -> Result<Vec<LevFound>, AppError> {
+        let found = self.client.search(text).await?;
         Ok(found
             .into_iter()
-            .map(|rules| {
-                let market = rules.instrument;
-                let bands: Option<Vec<Band>> = market
-                    .margin_deposit_bands
-                    .filter(|bands| !bands.is_empty())
-                    .map(|bands| {
-                        bands
-                            .iter()
-                            .map(|band| {
-                                Some(Band {
-                                    min: band.min.unwrap_or(0.0),
-                                    max: band.max,
-                                    rate: band.margin?,
-                                })
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_else(|| {
-                        market.margin_factor.map(|rate| {
-                            vec![Band {
-                                min: 0.0,
-                                max: None,
-                                rate,
-                            }]
-                        })
-                    });
-                let percent = market.margin_factor_unit.as_deref() == Some("PERCENTAGE");
-                LevRules {
-                    epic: market.epic,
-                    bands: bands.filter(|_| percent).unwrap_or_default(),
-                    min_size: rules
-                        .dealing_rules
-                        .and_then(|dealing| dealing.min_deal_size)
-                        .and_then(|rule| rule.value),
-                }
+            .map(|market| LevFound {
+                epic: market.epic,
+                name: market.instrument_name,
+                kind: market.instrument_type,
+                expiry: market.expiry.filter(|expiry| expiry.trim() != "-"),
             })
             .collect())
+    }
+
+    /// One market, held or not; `None` when IG does not know it.
+    pub async fn market(&self, epic: &str) -> Result<Option<LevMarket>, AppError> {
+        let found = self.client.market_rules(&[epic.to_owned()]).await?;
+        Ok(found
+            .into_iter()
+            .find(|market| market.instrument.epic == epic)
+            .map(|market| {
+                let rules = rules_of(&market);
+                let snapshot = market.snapshot;
+                LevMarket {
+                    name: market.instrument.name.unwrap_or_else(|| epic.to_owned()),
+                    kind: market.instrument.kind,
+                    rules,
+                    quote: LevQuote {
+                        epic: epic.to_owned(),
+                        bid: snapshot.as_ref().and_then(|snapshot| snapshot.bid),
+                        offer: snapshot.as_ref().and_then(|snapshot| snapshot.offer),
+                        day_change: snapshot
+                            .as_ref()
+                            .and_then(|snapshot| snapshot.percentage_change),
+                        status: snapshot.and_then(|snapshot| snapshot.market_status),
+                    },
+                }
+            }))
     }
 
     /// The prices of some markets.
@@ -388,6 +433,10 @@ mod tests {
         assert_eq!(bands(0), [(0.0, Some(100.0), 5.0), (100.0, None, 10.0)]);
         assert_eq!(bands(1), [(0.0, None, 20.0)]);
         assert_eq!(rules[0].min_size, Some(0.5));
+        assert_eq!(
+            (rules[0].contract_size, rules[0].currency.as_deref()),
+            (Some(1.0), Some("EUR"))
+        );
         assert!(server.seen().last().unwrap().query.contains("filter=ALL"));
     }
 

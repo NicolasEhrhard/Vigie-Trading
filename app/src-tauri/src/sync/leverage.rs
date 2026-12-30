@@ -431,7 +431,7 @@ async fn read_for_margin(reading: &Reading, client: &Arc<IgClient>, now: i64) {
                     .db
                     .call(move |conn| {
                         for rule in rules.iter().filter(|rule| due.contains(&rule.epic)) {
-                            margin::write_rules(conn, &rule.epic, &rule.bands, rule.min_size, now)?;
+                            margin::write_rules(conn, &rule.epic, &rule.kept(), now)?;
                         }
                         Ok(())
                     })
@@ -890,7 +890,7 @@ mod tests {
         read_for_margin(&reading, &client, FIRST).await;
         let bands = reading
             .db
-            .call(|conn| margin::bands_of(conn, "XX.D.FICTIF.A.IP"))
+            .call(|conn| Ok(margin::rules_of(conn, "XX.D.FICTIF.A.IP")?.bands))
             .await
             .unwrap();
         assert_eq!(bands.len(), 2);

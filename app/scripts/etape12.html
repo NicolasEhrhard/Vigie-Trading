@@ -8,7 +8,9 @@
   maquette : les deux se comparent. `npx vite --port 1420`, puis
   `http://127.0.0.1:1420/scripts/etape12.html`, avec au besoin :
   `#zero`, `#un`, `#xtbseul` (XTB seul), `#huit` (le nombre de courtiers), `#etats` (un code demandé, un fichier ancien, un
-  courtier déconnecté), `#panne`, `#session`, `#injoignable` (Trade Republic en échec), `#deux` (deux comptes IG de devises différentes), `#marge-tendu` (page Marge : calme, tendu, neuf, court, ecart, vide), `#lent` (les réponses de
+  courtier déconnecté), `#panne`, `#session`, `#injoignable` (Trade Republic en échec), `#deux` (deux comptes IG de devises différentes), `#marge-tendu` (page Marge : calme, tendu, neuf, court, ecart, vide),
+  `#banc-calme` (les trois vues de la page Marge avec les vrais calculs : calme, tendu, court, vide ; lancer avant, dans
+  `src-tauri`, `VIGIE_BANC=1430 cargo test --lib banc_marge -- --ignored`), `#lent` (les réponses de
   Trade Republic arrivent après 1,5 s). `?neuf` oublie les réglages gardés.
   `window.essai` porte la situation et chaque question posée au cœur ; `window.relire()` la relit.
 -->
@@ -41,6 +43,7 @@ if (cas === "panne" || cas === "session" || cas === "injoignable") {
   }[cas];
 }
 if (cas === "deux") essai.comptesIg = 2;
+if (cas.startsWith("banc-")) { essai.liste = ["ig"]; essai.banc = cas.slice(5); }
 if (cas.startsWith("marge-")) { essai.liste = ["ig"]; essai.marge = cas.slice(6); }
 if (cas === "lent") essai.lent = { tr: 1500 };
 window.essai = essai;
