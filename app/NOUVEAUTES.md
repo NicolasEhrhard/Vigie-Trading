@@ -2,6 +2,19 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.8
+
+**IG : la page Marge devient un calculateur de risque.** Vigie ne fait toujours que lire : elle ne passe jamais d'ordre.
+
+- **Maintenant** : ton coussin avant la fermeture par IG, la perte si tous tes stops sont touchés, et tes limites, que tu fixes toi-même. Aucune n'est mise d'avance.
+- **Prévoir** : le mois qui vient, les jours de crise (tu peux changer leurs chiffres), un curseur pour voir l'effet d'un mouvement des marchés, et tes positions rejouées sur un an. Ce sont des estimations.
+- **Atelier** : change la taille de tes positions, ou essaies-en une de plus, et compare avec ton compte actuel. La recherche d'un marché interroge IG seulement quand tu cliques.
+- **À vérifier** : pour un marché que tu n'as jamais eu, compare la marge affichée avec celle du ticket d'IG.
+
+**Linxea : tes supports se suivent comme des titres.** La page Marchés remplace la page Positions, avec la liste de tes supports, leur graphique et tes gains par période. Les cours viennent de Yahoo, en différé.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.14.7
 
 **XTB : une action américaine n'est plus affichée « Fermé » alors que sa bourse est ouverte.**
