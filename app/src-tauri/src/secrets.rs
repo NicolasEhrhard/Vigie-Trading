@@ -15,7 +15,7 @@ const SERVICE: &str = "mon-suivi";
 const TRIAL_SERVICE: &str = "mon-suivi-essai";
 pub(crate) const PHONE: &str = "tr.phone";
 pub(crate) const PIN: &str = "tr.pin";
-#[cfg(test)]
+#[cfg(any(target_os = "macos", test))]
 pub(crate) const COOKIE_COUNT: &str = "tr.cookies.count";
 pub(crate) const API_KEY: &str = "anthropic.api_key";
 /// What IG keeps (PLAN-9 D3): the key of its API, the identifier, the password, and whether the
@@ -223,7 +223,7 @@ fn split_chunks(text: &str, size: usize) -> Vec<String> {
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn cookie_entry(index: usize) -> String {
     chunk_entry(TR_COOKIES, index)
 }
