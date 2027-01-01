@@ -2,6 +2,19 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.9
+
+**BoursoBank : tes comptes bancaires dans Vigie.** Ajoute BoursoBank comme un courtier : tu te connectes, tu confirmes sur ton téléphone si la banque le demande, puis tu choisis les comptes à suivre.
+
+- **Comptes** : ton solde, sa courbe sur trois mois au plus, et tes opérations, avec une recherche.
+- **Dépenses** : le total du mois comparé à tes trois mois précédents au même jour, et le détail par catégorie. Les virements retrouvés chez tes courtiers ne comptent pas comme des dépenses. Si une catégorie ne te convient pas, clique dessus pour la changer.
+- **Lecture seule** : Vigie ne fait ni virement ni paiement. Ton mot de passe n'est pas gardé. Tes opérations restent sur ton ordinateur, dans la base de Vigie, qui n'est pas chiffrée, et ne partent jamais vers l'assistant.
+- **À savoir** : cet accès n'est pas officiel. BoursoBank peut le couper ou changer son site à tout moment. Les comptes joints, les livrets et les cartes à débit différé n'ont pas pu être essayés.
+
+Ton solde bancaire n'est jamais additionné à tes placements.
+
+À la première ouverture, la base de Vigie passe à une nouvelle version : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.14.8
 
 **IG : la page Marge devient un calculateur de risque.** Vigie ne fait toujours que lire : elle ne passe jamais d'ordre.
