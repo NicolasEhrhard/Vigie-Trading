@@ -2,6 +2,17 @@
 
 Une section par version, la plus récente en haut. La section de la version publiée devient le texte de la « Release » GitHub et la fenêtre de mise à jour de Vigie l'affiche.
 
+## 0.14.10
+
+**Mac : la version qui manquait.** La 0.14.9 n'était sortie que pour Windows, à cause d'une erreur de fabrication. Sous Windows, rien ne change.
+
+Sur Mac, cette version apporte donc les nouveautés de la 0.14.9 :
+
+- **BoursoBank** : tes comptes bancaires dans Vigie, en lecture seule, avec les pages **Comptes** (solde, courbe, opérations) et **Dépenses** (total du mois comparé à tes habitudes, catégories).
+- **À savoir** : cet accès n'est pas officiel, BoursoBank peut le couper à tout moment. Ton mot de passe n'est pas gardé. Tes opérations restent sur ton ordinateur, dans la base de Vigie, qui n'est pas chiffrée.
+
+Si tu viens de la 0.14.8 ou d'avant, la base de Vigie passe à une nouvelle version à la première ouverture : une Vigie plus ancienne ne pourra plus l'ouvrir.
+
 ## 0.14.9
 
 **BoursoBank : tes comptes bancaires dans Vigie.** Ajoute BoursoBank comme un courtier : tu te connectes, tu confirmes sur ton téléphone si la banque le demande, puis tu choisis les comptes à suivre.
