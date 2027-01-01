@@ -4,7 +4,7 @@ import { brokersDay, type ConnectionCard } from "../../api";
 import { MASQUE, estDiscret, montant, montantSigne, sensPerso } from "../../format";
 import { connectionsNow } from "../../marche";
 import { remember } from "../../state";
-import { cards, chosen, isInsurance } from "./choix";
+import { cards, chosen, isBank, isInsurance } from "./choix";
 import { button, dot, freshness, fromFile, isOld, moreName, node, removeConnection, removeName, removeText, report } from "./commun";
 import { readingOf, reconnect, syncNow } from "./relance";
 
@@ -59,9 +59,11 @@ export function createOnglets(
   function secondLine(card: ConnectionCard): HTMLElement {
     const wait = waiting(card);
     if (wait) return node("small", wait.tone, wait.text);
-    if (isInsurance(card)) {
+    if (isInsurance(card) || (isBank(card) && card.value !== undefined)) {
       return node("small", "num", estDiscret() ? `${MASQUE} €` : card.value === undefined ? "—" : montant(card.value, 0));
     }
+    // Until its first reading, or in discreet mode.
+    if (isBank(card)) return node("small", "eteint", "Connecté");
     const gain = shown?.id === card.id ? shown.gain : days.get(card.id)?.gain;
     if (gain === undefined) return node("small", "eteint", "—");
     return node("small", `num ${sensPerso(gain)}`, estDiscret() ? `${MASQUE} €` : montantSigne(gain));
@@ -204,7 +206,8 @@ export function createOnglets(
     if (card.status === "CONNECTING") return [again];
     const running = readingOf(card) === "running";
     const sync = item(running ? "Synchronisation…" : "Synchroniser maintenant", () => void syncNow(card), running);
-    return [sync, again];
+    // Its password is not kept: nothing but the form opens its session again.
+    return [sync, isBank(card) ? item("Choisir les comptes", form) : again];
   }
 
   function openMenu(id: string): void {

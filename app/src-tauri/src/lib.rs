@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod alerts;
+pub mod bourso;
 pub mod broker;
 pub mod commands;
 pub mod db;
@@ -73,6 +74,15 @@ pub fn run() {
             commands::auth_submit_code,
             commands::connection_logout,
             commands::ig_login,
+            views::banque::bank_known,
+            views::banque::bank_view,
+            views::banque::bank_spending,
+            views::banque::bank_categorise,
+            views::banque::bank_login,
+            views::banque::bank_confirm,
+            views::banque::bank_cancel,
+            views::banque::bank_accounts,
+            views::banque::bank_choose,
             commands::watchlist_get,
             commands::watchlist_add,
             commands::watchlist_remove,
@@ -208,7 +218,7 @@ fn start(app: &mut App, data_dir: &Path) -> Result<(), Box<dyn Error>> {
     // Before the connection, whose first candles must be heard.
     start_alert_checks(app.handle().clone());
     start_connection(app.handle().clone());
-    start_leveraged_connections(app.handle().clone());
+    start_other_connections(app.handle().clone());
     start_market_quotes(app.handle());
     start_chart_updates(app.handle().clone());
     tracing::info!("application started");
@@ -240,9 +250,11 @@ fn start_connection(app: AppHandle) {
 }
 
 /// Connects again, in the background, the brokers whose identifiers the vault holds.
-fn start_leveraged_connections(app: AppHandle) {
+fn start_other_connections(app: AppHandle) {
     let ig = Arc::clone(&app.state::<AppState>().ig);
     tauri::async_runtime::spawn(async move { ig.resume().await });
+    let bourso = Arc::clone(&app.state::<AppState>().bourso);
+    tauri::async_runtime::spawn(async move { bourso.resume().await });
 }
 
 /// Whether the main window can be seen now.

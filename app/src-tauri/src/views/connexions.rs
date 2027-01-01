@@ -222,6 +222,10 @@ struct Read {
     leveraged: Vec<(LevAccount, Option<LevBalance>)>,
     /// What the contracts of insurance of a connection are worth (PLAN-14).
     insured: HashMap<String, f64>,
+    /// The bank accounts followed (PLAN-19), all of the connection of the bank.
+    banked: Vec<String>,
+    /// The sum of their balances; absent before the first reading.
+    bank_balance: Option<f64>,
     /// Newest first.
     failures: Vec<repo::AppErrorRow>,
     /// When each connection was last read whole.
@@ -286,6 +290,12 @@ pub(crate) async fn connections_at(
                 whole,
                 leveraged,
                 insured,
+                bank_balance: super::banque::balance(conn)?,
+                banked: crate::bourso::link::kept(conn)?
+                    .into_iter()
+                    .filter(|account| account.followed)
+                    .map(|account| account.label)
+                    .collect(),
                 entries: read_entries(conn, &repo::Whose::Every)?,
                 accounts: repo::account_kinds_by_connection(conn)?,
                 failures: repo::app_errors_since(conn, now - RECENT_SECS)?,
@@ -352,6 +362,9 @@ pub(crate) async fn connections_at(
                 accounts.push(label);
             }
         }
+        if row.broker == catalogue::BOURSOBANK {
+            accounts.extend(read.banked.iter().cloned());
+        }
         let held: Vec<&crate::commands::Entry> = read
             .entries
             .iter()
@@ -363,6 +376,8 @@ pub(crate) async fn connections_at(
         };
         let value = if !leveraged.is_empty() {
             capital
+        } else if row.broker == catalogue::BOURSOBANK {
+            read.bank_balance.filter(|_| !read.discreet)
         } else if insured.is_some() {
             insured.filter(|_| !read.discreet)
         } else {

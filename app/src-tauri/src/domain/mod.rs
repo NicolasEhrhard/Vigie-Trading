@@ -1,4 +1,5 @@
 pub mod allocation;
+pub mod banque;
 pub mod bilan;
 pub mod briefing;
 pub mod classify;

@@ -24,6 +24,9 @@ export const isCash = (card: ConnectionCard) => card.capabilities.families.inclu
 /** A connection of life insurance: contracts known by their statements. */
 export const isInsurance = (card: ConnectionCard) => card.capabilities.families.includes("INSURANCE");
 
+/** A connection of bank accounts: never added to the investments. */
+export const isBank = (card: ConnectionCard) => card.capabilities.families.includes("BANK");
+
 /** The broker the pages show; the one of Vigie since its first version while there is none. */
 export function ofPages(): string {
   const card = chosen();

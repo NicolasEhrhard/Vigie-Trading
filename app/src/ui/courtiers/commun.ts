@@ -3,7 +3,7 @@
 import { connectionLogout, importRemove, type Capabilities, type ConnectionCard } from "../../api";
 import { dateFr, parisDay, parisParts } from "../../format";
 import { refreshConnections } from "../../marche";
-import { isInsurance } from "./choix";
+import { isBank, isInsurance } from "./choix";
 import igLogo from "../../assets/logos/ig.png";
 import tradeRepublicLogo from "../../assets/logos/trade_republic.svg";
 import xtbLogo from "../../assets/logos/xtb.png";
@@ -18,6 +18,7 @@ export const FAMILY: Record<Capabilities["families"][number], string> = {
   CASH: "Comptant",
   LEVERAGED: "Levier",
   INSURANCE: "Assurance vie",
+  BANK: "Banque",
 };
 
 const STATE_TEXT: Record<Exclude<ConnectionCard["status"], "ACTION_NEEDED">, string> = {
@@ -79,7 +80,7 @@ export function button(label: string, className = "", onClick?: (event: MouseEve
 const LOGOS: Record<string, string> = { TRADE_REPUBLIC: tradeRepublicLogo, IG: igLogo, XTB: xtbLogo };
 
 /** The initials of a broker without an icon, when its name does not give good ones. */
-const INITIALS: Record<string, string> = { LINXEA: "LX" };
+const INITIALS: Record<string, string> = { LINXEA: "LX", BOURSOBANK: "BB" };
 
 /** The initials of a name, for the dot of a broker that has no icon. */
 function initials(name: string): string {
@@ -133,6 +134,8 @@ export const removeText = (card: ConnectionCard) =>
     ? `Vigie efface tous les relevés lus dans tes fichiers ${card.label}. Tes autres courtiers ne changent pas. Pour les retrouver, il faudra redonner chaque fichier.`
     : fromFile(card)
     ? `Vigie efface les comptes et les opérations lus dans tes fichiers ${card.label}. Tes fichiers et tes autres courtiers ne changent pas. Un nouvel import les ramènera.`
+    : isBank(card)
+    ? `Vigie oublie ta session, ton numéro client et les comptes choisis. Rien ne change chez ${card.label}.`
     : `Vigie oublie tes identifiants de ${card.label}. Il garde tes données, mais ne les met plus à jour. Tu pourras te reconnecter.`;
 
 /** Forgets the identifiers of a connection, or everything its files brought. */

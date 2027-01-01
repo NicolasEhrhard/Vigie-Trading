@@ -1,7 +1,7 @@
 // The line under the row of a broker: how old its figures are and what to do about it.
 import type { ConnectionCard } from "../../api";
 import { dateFr, parisDay } from "../../format";
-import { chosen, isCash, isInsurance } from "./choix";
+import { chosen, isBank, isCash, isInsurance } from "./choix";
 import { button, fromFile, isOld, moreName, node } from "./commun";
 import { readingOf, reconnect, syncNow } from "./relance";
 
@@ -84,6 +84,10 @@ function notice(card: ConnectionCard): Notice | null {
     };
   }
   const why = card.failure ? ` ${card.failure.reason}` : "";
+  if (card.status === "DISCONNECTED" && isBank(card)) {
+    const text = why || " Retape ton mot de passe pour mettre tes comptes à jour.";
+    return { tone: "gris", strong: `Ta session ${card.label} est finie.`, text, actions: [{ label: "Se reconnecter", run: "form" }] };
+  }
   if (card.status === "DISCONNECTED") {
     const text = day ? ` Tu vois tes données du ${day}.` : "";
     return { tone: "gris", strong: `${card.label} est déconnecté.`, text: why + text, actions: [{ label: "Se connecter", run: "form" }] };

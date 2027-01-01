@@ -1,6 +1,6 @@
 [package]
 name = "mon-suivi"
-version = "0.14.8"
+version = "0.14.9"
 edition = "2021"
 default-run = "mon-suivi"
 
@@ -13,6 +13,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [[example]]
 name = "tr_discovery"
 path = "examples/tr_discovery.rs"
+
+# The survey of BoursoBank (PLAN-18, lot 169), tested against a false server.
+[[example]]
+name = "bourso_discovery"
+path = "examples/bourso_discovery.rs"
+test = true
 
 [build-dependencies]
 tauri-build = { version = "2.7", features = [] }
@@ -49,6 +55,12 @@ calamine = { version = "0.40.0", default-features = false }
 rfd = "0.18.0"
 # The text of the statement of Linxea (PLAN-15 D2); nothing of its images or forms is read.
 lopdf = { version = "0.38.0", default-features = false }
+# The pages of BoursoBank (PLAN-19).
+regex = "1"
+
+# For the surveys only: nothing of these enters the application.
+[dev-dependencies]
+rpassword = "7"
 
 # The store of secrets of each system; without one, the codes would not be kept.
 [target.'cfg(windows)'.dependencies]

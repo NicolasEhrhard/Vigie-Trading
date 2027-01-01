@@ -68,7 +68,7 @@ export interface WatchItem {
 /** What a connection can do: the screens read this, never the name of the broker. */
 export interface Capabilities {
   access: "OFFICIAL_API" | "UNOFFICIAL" | "FILE_IMPORT" | "MANUAL";
-  families: ("CASH" | "LEVERAGED" | "INSURANCE")[];
+  families: ("CASH" | "LEVERAGED" | "INSURANCE" | "BANK")[];
   livePrices: boolean;
   taxDocument: boolean;
   watchlist: boolean;
@@ -1313,6 +1313,103 @@ export const igLogin = (
   environment: "demo" | "live",
   account: string,
 ) => invoke<void>("ig_login", { apiKey, identifier, password, environment, account });
+
+/** An account of the bank, to follow or not. */
+export interface BankChoice {
+  id: string;
+  /** As the bank names it. */
+  name: string;
+  kind: string;
+  balance?: number;
+  followed: boolean;
+}
+/** What a login at the bank asks for next. */
+export type BankStep = { step: "phone"; secondsLeft: number } | { step: "choose"; accounts: BankChoice[] } | { step: "done" };
+/** Why the bank was not reached: `INPUT` is said in the form, `STOP` on a page of its own. */
+export interface BankStop {
+  kind: "INPUT" | "STOP" | "CANCELLED";
+  title: string;
+  text: string;
+  retry: boolean;
+}
+export interface BankKnown {
+  /** « ••••5678 »; absent while no number is kept. */
+  number?: string;
+  connected: boolean;
+  /** The accounts followed. */
+  accounts: string[];
+}
+export interface BankOperation {
+  id: string;
+  day: string;
+  amount: number;
+  label: string;
+  /** Of a spending, the one that counts; else the one of the bank. */
+  category?: string;
+  /** What came in, was spent, was found at a broker or on another account, or is not a spending. */
+  kind: "IN" | "SPENT" | "ASIDE" | "INNER" | "LEFT";
+  /** The person chose its category. */
+  chosen: boolean;
+  /** Authorised, not booked yet. */
+  pending: boolean;
+}
+/** What was read of a bank account followed. */
+export interface BankAccountView {
+  id: string;
+  label: string;
+  balance: number;
+  /** The day it was read. */
+  day: string;
+  /** The balance at the end of each day, for three months at most. */
+  curve: { day: string; value: number }[];
+  /** During the month of `day`, booked. */
+  cameIn: number;
+  spent: number;
+  /** The latest first. */
+  operations: BankOperation[];
+}
+export interface BankView {
+  /** Those already read. */
+  accounts: BankAccountView[];
+  /** To choose from. */
+  categories: string[];
+  reading: boolean;
+}
+/** A month of spending, over every account followed. */
+export interface BankSpending {
+  /** Its first day. */
+  month: string;
+  /** The last day counted. */
+  until: number;
+  /** Whether the month is not over. */
+  running: boolean;
+  previous?: string;
+  next?: string;
+  total: number;
+  /** The mean of the three months before by the same day; absent when one is not known whole. */
+  usual?: number;
+  /** By the end of each day, from the first. */
+  curve: number[];
+  usualCurve: number[];
+  /** The largest first. */
+  shares: { category: string; amount: number; usual?: number }[];
+  operations: BankOperation[];
+  categories: string[];
+}
+/** What the person says of a merchant; `AUTOMATIC` comes back to the bank and the brokers. */
+export type BankSaid = { as: "CATEGORY"; name: string } | { as: "NOT_SPENT" } | { as: "AUTOMATIC" };
+export const bankView = () => invoke<BankView>("bank_view");
+/** `null` before the first reading. Without a month, the latest one. */
+export const bankSpending = (month: string | null) => invoke<BankSpending | null>("bank_spending", { month });
+export const bankCategorise = (label: string, said: BankSaid) => invoke<void>("bank_categorise", { label, said });
+export const bankKnown = () => invoke<BankKnown>("bank_known");
+/** Sends the password once; `null` uses the number kept. Fails with a `BankStop`, like the next ones. */
+export const bankLogin = (number: string | null, password: string) => invoke<BankStep>("bank_login", { number, password });
+/** Answers once the phone confirmed, or the delay is over. */
+export const bankConfirm = () => invoke<BankStep>("bank_confirm");
+export const bankCancel = () => invoke<void>("bank_cancel");
+export const bankAccounts = () => invoke<BankChoice[]>("bank_accounts");
+export const bankChoose = (ids: string[]) => invoke<void>("bank_choose", { ids });
 
 /** An instrument proposed for a symbol of XTB. */
 export interface ImportCandidate {

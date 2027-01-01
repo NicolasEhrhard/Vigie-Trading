@@ -1,3 +1,4 @@
+import { createBoursoBankForm } from "./boursobank";
 import { createIgForm } from "./ig";
 import { createLinxeaForm } from "./linxea";
 import { createTradeRepublicForm } from "./tradeRepublic";
@@ -14,6 +15,8 @@ export interface ConnectionForm {
    * session of its own shows itself here.
    */
   show?(): void;
+  /** The dialog was closed on the form: what it had started is left. */
+  close?(): void;
   /** The title of the dialog, when « Connexion à… » does not suit; `update`: it is set up already. */
   title?(update: boolean): string;
 }
@@ -34,6 +37,7 @@ const FORMS: Record<string, (hooks: FormHooks) => ConnectionForm> = {
   IG: createIgForm,
   XTB: createXtbForm,
   LINXEA: createLinxeaForm,
+  BOURSOBANK: createBoursoBankForm,
 };
 
 /** Whether the catalogue code has a form of connection. */

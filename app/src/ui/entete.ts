@@ -1,9 +1,9 @@
 // The row of the broker open: its kind, and for a leveraged one its leverage, its margin, its
 // capital and its gain of the day. The figures of the cash brokers come from their portfolio.
-import type { ConnectionCard, InsuranceView, LeverageView } from "../api";
+import type { BankView, ConnectionCard, InsuranceView, LeverageView } from "../api";
 import { montant, nombre } from "../format";
 import { clearTotals, showDayCurve, showFigures } from "./topbar";
-import { isInsurance } from "./courtiers/choix";
+import { isBank, isInsurance } from "./courtiers/choix";
 import { FAMILY } from "./courtiers/commun";
 import type { DayOfBroker } from "./courtiers/onglets";
 
@@ -17,6 +17,7 @@ export function showBrokerKind(card: ConnectionCard | null): void {
   for (const id of ["#enteteLevier", "#enteteMarge"]) find(id).hidden = !leveraged;
   find('.vues [data-vue="marches"]').textContent = leveraged || insured ? "Positions" : "Marchés";
   document.body.classList.toggle("courtier-assurance", insured);
+  document.body.classList.toggle("courtier-banque", card !== null && isBank(card));
   const root = document.documentElement;
   if (card?.accounts.length) root.dataset.comptes = card.accounts.join(" ");
   else delete root.dataset.comptes;
@@ -64,4 +65,9 @@ export function showInsurance({ value, gain, account, paid }: InsuranceView): vo
 export function clearHeader(): void {
   for (const id of ["#enteteLevier .num", "#enteteMarge .num"]) find(id).textContent = "";
   clearTotals();
+}
+
+/** What the accounts followed at the bank hold together. A bank has no gain of the day. */
+export function showBank({ accounts }: BankView): void {
+  showFigures(accounts.length ? accounts.reduce((sum, account) => sum + account.balance, 0) : undefined, undefined);
 }

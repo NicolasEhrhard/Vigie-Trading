@@ -15,6 +15,7 @@ const SERVICE: &str = "mon-suivi";
 const TRIAL_SERVICE: &str = "mon-suivi-essai";
 pub(crate) const PHONE: &str = "tr.phone";
 pub(crate) const PIN: &str = "tr.pin";
+#[cfg(test)]
 pub(crate) const COOKIE_COUNT: &str = "tr.cookies.count";
 pub(crate) const API_KEY: &str = "anthropic.api_key";
 /// What IG keeps (PLAN-9 D3): the key of its API, the identifier, the password, and whether the
@@ -32,6 +33,10 @@ const IG_KEYS: [&str; 5] = [
     IG_ENVIRONMENT,
     IG_ACCOUNT,
 ];
+/// What BoursoBank keeps (PLAN-19 D5): the client number and the session, never the password.
+pub(crate) const BOURSO_NUMBER: &str = "bourso.number";
+const BOURSO_COOKIES: &str = "bourso.cookies";
+const TR_COOKIES: &str = "tr.cookies";
 /// Every key of Anthropic starts with this.
 pub const API_KEY_PREFIX: &str = "sk-ant-";
 // A Windows credential entry has a limited size.
@@ -57,7 +62,11 @@ pub fn load_credentials() -> Result<Option<Credentials>, AppError> {
 
 /// An empty store erases the saved cookies.
 pub fn save_cookies(store: &CookieStore) -> Result<(), AppError> {
-    delete_cookies()?;
+    save_cookies_under(TR_COOKIES, store)
+}
+
+fn save_cookies_under(name: &str, store: &CookieStore) -> Result<(), AppError> {
+    delete_cookies(name)?;
     if store.iter_any().next().is_none() {
         return Ok(());
     }
@@ -68,19 +77,23 @@ pub fn save_cookies(store: &CookieStore) -> Result<(), AppError> {
         .map_err(|_| AppError::Secret("could not serialize the cookies".into()))?;
     let chunks = split_chunks(&text, COOKIE_CHUNK_CHARS);
     for (index, chunk) in chunks.iter().enumerate() {
-        write(&cookie_entry(index), chunk)?;
+        write(&chunk_entry(name, index), chunk)?;
     }
     // Written last: an interrupted save reads as "no cookies".
-    write(COOKIE_COUNT, &chunks.len().to_string())
+    write(&count_entry(name), &chunks.len().to_string())
 }
 
 pub fn load_cookies() -> Result<Option<CookieStore>, AppError> {
-    let Some(count) = cookie_count()? else {
+    load_cookies_under(TR_COOKIES)
+}
+
+fn load_cookies_under(name: &str) -> Result<Option<CookieStore>, AppError> {
+    let Some(count) = cookie_count(name)? else {
         return Ok(None);
     };
     let mut chunks = Vec::with_capacity(count);
     for index in 0..count {
-        let Some(chunk) = read(&cookie_entry(index))? else {
+        let Some(chunk) = read(&chunk_entry(name, index))? else {
             return Ok(None);
         };
         chunks.push(chunk);
@@ -96,7 +109,7 @@ pub fn load_cookies() -> Result<Option<CookieStore>, AppError> {
 pub fn clear_all() -> Result<(), AppError> {
     remove(PHONE)?;
     remove(PIN)?;
-    delete_cookies()
+    delete_cookies(TR_COOKIES)
 }
 
 /// The identifiers of IG in the vault. Logging out of IG erases these and no other secret.
@@ -153,6 +166,34 @@ impl crate::ig::link::Vault for IgVault {
     }
 }
 
+/// The session of BoursoBank and its client number. Forgetting them erases these and no other.
+pub struct BoursoVault;
+
+impl crate::bourso::link::Vault for BoursoVault {
+    fn save(&self, saved: &crate::bourso::link::Saved) -> Result<(), AppError> {
+        write(BOURSO_NUMBER, &saved.number)?;
+        match &saved.cookies {
+            Some(cookies) => save_cookies_under(BOURSO_COOKIES, cookies),
+            None => delete_cookies(BOURSO_COOKIES),
+        }
+    }
+
+    fn load(&self) -> Result<Option<crate::bourso::link::Saved>, AppError> {
+        let Some(number) = read(BOURSO_NUMBER)? else {
+            return Ok(None);
+        };
+        Ok(Some(crate::bourso::link::Saved {
+            number,
+            cookies: load_cookies_under(BOURSO_COOKIES)?,
+        }))
+    }
+
+    fn clear(&self) -> Result<(), AppError> {
+        remove(BOURSO_NUMBER)?;
+        delete_cookies(BOURSO_COOKIES)
+    }
+}
+
 /// Saves the API key of Anthropic. It is never written anywhere else.
 pub fn save_api_key(key: &str) -> Result<(), AppError> {
     write(API_KEY, key)
@@ -182,20 +223,29 @@ fn split_chunks(text: &str, size: usize) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 pub(crate) fn cookie_entry(index: usize) -> String {
-    format!("tr.cookies.{index}")
+    chunk_entry(TR_COOKIES, index)
 }
 
-fn cookie_count() -> Result<Option<usize>, AppError> {
-    Ok(read(COOKIE_COUNT)?.and_then(|count| count.parse().ok()))
+fn chunk_entry(name: &str, index: usize) -> String {
+    format!("{name}.{index}")
 }
 
-fn delete_cookies() -> Result<(), AppError> {
-    let count = cookie_count()?.unwrap_or(0);
-    remove(COOKIE_COUNT)?;
+fn count_entry(name: &str) -> String {
+    format!("{name}.count")
+}
+
+fn cookie_count(name: &str) -> Result<Option<usize>, AppError> {
+    Ok(read(&count_entry(name))?.and_then(|count| count.parse().ok()))
+}
+
+fn delete_cookies(name: &str) -> Result<(), AppError> {
+    let count = cookie_count(name)?.unwrap_or(0);
+    remove(&count_entry(name))?;
     let mut index = 0;
     // Also removes chunks left behind by an interrupted save.
-    while remove(&cookie_entry(index))? || index < count {
+    while remove(&chunk_entry(name, index))? || index < count {
         index += 1;
     }
     Ok(())
@@ -335,6 +385,18 @@ mod tests {
             assert!(![PHONE, PIN, COOKIE_COUNT, API_KEY].contains(&key));
             assert!(!key.starts_with("tr."));
         }
+    }
+
+    #[test]
+    fn the_keys_of_bourso_follow_the_rule_and_the_old_ones_did_not_move() {
+        use crate::broker::{catalogue::BOURSOBANK_CONNECTION, secret_key, secret_owner};
+        assert_eq!(BOURSO_NUMBER, secret_key(BOURSOBANK_CONNECTION, "number"));
+        for key in [chunk_entry(BOURSO_COOKIES, 3), count_entry(BOURSO_COOKIES)] {
+            assert_eq!(secret_owner(&key), Some(BOURSOBANK_CONNECTION), "{key}");
+        }
+        // The session of Trade Republic kept by the versions before is still found.
+        assert_eq!(count_entry(TR_COOKIES), COOKIE_COUNT);
+        assert_eq!(cookie_entry(0), "tr.cookies.0");
     }
 
     #[test]

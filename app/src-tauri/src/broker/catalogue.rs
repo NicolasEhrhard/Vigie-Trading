@@ -55,6 +55,19 @@ pub const LINXEA_CAPABILITIES: Capabilities = Capabilities {
     watchlist: false,
 };
 
+pub const BOURSOBANK: &str = "BOURSOBANK";
+/// The identifier of the connection of BoursoBank, and the one of its secrets.
+pub const BOURSOBANK_CONNECTION: &str = "bourso";
+
+/// BoursoBank: its site, with the session the person opens (PLAN-19). Only the bank accounts.
+pub const BOURSOBANK_CAPABILITIES: Capabilities = Capabilities {
+    access: AccessKind::Unofficial,
+    families: &[Family::Bank],
+    live_prices: false,
+    tax_document: false,
+    watchlist: false,
+};
+
 /// A broker Vigie knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -114,6 +127,16 @@ pub const CATALOGUE: &[Entry] = &[
         families: LINXEA_CAPABILITIES.families,
         error_source: LINXEA,
         colour: "#1f8a80",
+        close_out: None,
+    },
+    Entry {
+        code: BOURSOBANK,
+        name: "BoursoBank",
+        country: "FR",
+        access: BOURSOBANK_CAPABILITIES.access,
+        families: BOURSOBANK_CAPABILITIES.families,
+        error_source: crate::bourso::SOURCE,
+        colour: "#d6007f",
         close_out: None,
     },
     #[cfg(test)]

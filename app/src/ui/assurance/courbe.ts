@@ -19,6 +19,8 @@ export interface Curve {
   cost?: number;
   /** What had been paid in by each day, drawn under the value as a second line. */
   paid?: InsurancePoint[];
+  /** What it usually is, drawn as a dashed line that may go further. */
+  usual?: InsurancePoint[];
   /** What the curve is, for who does not see it. */
   name: string;
 }
@@ -35,9 +37,9 @@ export function createCurve(ground = "--fond") {
   }
 
   /** Draws a curve; `element` must be on the page, so that it has its width. */
-  function draw({ points, statements, steps, cost, paid, name }: Curve): void {
+  function draw({ points, statements, steps, cost, paid, usual, name }: Curve): void {
     remove();
-    if (points.length < 2) {
+    if (points.length < 2 && (usual?.length ?? 0) < 2) {
       const text = statements ? "Un seul relevé : la courbe commencera au prochain." : "Un seul cours connu pour l'instant.";
       element.append(node("p", "attente", text));
       return;
@@ -46,7 +48,7 @@ export function createCurve(ground = "--fond") {
     host.setAttribute("role", "img");
     host.setAttribute("aria-label", name);
     element.append(host);
-    const highest = Math.max(...points.map((point) => point.value));
+    const highest = Math.max(...[...points, ...(usual ?? [])].map((point) => point.value));
     chart = createChart(host, {
       autoSize: true,
       layout: { fontFamily: "'Barlow Semi Condensed', Barlow, sans-serif", fontSize: 12, attributionLogo: false },
@@ -61,7 +63,7 @@ export function createCurve(ground = "--fond") {
       color: css("--mm1"),
       lineWidth: 2,
       lineType: steps ? LineType.WithSteps : LineType.Simple,
-      pointMarkersVisible: statements,
+      pointMarkersVisible: statements || points.length < 2,
       pointMarkersRadius: 4,
       priceLineVisible: false,
       // The line of the price paid stays in sight even when it is far from the curve.
@@ -81,6 +83,16 @@ export function createCurve(ground = "--fond") {
         lastValueVisible: false,
       });
       payments.setData(paid.map((point) => ({ time: point.day, value: point.value })));
+    }
+    if (usual) {
+      const before = chart.addSeries(LineSeries, {
+        color: css("--texte-2"),
+        lineWidth: 2,
+        lineStyle: LineStyle.Dashed,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      before.setData(usual.map((point) => ({ time: point.day, value: point.value })));
     }
     const known = new Map(points.map((point) => [point.day, point.value]));
     if (statements) {

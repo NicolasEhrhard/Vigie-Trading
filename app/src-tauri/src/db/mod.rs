@@ -1,3 +1,4 @@
+pub mod bank;
 pub mod choices;
 pub mod connections;
 pub mod expectations;
@@ -32,7 +33,9 @@ const MIGRATION_V13: &str = include_str!("migrate_v13.sql");
 const MIGRATION_V14: &str = include_str!("migrate_v14.sql");
 const MIGRATION_V15: &str = include_str!("migrate_v15.sql");
 const MIGRATION_V16: &str = include_str!("migrate_v16.sql");
-const SCHEMA_VERSION: i64 = 16;
+const MIGRATION_V17: &str = include_str!("migrate_v17.sql");
+const MIGRATION_V18: &str = include_str!("migrate_v18.sql");
+const SCHEMA_VERSION: i64 = 18;
 
 /// The single SQLite connection of the application.
 #[derive(Clone)]
@@ -104,6 +107,12 @@ impl Db {
             if version < 16 {
                 tx.execute_batch(MIGRATION_V16)?;
             }
+            if version < 17 {
+                tx.execute_batch(MIGRATION_V17)?;
+            }
+            if version < 18 {
+                tx.execute_batch(MIGRATION_V18)?;
+            }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;
         }
@@ -162,7 +171,7 @@ mod tests {
             let db = Db::open(&path).unwrap();
             db.call(|conn| {
                 let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 16);
+                assert_eq!(version, 18);
                 let kept: i64 = conn.query_row(
                     "SELECT (SELECT count(*) FROM alerts) + (SELECT count(*) FROM settings)
                           + (SELECT count(*) FROM market_documents)",
@@ -242,7 +251,7 @@ mod tests {
         let db = Db::init(conn).unwrap();
         db.call(|conn| {
             let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 16);
+            assert_eq!(version, 18);
             let kept: i64 = conn.query_row(
                 "SELECT (SELECT count(*) FROM scenario_sets) + (SELECT count(*) FROM alerts)",
                 [],
@@ -300,6 +309,9 @@ mod tests {
                 "alerts",
                 "allocation_targets",
                 "app_errors",
+                "bank_balances",
+                "bank_categories",
+                "bank_operations",
                 "broker_positions",
                 "candle_fetch",
                 "candles",
@@ -351,7 +363,7 @@ mod tests {
                 "watchlist",
             ]
         );
-        assert_eq!(version, 16);
+        assert_eq!(version, 18);
     }
 
     #[tokio::test]
@@ -382,7 +394,7 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 16);
+        assert_eq!(version, 18);
         assert_eq!(
             alerts,
             [
@@ -462,11 +474,11 @@ mod tests {
             })
             .await
             .unwrap();
-        assert_eq!(version, 16);
+        assert_eq!(version, 18);
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "kept");
         assert_eq!(updated_at, 1);
-        assert_eq!(tables, 56);
+        assert_eq!(tables, 59);
     }
 
     // ---- Version 9 (PLAN-7 § 3) ----
@@ -504,7 +516,7 @@ mod tests {
         for round in 0..2 {
             let db = Db::open(&path).unwrap();
             let conn = db.0.lock().unwrap();
-            assert_eq!(count(&conn, "PRAGMA user_version"), 16, "round {round}");
+            assert_eq!(count(&conn, "PRAGMA user_version"), 18, "round {round}");
             assert_eq!(
                 before,
                 [
@@ -671,9 +683,9 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_version_17_base() {
+    fn refuses_a_version_19_base() {
         let conn = frozen_v8();
-        conn.pragma_update(None, "user_version", 17).unwrap();
+        conn.pragma_update(None, "user_version", 19).unwrap();
         assert!(Db::init(conn).is_err());
     }
 
@@ -806,7 +818,7 @@ mod tests {
         .unwrap();
         let db = Db::init(conn).unwrap();
         let conn = db.0.lock().unwrap();
-        assert_eq!(count(&conn, "PRAGMA user_version"), 16);
+        assert_eq!(count(&conn, "PRAGMA user_version"), 18);
         assert_eq!(
             count(
                 &conn,
@@ -823,6 +835,31 @@ mod tests {
             1
         );
         assert_eq!(count(&conn, "SELECT count(*) FROM lev_candles"), 0);
+    }
+
+    /// The base of Vigie 0.14.8: versions 17 and 18 add three empty tables, and changes no other.
+    #[test]
+    fn versions_17_and_18_only_add_the_tables_of_the_bank() {
+        let conn = version_10();
+        for script in [
+            MIGRATION_V11,
+            MIGRATION_V12,
+            MIGRATION_V13,
+            MIGRATION_V14,
+            MIGRATION_V15,
+            MIGRATION_V16,
+        ] {
+            conn.execute_batch(script).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 16).unwrap();
+        let before = snapshot(&conn);
+        let db = Db::init(conn).unwrap();
+        let conn = db.0.lock().unwrap();
+        let mut after = snapshot(&conn);
+        for name in ["bank_balances", "bank_categories", "bank_operations"] {
+            assert_eq!(after.remove(name).map(|(_, rows)| rows), Some(0), "{name}");
+        }
+        assert_eq!(after, before);
     }
 
     /// A base as version 10 leaves it.
@@ -866,6 +903,9 @@ mod tests {
         assert_eq!(
             added,
             [
+                "bank_balances",
+                "bank_categories",
+                "bank_operations",
                 "file_imports",
                 "ins_contracts",
                 "ins_lines",

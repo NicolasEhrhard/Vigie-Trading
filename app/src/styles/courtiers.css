@@ -106,3 +106,17 @@
 .import-releve .supports .sous { display: block; font-size: 13px; color: var(--texte-2); }
 .import-releve .supports tfoot td { border-top: 1px solid var(--trait); font-weight: 600; }
 .import-releve .actions-dialogue { justify-content: space-between; }
+
+/* La connexion de la banque : les comptes à suivre. */
+.comptes-banque { display: grid; border: 1px solid var(--trait); border-radius: 8px; }
+.form-connexion .comptes-banque label { flex-direction: row; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; color: var(--texte); font-size: 14px; cursor: pointer; }
+.comptes-banque label + label { border-top: 1px solid var(--trait); }
+.form-connexion .comptes-banque input { width: auto; margin: 0; accent-color: var(--laiton); }
+.comptes-banque label > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.comptes-banque small { display: block; color: var(--texte-2); }
+
+/* La banque n'a ni titre à chercher ni alerte de cours. */
+.courtier-banque .rangee-onglets .recherche { display: none; }
+.courtier-banque .rangee-onglets .cloche { margin-left: auto; }
+/* Ni gain du jour : un solde n'en est pas un. */
+.courtier-banque .rangee-courtier .jour { display: none; }

@@ -1,0 +1,63 @@
+/* Les pages d'une banque (PLAN-19). */
+.page-comptes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; max-width: 1360px; margin: 0 auto; padding: 18px; }
+.page-comptes .infos { color: var(--texte-2); }
+.page-comptes .solde { margin-bottom: 8px; font-size: 30px; font-weight: 600; line-height: 1.15; }
+.page-comptes .zone { height: 230px; margin-bottom: 18px; }
+.page-comptes .courbe-assurance[hidden] { display: none; }
+.filtre-banque { width: 100%; padding: 8px 12px; border: 1px solid var(--trait); border-radius: 8px; background: var(--panneau); color: var(--texte); font: inherit; }
+.operations-banque h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 400; color: var(--texte-3); }
+.operations-banque ul { list-style: none; }
+.operations-banque li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--trait); }
+.operations-banque .nom { overflow-wrap: anywhere; }
+.operations-banque .num { text-align: right; white-space: nowrap; }
+.operations-banque small { font-size: 13px; color: var(--texte-2); }
+.operations-banque .attente { display: inline-block; padding: 0 7px; border: 1px dashed var(--laiton); border-radius: 999px; font-size: 12px; font-style: normal; color: var(--laiton); }
+.operations-banque > .infos, .operations-banque > .lien { margin-top: 14px; }
+.mois-banque { padding: 14px 16px; border: 1px solid var(--trait); border-radius: 12px; background: var(--panneau); }
+.mois-banque h2 { margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+.mois-banque ul { list-style: none; }
+.mois-banque li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.choix-compte { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.choix-compte button { display: grid; gap: 2px; padding: 8px 14px; border: 1px solid var(--trait); border-radius: 10px; text-align: left; }
+.choix-compte button[aria-current] { border-color: var(--laiton); background: var(--panneau-2); }
+.choix-compte button span:first-child { font-size: 13px; color: var(--texte-2); }
+.operations-banque select { justify-self: start; max-width: 100%; margin-left: -4px; padding: 1px 2px; border: 0; border-radius: 6px; background: var(--fond); color: var(--texte-2); font: inherit; font-size: 13px; cursor: pointer; }
+.operations-banque select.a-classer { color: var(--laiton); }
+.operations-banque .date { text-align: right; white-space: nowrap; color: var(--texte-3); }
+.operations-banque > h2 { margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+
+/* Dépenses. */
+.page-depenses { grid-template-columns: minmax(0, 1fr) 380px; }
+.page-depenses .infos { margin-bottom: 14px; }
+.page-depenses .zone { height: 200px; }
+.choix-mois { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.choix-mois h2 { min-width: 170px; text-align: center; font-size: 18px; font-weight: 600; }
+.choix-mois button { width: 32px; height: 32px; border: 1px solid var(--trait); border-radius: 50%; }
+.choix-mois button:disabled { opacity: 0.35; cursor: default; }
+.legende-banque { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; font-size: 13px; color: var(--texte-2); }
+.legende-banque i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--mm1); }
+.legende-banque i.usuel { height: 0; border-top: 2px dashed var(--texte-2); background: none; }
+.legende-banque i.trait { width: 2px; height: 13px; background: var(--texte); }
+.categories-banque { list-style: none; }
+.categories-banque button { display: grid; grid-template-columns: 170px minmax(0, 1fr) 80px 80px; align-items: center; gap: 14px; width: 100%; padding: 9px 8px; border-radius: 8px; text-align: left; }
+.categories-banque button:hover, .categories-banque button[aria-pressed="true"] { background: var(--panneau-2); }
+.categories-banque button > span:first-child { overflow-wrap: anywhere; }
+.categories-banque .num { text-align: right; white-space: nowrap; }
+.categories-banque .ecart { font-size: 13px; color: var(--texte-2); }
+.categories-banque .barre { position: relative; height: 10px; border-radius: 5px; background: var(--grille); }
+.categories-banque .barre i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--mm1); }
+.categories-banque .barre u { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--texte); }
+.categories-banque + .legende-banque { margin: 10px 8px; }
+
+@media (max-width: 1100px) {
+  .page-depenses { grid-template-columns: minmax(0, 1fr) 300px; }
+  .categories-banque button { grid-template-columns: 120px minmax(0, 1fr) 70px 70px; gap: 10px; }
+}
+@media (max-width: 820px) {
+  .page-comptes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .categories-banque button { grid-template-columns: minmax(0, 1fr) auto; }
+  .categories-banque .barre { grid-column: 1 / -1; order: 3; }
+  .categories-banque .ecart { display: none; }
+}

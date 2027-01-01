@@ -1,6 +1,7 @@
 // Asking a broker again: reading everything now, or opening its session again; and how it goes.
 import { connectionReconnect, connectionSync, type ConnectionCard } from "../../api";
 import { refreshConnections } from "../../marche";
+import { isBank } from "./choix";
 import { report } from "./commun";
 
 /** A reading that has said nothing for this long did not succeed. */
@@ -42,6 +43,8 @@ export async function syncNow(card: ConnectionCard): Promise<void> {
 /** `openForm` asks for the identifiers, when none are saved to connect with. */
 export async function reconnect(card: ConnectionCard, openForm: (code: string) => void): Promise<void> {
   asked.delete(card.id);
+  // The password of a bank is not kept: only the form can open its session.
+  if (isBank(card)) return openForm(card.broker);
   try {
     await connectionReconnect(card.id);
   } catch (error) {

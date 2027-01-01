@@ -17,6 +17,7 @@ import "./styles/simulation.css";
 import "./styles/etape6.css";
 import "./styles/etape8.css";
 import "./styles/courtiers.css";
+import "./styles/banque.css";
 import "./styles/screener.css";
 import "./styles/onglets.css";
 import "./styles/levier.css";
@@ -53,6 +54,8 @@ import { createAssistantPanel } from "./ui/assistantPanel";
 import { createBilanView } from "./ui/bilanView";
 import { createHistorique } from "./ui/historiqueView";
 import "./styles/historique.css";
+import { createComptes } from "./ui/banque/comptes";
+import { createDepenses } from "./ui/banque/depenses";
 import { createMarge } from "./ui/margeView";
 import "./styles/marge.css";
 import { createChartView } from "./ui/chartView";
@@ -70,7 +73,7 @@ import { createEtatVide } from "./ui/etatVide";
 import { createCourtiers } from "./ui/courtiers";
 import { createInsurancePages } from "./ui/assurance/pages";
 import { createHoldings } from "./ui/assurance/positions";
-import { isCash, isInsurance } from "./ui/courtiers/choix";
+import { isBank, isCash, isInsurance } from "./ui/courtiers/choix";
 import { clearHeader, showBrokerKind, showInsurance, showLeverage } from "./ui/entete";
 import { createLeverageMarkets } from "./ui/levier/marches";
 import { createProjectionView } from "./ui/projectionView";
@@ -135,6 +138,11 @@ async function start(): Promise<void> {
     const card = courtiers.current();
     return card !== null && isInsurance(card);
   };
+  /** Whether the broker open is a bank. */
+  const onBank = () => {
+    const card = courtiers.current();
+    return card !== null && isBank(card);
+  };
   /** Whether the pages of the cash broker are left for those of another kind. */
   const away = () => courtiers.current() !== null && !onCash();
   // Full screen hides the tabs, where each broker says its state.
@@ -180,6 +188,8 @@ async function start(): Promise<void> {
   // The long page and the dashboards, one at a time.
   const historique = createHistorique(() => courtiers.current());
   const marge = createMarge(() => courtiers.current());
+  const comptes = createComptes(() => onBank());
+  const depenses = createDepenses(() => onBank());
   const bilan = createBilanModes(
     createBilanView((isin) => views.openSheet(isin), dialogs, openResults),
     createDashboardView((isin) => views.openSheet(isin), dialogs, (view) => views.show(view)),
@@ -256,6 +266,8 @@ async function start(): Promise<void> {
       bilan.loadBrief().catch(report);
     }
     if (view === "fiche") fiche.show().catch(report);
+    if (view === "comptes") comptes.refresh().catch(report);
+    if (view === "depenses") depenses.refresh().catch(report);
     if (view === "marge") marge.refresh().catch(report);
     if (view === "historique") historique.refresh().catch(report);
     if (view === "contrat" || view === "operations") insurance.opened();
@@ -311,7 +323,7 @@ async function start(): Promise<void> {
     const back = shownAway && !away();
     shownAway = away();
     const place = !card || (first && !away()) ? undefined : state.placeCourtiers[card.id];
-    document.body.classList.toggle("courtier-levier", !onCash() && !onInsurance());
+    document.body.classList.toggle("courtier-levier", onLeverage());
     clearHeader();
     dayPanel.enable(onCash());
     // The two share the list and the panel of the gains: nothing of one stays for the other.
@@ -600,6 +612,10 @@ async function start(): Promise<void> {
   async function showGains(): Promise<void> {
     const card = courtiers.current();
     if (onInsurance()) return insurance.refresh();
+    if (onBank()) {
+      await Promise.all([comptes.refresh(), depenses.refresh()]);
+      return;
+    }
     if (card && !isCash(card)) {
       const [view, periods] = await Promise.all([leverageView(card.id), leveragePeriods(card.id)]);
       if (courtiers.current()?.id !== card.id) return;

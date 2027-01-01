@@ -44,6 +44,7 @@ Chaque courtier a une ligne dans `broker/catalogue.rs` : code (jamais modifié, 
 | `IG` | IG | `OFFICIAL_API` | `LEVERAGED` | non (cours à la minute) | non | non |
 | `XTB` | XTB | `FILE_IMPORT` | `CASH` | non (cours différés) | non | oui, gardée par Vigie |
 | `LINXEA` | Linxea | `FILE_IMPORT` | `INSURANCE` | non (clôtures) | non | non |
+| `BOURSOBANK` | BoursoBank | `UNOFFICIAL` | `BANK` | non | non | non |
 
 Les types normalisés rendus par un connecteur sont dans `broker/model.rs` : `BrokerAccount`, `InstrumentRef`, `BrokerPosition`, `BrokerOperation` (avec son `Kind` et son `Flow`). Les fonctions du contrat n'écrivent jamais en base : c'est la synchronisation qui écrit, dans une transaction par connexion.
 
@@ -280,3 +281,14 @@ Linxea n'a pas d'interface ouverte à ses clients : Vigie lit **le Relevé de Si
 - **Les écrans** (`ui/assurance/`) : Positions, Bilan et Opérations. Le numéro du contrat ne sort de la base que masqué.
 - **Retirer Linxea** (`import_remove`) efface ses relevés et ses opérations, rien d'un autre courtier.
 - **La photographie** : `photographie_de_linxea` compare les réponses à `attendu-linxea/` ; `photographie_des_ecrans_avec_une_assurance_vie` prouve que les pages de Trade Republic ne changent pas d'un octet.
+
+## Les comptes bancaires de BoursoBank (étape 19)
+
+Accès non officiel, en lecture seule. Le code est dans `bourso/` ; les décisions sont dans [PLAN-19](../../PLAN-19.md).
+
+- **Ses propres tables** : `bank_balances` et `bank_operations` (format 17), `bank_categories` (format 18). Un test refuse que le reste du code les lise : ni l'assistant, ni le briefing, ni la valeur des placements.
+- **Le site** (`bourso/site.rs`) : liste fermée d'adresses. Le mot de passe sert une fois et n'est pas gardé. Un clavier inconnu n'envoie rien.
+- **La lecture** (`bourso/link.rs`, `db/bank.rs`) : tout ou rien ; les 45 derniers jours sont relus, le reste est gardé.
+- **Les dépenses** (`domain/banque.rs`) : une sortie retrouvée chez un courtier ou sur un autre compte suivi n'en est pas une. Le choix de la personne passe avant tout.
+- **Les écrans** (`ui/banque/`) : Comptes et Dépenses ; essai avec une banque inventée dans `scripts/etape19.html`.
+- **Déconnecter** efface les comptes, les opérations, les catégories choisies et la session.

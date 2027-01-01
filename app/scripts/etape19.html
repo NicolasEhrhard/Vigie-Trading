@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Essai de l'étape 19 : la connexion de BoursoBank (cœur simulé)</title>
+<body>
+<!--
+  Charge la vraie page et le vrai `main.ts` avec le cœur simulé de l'étape 12 ; la banque est
+  inventée, rien ne part sur le réseau. `npx vite --port 1420`, puis
+  `http://localhost:1420/scripts/etape19.html`, avec au besoin : `#refus`, `#avis`, `#change`,
+  `#delai`, `#attente` (le téléphone ne confirme jamais), `#connecte`, `#seul` (un seul compte), `#premier` (le 1er du mois), `#lecture` (première lecture en cours), `#fini` (session finie).
+-->
+<script type="module">
+import { emit } from "@tauri-apps/api/event";
+const { NOW, essai, installer } = await import("./etape12-coeur.mjs");
+const cas = location.hash.slice(1);
+const CODE = "BOURSOBANK";
+const capabilities = { access: "UNOFFICIAL", families: ["BANK"], livePrices: false, taxDocument: false, watchlist: false };
+const entree = { code: CODE, name: "BoursoBank", country: "FR", colour: "#d6007f", capabilities };
+let comptes = [
+  { id: "a", name: "BoursoBank", kind: "Compte courant", balance: 1840.52, followed: true },
+  { id: "b", name: "Livret A", kind: "Livret A", balance: 4200, followed: true },
+];
+if (cas === "seul") comptes = comptes.slice(0, 1);
+let etat = ["connecte", "seul", "premier", "lecture"].includes(cas) ? "UP_TO_DATE" : cas === "fini" ? "DISCONNECTED" : null, attente;
+const suivis = () => comptes.filter((compte) => compte.followed);
+const carte = () => ({ id: "bourso", broker: CODE, brokerName: "BoursoBank", country: "FR", label: "BoursoBank", environment: "LIVE", colour: entree.colour, capabilities,
+  lastSyncAt: NOW, dataAsOf: NOW, status: etat, value: cas === "lecture" ? undefined : suivis().reduce((somme, compte) => somme + compte.balance, 0), accounts: suivis().map((compte) => compte.kind), valueIsClose: false, hasData: false });
+/** Des opérations inventées, toujours les mêmes, et le solde de chaque jour. */
+const MARCHANDS = [["CARTE BOULANGERIE DU PONT", -4.2, "Alimentation"], ["CARTE SUPERMARCHÉ DES LILAS", -62.35, "Alimentation"], ["PRLV ÉLECTRICITÉ", -74.9, "Énergie"], ["CARTE GARE", -18, "Transports"], ["VIR Trade Republic", -150, "Virements émis"], ["CARTE CAFÉ DE LA PLACE", -3.5, "Restaurants"]];
+// `#premier` : lu le premier jour du mois.
+const RECUL = cas === "premier" ? new Date(NOW * 1000).getUTCDate() - 1 : 0;
+const jourDe = (n) => new Date((NOW - (n + RECUL) * 86400) * 1000).toISOString().slice(0, 10);
+function vue(compte) {
+  const ops = [];
+  if (compte.id === "a") {
+    ops.push({ id: "p", day: jourDe(0), amount: -12.5, label: "CARTE LIBRAIRIE", category: "Loisirs", pending: true });
+    for (let n = 0; n < 214; n++) {
+      if (n % 30 === 20) ops.push({ id: `s${n}`, day: jourDe(n), amount: 2410, label: "VIR SALAIRE", category: "Salaires", pending: false });
+      const [label, amount, category] = MARCHANDS[(n * 7) % MARCHANDS.length];
+      if (n % 3) ops.push({ id: `o${n}`, day: jourDe(n), amount, label, category, pending: false });
+      if (n % 30 === 15) ops.push({ id: `l${n}`, day: jourDe(n), amount: -780, label: "PRLV LOYER", category: "Logement", pending: false });
+    }
+  }
+  const courbe = [];
+  let solde = compte.balance;
+  for (let n = 0; n <= 91 && ops.length; n++) {
+    courbe.unshift({ day: jourDe(n), value: solde });
+    for (const o of ops) if (!o.pending && o.day === jourDe(n)) solde -= o.amount;
+  }
+  const mois = ops.filter((o) => !o.pending && o.day.slice(0, 7) === jourDe(0).slice(0, 7));
+  const total = (signe) => mois.filter((o) => o.amount * signe > 0).reduce((somme, o) => somme + Math.abs(o.amount), 0);
+  return { id: compte.id, label: compte.kind, balance: compte.balance, day: jourDe(0), curve: courbe, cameIn: total(1), spent: mois.filter((o) => sorte(o).kind === "SPENT").reduce((somme, o) => somme - o.amount, 0), operations: ops.map(sorte) };
+}
+/** Ce que le cœur dit d'une opération, en plus simple. */
+const choix = {};
+const sorte = (o) => {
+  const chosen = o.amount < 0 && o.label in choix, c = choix[o.label];
+  if (o.amount > 0) return { ...o, kind: "IN", chosen };
+  if (chosen) return { ...o, chosen, kind: c === null ? "LEFT" : "SPENT", category: c ?? o.category };
+  return { ...o, chosen, kind: o.label === "VIR Trade Republic" ? "ASIDE" : "SPENT" };
+};
+const classes = () => [...new Set(["À classer", "Logement", "Loisirs", ...MARCHANDS.map((m) => m[2]), ...Object.values(choix).filter(Boolean)])].sort();
+function depenses(demande) {
+  const ops = vue(comptes[0]).operations.filter((o) => !o.pending && o.kind === "SPENT");
+  const lu = jourDe(0), dernier = lu.slice(0, 7), m = (demande ?? lu).slice(0, 7), premier = ops.at(-1).day.slice(0, 7);
+  const decale = (mois, n) => { const d = new Date(`${mois}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+  const jours = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), until = m === dernier ? +lu.slice(8) : jours;
+  const au = (mois, jour, c) => ops.filter((o) => o.day.slice(0, 7) === mois && +o.day.slice(8) <= jour && (!c || o.category === c)).reduce((s, o) => s - o.amount, 0);
+  const connu = decale(m, -3) > premier, usuel = (jour, c) => connu ? [1, 2, 3].reduce((s, n) => s + au(decale(m, -n), jour === jours ? 31 : jour, c), 0) / 3 : undefined;
+  const shares = classes().map((category) => ({ category, amount: au(m, until, category), usual: usuel(until, category) })).filter((x) => x.amount || x.usual).sort((a, b) => b.amount - a.amount);
+  const serie = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
+  return { month: `${m}-01`, until, running: m === dernier, previous: m > premier ? `${decale(m, -1)}-01` : undefined, next: m < dernier ? `${decale(m, 1)}-01` : undefined, total: au(m, until), usual: usuel(until),
+    curve: serie(until, (j) => au(m, j)), usualCurve: connu ? serie(jours, (j) => usuel(j)) : [], shares, operations: ops.filter((o) => o.day.slice(0, 7) === m), categories: classes() };
+}
+const arret = (title, text, retry = true) => Promise.reject({ kind: "STOP", title, text, retry });
+const bientot = (valeur, ms = 700) => new Promise((fin) => setTimeout(() => fin(valeur), ms));
+essai.avant = (nom, a, suite) => {
+  switch (nom) {
+    case "connections_list": { const liste = suite(nom, a); if (etat) liste.connections.push(carte()); return liste; }
+    case "catalogue_list": return [...suite(nom, a), { ...entree, available: !etat }];
+    case "bank_view": return { reading: cas === "lecture", accounts: cas === "lecture" ? [] : suivis().map(vue), categories: classes() };
+    case "bank_spending": return cas === "lecture" ? null : depenses(a.month);
+    case "bank_categorise": if (a.said.as === "AUTOMATIC") delete choix[a.label]; else choix[a.label] = a.said.as === "NOT_SPENT" ? null : a.said.name; return null;
+    case "bank_known": return { number: etat ? "••••5678" : undefined, connected: etat === "UP_TO_DATE", accounts: suivis().map((compte) => compte.kind) };
+    case "bank_login":
+      if (cas === "refus") return bientot().then(() => Promise.reject({ kind: "INPUT", title: "", text: "Numéro client ou mot de passe refusé. Vérifie-les avant de réessayer : trop d'erreurs bloquent ton accès.", retry: true }));
+      if (cas === "avis") return arret("BoursoBank te demande de lire un avis.", "Ouvre le site de BoursoBank, valide l'avis, puis reviens ici.");
+      if (cas === "change") return arret("Le site de BoursoBank a changé.", "Vigie n'a pas envoyé ton mot de passe. Une mise à jour de Vigie sera nécessaire.", false);
+      return bientot({ step: "phone", secondsLeft: 120 });
+    case "bank_confirm":
+      if (cas === "delai") return bientot(0, 1500).then(() => arret("Connexion non confirmée à temps.", "Garde ton téléphone à portée, puis réessaie."));
+      if (cas === "attente") return new Promise((_, non) => (attente = non));
+      if (etat) { etat = "UP_TO_DATE"; void emit("connections-changed"); return bientot({ step: "done" }, 1500); }
+      return bientot({ step: "choose", accounts: structuredClone(comptes) }, 1500);
+    case "bank_cancel": attente?.({ kind: "CANCELLED", title: "", text: "", retry: true }); return null;
+    case "bank_accounts": return bientot(structuredClone(comptes));
+    case "bank_choose":
+      for (const compte of comptes) compte.followed = a.ids.includes(compte.id);
+      etat = "UP_TO_DATE"; void emit("connections-changed");
+      return null;
+    case "connection_logout": if (a.id === "bourso") { etat = null; void emit("connections-changed"); return null; }
+  }
+  if (a?.connection === "bourso") return nom === "brokers_day" ? [] : null;
+  return suite(nom, a);
+};
+installer();
+
+const html = await (await fetch("/index.html")).text();
+const page = new DOMParser().parseFromString(html, "text/html");
+page.querySelectorAll("script").forEach((script) => script.remove());
+document.body.innerHTML = page.body.innerHTML;
+await import("../src/main.ts");
+</script>

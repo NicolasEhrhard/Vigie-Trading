@@ -47,15 +47,19 @@ pub enum Family {
     Leveraged,
     /// Contracts of life insurance, known by dated statements (PLAN-14).
     Insurance,
+    /// Bank accounts (PLAN-19): never added to the investments.
+    Bank,
 }
 
 impl Family {
-    /// Value of the `accounts.family` column; the contracts of insurance have tables of their own.
+    /// Value of the `accounts.family` column; the contracts of insurance and the
+    /// bank accounts are kept elsewhere.
     pub fn as_str(self) -> &'static str {
         match self {
             Family::Cash => "CASH",
             Family::Leveraged => "LEVERAGED",
             Family::Insurance => "INSURANCE",
+            Family::Bank => "BANK",
         }
     }
 }
@@ -84,6 +88,8 @@ pub enum Connector {
     Xtb,
     /// Statements of life insurance, read from a file the user gives (`linxea`).
     Linxea,
+    /// Bank accounts, read by `bourso`, not through `Access`.
+    BoursoBank,
     /// A broker that exists only in the tests: the proof that a connector is added here and in
     /// `broker/`, and nowhere else.
     #[cfg(test)]
@@ -98,6 +104,7 @@ impl Connector {
             catalogue::IG => Some(Connector::Ig),
             catalogue::XTB => Some(Connector::Xtb),
             catalogue::LINXEA => Some(Connector::Linxea),
+            catalogue::BOURSOBANK => Some(Connector::BoursoBank),
             #[cfg(test)]
             fictif::FICTIF => Some(Connector::Fictif),
             _ => None,
@@ -111,6 +118,7 @@ impl Connector {
             Connector::Ig => catalogue::IG,
             Connector::Xtb => catalogue::XTB,
             Connector::Linxea => catalogue::LINXEA,
+            Connector::BoursoBank => catalogue::BOURSOBANK,
             #[cfg(test)]
             Connector::Fictif => fictif::FICTIF,
         }
@@ -122,6 +130,7 @@ impl Connector {
             Connector::Ig => catalogue::IG_CAPABILITIES,
             Connector::Xtb => catalogue::XTB_CAPABILITIES,
             Connector::Linxea => catalogue::LINXEA_CAPABILITIES,
+            Connector::BoursoBank => catalogue::BOURSOBANK_CAPABILITIES,
             #[cfg(test)]
             Connector::Fictif => fictif::CAPABILITIES,
         }
@@ -159,7 +168,7 @@ impl Connector {
                     session: links.session,
                 }))
             }
-            Connector::Ig | Connector::Xtb | Connector::Linxea => None,
+            Connector::Ig | Connector::Xtb | Connector::Linxea | Connector::BoursoBank => None,
             #[cfg(test)]
             Connector::Fictif => Some(Access::Fictif(fictif::Fictif)),
         }

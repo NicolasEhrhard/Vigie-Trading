@@ -3,6 +3,7 @@
 
 pub mod actualites;
 pub mod attentes;
+pub mod banque;
 pub mod bilan;
 pub mod briefing;
 pub mod brokers_day;

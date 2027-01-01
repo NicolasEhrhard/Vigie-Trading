@@ -1,6 +1,6 @@
 import type { ConnectionCard } from "../api";
 import { remember, showForNow, state, type View } from "../state";
-import { isCash, isInsurance } from "./courtiers/choix";
+import { isBank, isCash, isInsurance } from "./courtiers/choix";
 import { createTabs } from "./topbar";
 
 const PAGES: Record<Exclude<View, "marches">, string> = {
@@ -15,14 +15,18 @@ const PAGES: Record<Exclude<View, "marches">, string> = {
   historique: "#vueHistorique",
   contrat: "#vueContrat",
   operations: "#vueOperations",
+  comptes: "#vueComptes",
+  depenses: "#vueDepenses",
 };
 
 /** The pages of the other kinds of brokers: Vigie does not open on them for a cash one. */
-const ELSEWHERE: readonly View[] = ["courtier", "marge", "historique", "contrat", "operations"];
+const ELSEWHERE: readonly View[] = ["courtier", "marge", "historique", "contrat", "operations", "comptes", "depenses"];
 
 /** The pages of a broker, from what its connection can do. */
 export function viewsOf(card: ConnectionCard | null): readonly View[] {
   if (card === null) return ["courtier"];
+  // Its third page comes with the lot 182 of PLAN-19.
+  if (isBank(card)) return ["comptes", "depenses"];
   // A life insurance has what it holds, on the screen of Marchés, then its Bilan and its
   // operations, on pages of its own (PLAN-15 D10).
   if (isInsurance(card)) return ["marches", "contrat", "operations"];

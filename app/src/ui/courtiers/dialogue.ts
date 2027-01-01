@@ -51,7 +51,9 @@ export function createDialogue(onOpen: () => void, onDone: (connection: string) 
   }
 
   function closeDialog(): void {
+    const left = dialog;
     dialog = null;
+    if (left?.step === "form") formOf(left.code).close?.();
     renderDialog();
   }
 
@@ -126,6 +128,7 @@ export function createDialogue(onOpen: () => void, onDone: (connection: string) 
       body.append(
         button("‹ Retour", "retour", () => {
           dialog = { step: "list" };
+          formOf(code).close?.();
           renderDialog();
         }),
       );

@@ -11,7 +11,8 @@ use tokio::task::JoinHandle;
 use crate::ai::claude_code::ClaudeCode;
 use crate::ai::Claude;
 use crate::alerts;
-use crate::broker::catalogue::{IG_CONNECTION, TRADE_REPUBLIC_CONNECTION};
+use crate::bourso::link::BoursoLink;
+use crate::broker::catalogue::{BOURSOBANK_CONNECTION, IG_CONNECTION, TRADE_REPUBLIC_CONNECTION};
 use crate::broker::{catalogue, Connector};
 use crate::db::{connections, Db};
 use crate::error::{AppError, ErrorLog};
@@ -155,6 +156,8 @@ pub struct AppState {
     connections: Connections,
     /// The connection of the leveraged broker: its session and its synchronisation (PLAN-9).
     pub ig: Arc<IgLink>,
+    /// The connection of the bank (PLAN-19).
+    pub bourso: Arc<BoursoLink>,
 }
 
 impl AppState {
@@ -186,6 +189,12 @@ impl AppState {
             Arc::clone(&emit),
             Arc::new(crate::secrets::IgVault),
         )?;
+        let bourso = BoursoLink::new(
+            db.clone(),
+            errors.clone(),
+            Arc::clone(&emit),
+            Arc::new(crate::secrets::BoursoVault),
+        );
         Ok(Self {
             db,
             errors,
@@ -205,6 +214,7 @@ impl AppState {
             emit,
             connections: Connections::default(),
             ig,
+            bourso,
         })
     }
 
@@ -249,6 +259,13 @@ impl AppState {
                 Err(AppError::NotConnected)
             };
         }
+        if id == BOURSOBANK_CONNECTION {
+            return if self.bourso.sync_now() {
+                Ok(())
+            } else {
+                Err(AppError::NotConnected)
+            };
+        }
         self.connections
             .with(id, Live::sync_now)
             .ok_or(AppError::NotConnected)
@@ -285,6 +302,9 @@ impl AppState {
         if self.ig.is_alive() {
             ids.push(IG_CONNECTION.to_owned());
         }
+        if self.bourso.is_alive() {
+            ids.push(BOURSOBANK_CONNECTION.to_owned());
+        }
         if ids.is_empty() {
             return Err(AppError::NotConnected);
         }
@@ -306,6 +326,7 @@ impl AppState {
                 },
             ),
             (IG_CONNECTION.to_owned(), self.ig.facts()),
+            (BOURSOBANK_CONNECTION.to_owned(), self.bourso.facts()),
         ])
     }
 
@@ -326,6 +347,7 @@ impl AppState {
         match Connector::of_broker(&broker) {
             Some(Connector::TradeRepublic) => self.session.logout(),
             Some(Connector::Ig) => self.ig.logout(),
+            Some(Connector::BoursoBank) => self.bourso.logout().await,
             // A file has no session and no secret.
             Some(Connector::Xtb | Connector::Linxea) => Ok(()),
             #[cfg(test)]
